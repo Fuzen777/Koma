@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::engine::Engine;
+use koma_core::model::BackdropMode;
 use koma_core::watcher::WorkspaceWatcher;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_window_state::StateFlags;
@@ -57,9 +58,10 @@ pub fn run() {
             let window = app
                 .get_webview_window("main")
                 .expect("tauri.conf.json defines the main window");
-            let has_mica = window_vibrancy::apply_mica(&window, None).is_ok();
+            let requested = engine.get_settings()?.backdrop;
+            let applied = commands::apply_backdrop(&window, BackdropMode::Off, requested);
 
-            app.manage(commands::Backdrop { has_mica });
+            app.manage(commands::Backdrop(Mutex::new(applied)));
             app.manage(commands::AppState {
                 engine,
                 watcher: Mutex::new(watcher),
@@ -70,7 +72,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_meta,
-            commands::has_mica_backdrop,
+            commands::effective_backdrop,
             commands::get_settings,
             commands::save_settings,
             commands::list_projects_summary,

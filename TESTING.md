@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.3 | Window Backdrop | Switch between Mica, Acrylic, and Off in both Windows themes. Reopen Koma and check the saved choice. | Passed in an isolated Windows app instance. Verified native material, both WebView palettes, restart persistence, and older settings. |
 | 0.1.2 | Windows App Theme | Switch Windows between Light and Dark with the same board open. Check text and surfaces with the drawer open and closed, including its dimming overlay. | Edge passed for both palettes and live switching. Native Mica appearance pending. |
 | 0.1.0 | Mica Shell and Window Controls | Launch `Scripts\Dev.cmd` on Windows 11; verify frameless window opens without white flash, Mica backdrop renders cleanly, Maximize/Restore + double-click toggle work, and BÉPO/QWERTY `Ctrl+K` / `Ctrl+Shift+N` shortcuts fire cleanly. (User confirmed Mica & window controls work; `Ctrl+N` Everything clash resolved via `Ctrl+Shift+N` default and Settings rebind options.) | Passed |
 | 0.1.0 | Command Center, Kanban Drag-and-Drop, and Hover Previews | Run `npm run dev` or `Scripts\Dev.cmd`; drag cards across and within Board columns, confirm `Done` cutoff shows `"View N Older in Archive"`, hover a Kanban card or List row near the right/bottom edge for 450 ms to verify `HoverPreviewCard` viewport clamping and Escape/scroll dismissal, and test inline triage controls in List, Parked, and Archive. | Pending |

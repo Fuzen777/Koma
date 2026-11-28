@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.3 - 2026-11-28
+
+### Added
+
+- KOMA-008. Choose Mica, Acrylic, or Off under Settings → Appearance. Unsupported effects use the solid window background.
+
 ## 0.1.2 - 2026-11-28
 
 ### Fixed

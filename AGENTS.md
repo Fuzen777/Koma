@@ -17,7 +17,7 @@ title: AGENTS
 - Keep `koma/core` and `koma/cli` completely free of Tauri dependencies. Business logic, `.tasks/` JSON I/O, SQLite mirroring, divergence sync, ID allocation, fractional ordering, and MCP request handling belong in `koma-core`.
 - Rust types exposed to the UI derive `ts_rs::TS` with `#[ts(export)]`, and `cargo test --workspace` regenerates `koma/src/bindings/`. Never hand-write TypeScript copies of Rust domain types, and always commit regenerated bindings alongside Rust changes.
 - All user-facing UI text lives in `koma/src/strings.ts`. Labels use Title Case (minor words `a, an, the, and, or, of, to, in, on, for, with, as, at, by, from` lowercase unless first or last); descriptions, empty states, and status messages use sentence case.
-- All colors are tokens in `koma/src/index.css` using `light-dark(...)` and `[data-backdrop="mica"]`. Follow [DESIGN.md](./DESIGN.md) and the shared [DESIGN.md](../../DESIGN.md) before visual work.
+- All colors are tokens in `koma/src/index.css` using `light-dark(...)` and the effective window backdrop. Follow [DESIGN.md](./DESIGN.md) and the shared [DESIGN.md](../../DESIGN.md) before visual work.
 - `koma/src/api.ts` is the only frontend module allowed to call `@tauri-apps/api` (`invoke`, `listen`, or window APIs), backed by `koma/src/standIns.ts` for browser preview (`npm run dev`).
 - Never suppress Clippy, ESLint, or TypeScript warnings (`#[allow(...)]`, `eslint-disable`, `@ts-ignore`). Fix the underlying cause.
 - Never print logs or debug banners to stdout when running `koma mcp`; stdout carries JSON-RPC 2.0 frames only and all diagnostics must go to stderr.

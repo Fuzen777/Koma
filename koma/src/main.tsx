@@ -2,7 +2,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { App } from "./App"
-import { hasMicaBackdrop } from "./api"
+import { getEffectiveBackdrop } from "./api"
 import "./index.css"
 
 const queryClient = new QueryClient({
@@ -15,8 +15,7 @@ const queryClient = new QueryClient({
 })
 
 async function bootstrap() {
-  const hasMica = await hasMicaBackdrop()
-  document.documentElement.dataset.backdrop = hasMica ? "mica" : "solid"
+  document.documentElement.dataset.backdrop = await getEffectiveBackdrop().catch(() => "off")
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

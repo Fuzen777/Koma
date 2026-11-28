@@ -67,6 +67,7 @@ function makeProjectConfig(
 
 function initialSettings(): AppSettings {
   return {
+    backdrop: "mica",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
     global_templates: [
@@ -558,7 +559,7 @@ function toPreview(record: TaskRecord): TaskPreview {
 export function standInAppMeta(): AppMeta {
   return {
     name: "Koma",
-    version: "0.1.2",
+    version: "0.1.3",
   }
 }
 

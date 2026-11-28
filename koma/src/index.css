@@ -67,9 +67,9 @@ body,
   background: var(--color-bg);
 }
 
-html[data-backdrop="mica"],
-html[data-backdrop="mica"] body,
-html[data-backdrop="mica"] #root {
+html:is([data-backdrop="mica"], [data-backdrop="acrylic"]),
+html:is([data-backdrop="mica"], [data-backdrop="acrylic"]) body,
+html:is([data-backdrop="mica"], [data-backdrop="acrylic"]) #root {
   background: transparent;
 }
 

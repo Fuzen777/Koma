@@ -6,6 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
+import type { BackdropMode } from "./bindings/BackdropMode"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
@@ -103,11 +104,8 @@ export async function getAppMeta(): Promise<AppMeta> {
   return invoke<AppMeta>("get_app_meta")
 }
 
-export async function hasMicaBackdrop(): Promise<boolean> {
-  if (!isTauri()) {
-    return false
-  }
-  return invoke<boolean>("has_mica_backdrop")
+export async function getEffectiveBackdrop(): Promise<BackdropMode> {
+  return isTauri() ? invoke<BackdropMode>("effective_backdrop") : "off"
 }
 
 export async function getSettings(): Promise<AppSettings> {
@@ -121,7 +119,9 @@ export async function saveSettings(settings: AppSettings): Promise<AppSettings> 
   if (!isTauri()) {
     return standInSaveSettings(settings)
   }
-  return invoke<AppSettings>("save_settings", { settings })
+  const [saved, effective] = await invoke<[AppSettings, BackdropMode]>("save_settings", { settings })
+  document.documentElement.dataset.backdrop = effective
+  return saved
 }
 
 export async function listProjectsSummary(): Promise<ProjectSummary[]> {

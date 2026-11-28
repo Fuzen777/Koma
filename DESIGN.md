@@ -17,7 +17,7 @@ type: Agent Instructions
 | Icon set | Lucide (`lucide-react`) | Locked |
 | Touch support | No (Windows desktop pointer + keyboard first) | Locked |
 | Themes | Follows the Windows app theme. Light Mode uses a `#f3f3f3` solid fallback, a 3.5% black panel tint, 85% white cards, and `#1b1b1b` primary text. | Locked |
-| Deviations | Frosted-glass Mica backdrop applied to window and chrome layers while keeping card surfaces solid enough for crisp contrast during drag-and-drop | Locked |
+| Deviations | User-selectable Mica (default), Acrylic, or Off applied to window and chrome layers while keeping card surfaces solid enough for crisp contrast during drag-and-drop | Locked |
 
 ---
 
@@ -25,7 +25,7 @@ type: Agent Instructions
 
 - Every color in the UI comes from the `@theme` block in `koma/src/index.css` using `light-dark(...)`. Never write raw hex or `rgb(...)` values inside React components.
 - Placeholder signature tokens (`--color-accent`, `--color-accent-hover`, `--color-accent-fill`, `--color-accent-fill-hover`) are intentionally isolated in `koma/src/index.css` so finalizing Koma's signature hue only edits four lines.
-- `[data-backdrop="mica"]` on `<html>` keeps the root page transparent so Windows 11 Mica shows through; `solid` falls back to `--color-bg` (`#202020` in dark mode).
+- Mica and Acrylic keep the root page transparent. Off and unavailable effects use `--color-bg` (`#202020` in dark mode).
 
 ---
 

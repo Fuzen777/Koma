@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { formatApiError, pickDirectory } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
+import type { BackdropMode } from "../bindings/BackdropMode"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
@@ -863,6 +864,32 @@ export function SettingsView({
           </span>
         ) : null}
       </div>
+
+      {settings && (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+          <h2 className="text-sm font-semibold text-fg">{strings.settings.appearance}</h2>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            {strings.settings.backdrop}
+            <select
+              className="rounded-lg border border-line bg-input px-3 py-1.5 text-fg"
+              value={settings.backdrop}
+              disabled={saveSettings.isPending}
+              onChange={(event) => saveSettings.mutate(
+                { ...settings, backdrop: event.target.value as BackdropMode },
+                { onError: (error) => pushToast({
+                  tone: "error",
+                  title: strings.settings.preferencesSaveFailedTitle,
+                  message: formatApiError(error),
+                }) },
+              )}
+            >
+              {Object.entries(strings.settings.backdropModes).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+        </section>
+      )}
 
       <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

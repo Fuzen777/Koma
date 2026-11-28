@@ -7,8 +7,8 @@ use koma_core::AppMeta;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::model::{
-    AddCommentInput, AppSettings, CreateTaskInput, MoveTaskInput, MoveTaskResult, ProjectConfig,
-    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput,
+    AddCommentInput, AppSettings, BackdropMode, CreateTaskInput, MoveTaskInput, MoveTaskResult,
+    ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput,
     SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template,
     UpdateTaskInput,
 };
@@ -33,9 +33,36 @@ impl From<KomaError> for CommandError {
     }
 }
 
-/// Tracks whether the Windows 11 Mica backdrop initialized cleanly.
-pub struct Backdrop {
-    pub has_mica: bool,
+/// Tracks the material Windows actually applied, including the solid fallback.
+pub struct Backdrop(pub Mutex<BackdropMode>);
+
+pub fn apply_backdrop(
+    window: &tauri::WebviewWindow,
+    current: BackdropMode,
+    requested: BackdropMode,
+) -> BackdropMode {
+    if current == requested {
+        return current;
+    }
+    match current {
+        BackdropMode::Mica => {
+            let _ = window_vibrancy::clear_mica(window);
+        }
+        BackdropMode::Acrylic => {
+            let _ = window_vibrancy::clear_acrylic(window);
+        }
+        BackdropMode::Off => {}
+    }
+    let applied = match requested {
+        BackdropMode::Mica => window_vibrancy::apply_mica(window, None),
+        BackdropMode::Acrylic => window_vibrancy::apply_acrylic(window, None),
+        BackdropMode::Off => return BackdropMode::Off,
+    };
+    if applied.is_ok() {
+        requested
+    } else {
+        BackdropMode::Off
+    }
 }
 
 /// Shared Tauri application state holding the SQLite/file `Engine` and optional filesystem watcher.
@@ -60,8 +87,8 @@ pub fn get_app_meta() -> AppMeta {
 }
 
 #[tauri::command]
-pub fn has_mica_backdrop(backdrop: State<'_, Backdrop>) -> bool {
-    backdrop.has_mica
+pub fn effective_backdrop(backdrop: State<'_, Backdrop>) -> BackdropMode {
+    *backdrop.0.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 #[tauri::command]
@@ -70,13 +97,17 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, Com
 }
 
 #[tauri::command]
-pub async fn save_settings(
+pub fn save_settings(
     state: State<'_, AppState>,
+    backdrop: State<'_, Backdrop>,
+    window: tauri::WebviewWindow,
     settings: AppSettings,
-) -> Result<AppSettings, CommandError> {
+) -> Result<(AppSettings, BackdropMode), CommandError> {
+    let mut effective = backdrop.0.lock().unwrap_or_else(|error| error.into_inner());
     state.engine.save_settings(&settings)?;
+    *effective = apply_backdrop(&window, *effective, settings.backdrop);
     state.refresh_watches();
-    Ok(settings)
+    Ok((settings, *effective))
 }
 
 #[tauri::command]

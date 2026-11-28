@@ -385,6 +385,9 @@ export const strings = {
     projectConfigSavedTitle: "Project Configuration Saved",
     projectConfigSaveFailedTitle: "Could Not Save Project Config",
 
+    appearance: "Appearance",
+    backdrop: "Backdrop",
+    backdropModes: { mica: "Mica", acrylic: "Acrylic", off: "Off" },
     boardAndKeyboardHeading: "Board and Keyboard",
     doneCutoffDaysHint: "Hide Done cards older than this many days on the Board (0 disables day limit).",
     doneCutoffLimitHint: "Maximum Done cards shown on the Board before linking to Archive.",

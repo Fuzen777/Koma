@@ -556,10 +556,23 @@ pub struct MoveTaskResult {
     pub warnings: Vec<String>,
 }
 
+/// Preferred native window material.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BackdropMode {
+    #[default]
+    Mica,
+    Acrylic,
+    Off,
+}
+
 /// Global application settings stored in SQLite (`app_settings`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AppSettings {
+    #[serde(default)]
+    pub backdrop: BackdropMode,
     pub watched_roots: Vec<String>,
     pub pinned_projects: Vec<String>,
     pub global_templates: Vec<Template>,
@@ -572,6 +585,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            backdrop: BackdropMode::default(),
             watched_roots: Vec::new(),
             pinned_projects: Vec::new(),
             global_templates: Vec::new(),
