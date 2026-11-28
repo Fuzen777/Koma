@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-005",
+  "aliases": [],
+  "title": "Make more text fit the cards",
+  "description": "",
+  "type": "improvement",
+  "status": "triage",
+  "priority": 5,
+  "labels": [],
+  "order": 2500.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:13:27Z",
+  "updated_at": "2026-11-28T03:13:27Z",
+  "closed_at": null
+}

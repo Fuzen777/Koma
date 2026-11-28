@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-017",
+  "aliases": [],
+  "title": "Light Mode looks very weird.",
+  "description": "As if there were a white veil on top of the main part of the app. The sidebar looks mostly okay.",
+  "type": "bug",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 9000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "600a1a5e-13c7-494d-9c2d-3191bb844a43",
+      "author": "Codex",
+      "author_type": "agent",
+      "body": "Related to @KOMA-008. Compare the same view in Windows Light Mode with Mica enabled and with the solid fallback. The app currently requests a dark CSS color scheme, so also check whether its text and surfaces match the native backdrop.",
+      "created_at": "2026-11-28T09:59:08Z",
+      "updated_at": "2026-11-28T09:59:08Z"
+    },
+    {
+      "id": "37e8d9be-d4be-4196-9e08-c8598e402cfd",
+      "author": "Codex",
+      "author_type": "agent",
+      "body": "Koma 0.1.2 follows the Windows app theme. Verified the same board and task drawer in light and dark palettes in Edge, including a live theme switch with the drawer open. Project checks passed. Native Mica appearance awaits visual confirmation.",
+      "created_at": "2026-11-28T10:06:33Z",
+      "updated_at": "2026-11-28T10:06:33Z"
+    }
+  ],
+  "created_at": "2026-11-28T09:47:07Z",
+  "updated_at": "2026-11-28T10:21:16Z",
+  "closed_at": "2026-11-28T10:21:16Z"
+}

@@ -1,0 +1,1077 @@
+//! SQLite mirror persistence, WAL setup, schema migrations, and sanitized FTS5 search.
+
+use std::fs;
+use std::path::Path;
+use std::sync::Mutex;
+
+use chrono::Utc;
+use rusqlite::{Connection, OptionalExtension, ToSql, params};
+
+use crate::error::{KomaError, KomaResult};
+use crate::id::normalize_lookup_key;
+use crate::model::{
+    AppSettings, ProjectConfig, StatusGroup, SyncState, Task, TaskFilter, TaskRecord,
+};
+
+const APP_SETTINGS_KEY: &str = "app_settings";
+
+/// Stored project row hydrated from SQLite `projects`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredProject {
+    pub uid: String,
+    pub path: String,
+    pub name: String,
+    pub prefix: String,
+    pub next_id: u32,
+    pub config: ProjectConfig,
+    pub is_pinned: bool,
+    pub last_branch: Option<String>,
+    pub updated_at: String,
+}
+
+/// Stored task row hydrated from SQLite `tasks` joined with project metadata.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredTask {
+    pub internal_uid: String,
+    pub project_uid: String,
+    pub project_name: String,
+    pub project_prefix: String,
+    pub status_group: StatusGroup,
+    pub sync_state: SyncState,
+    pub task: Task,
+    pub db_hash: String,
+    pub last_synced_hash: Option<String>,
+    pub last_synced_branch: Option<String>,
+    pub disk_hash: Option<String>,
+    pub disk_path: Option<String>,
+}
+
+impl StoredTask {
+    pub fn into_record(self) -> TaskRecord {
+        TaskRecord {
+            internal_uid: self.internal_uid,
+            project_uid: self.project_uid,
+            project_name: self.project_name,
+            project_prefix: self.project_prefix,
+            status_group: self.status_group,
+            sync_state: self.sync_state,
+            task: self.task,
+        }
+    }
+}
+
+/// Stored deletion tombstone row hydrated from `task_tombstones`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredTombstone {
+    pub internal_uid: Option<String>,
+    pub project_uid: String,
+    pub task_id: String,
+    pub lookup_key: String,
+    pub disk_path: String,
+    pub deleted_at: String,
+}
+
+/// Parameters required to insert or update a task row alongside aliases and FTS index.
+pub struct UpsertTaskParams<'a> {
+    pub internal_uid: &'a str,
+    pub project_uid: &'a str,
+    pub status_group: StatusGroup,
+    pub task: &'a Task,
+    pub payload_json: &'a str,
+    pub db_hash: &'a str,
+    pub last_synced_hash: Option<&'a str>,
+    pub last_synced_branch: Option<&'a str>,
+    pub disk_hash: Option<&'a str>,
+    pub disk_path: Option<&'a str>,
+    pub sync_state: SyncState,
+}
+
+/// Thread-safe SQLite mirror handle enforcing WAL mode, busy timeout, and foreign keys.
+pub struct Database {
+    conn: Mutex<Connection>,
+}
+
+impl Database {
+    /// Opens or creates `koma.db` on disk with WAL, 5s busy timeout, foreign keys, and migrations.
+    pub fn open(path: &Path) -> KomaResult<Self> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let conn = Connection::open(path)?;
+        init_connection(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    /// Opens an isolated in-memory SQLite mirror for fast unit and integration tests.
+    pub fn open_in_memory() -> KomaResult<Self> {
+        let conn = Connection::open_in_memory()?;
+        init_connection(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    fn lock_conn(&self) -> KomaResult<std::sync::MutexGuard<'_, Connection>> {
+        self.conn
+            .lock()
+            .map_err(|_| KomaError::Sqlite("Database mutex poisoned".to_string()))
+    }
+
+    /// Reads persisted `AppSettings` or returns `AppSettings::default()`.
+    pub fn load_settings(&self) -> KomaResult<AppSettings> {
+        let conn = self.lock_conn()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = ?1",
+                [APP_SETTINGS_KEY],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match raw {
+            Some(json) => Ok(serde_json::from_str(&json)?),
+            None => Ok(AppSettings::default()),
+        }
+    }
+
+    /// Persists `AppSettings` into `app_settings`.
+    pub fn save_settings(&self, settings: &AppSettings) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        let json = serde_json::to_string(settings)?;
+        conn.execute(
+            "INSERT INTO app_settings (key, value_json) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
+            params![APP_SETTINGS_KEY, json],
+        )?;
+        Ok(())
+    }
+
+    /// Inserts or updates a registered project row.
+    pub fn upsert_project(&self, project: &StoredProject) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        let config_json = serde_json::to_string(&project.config)?;
+        conn.execute(
+            "INSERT INTO projects (uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT(uid) DO UPDATE SET
+               path = excluded.path,
+               name = excluded.name,
+               prefix = excluded.prefix,
+               next_id = excluded.next_id,
+               config_json = excluded.config_json,
+               is_pinned = excluded.is_pinned,
+               last_branch = excluded.last_branch,
+               updated_at = excluded.updated_at",
+            params![
+                project.uid,
+                project.path,
+                project.name,
+                project.prefix,
+                project.next_id,
+                config_json,
+                i32::from(project.is_pinned),
+                project.last_branch,
+                project.updated_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Lists all registered projects ordered alphabetically by name.
+    pub fn list_projects(&self) -> KomaResult<Vec<StoredProject>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at
+             FROM projects ORDER BY lower(name) ASC",
+        )?;
+        let rows = stmt.query_map([], map_project_row)?;
+        collect_rows(rows)
+    }
+
+    /// Finds a project by UID, exact name (case-insensitive), or prefix (case-insensitive).
+    pub fn find_project(&self, selector: &str) -> KomaResult<Option<StoredProject>> {
+        let conn = self.lock_conn()?;
+        let trimmed = selector.trim();
+        conn.query_row(
+            "SELECT uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at
+             FROM projects
+             WHERE uid = ?1 OR lower(name) = lower(?1) OR lower(prefix) = lower(?1)
+             LIMIT 1",
+            [trimmed],
+            map_project_row,
+        )
+        .optional()
+        .map_err(KomaError::from)
+    }
+
+    /// Finds a project by normalized filesystem root path.
+    pub fn find_project_by_path(&self, path: &str) -> KomaResult<Option<StoredProject>> {
+        let conn = self.lock_conn()?;
+        conn.query_row(
+            "SELECT uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at
+             FROM projects
+             WHERE lower(path) = lower(?1)
+             LIMIT 1",
+            [path],
+            map_project_row,
+        )
+        .optional()
+        .map_err(KomaError::from)
+    }
+
+    /// Updates only `last_branch` and `updated_at` on a project row.
+    pub fn update_project_branch(&self, project_uid: &str, branch: Option<&str>) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        conn.execute(
+            "UPDATE projects SET last_branch = ?1, updated_at = ?2 WHERE uid = ?3",
+            params![branch, now, project_uid],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a registered project and cascades its tasks/aliases/tombstones/FTS rows.
+    pub fn delete_project(&self, project_uid: &str) -> KomaResult<bool> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM tasks_fts WHERE internal_uid IN (SELECT internal_uid FROM tasks WHERE project_uid = ?1)",
+            [project_uid],
+        )?;
+        tx.execute(
+            "DELETE FROM task_tombstones WHERE project_uid = ?1",
+            [project_uid],
+        )?;
+        let deleted = tx.execute("DELETE FROM projects WHERE uid = ?1", [project_uid])?;
+        tx.commit()?;
+        Ok(deleted > 0)
+    }
+
+    /// Upserts a task row, refreshes its `task_aliases`, and updates its `tasks_fts` document inside one transaction.
+    pub fn upsert_task(&self, input: &UpsertTaskParams<'_>) -> KomaResult<()> {
+        let lookup_key = normalize_lookup_key(&input.task.id)?;
+        let labels_json = serde_json::to_string(&input.task.labels)?;
+        let blocked_by_json = serde_json::to_string(&input.task.blocked_by)?;
+        let comments_json = serde_json::to_string(&input.task.comments)?;
+        let labels_text = input.task.labels.join(" ");
+        let comments_text = input
+            .task
+            .comments
+            .iter()
+            .map(|c| c.body.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let mut alias_pairs = Vec::with_capacity(input.task.aliases.len());
+        for alias in &input.task.aliases {
+            let key = normalize_lookup_key(alias)?;
+            alias_pairs.push((key, alias.clone()));
+        }
+
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+
+        tx.execute(
+            "INSERT INTO tasks (
+                internal_uid, project_uid, id, lookup_key, title, description,
+                task_type, status, status_group, priority, labels_json, sort_order,
+                parent_id, blocked_by_json, comments_json, created_at, updated_at,
+                closed_at, payload_json, db_hash, last_synced_hash, last_synced_branch,
+                disk_hash, disk_path, sync_state
+            ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6,
+                ?7, ?8, ?9, ?10, ?11, ?12,
+                ?13, ?14, ?15, ?16, ?17,
+                ?18, ?19, ?20, ?21, ?22,
+                ?23, ?24, ?25
+            )
+            ON CONFLICT(internal_uid) DO UPDATE SET
+                project_uid = excluded.project_uid,
+                id = excluded.id,
+                lookup_key = excluded.lookup_key,
+                title = excluded.title,
+                description = excluded.description,
+                task_type = excluded.task_type,
+                status = excluded.status,
+                status_group = excluded.status_group,
+                priority = excluded.priority,
+                labels_json = excluded.labels_json,
+                sort_order = excluded.sort_order,
+                parent_id = excluded.parent_id,
+                blocked_by_json = excluded.blocked_by_json,
+                comments_json = excluded.comments_json,
+                created_at = excluded.created_at,
+                updated_at = excluded.updated_at,
+                closed_at = excluded.closed_at,
+                payload_json = excluded.payload_json,
+                db_hash = excluded.db_hash,
+                last_synced_hash = excluded.last_synced_hash,
+                last_synced_branch = excluded.last_synced_branch,
+                disk_hash = excluded.disk_hash,
+                disk_path = excluded.disk_path,
+                sync_state = excluded.sync_state",
+            params![
+                input.internal_uid,
+                input.project_uid,
+                input.task.id,
+                lookup_key,
+                input.task.title,
+                input.task.description,
+                input.task.task_type,
+                input.task.status,
+                status_group_to_str(input.status_group),
+                input.task.priority,
+                labels_json,
+                input.task.order,
+                input.task.parent,
+                blocked_by_json,
+                comments_json,
+                input.task.created_at,
+                input.task.updated_at,
+                input.task.closed_at,
+                input.payload_json,
+                input.db_hash,
+                input.last_synced_hash,
+                input.last_synced_branch,
+                input.disk_hash,
+                input.disk_path,
+                sync_state_to_str(input.sync_state),
+            ],
+        )?;
+
+        tx.execute(
+            "DELETE FROM task_aliases WHERE internal_uid = ?1",
+            [input.internal_uid],
+        )?;
+        for (alias_key, alias_id) in alias_pairs {
+            tx.execute(
+                "INSERT INTO task_aliases (alias_key, alias_id, project_uid, internal_uid)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![alias_key, alias_id, input.project_uid, input.internal_uid],
+            )?;
+        }
+
+        tx.execute(
+            "DELETE FROM tasks_fts WHERE internal_uid = ?1",
+            [input.internal_uid],
+        )?;
+        tx.execute(
+            "INSERT INTO tasks_fts (internal_uid, id, title, description, labels_text, comments_text)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                input.internal_uid,
+                input.task.id,
+                input.task.title,
+                input.task.description,
+                labels_text,
+                comments_text,
+            ],
+        )?;
+
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Updates sync tracking columns for a task row without touching task payload or FTS.
+    pub fn update_task_sync_state(
+        &self,
+        internal_uid: &str,
+        disk_hash: Option<&str>,
+        last_synced_hash: Option<&str>,
+        last_synced_branch: Option<&str>,
+        sync_state: SyncState,
+    ) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "UPDATE tasks
+             SET disk_hash = ?1,
+                 last_synced_hash = ?2,
+                 last_synced_branch = ?3,
+                 sync_state = ?4
+             WHERE internal_uid = ?5",
+            params![
+                disk_hash,
+                last_synced_hash,
+                last_synced_branch,
+                sync_state_to_str(sync_state),
+                internal_uid,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a task and its FTS entry; optionally records a tombstone for branch/sync tracking.
+    pub fn delete_task(
+        &self,
+        internal_uid: &str,
+        tombstone: Option<&StoredTombstone>,
+    ) -> KomaResult<()> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "DELETE FROM tasks_fts WHERE internal_uid = ?1",
+            [internal_uid],
+        )?;
+        tx.execute("DELETE FROM tasks WHERE internal_uid = ?1", [internal_uid])?;
+        if let Some(tomb) = tombstone {
+            tx.execute(
+                "INSERT INTO task_tombstones (internal_uid, project_uid, task_id, lookup_key, disk_path, deleted_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(project_uid, lookup_key) DO UPDATE SET
+                   internal_uid = excluded.internal_uid,
+                   task_id = excluded.task_id,
+                   disk_path = excluded.disk_path,
+                   deleted_at = excluded.deleted_at",
+                params![
+                    tomb.internal_uid,
+                    tomb.project_uid,
+                    tomb.task_id,
+                    tomb.lookup_key,
+                    tomb.disk_path,
+                    tomb.deleted_at,
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Records or updates a tombstone without touching task rows.
+    pub fn upsert_tombstone(&self, tombstone: &StoredTombstone) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "INSERT INTO task_tombstones (internal_uid, project_uid, task_id, lookup_key, disk_path, deleted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(project_uid, lookup_key) DO UPDATE SET
+               internal_uid = excluded.internal_uid,
+               task_id = excluded.task_id,
+               disk_path = excluded.disk_path,
+               deleted_at = excluded.deleted_at",
+            params![
+                tombstone.internal_uid,
+                tombstone.project_uid,
+                tombstone.task_id,
+                tombstone.lookup_key,
+                tombstone.disk_path,
+                tombstone.deleted_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Removes a deletion tombstone once restored or cleaned up on disk.
+    pub fn delete_tombstone(&self, project_uid: &str, lookup_key: &str) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "DELETE FROM task_tombstones WHERE project_uid = ?1 AND lookup_key = ?2",
+            params![project_uid, lookup_key],
+        )?;
+        Ok(())
+    }
+
+    /// Lists all tombstones recorded for a project.
+    pub fn list_tombstones(&self, project_uid: &str) -> KomaResult<Vec<StoredTombstone>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT internal_uid, project_uid, task_id, lookup_key, disk_path, deleted_at
+             FROM task_tombstones WHERE project_uid = ?1 ORDER BY deleted_at ASC",
+        )?;
+        let rows = stmt.query_map([project_uid], |row| {
+            Ok(StoredTombstone {
+                internal_uid: row.get(0)?,
+                project_uid: row.get(1)?,
+                task_id: row.get(2)?,
+                lookup_key: row.get(3)?,
+                disk_path: row.get(4)?,
+                deleted_at: row.get(5)?,
+            })
+        })?;
+        collect_rows(rows)
+    }
+
+    /// Resolves a task by current ID or historical alias, optionally scoped to `project_uid`.
+    pub fn find_task_by_id_or_alias(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+    ) -> KomaResult<Option<StoredTask>> {
+        let key = normalize_lookup_key(id_or_alias)?;
+        let conn = self.lock_conn()?;
+        if let Some(uid) = project_uid {
+            if let Some(direct) = conn
+                .query_row(
+                    &format!(
+                        "{TASK_SELECT} WHERE t.project_uid = ?1 AND t.lookup_key = ?2 LIMIT 1"
+                    ),
+                    params![uid, key],
+                    map_task_row,
+                )
+                .optional()?
+            {
+                return Ok(Some(direct));
+            }
+            conn.query_row(
+                &format!(
+                    "{TASK_SELECT}
+                     JOIN task_aliases a ON a.internal_uid = t.internal_uid
+                     WHERE t.project_uid = ?1 AND a.alias_key = ?2
+                     LIMIT 1"
+                ),
+                params![uid, key],
+                map_task_row,
+            )
+            .optional()
+            .map_err(KomaError::from)
+        } else {
+            if let Some(direct) = conn
+                .query_row(
+                    &format!("{TASK_SELECT} WHERE t.lookup_key = ?1 LIMIT 1"),
+                    [&key],
+                    map_task_row,
+                )
+                .optional()?
+            {
+                return Ok(Some(direct));
+            }
+            conn.query_row(
+                &format!(
+                    "{TASK_SELECT}
+                     JOIN task_aliases a ON a.internal_uid = t.internal_uid
+                     WHERE a.alias_key = ?1
+                     LIMIT 1"
+                ),
+                [&key],
+                map_task_row,
+            )
+            .optional()
+            .map_err(KomaError::from)
+        }
+    }
+
+    /// Lists all tasks belonging to a project, ordered by column rank and priority.
+    pub fn list_project_tasks(&self, project_uid: &str) -> KomaResult<Vec<StoredTask>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(&format!(
+            "{TASK_SELECT} WHERE t.project_uid = ?1 ORDER BY t.sort_order ASC, t.priority DESC, t.created_at ASC"
+        ))?;
+        let rows = stmt.query_map([project_uid], map_task_row)?;
+        collect_rows(rows)
+    }
+
+    /// Lists all tasks across every registered project.
+    pub fn list_all_tasks(&self) -> KomaResult<Vec<StoredTask>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(&format!(
+            "{TASK_SELECT} ORDER BY t.priority DESC, t.sort_order ASC, t.created_at ASC"
+        ))?;
+        let rows = stmt.query_map([], map_task_row)?;
+        collect_rows(rows)
+    }
+
+    /// Queries tasks using structured filters and sanitized FTS5 full-text search.
+    pub fn query_tasks(&self, filter: &TaskFilter) -> KomaResult<Vec<StoredTask>> {
+        let conn = self.lock_conn()?;
+        let mut sql = String::from(TASK_SELECT);
+        let mut conditions: Vec<String> = Vec::new();
+        let mut args: Vec<Box<dyn ToSql>> = Vec::new();
+
+        if let Some(search) = &filter.search
+            && let Some(fts_expr) = sanitize_fts_query(search)
+        {
+            sql.push_str(" JOIN tasks_fts f ON f.internal_uid = t.internal_uid");
+            args.push(Box::new(fts_expr));
+            conditions.push(format!("tasks_fts MATCH ?{}", args.len()));
+        }
+
+        if let Some(project_uid) = &filter.project_uid {
+            args.push(Box::new(project_uid.clone()));
+            conditions.push(format!("t.project_uid = ?{}", args.len()));
+        }
+        if let Some(status) = &filter.status {
+            args.push(Box::new(status.trim().to_string()));
+            conditions.push(format!("lower(t.status) = lower(?{})", args.len()));
+        }
+        if let Some(group) = filter.group {
+            args.push(Box::new(status_group_to_str(group).to_string()));
+            conditions.push(format!("t.status_group = ?{}", args.len()));
+        } else if !filter.include_archived.unwrap_or(false) {
+            conditions.push("t.status_group != 'done'".to_string());
+        }
+        if let Some(task_type) = &filter.task_type {
+            args.push(Box::new(task_type.trim().to_string()));
+            conditions.push(format!("lower(t.task_type) = lower(?{})", args.len()));
+        }
+        if let Some(min_prio) = filter.min_priority {
+            args.push(Box::new(min_prio));
+            conditions.push(format!("t.priority >= ?{}", args.len()));
+        }
+
+        if !conditions.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&conditions.join(" AND "));
+        }
+        sql.push_str(" ORDER BY t.priority DESC, t.sort_order ASC, t.created_at ASC");
+
+        let param_refs: Vec<&dyn ToSql> = args.iter().map(AsRef::as_ref).collect();
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(param_refs.as_slice(), map_task_row)?;
+        let mut results = collect_rows(rows)?;
+
+        if filter.quick_win_only.unwrap_or(false) {
+            results.retain(|row| {
+                row.task
+                    .labels
+                    .iter()
+                    .any(|label| label.eq_ignore_ascii_case("quick-win"))
+            });
+        }
+        if let Some(label_filter) = &filter.label {
+            let needle = label_filter.trim();
+            results.retain(|row| {
+                row.task
+                    .labels
+                    .iter()
+                    .any(|label| label.eq_ignore_ascii_case(needle))
+            });
+        }
+        if let Some(limit) = filter.limit {
+            results.truncate(limit as usize);
+        }
+
+        Ok(results)
+    }
+
+    /// Returns tasks in `project_uid` having status `status_id`, sorted ascending by `sort_order`.
+    pub fn list_column_tasks(
+        &self,
+        project_uid: &str,
+        status_id: &str,
+    ) -> KomaResult<Vec<StoredTask>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(&format!(
+            "{TASK_SELECT}
+             WHERE t.project_uid = ?1 AND lower(t.status) = lower(?2)
+             ORDER BY t.sort_order ASC, t.created_at ASC"
+        ))?;
+        let rows = stmt.query_map(params![project_uid, status_id.trim()], map_task_row)?;
+        collect_rows(rows)
+    }
+
+    /// Returns the current maximum `sort_order` in a project's status column, if non-empty.
+    pub fn max_column_order(&self, project_uid: &str, status_id: &str) -> KomaResult<Option<f64>> {
+        let conn = self.lock_conn()?;
+        conn.query_row(
+            "SELECT MAX(sort_order) FROM tasks WHERE project_uid = ?1 AND lower(status) = lower(?2)",
+            params![project_uid, status_id.trim()],
+            |row| row.get(0),
+        )
+        .map_err(KomaError::from)
+    }
+
+    /// Checks whether a normalized task ID or alias is already used in `project_uid`.
+    pub fn project_contains_id_or_alias(&self, project_uid: &str, id: &str) -> KomaResult<bool> {
+        let key = normalize_lookup_key(id)?;
+        let conn = self.lock_conn()?;
+        let exists: i32 = conn.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM tasks WHERE project_uid = ?1 AND lookup_key = ?2
+                UNION ALL
+                SELECT 1 FROM task_aliases WHERE project_uid = ?1 AND alias_key = ?2
+            )",
+            params![project_uid, key],
+            |row| row.get(0),
+        )?;
+        Ok(exists != 0)
+    }
+}
+
+const TASK_SELECT: &str = "
+SELECT
+    t.internal_uid,
+    t.project_uid,
+    p.name,
+    p.prefix,
+    t.status_group,
+    t.sync_state,
+    t.payload_json,
+    t.db_hash,
+    t.last_synced_hash,
+    t.last_synced_branch,
+    t.disk_hash,
+    t.disk_path
+FROM tasks t
+JOIN projects p ON p.uid = t.project_uid";
+
+fn init_connection(conn: &Connection) -> KomaResult<()> {
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA busy_timeout = 5000;
+         PRAGMA foreign_keys = ON;",
+    )?;
+    migrate_v1(conn)
+}
+
+fn migrate_v1(conn: &Connection) -> KomaResult<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        );",
+    )?;
+    let applied: Option<i64> = conn
+        .query_row(
+            "SELECT version FROM schema_migrations WHERE version = 1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if applied.is_some() {
+        return Ok(());
+    }
+
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS projects (
+            uid TEXT PRIMARY KEY,
+            path TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            prefix TEXT NOT NULL,
+            next_id INTEGER NOT NULL,
+            config_json TEXT NOT NULL,
+            is_pinned INTEGER NOT NULL,
+            last_branch TEXT,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+            internal_uid TEXT PRIMARY KEY,
+            project_uid TEXT NOT NULL REFERENCES projects(uid) ON DELETE CASCADE,
+            id TEXT NOT NULL,
+            lookup_key TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            task_type TEXT NOT NULL,
+            status TEXT NOT NULL,
+            status_group TEXT NOT NULL,
+            priority INTEGER NOT NULL,
+            labels_json TEXT NOT NULL,
+            sort_order REAL NOT NULL,
+            parent_id TEXT,
+            blocked_by_json TEXT NOT NULL,
+            comments_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            closed_at TEXT,
+            payload_json TEXT NOT NULL,
+            db_hash TEXT NOT NULL,
+            last_synced_hash TEXT,
+            last_synced_branch TEXT,
+            disk_hash TEXT,
+            disk_path TEXT,
+            sync_state TEXT NOT NULL,
+            UNIQUE(project_uid, id)
+        );
+        CREATE TABLE IF NOT EXISTS task_aliases (
+            alias_key TEXT NOT NULL,
+            alias_id TEXT NOT NULL,
+            project_uid TEXT NOT NULL,
+            internal_uid TEXT NOT NULL REFERENCES tasks(internal_uid) ON DELETE CASCADE,
+            PRIMARY KEY(alias_key, internal_uid)
+        );
+        CREATE TABLE IF NOT EXISTS task_tombstones (
+            internal_uid TEXT,
+            project_uid TEXT NOT NULL,
+            task_id TEXT NOT NULL,
+            lookup_key TEXT NOT NULL,
+            disk_path TEXT NOT NULL,
+            deleted_at TEXT NOT NULL,
+            PRIMARY KEY(project_uid, lookup_key)
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS tasks_fts USING fts5(
+            internal_uid UNINDEXED,
+            id,
+            title,
+            description,
+            labels_text,
+            comments_text
+        );
+        CREATE INDEX IF NOT EXISTS idx_tasks_project_status_order
+            ON tasks(project_uid, status, sort_order);
+        CREATE INDEX IF NOT EXISTS idx_tasks_lookup_key
+            ON tasks(lookup_key);
+        CREATE INDEX IF NOT EXISTS idx_task_aliases_key
+            ON task_aliases(alias_key);",
+    )?;
+
+    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    conn.execute(
+        "INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
+        [now],
+    )?;
+    Ok(())
+}
+
+fn map_project_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredProject> {
+    let config_json: String = row.get(5)?;
+    let config: ProjectConfig = serde_json::from_str(&config_json).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    let is_pinned_int: i32 = row.get(6)?;
+    Ok(StoredProject {
+        uid: row.get(0)?,
+        path: row.get(1)?,
+        name: row.get(2)?,
+        prefix: row.get(3)?,
+        next_id: row.get(4)?,
+        config,
+        is_pinned: is_pinned_int != 0,
+        last_branch: row.get(7)?,
+        updated_at: row.get(8)?,
+    })
+}
+
+fn map_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredTask> {
+    let group_str: String = row.get(4)?;
+    let sync_str: String = row.get(5)?;
+    let payload_json: String = row.get(6)?;
+    let task: Task = serde_json::from_str(&payload_json).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(6, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    let status_group = str_to_status_group(&group_str).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(4, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    let sync_state = str_to_sync_state(&sync_str).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    Ok(StoredTask {
+        internal_uid: row.get(0)?,
+        project_uid: row.get(1)?,
+        project_name: row.get(2)?,
+        project_prefix: row.get(3)?,
+        status_group,
+        sync_state,
+        task,
+        db_hash: row.get(7)?,
+        last_synced_hash: row.get(8)?,
+        last_synced_branch: row.get(9)?,
+        disk_hash: row.get(10)?,
+        disk_path: row.get(11)?,
+    })
+}
+
+fn collect_rows<T>(
+    rows: rusqlite::MappedRows<'_, impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>>,
+) -> KomaResult<Vec<T>> {
+    let mut out = Vec::new();
+    for item in rows {
+        out.push(item?);
+    }
+    Ok(out)
+}
+
+/// Sanitizes arbitrary user search input into safe quoted FTS5 prefix terms joined by `AND`.
+pub fn sanitize_fts_query(query: &str) -> Option<String> {
+    let mut terms = Vec::new();
+    for raw_token in query.split_whitespace() {
+        let clean: String = raw_token.chars().filter(|&ch| ch != '"').collect();
+        if clean.chars().any(char::is_alphanumeric) {
+            terms.push(format!("\"{clean}\"*"));
+        }
+    }
+    if terms.is_empty() {
+        None
+    } else {
+        Some(terms.join(" AND "))
+    }
+}
+
+pub fn status_group_to_str(group: StatusGroup) -> &'static str {
+    match group {
+        StatusGroup::Triage => "triage",
+        StatusGroup::Pending => "pending",
+        StatusGroup::Active => "active",
+        StatusGroup::Review => "review",
+        StatusGroup::Done => "done",
+        StatusGroup::Parked => "parked",
+    }
+}
+
+pub fn str_to_status_group(value: &str) -> KomaResult<StatusGroup> {
+    match value {
+        "triage" => Ok(StatusGroup::Triage),
+        "pending" => Ok(StatusGroup::Pending),
+        "active" => Ok(StatusGroup::Active),
+        "review" => Ok(StatusGroup::Review),
+        "done" => Ok(StatusGroup::Done),
+        "parked" => Ok(StatusGroup::Parked),
+        _ => Err(KomaError::Validation(format!(
+            "Unknown status group '{value}'"
+        ))),
+    }
+}
+
+pub fn sync_state_to_str(state: SyncState) -> &'static str {
+    match state {
+        SyncState::Synced => "synced",
+        SyncState::UntrackedOnDisk => "untracked_on_disk",
+        SyncState::MissingOnDisk => "missing_on_disk",
+        SyncState::DivergedAppNewer => "diverged_app_newer",
+        SyncState::DivergedRepoNewer => "diverged_repo_newer",
+        SyncState::DivergedConflict => "diverged_conflict",
+        SyncState::DivergedDeletedInApp => "diverged_deleted_in_app",
+    }
+}
+
+pub fn str_to_sync_state(value: &str) -> KomaResult<SyncState> {
+    match value {
+        "synced" => Ok(SyncState::Synced),
+        "untracked_on_disk" => Ok(SyncState::UntrackedOnDisk),
+        "missing_on_disk" => Ok(SyncState::MissingOnDisk),
+        "diverged_app_newer" => Ok(SyncState::DivergedAppNewer),
+        "diverged_repo_newer" => Ok(SyncState::DivergedRepoNewer),
+        "diverged_conflict" => Ok(SyncState::DivergedConflict),
+        "diverged_deleted_in_app" => Ok(SyncState::DivergedDeletedInApp),
+        _ => Err(KomaError::Validation(format!(
+            "Unknown sync state '{value}'"
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::files::{canonical_task_json, hash_bytes};
+    use crate::model::{AuthorType, CURRENT_SCHEMA_VERSION, Comment};
+
+    fn test_project(uid: &str, path: &str) -> StoredProject {
+        StoredProject {
+            uid: uid.to_string(),
+            path: path.to_string(),
+            name: "Kotodama".to_string(),
+            prefix: "KOTO".to_string(),
+            next_id: 2,
+            config: ProjectConfig::default_for("Kotodama", "KOTO").unwrap(),
+            is_pinned: false,
+            last_branch: Some("main".to_string()),
+            updated_at: "2026-11-27T17:00:00Z".to_string(),
+        }
+    }
+
+    fn test_task(id: &str, title: &str, desc: &str, comment_body: &str) -> Task {
+        Task {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            id: id.to_string(),
+            aliases: vec!["OLD-009".to_string()],
+            title: title.to_string(),
+            description: desc.to_string(),
+            task_type: "feature".to_string(),
+            status: "pending".to_string(),
+            priority: 8,
+            labels: vec!["quick-win".to_string()],
+            order: 1000.0,
+            parent: None,
+            blocked_by: vec![],
+            comments: vec![Comment {
+                id: "c1".to_string(),
+                author: "agent".to_string(),
+                author_type: AuthorType::Agent,
+                body: comment_body.to_string(),
+                created_at: "2026-11-27T17:00:00Z".to_string(),
+                updated_at: "2026-11-27T17:00:00Z".to_string(),
+            }],
+            created_at: "2026-11-27T17:00:00Z".to_string(),
+            updated_at: "2026-11-27T17:00:00Z".to_string(),
+            closed_at: None,
+        }
+    }
+
+    #[test]
+    fn sanitizes_fts_queries_with_hyphens_and_quotes() {
+        assert_eq!(
+            sanitize_fts_query("KOTO-001").as_deref(),
+            Some("\"KOTO-001\"*")
+        );
+        assert_eq!(
+            sanitize_fts_query("hello \"world").as_deref(),
+            Some("\"hello\"* AND \"world\"*")
+        );
+        assert_eq!(sanitize_fts_query(" --- \"\" "), None);
+    }
+
+    #[test]
+    fn fts5_matches_title_description_comments_and_hyphenated_ids() {
+        let db = Database::open_in_memory().unwrap();
+        let proj = test_project("p1", r"C:\Temp\Kotodama");
+        db.upsert_project(&proj).unwrap();
+
+        let task = test_task(
+            "KOTO-001",
+            "Add keyboard modal",
+            "Support quick triage shortcut",
+            "Verified with unit harness",
+        );
+        let json = canonical_task_json(&task).unwrap();
+        let hash = hash_bytes(json.as_bytes());
+        db.upsert_task(&UpsertTaskParams {
+            internal_uid: "u1",
+            project_uid: "p1",
+            status_group: StatusGroup::Pending,
+            task: &task,
+            payload_json: &json,
+            db_hash: &hash,
+            last_synced_hash: Some(&hash),
+            last_synced_branch: Some("main"),
+            disk_hash: Some(&hash),
+            disk_path: Some(r"C:\Temp\Kotodama\.tasks\KOTO-001.json"),
+            sync_state: SyncState::Synced,
+        })
+        .unwrap();
+
+        // Lookup by current ID or alias across case/padding.
+        assert_eq!(
+            db.find_task_by_id_or_alias("koto-1", None)
+                .unwrap()
+                .unwrap()
+                .task
+                .id,
+            "KOTO-001"
+        );
+        assert_eq!(
+            db.find_task_by_id_or_alias("old-9", None)
+                .unwrap()
+                .unwrap()
+                .task
+                .id,
+            "KOTO-001"
+        );
+
+        for needle in ["keyboard", "triage", "harness", "KOTO-001"] {
+            let hits = db
+                .query_tasks(&TaskFilter {
+                    search: Some(needle.to_string()),
+                    ..Default::default()
+                })
+                .unwrap();
+            assert_eq!(hits.len(), 1, "expected match for {needle}");
+        }
+    }
+
+    #[test]
+    fn concurrent_wal_connections_share_database_cleanly() {
+        let temp = TempDir::new().unwrap();
+        let db_path = temp.path().join("koma.db");
+        let db1 = Database::open(&db_path).unwrap();
+        let db2 = Database::open(&db_path).unwrap();
+
+        let proj = test_project("p1", r"C:\Temp\Alpha");
+        db1.upsert_project(&proj).unwrap();
+        let projects = db2.list_projects().unwrap();
+        assert_eq!(projects.len(), 1);
+        assert_eq!(projects[0].name, "Kotodama");
+    }
+}

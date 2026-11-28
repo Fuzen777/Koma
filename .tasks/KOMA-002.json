@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-002",
+  "aliases": [],
+  "title": "Add colors across the app. (e.g. bug in red…)",
+  "description": "",
+  "type": "feature",
+  "status": "triage",
+  "priority": 5,
+  "labels": [],
+  "order": 1250.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:10:13Z",
+  "updated_at": "2026-11-28T03:12:00Z",
+  "closed_at": null
+}

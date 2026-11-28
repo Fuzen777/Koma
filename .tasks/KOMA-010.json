@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-010",
+  "aliases": [],
+  "title": "+ On each column to create a new task here. (Override default template Status)",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:53:30Z",
+  "updated_at": "2026-11-28T03:53:30Z",
+  "closed_at": null
+}

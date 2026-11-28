@@ -1,0 +1,33 @@
+[package]
+name = "koma-desktop"
+description = "Local-first desktop project management and issue triage for humans and coding agents."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "koma-desktop"
+path = "src/main.rs"
+
+[lib]
+# Keeps the library name distinct from the `Koma` executable on Windows.
+name = "koma_lib"
+# Omit staticlib and cdylib (mobile targets) to avoid multi-gigabyte link artifacts on Windows.
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+koma-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+ts-rs.workspace = true
+window-vibrancy = "0.8.1"

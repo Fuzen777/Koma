@@ -1,0 +1,420 @@
+import { useEffect } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { AppSettings } from "./bindings/AppSettings"
+import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { MoveTaskInput } from "./bindings/MoveTaskInput"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
+import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
+import type { TaskFilter } from "./bindings/TaskFilter"
+import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
+import type { Template } from "./bindings/Template"
+import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
+import type { WatchEvent } from "./bindings/WatchEvent"
+import {
+  addComment,
+  addWatchedRoot,
+  createTask,
+  deleteGlobalTemplate,
+  deleteProjectTemplate,
+  deleteTask,
+  getAppMeta,
+  getSettings,
+  getTaskDetail,
+  initProject,
+  listProjectsSummary,
+  listTasks,
+  listTemplates,
+  moveTask,
+  pinProject,
+  readyTasks,
+  removeProject,
+  reorderTask,
+  resolveProjectSync,
+  resolveTaskSync,
+  saveSettings,
+  scanProjectSync,
+  scanWatchedRoots,
+  subscribeKomaEvents,
+  syncStatusAll,
+  updateProjectConfig,
+  updateTask,
+  upsertGlobalTemplate,
+  upsertProjectTemplate,
+} from "./api"
+
+export const queryKeys = {
+  appMeta: ["appMeta"] as const,
+  settings: ["settings"] as const,
+  projects: ["projects"] as const,
+  tasks: (filter?: Partial<TaskFilter>) => ["tasks", filter ?? {}] as const,
+  readyTasks: (projectUid: string | null = null) => ["readyTasks", projectUid] as const,
+  taskDetail: (idOrAlias: string, projectUid: string | null = null) =>
+    ["taskDetail", idOrAlias, projectUid] as const,
+  templates: (projectUid: string | null = null) => ["templates", projectUid] as const,
+  syncStatusAll: ["syncStatusAll"] as const,
+  projectSyncStatus: (projectUid: string) => ["projectSyncStatus", projectUid] as const,
+}
+
+export function useAppMeta() {
+  return useQuery({
+    queryKey: queryKeys.appMeta,
+    queryFn: getAppMeta,
+  })
+}
+
+export function useSettings() {
+  return useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: getSettings,
+  })
+}
+
+export function useProjects() {
+  return useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: listProjectsSummary,
+  })
+}
+
+export function useTasks(filter?: Partial<TaskFilter>, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.tasks(filter),
+    queryFn: () => listTasks(filter),
+    enabled,
+  })
+}
+
+export function useReadyTasks(projectUid: string | null = null, limit: number | null = null) {
+  return useQuery({
+    queryKey: queryKeys.readyTasks(projectUid),
+    queryFn: () => readyTasks(projectUid, limit),
+  })
+}
+
+export function useTaskDetail(
+  idOrAlias: string | null,
+  projectUid: string | null = null,
+) {
+  return useQuery({
+    queryKey: queryKeys.taskDetail(idOrAlias ?? "", projectUid),
+    queryFn: () => getTaskDetail(idOrAlias ?? "", projectUid),
+    enabled: Boolean(idOrAlias),
+  })
+}
+
+export function useTemplates(projectUid: string | null = null) {
+  return useQuery({
+    queryKey: queryKeys.templates(projectUid),
+    queryFn: () => listTemplates(projectUid),
+  })
+}
+
+export function useSyncStatusAll() {
+  return useQuery({
+    queryKey: queryKeys.syncStatusAll,
+    queryFn: syncStatusAll,
+  })
+}
+
+export function useProjectSyncStatus(projectUid: string | null) {
+  return useQuery({
+    queryKey: queryKeys.projectSyncStatus(projectUid ?? ""),
+    queryFn: () => scanProjectSync(projectUid ?? ""),
+    enabled: Boolean(projectUid),
+  })
+}
+
+export function useCreateTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (
+      input: Pick<CreateTaskInput, "project_uid" | "title"> & Partial<CreateTaskInput>,
+    ) => createTask(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useUpdateTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: {
+      idOrAlias: string
+      projectUid?: string | null
+      input: Partial<UpdateTaskInput>
+    }) => updateTask(args.idOrAlias, args.projectUid ?? null, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useReorderTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ReorderTaskInput) => reorderTask(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useAddComment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: {
+      idOrAlias: string
+      projectUid?: string | null
+      input: AddCommentInput
+    }) => addComment(args.idOrAlias, args.projectUid ?? null, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+    },
+  })
+}
+
+export function useDeleteTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { idOrAlias: string; projectUid?: string | null }) =>
+      deleteTask(args.idOrAlias, args.projectUid ?? null),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useMoveTask() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: MoveTaskInput) => moveTask(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useScanWatchedRoots() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: scanWatchedRoots,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+    },
+  })
+}
+
+export function useInitProject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { rootPath: string; name: string; prefix: string }) =>
+      initProject(args.rootPath, args.name, args.prefix),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useAddWatchedRoot() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (rootPath: string) => addWatchedRoot(rootPath),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function usePinProject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (rootPath: string) => pinProject(rootPath),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useRemoveProject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (projectUid: string) => removeProject(projectUid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    },
+  })
+}
+
+export function useUpdateProjectConfig() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; config: ProjectConfig }) =>
+      updateProjectConfig(args.projectUid, args.config),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useUpsertGlobalTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (template: Template) => upsertGlobalTemplate(template),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useDeleteGlobalTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (templateId: string) => deleteGlobalTemplate(templateId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useUpsertProjectTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; template: Template }) =>
+      upsertProjectTemplate(args.projectUid, args.template),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useDeleteProjectTemplate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; templateId: string }) =>
+      deleteProjectTemplate(args.projectUid, args.templateId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useSaveSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (settings: AppSettings) => saveSettings(settings),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
+    },
+  })
+}
+
+export function useResolveTaskSync() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: {
+      projectUid: string
+      taskId: string
+      resolution: TaskSyncResolution
+    }) => resolveTaskSync(args.projectUid, args.taskId, args.resolution),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
+      })
+    },
+  })
+}
+
+export function useResolveProjectSync() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; direction: ProjectSyncDirection }) =>
+      resolveProjectSync(args.projectUid, args.direction),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
+      })
+    },
+  })
+}
+
+export function useKomaEventSync(onWatchEvent?: (event: WatchEvent) => void): void {
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    let active = true
+    let cleanup = () => {}
+
+    const invalidateAllWork = (event: WatchEvent) => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+      if (event.project_uid) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.projectSyncStatus(event.project_uid),
+        })
+      }
+      onWatchEvent?.(event)
+    }
+
+    void subscribeKomaEvents({
+      onTasksChanged: invalidateAllWork,
+      onDivergenceChanged: invalidateAllWork,
+      onProjectsChanged: (event) => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+        void queryClient.invalidateQueries({ queryKey: ["templates"] })
+        onWatchEvent?.(event)
+      },
+    }).then((unlisten) => {
+      if (active) {
+        cleanup = unlisten
+      } else {
+        unlisten()
+      }
+    })
+
+    return () => {
+      active = false
+      cleanup()
+    }
+  }, [queryClient, onWatchEvent])
+}

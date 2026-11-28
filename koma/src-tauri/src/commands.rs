@@ -1,0 +1,371 @@
+//! Tauri v2 `#[tauri::command]` handlers exposing `koma-core` safely to the React UI.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use koma_core::AppMeta;
+use koma_core::engine::Engine;
+use koma_core::error::KomaError;
+use koma_core::model::{
+    AddCommentInput, AppSettings, CreateTaskInput, MoveTaskInput, MoveTaskResult, ProjectConfig,
+    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput,
+    SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template,
+    UpdateTaskInput,
+};
+use koma_core::watcher::WorkspaceWatcher;
+use serde::Serialize;
+use tauri::State;
+
+/// Serializable IPC error returned when any Tauri command fails.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandError {
+    pub code: String,
+    pub message: String,
+}
+
+impl From<KomaError> for CommandError {
+    fn from(error: KomaError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+/// Tracks whether the Windows 11 Mica backdrop initialized cleanly.
+pub struct Backdrop {
+    pub has_mica: bool,
+}
+
+/// Shared Tauri application state holding the SQLite/file `Engine` and optional filesystem watcher.
+pub struct AppState {
+    pub engine: Arc<Engine>,
+    pub watcher: Mutex<Option<WorkspaceWatcher>>,
+}
+
+impl AppState {
+    fn refresh_watches(&self) {
+        if let Ok(guard) = self.watcher.lock()
+            && let Some(watcher) = guard.as_ref()
+        {
+            let _ = watcher.sync_watches(&self.engine);
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_app_meta() -> AppMeta {
+    koma_core::app_meta()
+}
+
+#[tauri::command]
+pub fn has_mica_backdrop(backdrop: State<'_, Backdrop>) -> bool {
+    backdrop.has_mica
+}
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, CommandError> {
+    state.engine.get_settings().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_settings(
+    state: State<'_, AppState>,
+    settings: AppSettings,
+) -> Result<AppSettings, CommandError> {
+    state.engine.save_settings(&settings)?;
+    state.refresh_watches();
+    Ok(settings)
+}
+
+#[tauri::command]
+pub async fn list_projects_summary(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, CommandError> {
+    state.engine.list_projects_summary().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn init_project(
+    state: State<'_, AppState>,
+    root_path: String,
+    name: String,
+    prefix: String,
+) -> Result<ProjectSummary, CommandError> {
+    let summary = state
+        .engine
+        .init_project(&PathBuf::from(root_path), &name, &prefix)?;
+    state.refresh_watches();
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn add_watched_root(
+    state: State<'_, AppState>,
+    root_path: String,
+) -> Result<Vec<ProjectSummary>, CommandError> {
+    let projects = state.engine.add_watched_root(&PathBuf::from(root_path))?;
+    state.refresh_watches();
+    Ok(projects)
+}
+
+#[tauri::command]
+pub async fn pin_project(
+    state: State<'_, AppState>,
+    root_path: String,
+) -> Result<ProjectSummary, CommandError> {
+    let summary = state.engine.pin_project(&PathBuf::from(root_path))?;
+    state.refresh_watches();
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn remove_project(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<bool, CommandError> {
+    state
+        .engine
+        .remove_project(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn scan_watched_roots(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, CommandError> {
+    let projects = state.engine.scan_watched_roots_and_register()?;
+    state.refresh_watches();
+    Ok(projects)
+}
+
+#[tauri::command]
+pub async fn update_project_config(
+    state: State<'_, AppState>,
+    project_uid: String,
+    config: ProjectConfig,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .update_project_config(&project_uid, config)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn list_tasks(
+    state: State<'_, AppState>,
+    filter: TaskFilter,
+) -> Result<Vec<TaskRecord>, CommandError> {
+    state.engine.list_tasks(filter).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn ready_tasks(
+    state: State<'_, AppState>,
+    project_uid: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<TaskRecord>, CommandError> {
+    state
+        .engine
+        .ready_tasks(project_uid.as_deref(), limit)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn get_task(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .get_task(&id_or_alias, project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn get_task_detail(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<TaskDetail, CommandError> {
+    state
+        .engine
+        .get_task_detail(&id_or_alias, project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn create_task(
+    state: State<'_, AppState>,
+    input: CreateTaskInput,
+) -> Result<TaskRecord, CommandError> {
+    state.engine.create_task(input).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_task(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    input: UpdateTaskInput,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .update_task(&id_or_alias, project_uid.as_deref(), input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn reorder_task(
+    state: State<'_, AppState>,
+    input: ReorderTaskInput,
+) -> Result<Vec<TaskRecord>, CommandError> {
+    state.engine.reorder_task(input).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn add_comment(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    input: AddCommentInput,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .add_comment(&id_or_alias, project_uid.as_deref(), input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_task(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .delete_task(&id_or_alias, project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn move_task(
+    state: State<'_, AppState>,
+    input: MoveTaskInput,
+) -> Result<MoveTaskResult, CommandError> {
+    state.engine.move_task(input).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn list_templates(
+    state: State<'_, AppState>,
+    project_uid: Option<String>,
+) -> Result<Vec<Template>, CommandError> {
+    state
+        .engine
+        .list_templates(project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn upsert_global_template(
+    state: State<'_, AppState>,
+    template: Template,
+) -> Result<Vec<Template>, CommandError> {
+    state
+        .engine
+        .upsert_global_template(template)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_global_template(
+    state: State<'_, AppState>,
+    template_id: String,
+) -> Result<bool, CommandError> {
+    state
+        .engine
+        .delete_global_template(&template_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn upsert_project_template(
+    state: State<'_, AppState>,
+    project_uid: String,
+    template: Template,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .upsert_project_template(&project_uid, template)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_project_template(
+    state: State<'_, AppState>,
+    project_uid: String,
+    template_id: String,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .delete_project_template(&project_uid, &template_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn scan_project_sync(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<ProjectSyncStatus, CommandError> {
+    state
+        .engine
+        .scan_project_sync(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn sync_status_all(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSyncStatus>, CommandError> {
+    state.engine.sync_status_all().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn resolve_task_sync(
+    state: State<'_, AppState>,
+    project_uid: String,
+    task_id: String,
+    resolution: TaskSyncResolution,
+) -> Result<ProjectSyncStatus, CommandError> {
+    state
+        .engine
+        .resolve_task_sync(&project_uid, &task_id, resolution)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn resolve_project_sync(
+    state: State<'_, AppState>,
+    project_uid: String,
+    direction: ProjectSyncDirection,
+) -> Result<SyncResolutionSummary, CommandError> {
+    state
+        .engine
+        .resolve_project_sync(&project_uid, direction)
+        .map_err(Into::into)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_error_preserves_stable_koma_error_code() {
+        let err = CommandError::from(KomaError::ProjectNotFound("missing".to_string()));
+        assert_eq!(err.code, "PROJECT_NOT_FOUND");
+        assert_eq!(err.message, "missing");
+    }
+}

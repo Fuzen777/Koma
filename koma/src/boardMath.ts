@@ -1,0 +1,149 @@
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
+import type { StatusGroup } from "./bindings/StatusGroup"
+import type { TaskRecord } from "./bindings/TaskRecord"
+
+export const COLUMN_DROP_PREFIX = "col:"
+const ORDER_STEP = 1000
+
+export function columnDropId(statusId: string): string {
+  return `${COLUMN_DROP_PREFIX}${statusId}`
+}
+
+export function parseColumnDropId(id: string): string | null {
+  if (!id.startsWith(COLUMN_DROP_PREFIX)) {
+    return null
+  }
+  const statusId = id.slice(COLUMN_DROP_PREFIX.length)
+  return statusId || null
+}
+
+export function sortColumnTasks(tasks: ReadonlyArray<TaskRecord>): TaskRecord[] {
+  return [...tasks].sort(
+    (a, b) =>
+      a.task.order - b.task.order || a.task.created_at.localeCompare(b.task.created_at),
+  )
+}
+
+export function computeBoardReorderPayload(params: {
+  tasks: ReadonlyArray<TaskRecord>
+  projectUid: string
+  activeInternalUid: string
+  overId: string
+}): { input: ReorderTaskInput; optimisticOrder: number } | null {
+  const { tasks, projectUid, activeInternalUid, overId } = params
+  if (activeInternalUid === overId) {
+    return null
+  }
+
+  const activeTask = tasks.find((t) => t.internal_uid === activeInternalUid)
+  if (!activeTask) {
+    return null
+  }
+
+  const columnTarget = parseColumnDropId(overId)
+  const overTask = columnTarget
+    ? undefined
+    : tasks.find((t) => t.internal_uid === overId)
+
+  const targetStatus = columnTarget ?? overTask?.task.status
+  if (!targetStatus) {
+    return null
+  }
+
+  const fullTargetColumn = sortColumnTasks(
+    tasks.filter(
+      (t) => t.project_uid === projectUid && t.task.status === targetStatus,
+    ),
+  )
+  const oldIndex = fullTargetColumn.findIndex(
+    (t) => t.internal_uid === activeInternalUid,
+  )
+  const targetWithoutActive = fullTargetColumn.filter(
+    (t) => t.internal_uid !== activeInternalUid,
+  )
+
+  let insertIndex = targetWithoutActive.length
+  if (overTask) {
+    const idxInRemaining = targetWithoutActive.findIndex(
+      (t) => t.internal_uid === overTask.internal_uid,
+    )
+    if (idxInRemaining !== -1) {
+      if (oldIndex !== -1) {
+        const originalOverIndex = fullTargetColumn.findIndex(
+          (t) => t.internal_uid === overTask.internal_uid,
+        )
+        insertIndex = originalOverIndex > oldIndex ? idxInRemaining + 1 : idxInRemaining
+      } else {
+        insertIndex = idxInRemaining
+      }
+    }
+  }
+
+  if (oldIndex !== -1 && insertIndex === oldIndex) {
+    return null
+  }
+
+  const prevTask = insertIndex > 0 ? targetWithoutActive[insertIndex - 1] : null
+  const nextTask =
+    insertIndex < targetWithoutActive.length
+      ? targetWithoutActive[insertIndex]
+      : null
+
+  const prevOrder = prevTask ? prevTask.task.order : null
+  const nextOrder = nextTask ? nextTask.task.order : null
+
+  let optimisticOrder = ORDER_STEP
+  if (prevOrder !== null && nextOrder !== null) {
+    optimisticOrder = (prevOrder + nextOrder) / 2
+  } else if (prevOrder !== null) {
+    optimisticOrder = prevOrder + ORDER_STEP
+  } else if (nextOrder !== null) {
+    optimisticOrder = nextOrder / 2
+  }
+
+  return {
+    input: {
+      project_uid: projectUid,
+      task_id: activeTask.task.id,
+      target_status: targetStatus,
+      prev_order: prevOrder,
+      next_order: nextOrder,
+    },
+    optimisticOrder,
+  }
+}
+
+export function applyOptimisticBoardReorder(
+  tasks: ReadonlyArray<TaskRecord>,
+  input: ReorderTaskInput,
+  optimisticOrder: number,
+  config: ProjectConfig,
+  nowIso: string,
+): TaskRecord[] {
+  const nextGroup: StatusGroup =
+    config.statuses.find((s) => s.id === input.target_status)?.group ?? "pending"
+
+  return tasks.map((row) => {
+    if (row.project_uid !== input.project_uid || row.task.id !== input.task_id) {
+      return row
+    }
+    let nextClosedAt = row.task.closed_at
+    if (row.status_group !== "done" && nextGroup === "done") {
+      nextClosedAt = nowIso
+    } else if (row.status_group === "done" && nextGroup !== "done") {
+      nextClosedAt = null
+    }
+    return {
+      ...row,
+      status_group: nextGroup,
+      task: {
+        ...row.task,
+        status: input.target_status,
+        order: optimisticOrder,
+        updated_at: nowIso,
+        closed_at: nextClosedAt,
+      },
+    }
+  })
+}

@@ -1,0 +1,46 @@
+//! UI-free domain core for Koma.
+
+pub mod config;
+pub mod db;
+pub mod engine;
+pub mod error;
+pub mod files;
+pub mod git;
+pub mod id;
+pub mod mcp_core;
+pub mod model;
+pub mod order;
+pub mod sync;
+pub mod watcher;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// Basic application metadata shared across `koma-core`, `koma` CLI, and the Tauri shell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppMeta {
+    pub name: String,
+    pub version: String,
+}
+
+/// Returns application name and workspace crate version.
+pub fn app_meta() -> AppMeta {
+    AppMeta {
+        name: "Koma".to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_meta_reports_koma_and_version() {
+        let meta = app_meta();
+        assert_eq!(meta.name, "Koma");
+        assert!(!meta.version.is_empty());
+    }
+}

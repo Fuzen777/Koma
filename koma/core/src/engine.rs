@@ -1,0 +1,1593 @@
+//! Unified domain engine driving project discovery, CRUD, templates, ready queries, and moves.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use chrono::Utc;
+use uuid::Uuid;
+
+use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
+use crate::error::{KomaError, KomaResult};
+use crate::files::{
+    TASKS_DIR_NAME, canonical_task_json, list_task_files, project_config_path, read_project_config,
+    read_task_file, scan_watched_roots, task_file_path, write_project_config, write_task_file,
+};
+use crate::git::read_current_branch;
+use crate::id::{extract_mentions, format_id, normalize_lookup_key, parse_id, rewrite_mentions};
+use crate::model::{
+    AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, MoveTaskInput,
+    MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup, SyncState, Task,
+    TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput, validate_priority,
+};
+use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
+use crate::watcher::SelfWriteGuard;
+
+const WATCHED_SCAN_MAX_DEPTH: usize = 4;
+
+/// Single source of coordination over `.tasks/` files and the SQLite mirror (`koma.db`).
+pub struct Engine {
+    pub(crate) db: Arc<Database>,
+    pub(crate) self_writes: Arc<SelfWriteGuard>,
+    pub(crate) io_lock: Mutex<()>,
+}
+
+impl Engine {
+    /// Opens an `Engine` backed by a persistent `koma.db` file.
+    pub fn open(db_path: &Path) -> KomaResult<Self> {
+        Ok(Self {
+            db: Arc::new(Database::open(db_path)?),
+            self_writes: Arc::new(SelfWriteGuard::default()),
+            io_lock: Mutex::new(()),
+        })
+    }
+
+    /// Opens an isolated in-memory `Engine` for unit and integration tests.
+    pub fn open_in_memory() -> KomaResult<Self> {
+        Ok(Self {
+            db: Arc::new(Database::open_in_memory()?),
+            self_writes: Arc::new(SelfWriteGuard::default()),
+            io_lock: Mutex::new(()),
+        })
+    }
+
+    pub fn db(&self) -> &Arc<Database> {
+        &self.db
+    }
+
+    pub fn self_writes(&self) -> &Arc<SelfWriteGuard> {
+        &self.self_writes
+    }
+
+    pub(crate) fn lock_io(&self) -> KomaResult<std::sync::MutexGuard<'_, ()>> {
+        self.io_lock
+            .lock()
+            .map_err(|_| KomaError::Conflict("Engine I/O mutex poisoned".to_string()))
+    }
+
+    /// Reads global app settings from SQLite.
+    pub fn get_settings(&self) -> KomaResult<AppSettings> {
+        self.db.load_settings()
+    }
+
+    /// Saves global app settings into SQLite.
+    pub fn save_settings(&self, settings: &AppSettings) -> KomaResult<()> {
+        for template in &settings.global_templates {
+            if let Some(priority) = template.default_priority {
+                validate_priority(priority)?;
+            }
+        }
+        self.db.save_settings(settings)
+    }
+
+    /// Initializes `.tasks/project.json` in `root_path` and registers the project in SQLite.
+    pub fn init_project(
+        &self,
+        root_path: &Path,
+        name: &str,
+        prefix: &str,
+    ) -> KomaResult<ProjectSummary> {
+        let _guard = self.lock_io()?;
+        fs::create_dir_all(root_path)?;
+        let canonical_root = canonicalize_root(root_path);
+        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
+        if project_config_path(&tasks_dir).is_file() {
+            return Err(KomaError::Conflict(format!(
+                "Project already initialized at {}",
+                tasks_dir.display()
+            )));
+        }
+
+        let config = ProjectConfig::default_for(name, prefix)?;
+        self.self_writes
+            .record_write(&project_config_path(&tasks_dir));
+        write_project_config(&tasks_dir, &config)?;
+
+        let uid = Uuid::new_v4().to_string();
+        let branch = read_current_branch(&canonical_root);
+        let now = now_rfc3339();
+        let stored = StoredProject {
+            uid: uid.clone(),
+            path: canonical_root.to_string_lossy().to_string(),
+            name: config.name.clone(),
+            prefix: config.prefix.clone(),
+            next_id: config.next_id,
+            config,
+            is_pinned: false,
+            last_branch: branch,
+            updated_at: now,
+        };
+        self.db.upsert_project(&stored)?;
+        self.build_project_summary(&stored)
+    }
+
+    /// Registers an existing `.tasks/` project (or refreshes its metadata if already tracked).
+    pub fn register_or_refresh_project(
+        &self,
+        root_path: &Path,
+        is_pinned: bool,
+    ) -> KomaResult<ProjectSummary> {
+        let canonical_root = canonicalize_root(root_path);
+        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
+        if !project_config_path(&tasks_dir).is_file() {
+            return Err(KomaError::ProjectNotFound(format!(
+                "No .tasks/project.json found under {}",
+                canonical_root.display()
+            )));
+        }
+        let path_str = canonical_root.to_string_lossy().to_string();
+
+        {
+            let _guard = self.lock_io()?;
+            let config = read_project_config(&tasks_dir)?;
+            let branch = read_current_branch(&canonical_root);
+            let now = now_rfc3339();
+
+            if let Some(mut existing) = self.db.find_project_by_path(&path_str)? {
+                existing.name = config.name.clone();
+                existing.prefix = config.prefix.clone();
+                existing.next_id = config.next_id;
+                existing.config = config;
+                existing.is_pinned = existing.is_pinned || is_pinned;
+                existing.last_branch = branch;
+                existing.updated_at = now;
+                self.db.upsert_project(&existing)?;
+            } else {
+                let uid = Uuid::new_v4().to_string();
+                let stored = StoredProject {
+                    uid: uid.clone(),
+                    path: path_str.clone(),
+                    name: config.name.clone(),
+                    prefix: config.prefix.clone(),
+                    next_id: config.next_id,
+                    config: config.clone(),
+                    is_pinned,
+                    last_branch: branch.clone(),
+                    updated_at: now,
+                };
+                self.db.upsert_project(&stored)?;
+
+                // Initial import treats pre-existing `.tasks/*.json` files as clean baseline.
+                for file in list_task_files(&tasks_dir)? {
+                    if let Ok((task, hash)) = read_task_file(&file) {
+                        let json = canonical_task_json(&task)?;
+                        let group = config
+                            .status_group_of(&task.status)
+                            .unwrap_or(StatusGroup::Pending);
+                        self.db.upsert_task(&UpsertTaskParams {
+                            internal_uid: &Uuid::new_v4().to_string(),
+                            project_uid: &uid,
+                            status_group: group,
+                            task: &task,
+                            payload_json: &json,
+                            db_hash: &hash,
+                            last_synced_hash: Some(&hash),
+                            last_synced_branch: branch.as_deref(),
+                            disk_hash: Some(&hash),
+                            disk_path: Some(&file.to_string_lossy()),
+                            sync_state: SyncState::Synced,
+                        })?;
+                    }
+                }
+            }
+        }
+
+        let stored = self
+            .db
+            .find_project_by_path(&path_str)?
+            .ok_or(KomaError::ProjectNotFound(path_str))?;
+        self.scan_project_sync(&stored.uid)?;
+        self.build_project_summary(&stored)
+    }
+
+    /// Adds a watched parent directory to `AppSettings` and scans for `.tasks/` projects.
+    pub fn add_watched_root(&self, root_path: &Path) -> KomaResult<Vec<ProjectSummary>> {
+        if !root_path.is_dir() {
+            return Err(KomaError::NotFound(format!(
+                "Watched folder does not exist: {}",
+                root_path.display()
+            )));
+        }
+        let canon = canonicalize_root(root_path).to_string_lossy().to_string();
+        let mut settings = self.db.load_settings()?;
+        if !settings
+            .watched_roots
+            .iter()
+            .any(|existing| existing.eq_ignore_ascii_case(&canon))
+        {
+            settings.watched_roots.push(canon);
+            self.db.save_settings(&settings)?;
+        }
+        self.scan_watched_roots_and_register()
+    }
+
+    /// Pins an external `.tasks/` project directory in `AppSettings` and registers it.
+    pub fn pin_project(&self, root_path: &Path) -> KomaResult<ProjectSummary> {
+        let summary = self.register_or_refresh_project(root_path, true)?;
+        let mut settings = self.db.load_settings()?;
+        if !settings
+            .pinned_projects
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(&summary.path))
+        {
+            settings.pinned_projects.push(summary.path.clone());
+            self.db.save_settings(&settings)?;
+        }
+        Ok(summary)
+    }
+
+    /// Unregisters a project from SQLite (leaving on-disk `.tasks/` files intact).
+    pub fn remove_project(&self, project_uid: &str) -> KomaResult<bool> {
+        let project = self.db.find_project(project_uid)?;
+        if let Some(proj) = project {
+            let mut settings = self.db.load_settings()?;
+            settings
+                .pinned_projects
+                .retain(|p| !p.eq_ignore_ascii_case(&proj.path));
+            self.db.save_settings(&settings)?;
+            return self.db.delete_project(&proj.uid);
+        }
+        Ok(false)
+    }
+
+    /// Scans all watched roots and pinned projects, registering discoveries and returning summaries.
+    pub fn scan_watched_roots_and_register(&self) -> KomaResult<Vec<ProjectSummary>> {
+        let settings = self.db.load_settings()?;
+        let roots: Vec<PathBuf> = settings.watched_roots.iter().map(PathBuf::from).collect();
+        for discovered in scan_watched_roots(&roots, WATCHED_SCAN_MAX_DEPTH) {
+            let _ = self.register_or_refresh_project(&discovered.root_path, false);
+        }
+        for pinned in &settings.pinned_projects {
+            let path = PathBuf::from(pinned);
+            if path.join(TASKS_DIR_NAME).is_dir() {
+                let _ = self.register_or_refresh_project(&path, true);
+            }
+        }
+        self.list_projects_summary()
+    }
+
+    /// Lists all registered projects with open, review, triage, active, and divergence counts.
+    pub fn list_projects_summary(&self) -> KomaResult<Vec<ProjectSummary>> {
+        let projects = self.db.list_projects()?;
+        let mut summaries = Vec::with_capacity(projects.len());
+        for project in &projects {
+            summaries.push(self.build_project_summary(project)?);
+        }
+        Ok(summaries)
+    }
+
+    /// Updates a project's `.tasks/project.json` configuration and refreshes mirrored task status groups.
+    pub fn update_project_config(
+        &self,
+        project_uid: &str,
+        mut new_config: ProjectConfig,
+    ) -> KomaResult<ProjectSummary> {
+        let _guard = self.lock_io()?;
+        new_config.validate()?;
+
+        let mut stored = self.require_project(project_uid)?;
+        // Preserve monotonic next_id >= highest already issued.
+        if new_config.next_id < stored.next_id {
+            new_config.next_id = stored.next_id;
+        }
+
+        let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
+        self.self_writes
+            .record_write(&project_config_path(&tasks_dir));
+        write_project_config(&tasks_dir, &new_config)?;
+
+        stored.name = new_config.name.clone();
+        stored.prefix = new_config.prefix.clone();
+        stored.next_id = new_config.next_id;
+        stored.config = new_config.clone();
+        stored.updated_at = now_rfc3339();
+        self.db.upsert_project(&stored)?;
+
+        // Refresh mirrored status_group for tasks if status mappings changed.
+        for row in self.db.list_project_tasks(&stored.uid)? {
+            let new_group = new_config
+                .status_group_of(&row.task.status)
+                .unwrap_or(row.status_group);
+            if new_group != row.status_group {
+                let json = canonical_task_json(&row.task)?;
+                self.db.upsert_task(&UpsertTaskParams {
+                    internal_uid: &row.internal_uid,
+                    project_uid: &stored.uid,
+                    status_group: new_group,
+                    task: &row.task,
+                    payload_json: &json,
+                    db_hash: &row.db_hash,
+                    last_synced_hash: row.last_synced_hash.as_deref(),
+                    last_synced_branch: row.last_synced_branch.as_deref(),
+                    disk_hash: row.disk_hash.as_deref(),
+                    disk_path: row.disk_path.as_deref(),
+                    sync_state: row.sync_state,
+                })?;
+            }
+        }
+
+        self.build_project_summary(&stored)
+    }
+
+    /// Resolves a project by explicit selector, upward `.tasks/project.json` scan, or registered path prefix.
+    pub fn resolve_project_for_cwd(
+        &self,
+        cwd: &Path,
+        explicit_selector: Option<&str>,
+    ) -> KomaResult<StoredProject> {
+        if let Some(selector) = explicit_selector {
+            return self.db.find_project(selector)?.ok_or_else(|| {
+                KomaError::ProjectNotFound(format!("No project matching '{selector}'"))
+            });
+        }
+
+        for ancestor in cwd.ancestors() {
+            let tasks_dir = ancestor.join(TASKS_DIR_NAME);
+            if project_config_path(&tasks_dir).is_file() {
+                let summary = self.register_or_refresh_project(ancestor, false)?;
+                return self.require_project(&summary.uid);
+            }
+        }
+
+        let norm_cwd = crate::watcher::normalize_path_key(cwd);
+        let mut best: Option<(usize, StoredProject)> = None;
+        for proj in self.db.list_projects()? {
+            let norm_proj = crate::watcher::normalize_path_key(Path::new(&proj.path));
+            if norm_cwd.starts_with(&norm_proj) {
+                let len = norm_proj.len();
+                if best.as_ref().is_none_or(|(best_len, _)| len > *best_len) {
+                    best = Some((len, proj));
+                }
+            }
+        }
+
+        best.map(|(_, p)| p).ok_or_else(|| {
+            KomaError::ProjectNotFound(format!(
+                "No .tasks/ project found for directory {}",
+                cwd.display()
+            ))
+        })
+    }
+
+    /// Lists global templates plus any project-specific overrides/additions.
+    pub fn list_templates(&self, project_uid: Option<&str>) -> KomaResult<Vec<Template>> {
+        let settings = self.db.load_settings()?;
+        let mut by_id: HashMap<String, Template> = HashMap::new();
+        for tmpl in settings.global_templates {
+            by_id.insert(tmpl.id.to_ascii_lowercase(), tmpl);
+        }
+        if let Some(uid) = project_uid {
+            let proj = self.require_project(uid)?;
+            for tmpl in proj.config.templates {
+                by_id.insert(tmpl.id.to_ascii_lowercase(), tmpl);
+            }
+        }
+        let mut out: Vec<Template> = by_id.into_values().collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(out)
+    }
+
+    /// Inserts or updates a global template in `AppSettings`.
+    pub fn upsert_global_template(&self, template: Template) -> KomaResult<Vec<Template>> {
+        if let Some(prio) = template.default_priority {
+            validate_priority(prio)?;
+        }
+        let mut settings = self.db.load_settings()?;
+        if let Some(existing) = settings
+            .global_templates
+            .iter_mut()
+            .find(|t| t.id.eq_ignore_ascii_case(&template.id))
+        {
+            *existing = template;
+        } else {
+            settings.global_templates.push(template);
+        }
+        self.db.save_settings(&settings)?;
+        Ok(settings.global_templates)
+    }
+
+    /// Deletes a global template by ID.
+    pub fn delete_global_template(&self, template_id: &str) -> KomaResult<bool> {
+        let mut settings = self.db.load_settings()?;
+        let before = settings.global_templates.len();
+        settings
+            .global_templates
+            .retain(|t| !t.id.eq_ignore_ascii_case(template_id));
+        if settings.global_templates.len() != before {
+            self.db.save_settings(&settings)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Inserts or updates a project-specific template inside `.tasks/project.json`.
+    pub fn upsert_project_template(
+        &self,
+        project_uid: &str,
+        template: Template,
+    ) -> KomaResult<ProjectSummary> {
+        if let Some(prio) = template.default_priority {
+            validate_priority(prio)?;
+        }
+        let mut config = self.require_project(project_uid)?.config;
+        if let Some(existing) = config
+            .templates
+            .iter_mut()
+            .find(|t| t.id.eq_ignore_ascii_case(&template.id))
+        {
+            *existing = template;
+        } else {
+            config.templates.push(template);
+        }
+        self.update_project_config(project_uid, config)
+    }
+
+    /// Deletes a project-specific template from `.tasks/project.json`.
+    pub fn delete_project_template(
+        &self,
+        project_uid: &str,
+        template_id: &str,
+    ) -> KomaResult<ProjectSummary> {
+        let mut config = self.require_project(project_uid)?.config;
+        config
+            .templates
+            .retain(|t| !t.id.eq_ignore_ascii_case(template_id));
+        if config
+            .default_template
+            .as_deref()
+            .is_some_and(|d| d.eq_ignore_ascii_case(template_id))
+        {
+            config.default_template = None;
+        }
+        self.update_project_config(project_uid, config)
+    }
+
+    /// Creates a task, applies template defaults, allocates `ID-###`, and updates disk + SQLite atomically.
+    pub fn create_task(&self, input: CreateTaskInput) -> KomaResult<TaskRecord> {
+        let _guard = self.lock_io()?;
+        let mut project = self.require_project(&input.project_uid)?;
+        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
+        let mut config = read_project_config(&tasks_dir).unwrap_or_else(|_| project.config.clone());
+
+        let template_id = input
+            .template_id
+            .as_deref()
+            .or(config.default_template.as_deref());
+        let template = self.resolve_template(&config, template_id)?;
+
+        let mut title = input.title.trim().to_string();
+        if let Some(tmpl) = &template
+            && let Some(prefix) = &tmpl.title_prefix
+            && !prefix.is_empty()
+            && !title.starts_with(prefix)
+        {
+            title = format!("{prefix}{title}");
+        }
+        if title.is_empty() {
+            return Err(KomaError::Validation(
+                "Task title cannot be empty".to_string(),
+            ));
+        }
+
+        let description = input.description.unwrap_or_else(|| {
+            template
+                .as_ref()
+                .map(|t| t.body.clone())
+                .unwrap_or_default()
+        });
+
+        let raw_type = input
+            .task_type
+            .or_else(|| template.as_ref().and_then(|t| t.default_type.clone()))
+            .unwrap_or_else(|| config.types[0].id.clone());
+        let task_type = resolve_type_id(&config, &raw_type)?;
+
+        let raw_status = input
+            .status
+            .or_else(|| template.as_ref().and_then(|t| t.default_status.clone()))
+            .unwrap_or_else(|| {
+                config
+                    .statuses
+                    .iter()
+                    .find(|s| s.group == StatusGroup::Triage)
+                    .or_else(|| config.statuses.first())
+                    .map(|s| s.id.clone())
+                    .unwrap_or_else(|| "triage".to_string())
+            });
+        let (status, status_group) = resolve_status_def(&config, &raw_status)?;
+
+        let priority = input
+            .priority
+            .or_else(|| template.as_ref().and_then(|t| t.default_priority))
+            .unwrap_or(DEFAULT_PRIORITY);
+        validate_priority(priority)?;
+
+        let labels = normalize_labels(
+            input
+                .labels
+                .unwrap_or_else(|| template.map(|t| t.default_labels).unwrap_or_default()),
+        );
+
+        let next_num = self.allocate_next_number(&project.uid, &tasks_dir, &mut config)?;
+        let task_id = format_id(&config.prefix, next_num)?;
+        let max_order = self.db.max_column_order(&project.uid, &status)?;
+        let order = append_order(max_order);
+        let now = now_rfc3339();
+        let closed_at = (status_group == StatusGroup::Done).then(|| now.clone());
+
+        let task = Task {
+            schema_version: crate::model::CURRENT_SCHEMA_VERSION,
+            id: task_id.clone(),
+            aliases: Vec::new(),
+            title,
+            description,
+            task_type,
+            status,
+            priority,
+            labels,
+            order,
+            parent: input.parent.filter(|p| !p.trim().is_empty()),
+            blocked_by: input.blocked_by.unwrap_or_default(),
+            comments: Vec::new(),
+            created_at: now.clone(),
+            updated_at: now.clone(),
+            closed_at,
+        };
+        task.validate()?;
+
+        let target_path = task_file_path(&tasks_dir, &task.id);
+        self.self_writes.record_write(&target_path);
+        self.self_writes
+            .record_write(&project_config_path(&tasks_dir));
+
+        let (written_path, hash) = write_task_file(&tasks_dir, &task)?;
+        write_project_config(&tasks_dir, &config)?;
+
+        let branch = read_current_branch(Path::new(&project.path));
+        project.next_id = config.next_id;
+        project.config = config;
+        project.last_branch = branch.clone();
+        project.updated_at = now;
+        self.db.upsert_project(&project)?;
+
+        let internal_uid = Uuid::new_v4().to_string();
+        let json = canonical_task_json(&task)?;
+        let disk_path_str = written_path.to_string_lossy().to_string();
+        self.db.upsert_task(&UpsertTaskParams {
+            internal_uid: &internal_uid,
+            project_uid: &project.uid,
+            status_group,
+            task: &task,
+            payload_json: &json,
+            db_hash: &hash,
+            last_synced_hash: Some(&hash),
+            last_synced_branch: branch.as_deref(),
+            disk_hash: Some(&hash),
+            disk_path: Some(&disk_path_str),
+            sync_state: SyncState::Synced,
+        })?;
+
+        self.get_task(&task.id, Some(&project.uid))
+    }
+
+    /// Looks up a task by ID or historical alias, optionally scoped to `project_uid`.
+    pub fn get_task(&self, id_or_alias: &str, project_uid: Option<&str>) -> KomaResult<TaskRecord> {
+        self.db
+            .find_task_by_id_or_alias(id_or_alias, project_uid)?
+            .map(StoredTask::into_record)
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))
+    }
+
+    /// Returns task details plus resolved `@ID-###` mention previews and blocker previews.
+    pub fn get_task_detail(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+    ) -> KomaResult<TaskDetail> {
+        let record = self.get_task(id_or_alias, project_uid)?;
+
+        let mut mention_ids = extract_mentions(&record.task.description);
+        for comment in &record.task.comments {
+            for mentioned in extract_mentions(&comment.body) {
+                if !mention_ids
+                    .iter()
+                    .any(|m| m.eq_ignore_ascii_case(&mentioned))
+                {
+                    mention_ids.push(mentioned);
+                }
+            }
+        }
+
+        let mut mentions = Vec::new();
+        for mention_id in mention_ids {
+            if let Ok(Some(target)) = self.db.find_task_by_id_or_alias(&mention_id, None) {
+                mentions.push(self.build_preview(&target)?);
+            }
+        }
+
+        let mut blockers = Vec::new();
+        for blocker_id in &record.task.blocked_by {
+            if let Ok(Some(target)) = self.db.find_task_by_id_or_alias(blocker_id, None) {
+                blockers.push(self.build_preview(&target)?);
+            }
+        }
+
+        Ok(TaskDetail {
+            record,
+            mentions,
+            blockers,
+        })
+    }
+
+    /// Queries tasks matching `filter` using SQLite and FTS5.
+    pub fn list_tasks(&self, filter: TaskFilter) -> KomaResult<Vec<TaskRecord>> {
+        let rows = self.db.query_tasks(&filter)?;
+        Ok(rows.into_iter().map(StoredTask::into_record).collect())
+    }
+
+    /// Returns unblocked tasks in `triage` or `pending` semantic groups sorted by highest priority first.
+    pub fn ready_tasks(
+        &self,
+        project_uid: Option<&str>,
+        limit: Option<u32>,
+    ) -> KomaResult<Vec<TaskRecord>> {
+        let filter = TaskFilter {
+            project_uid: project_uid.map(ToString::to_string),
+            include_archived: Some(false),
+            ..Default::default()
+        };
+        let candidates = self.db.query_tasks(&filter)?;
+        let mut ready = Vec::new();
+
+        for row in candidates {
+            if !matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending) {
+                continue;
+            }
+            if !self.has_unresolved_blocker(&row.task)? {
+                ready.push(row.into_record());
+            }
+        }
+
+        if let Some(max) = limit {
+            ready.truncate(max as usize);
+        }
+        Ok(ready)
+    }
+
+    /// Applies partial field updates to a task and persists atomically to `.tasks/` and SQLite.
+    pub fn update_task(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+        input: UpdateTaskInput,
+    ) -> KomaResult<TaskRecord> {
+        let _guard = self.lock_io()?;
+        let row = self
+            .db
+            .find_task_by_id_or_alias(id_or_alias, project_uid)?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))?;
+        let project = self.require_project(&row.project_uid)?;
+
+        let mut task = row.task.clone();
+        let mut status_group = row.status_group;
+        let now = now_rfc3339();
+
+        if let Some(title) = input.title {
+            task.title = title.trim().to_string();
+        }
+        if let Some(description) = input.description {
+            task.description = description;
+        }
+        if let Some(task_type) = input.task_type {
+            task.task_type = resolve_type_id(&project.config, &task_type)?;
+        }
+        if let Some(status) = input.status {
+            let (resolved_id, resolved_group) = resolve_status_def(&project.config, &status)?;
+            task.status = resolved_id;
+            status_group = resolved_group;
+            match (
+                row.status_group == StatusGroup::Done,
+                resolved_group == StatusGroup::Done,
+            ) {
+                (false, true) => task.closed_at = Some(now.clone()),
+                (true, false) => task.closed_at = None,
+                _ => {}
+            }
+        }
+        if let Some(priority) = input.priority {
+            validate_priority(priority)?;
+            task.priority = priority;
+        }
+        if let Some(labels) = input.labels {
+            task.labels = normalize_labels(labels);
+        }
+        if let Some(parent_opt) = input.parent {
+            task.parent = parent_opt.filter(|p| !p.trim().is_empty());
+        }
+        if let Some(blocked_by) = input.blocked_by {
+            task.blocked_by = blocked_by;
+        }
+        task.updated_at = now;
+        task.validate()?;
+
+        self.persist_task_mutation(&project, &row, &task, status_group)?;
+        self.get_task(&task.id, Some(&project.uid))
+    }
+
+    /// Reorders or moves a card into `target_status` using fractional ranks, modifying only 1 file unless rebalancing is required.
+    pub fn reorder_task(&self, input: ReorderTaskInput) -> KomaResult<Vec<TaskRecord>> {
+        let _guard = self.lock_io()?;
+        let project = self.require_project(&input.project_uid)?;
+        let (target_status, target_group) =
+            resolve_status_def(&project.config, &input.target_status)?;
+
+        let row = self
+            .db
+            .find_task_by_id_or_alias(&input.task_id, Some(&project.uid))?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{}' not found", input.task_id)))?;
+
+        let computed_order = match (input.prev_order, input.next_order) {
+            (Some(prev), Some(next)) => between_order(prev, next),
+            (None, Some(next)) => prepend_order(next),
+            (Some(prev), None) => Some(append_order(Some(prev))),
+            (None, None) => {
+                let max = self.db.max_column_order(&project.uid, &target_status)?;
+                Some(append_order(max))
+            }
+        };
+
+        let now = now_rfc3339();
+        if let Some(new_order) = computed_order {
+            let mut task = row.task.clone();
+            task.status = target_status.clone();
+            task.order = new_order;
+            match (
+                row.status_group == StatusGroup::Done,
+                target_group == StatusGroup::Done,
+            ) {
+                (false, true) => task.closed_at = Some(now.clone()),
+                (true, false) => task.closed_at = None,
+                _ => {}
+            }
+            task.updated_at = now;
+            self.persist_task_mutation(&project, &row, &task, target_group)?;
+        } else {
+            // Fractional gap exhausted (< 1e-6): rebalance target column deterministically.
+            let mut column_rows = self.db.list_column_tasks(&project.uid, &target_status)?;
+            column_rows.retain(|r| r.internal_uid != row.internal_uid);
+
+            let insert_idx = if let Some(prev) = input.prev_order {
+                column_rows
+                    .iter()
+                    .position(|r| r.task.order > prev)
+                    .unwrap_or(column_rows.len())
+            } else {
+                0
+            };
+
+            let mut moved_row = row.clone();
+            moved_row.task.status = target_status.clone();
+            match (
+                moved_row.status_group == StatusGroup::Done,
+                target_group == StatusGroup::Done,
+            ) {
+                (false, true) => moved_row.task.closed_at = Some(now.clone()),
+                (true, false) => moved_row.task.closed_at = None,
+                _ => {}
+            }
+            moved_row.status_group = target_group;
+            column_rows.insert(insert_idx, moved_row);
+
+            let fresh_orders = rebalance_orders(column_rows.len());
+            for (item, new_order) in column_rows.into_iter().zip(fresh_orders) {
+                let mut updated = item.task.clone();
+                updated.order = new_order;
+                updated.updated_at = now.clone();
+                self.persist_task_mutation(&project, &item, &updated, target_group)?;
+            }
+        }
+
+        let updated_col = self.db.list_column_tasks(&project.uid, &target_status)?;
+        Ok(updated_col
+            .into_iter()
+            .map(StoredTask::into_record)
+            .collect())
+    }
+
+    /// Appends a Linear-style comment to a task without altering its description.
+    pub fn add_comment(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+        input: AddCommentInput,
+    ) -> KomaResult<TaskRecord> {
+        let _guard = self.lock_io()?;
+        let body = input.body.trim().to_string();
+        if body.is_empty() {
+            return Err(KomaError::Validation(
+                "Comment body cannot be empty".to_string(),
+            ));
+        }
+        let author = if input.author.trim().is_empty() {
+            match input.author_type {
+                crate::model::AuthorType::Human => "human".to_string(),
+                crate::model::AuthorType::Agent => "agent".to_string(),
+            }
+        } else {
+            input.author.trim().to_string()
+        };
+
+        let row = self
+            .db
+            .find_task_by_id_or_alias(id_or_alias, project_uid)?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))?;
+        let project = self.require_project(&row.project_uid)?;
+
+        let now = now_rfc3339();
+        let mut task = row.task.clone();
+        task.comments.push(Comment {
+            id: Uuid::new_v4().to_string(),
+            author,
+            author_type: input.author_type,
+            body,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        });
+        task.updated_at = now;
+
+        self.persist_task_mutation(&project, &row, &task, row.status_group)?;
+        self.get_task(&task.id, Some(&project.uid))
+    }
+
+    /// Deletes a task file from `.tasks/` and records a SQLite deletion tombstone.
+    pub fn delete_task(&self, id_or_alias: &str, project_uid: Option<&str>) -> KomaResult<()> {
+        let _guard = self.lock_io()?;
+        let row = self
+            .db
+            .find_task_by_id_or_alias(id_or_alias, project_uid)?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))?;
+        let project = self.require_project(&row.project_uid)?;
+        let disk_path =
+            task_file_path(&Path::new(&project.path).join(TASKS_DIR_NAME), &row.task.id);
+
+        self.self_writes.record_write(&disk_path);
+        if disk_path.exists() {
+            fs::remove_file(&disk_path)?;
+        }
+
+        let tombstone = StoredTombstone {
+            internal_uid: Some(row.internal_uid.clone()),
+            project_uid: project.uid.clone(),
+            task_id: row.task.id.clone(),
+            lookup_key: normalize_lookup_key(&row.task.id)?,
+            disk_path: disk_path.to_string_lossy().to_string(),
+            deleted_at: now_rfc3339(),
+        };
+        self.db.delete_task(&row.internal_uid, Some(&tombstone))?;
+        Ok(())
+    }
+
+    /// Moves a task across projects: allocates new ID, records alias, maps status/type, deletes old file, and optionally rewrites `@` mentions.
+    pub fn move_task(&self, input: MoveTaskInput) -> KomaResult<MoveTaskResult> {
+        let _guard = self.lock_io()?;
+        let row = self
+            .db
+            .find_task_by_id_or_alias(&input.task_id, None)?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{}' not found", input.task_id)))?;
+        let source_project = self.require_project(&row.project_uid)?;
+        let mut target_project = self.require_project(&input.target_project_uid)?;
+
+        if source_project.uid == target_project.uid {
+            return Err(KomaError::Validation(
+                "Source and target project are the same".to_string(),
+            ));
+        }
+
+        let source_tasks_dir = Path::new(&source_project.path).join(TASKS_DIR_NAME);
+        let target_tasks_dir = Path::new(&target_project.path).join(TASKS_DIR_NAME);
+        let mut target_config = read_project_config(&target_tasks_dir)
+            .unwrap_or_else(|_| target_project.config.clone());
+
+        let old_id = row.task.id.clone();
+        let new_num =
+            self.allocate_next_number(&target_project.uid, &target_tasks_dir, &mut target_config)?;
+        let new_id = format_id(&target_config.prefix, new_num)?;
+
+        let mut moved = row.task.clone();
+        if !moved
+            .aliases
+            .iter()
+            .any(|a| normalize_lookup_key(a).ok() == normalize_lookup_key(&old_id).ok())
+        {
+            moved.aliases.push(old_id.clone());
+        }
+        moved.id = new_id.clone();
+
+        let (mapped_status, mapped_group) =
+            map_status_for_target(&target_config, &row.task.status, row.status_group);
+        moved.status = mapped_status;
+
+        let mut warnings = Vec::new();
+        if target_config.has_type(&row.task.task_type) {
+            moved.task_type = resolve_type_id(&target_config, &row.task.task_type)?;
+        } else {
+            let fallback_type = target_config.types[0].id.clone();
+            let old_type_label = row.task.task_type.to_ascii_lowercase();
+            if !moved
+                .labels
+                .iter()
+                .any(|l| l.eq_ignore_ascii_case(&old_type_label))
+            {
+                moved.labels.push(old_type_label);
+            }
+            warnings.push(format!(
+                "Type '{}' is not defined in {}; mapped to '{}' and kept old type as label.",
+                row.task.task_type, target_project.name, fallback_type
+            ));
+            moved.task_type = fallback_type;
+        }
+
+        let target_max_order = self
+            .db
+            .max_column_order(&target_project.uid, &moved.status)?;
+        moved.order = append_order(target_max_order);
+        let now = now_rfc3339();
+        moved.updated_at = now.clone();
+        if mapped_group == StatusGroup::Done && moved.closed_at.is_none() {
+            moved.closed_at = Some(now.clone());
+        } else if mapped_group != StatusGroup::Done {
+            moved.closed_at = None;
+        }
+        moved.validate()?;
+
+        let new_disk_path = task_file_path(&target_tasks_dir, &new_id);
+        let old_disk_path = task_file_path(&source_tasks_dir, &old_id);
+
+        self.self_writes.record_write(&new_disk_path);
+        self.self_writes
+            .record_write(&project_config_path(&target_tasks_dir));
+        self.self_writes.record_write(&old_disk_path);
+
+        let (written_path, new_hash) = write_task_file(&target_tasks_dir, &moved)?;
+        write_project_config(&target_tasks_dir, &target_config)?;
+        if old_disk_path.exists() {
+            fs::remove_file(&old_disk_path)?;
+        }
+
+        let target_branch = read_current_branch(Path::new(&target_project.path));
+        target_project.next_id = target_config.next_id;
+        target_project.config = target_config;
+        target_project.last_branch = target_branch.clone();
+        target_project.updated_at = now.clone();
+        self.db.upsert_project(&target_project)?;
+
+        let old_tombstone = StoredTombstone {
+            internal_uid: Some(row.internal_uid.clone()),
+            project_uid: source_project.uid.clone(),
+            task_id: old_id.clone(),
+            lookup_key: normalize_lookup_key(&old_id)?,
+            disk_path: old_disk_path.to_string_lossy().to_string(),
+            deleted_at: now,
+        };
+        self.db.upsert_tombstone(&old_tombstone)?;
+
+        let new_json = canonical_task_json(&moved)?;
+        let written_str = written_path.to_string_lossy().to_string();
+        self.db.upsert_task(&UpsertTaskParams {
+            internal_uid: &row.internal_uid,
+            project_uid: &target_project.uid,
+            status_group: mapped_group,
+            task: &moved,
+            payload_json: &new_json,
+            db_hash: &new_hash,
+            last_synced_hash: Some(&new_hash),
+            last_synced_branch: target_branch.as_deref(),
+            disk_hash: Some(&new_hash),
+            disk_path: Some(&written_str),
+            sync_state: SyncState::Synced,
+        })?;
+
+        let mut rewritten_task_ids = Vec::new();
+        if input.rewrite_mentions {
+            rewritten_task_ids = self.rewrite_open_mentions(&old_id, &new_id)?;
+        }
+
+        let final_task = self.get_task(&new_id, Some(&target_project.uid))?.task;
+
+        Ok(MoveTaskResult {
+            old_id,
+            new_id,
+            task: final_task,
+            rewritten_task_ids,
+            warnings,
+        })
+    }
+
+    pub(crate) fn require_project(&self, project_uid: &str) -> KomaResult<StoredProject> {
+        self.db.find_project(project_uid)?.ok_or_else(|| {
+            KomaError::ProjectNotFound(format!("Project '{project_uid}' is not registered"))
+        })
+    }
+
+    fn resolve_template(
+        &self,
+        config: &ProjectConfig,
+        template_id: Option<&str>,
+    ) -> KomaResult<Option<Template>> {
+        let Some(id) = template_id.filter(|s| !s.trim().is_empty()) else {
+            return Ok(None);
+        };
+        if let Some(proj_tmpl) = config
+            .templates
+            .iter()
+            .find(|t| t.id.eq_ignore_ascii_case(id))
+        {
+            return Ok(Some(proj_tmpl.clone()));
+        }
+        let settings = self.db.load_settings()?;
+        Ok(settings
+            .global_templates
+            .into_iter()
+            .find(|t| t.id.eq_ignore_ascii_case(id)))
+    }
+
+    fn allocate_next_number(
+        &self,
+        project_uid: &str,
+        tasks_dir: &Path,
+        config: &mut ProjectConfig,
+    ) -> KomaResult<u32> {
+        let mut candidate = config.next_id.max(1);
+        loop {
+            let formatted = format_id(&config.prefix, candidate)?;
+            let exists_in_db = self
+                .db
+                .project_contains_id_or_alias(project_uid, &formatted)?;
+            let exists_on_disk = task_file_path(tasks_dir, &formatted).exists();
+            if !exists_in_db && !exists_on_disk {
+                config.next_id = candidate + 1;
+                return Ok(candidate);
+            }
+            candidate += 1;
+        }
+    }
+
+    pub(crate) fn persist_task_mutation(
+        &self,
+        project: &StoredProject,
+        existing_row: &StoredTask,
+        updated_task: &Task,
+        status_group: StatusGroup,
+    ) -> KomaResult<()> {
+        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
+        let disk_path = task_file_path(&tasks_dir, &updated_task.id);
+        self.self_writes.record_write(&disk_path);
+
+        let (written_path, hash) = write_task_file(&tasks_dir, updated_task)?;
+        let json = canonical_task_json(updated_task)?;
+        let branch = read_current_branch(Path::new(&project.path));
+
+        // Preserve baseline if task was already diverged before this edit; otherwise keep baseline synced.
+        let (last_synced_hash, last_synced_branch, disk_hash, sync_state) =
+            if existing_row.sync_state == SyncState::Synced {
+                (
+                    Some(hash.clone()),
+                    branch,
+                    Some(hash.clone()),
+                    SyncState::Synced,
+                )
+            } else {
+                (
+                    existing_row.last_synced_hash.clone(),
+                    existing_row.last_synced_branch.clone(),
+                    Some(hash.clone()),
+                    if existing_row.last_synced_hash.as_deref() == Some(hash.as_str()) {
+                        SyncState::Synced
+                    } else {
+                        SyncState::DivergedConflict
+                    },
+                )
+            };
+
+        let disk_path_str = written_path.to_string_lossy().to_string();
+        self.db.upsert_task(&UpsertTaskParams {
+            internal_uid: &existing_row.internal_uid,
+            project_uid: &project.uid,
+            status_group,
+            task: updated_task,
+            payload_json: &json,
+            db_hash: &hash,
+            last_synced_hash: last_synced_hash.as_deref(),
+            last_synced_branch: last_synced_branch.as_deref(),
+            disk_hash: disk_hash.as_deref(),
+            disk_path: Some(&disk_path_str),
+            sync_state,
+        })
+    }
+
+    fn rewrite_open_mentions(&self, old_id: &str, new_id: &str) -> KomaResult<Vec<String>> {
+        let mut rewritten = Vec::new();
+        for row in self.db.list_all_tasks()? {
+            if row.status_group == StatusGroup::Done {
+                continue;
+            }
+            let mut task = row.task.clone();
+            let mut any_changed = false;
+
+            let (new_desc, desc_changed) = rewrite_mentions(&task.description, old_id, new_id)?;
+            if desc_changed {
+                task.description = new_desc;
+                any_changed = true;
+            }
+            for comment in &mut task.comments {
+                let (new_body, body_changed) = rewrite_mentions(&comment.body, old_id, new_id)?;
+                if body_changed {
+                    comment.body = new_body;
+                    any_changed = true;
+                }
+            }
+            if any_changed {
+                task.updated_at = now_rfc3339();
+                let proj = self.require_project(&row.project_uid)?;
+                self.persist_task_mutation(&proj, &row, &task, row.status_group)?;
+                rewritten.push(task.id);
+            }
+        }
+        Ok(rewritten)
+    }
+
+    fn has_unresolved_blocker(&self, task: &Task) -> KomaResult<bool> {
+        for blocker_id in &task.blocked_by {
+            if let Some(blocker) = self.db.find_task_by_id_or_alias(blocker_id, None)?
+                && !matches!(
+                    blocker.status_group,
+                    StatusGroup::Done | StatusGroup::Parked
+                )
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn build_preview(&self, row: &StoredTask) -> KomaResult<TaskPreview> {
+        let is_blocked = self.has_unresolved_blocker(&row.task)?;
+        let excerpt: String = row
+            .task
+            .description
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .take(3)
+            .collect::<Vec<_>>()
+            .join(" ");
+        Ok(TaskPreview {
+            id: row.task.id.clone(),
+            project_uid: row.project_uid.clone(),
+            project_name: row.project_name.clone(),
+            title: row.task.title.clone(),
+            task_type: row.task.task_type.clone(),
+            status: row.task.status.clone(),
+            status_group: row.status_group,
+            priority: row.task.priority,
+            labels: row.task.labels.clone(),
+            is_blocked,
+            description_excerpt: excerpt.chars().take(200).collect(),
+        })
+    }
+
+    pub(crate) fn build_project_summary(
+        &self,
+        project: &StoredProject,
+    ) -> KomaResult<ProjectSummary> {
+        let rows = self.db.list_project_tasks(&project.uid)?;
+        let tombstones = self.db.list_tombstones(&project.uid)?;
+        let mut open_count = 0_u32;
+        let mut review_count = 0_u32;
+        let mut triage_count = 0_u32;
+        let mut active_count = 0_u32;
+        let mut divergence_count = 0_u32;
+
+        for row in &rows {
+            match row.status_group {
+                StatusGroup::Triage => {
+                    open_count += 1;
+                    triage_count += 1;
+                }
+                StatusGroup::Pending => open_count += 1,
+                StatusGroup::Active => {
+                    open_count += 1;
+                    active_count += 1;
+                }
+                StatusGroup::Review => {
+                    open_count += 1;
+                    review_count += 1;
+                }
+                StatusGroup::Done | StatusGroup::Parked => {}
+            }
+            if row.sync_state != SyncState::Synced {
+                divergence_count += 1;
+            }
+        }
+
+        // Include untracked disk files or resurrected tombstones not represented in `tasks`.
+        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
+        if tasks_dir.is_dir()
+            && let Ok(files) = list_task_files(&tasks_dir)
+        {
+            let db_keys: HashSet<String> = rows
+                .iter()
+                .filter_map(|r| normalize_lookup_key(&r.task.id).ok())
+                .collect();
+            let tomb_keys: HashSet<String> =
+                tombstones.iter().map(|t| t.lookup_key.clone()).collect();
+            for file in files {
+                if let Some(stem) = file.file_stem().and_then(|s| s.to_str())
+                    && let Ok(key) = normalize_lookup_key(stem)
+                    && !db_keys.contains(&key)
+                    && (tomb_keys.contains(&key) || parse_id(stem).is_ok())
+                {
+                    divergence_count += 1;
+                }
+            }
+        }
+
+        Ok(ProjectSummary {
+            uid: project.uid.clone(),
+            path: project.path.clone(),
+            name: project.name.clone(),
+            prefix: project.prefix.clone(),
+            next_id: project.next_id,
+            is_pinned: project.is_pinned,
+            last_branch: project.last_branch.clone(),
+            config: project.config.clone(),
+            open_count,
+            review_count,
+            triage_count,
+            active_count,
+            divergence_count,
+        })
+    }
+}
+
+pub(crate) fn resolve_type_id(config: &ProjectConfig, input: &str) -> KomaResult<String> {
+    let trimmed = input.trim();
+    config
+        .types
+        .iter()
+        .find(|t| t.id.eq_ignore_ascii_case(trimmed) || t.label.eq_ignore_ascii_case(trimmed))
+        .map(|t| t.id.clone())
+        .ok_or_else(|| {
+            KomaError::Validation(format!(
+                "Task type '{input}' is not defined in project '{}'",
+                config.name
+            ))
+        })
+}
+
+pub(crate) fn resolve_status_def(
+    config: &ProjectConfig,
+    input: &str,
+) -> KomaResult<(String, StatusGroup)> {
+    let trimmed = input.trim();
+    config
+        .statuses
+        .iter()
+        .find(|s| s.id.eq_ignore_ascii_case(trimmed) || s.label.eq_ignore_ascii_case(trimmed))
+        .map(|s| (s.id.clone(), s.group))
+        .ok_or_else(|| {
+            KomaError::Validation(format!(
+                "Status '{input}' is not defined in project '{}'",
+                config.name
+            ))
+        })
+}
+
+fn map_status_for_target(
+    target: &ProjectConfig,
+    source_status_id: &str,
+    source_group: StatusGroup,
+) -> (String, StatusGroup) {
+    if let Some(exact) = target.status_def(source_status_id) {
+        return (exact.id.clone(), exact.group);
+    }
+    if let Some(same_group) = target.statuses.iter().find(|s| s.group == source_group) {
+        return (same_group.id.clone(), same_group.group);
+    }
+    let fallback = target
+        .statuses
+        .iter()
+        .find(|s| s.group == StatusGroup::Pending)
+        .unwrap_or(&target.statuses[0]);
+    (fallback.id.clone(), fallback.group)
+}
+
+fn normalize_labels(labels: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for raw in labels {
+        let slug = raw.trim().to_ascii_lowercase();
+        if !slug.is_empty() && seen.insert(slug.clone()) {
+            out.push(slug);
+        }
+    }
+    out
+}
+
+pub(crate) fn canonicalize_root(path: &Path) -> PathBuf {
+    let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let raw = canon.to_string_lossy();
+    if let Some(stripped) = raw.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{stripped}"))
+    } else if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        PathBuf::from(stripped)
+    } else {
+        canon
+    }
+}
+
+pub(crate) fn now_rfc3339() -> String {
+    Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::model::{AuthorType, TypeDef};
+
+    fn make_two_projects(temp: &TempDir) -> (Engine, ProjectSummary, ProjectSummary) {
+        let engine = Engine::open(&temp.path().join("koma.db")).unwrap();
+        let p1 = engine
+            .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
+            .unwrap();
+        let p2 = engine
+            .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
+            .unwrap();
+        (engine, p1, p2)
+    }
+
+    #[test]
+    fn crud_templates_ready_filtering_and_closed_at_lifecycle() {
+        let temp = TempDir::new().unwrap();
+        let (engine, mut p1, _) = make_two_projects(&temp);
+
+        // Configure a default project template.
+        let bug_template = Template {
+            id: "bug-report".to_string(),
+            name: "Bug Report".to_string(),
+            title_prefix: Some("[Bug] ".to_string()),
+            default_type: Some("bug".to_string()),
+            default_status: Some("pending".to_string()),
+            default_priority: Some(8),
+            default_labels: vec!["quick-win".to_string()],
+            body: "## Steps\n1. ".to_string(),
+        };
+        p1 = engine
+            .upsert_project_template(&p1.uid, bug_template)
+            .unwrap();
+        let mut cfg = p1.config.clone();
+        cfg.default_template = Some("bug-report".to_string());
+        engine.update_project_config(&p1.uid, cfg).unwrap();
+
+        let t1 = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Fix refresh race".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(t1.task.id, "KOTO-001");
+        assert_eq!(t1.task.title, "[Bug] Fix refresh race");
+        assert_eq!(t1.task.task_type, "bug");
+        assert_eq!(t1.task.priority, 8);
+        assert!(t1.task.labels.contains(&"quick-win".to_string()));
+
+        // T2 is blocked by T1 and has higher priority, so ready_tasks must still exclude T2.
+        let t2 = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Verify UI refresh".to_string(),
+                priority: Some(10),
+                blocked_by: Some(vec![t1.task.id.clone()]),
+                ..Default::default()
+            })
+            .unwrap();
+        let ready = engine.ready_tasks(Some(&p1.uid), None).unwrap();
+        assert_eq!(
+            ready.iter().map(|r| r.task.id.as_str()).collect::<Vec<_>>(),
+            vec!["KOTO-001"]
+        );
+
+        // Closing T1 sets closed_at and unblocks T2.
+        let t1_done = engine
+            .update_task(
+                &t1.task.id,
+                Some(&p1.uid),
+                UpdateTaskInput {
+                    status: Some("done".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(t1_done.task.closed_at.is_some());
+
+        let ready_after = engine.ready_tasks(Some(&p1.uid), None).unwrap();
+        assert_eq!(
+            ready_after
+                .iter()
+                .map(|r| r.task.id.as_str())
+                .collect::<Vec<_>>(),
+            vec![t2.task.id.as_str()]
+        );
+
+        // Reopening T1 clears closed_at.
+        let t1_reopened = engine
+            .update_task(
+                &t1.task.id,
+                Some(&p1.uid),
+                UpdateTaskInput {
+                    status: Some("current".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(t1_reopened.task.closed_at, None);
+    }
+
+    #[test]
+    fn fractional_reorder_touches_only_moved_task_file() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+
+        let a = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "First".to_string(),
+                status: Some("pending".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let b = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Second".to_string(),
+                status: Some("pending".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let c = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Third".to_string(),
+                status: Some("pending".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        let tasks_dir = Path::new(&p1.path).join(TASKS_DIR_NAME);
+        let before_a = fs::read_to_string(task_file_path(&tasks_dir, &a.task.id)).unwrap();
+        let before_b = fs::read_to_string(task_file_path(&tasks_dir, &b.task.id)).unwrap();
+
+        let reordered = engine
+            .reorder_task(ReorderTaskInput {
+                project_uid: p1.uid.clone(),
+                task_id: c.task.id.clone(),
+                target_status: "pending".to_string(),
+                prev_order: Some(a.task.order),
+                next_order: Some(b.task.order),
+            })
+            .unwrap();
+
+        assert_eq!(
+            reordered
+                .iter()
+                .map(|r| r.task.id.as_str())
+                .collect::<Vec<_>>(),
+            vec![a.task.id.as_str(), c.task.id.as_str(), b.task.id.as_str()]
+        );
+        // Untouched siblings must remain byte-for-byte unchanged on disk.
+        assert_eq!(
+            fs::read_to_string(task_file_path(&tasks_dir, &a.task.id)).unwrap(),
+            before_a
+        );
+        assert_eq!(
+            fs::read_to_string(task_file_path(&tasks_dir, &b.task.id)).unwrap(),
+            before_b
+        );
+    }
+
+    #[test]
+    fn cross_project_move_preserves_aliases_maps_types_and_rewrites_mentions() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, p2) = make_two_projects(&temp);
+
+        // Give P1 a custom type absent from P2 to verify fallback warning + label preservation.
+        let mut p1_cfg = p1.config.clone();
+        p1_cfg.types.push(TypeDef {
+            id: "audio".to_string(),
+            label: "Audio".to_string(),
+        });
+        engine.update_project_config(&p1.uid, p1_cfg).unwrap();
+
+        let moved_src = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Voice clip normalization".to_string(),
+                task_type: Some("audio".to_string()),
+                status: Some("current".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        let ref_task = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "UI integration".to_string(),
+                description: Some(format!("Depends on @{}", moved_src.task.id)),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .add_comment(
+                &ref_task.task.id,
+                Some(&p1.uid),
+                AddCommentInput {
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    body: format!("Follow-up on @{} later.", moved_src.task.id),
+                },
+            )
+            .unwrap();
+
+        let res = engine
+            .move_task(MoveTaskInput {
+                task_id: moved_src.task.id.clone(),
+                target_project_uid: p2.uid.clone(),
+                rewrite_mentions: true,
+            })
+            .unwrap();
+
+        assert_eq!(res.old_id, "KOTO-001");
+        assert_eq!(res.new_id, "TSUN-001");
+        assert_eq!(res.task.aliases, vec!["KOTO-001"]);
+        assert!(res.task.labels.contains(&"audio".to_string()));
+        assert!(!res.warnings.is_empty());
+        assert_eq!(res.rewritten_task_ids, vec!["KOTO-002"]);
+
+        // Old file removed, new file written, old ID resolves as alias.
+        assert!(!task_file_path(&Path::new(&p1.path).join(TASKS_DIR_NAME), "KOTO-001").exists());
+        assert!(task_file_path(&Path::new(&p2.path).join(TASKS_DIR_NAME), "TSUN-001").exists());
+        assert_eq!(
+            engine.get_task("KOTO-001", None).unwrap().task.id,
+            "TSUN-001"
+        );
+
+        let detail = engine.get_task_detail("KOTO-002", Some(&p1.uid)).unwrap();
+        assert!(detail.record.task.description.contains("@TSUN-001"));
+        assert!(detail.record.task.comments[0].body.contains("@TSUN-001"));
+        assert_eq!(detail.mentions[0].id, "TSUN-001");
+    }
+}

@@ -1,0 +1,553 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { AlertTriangle, Eye, Pencil, Plus, X, Zap } from "lucide-react"
+import { formatApiError } from "../api"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import type { Template } from "../bindings/Template"
+import {
+  applyTemplateToNewTaskDraft,
+  buildInitialNewTaskDraft,
+  evaluateTemplateSwitch,
+  type NewTaskDraft,
+} from "../draftState"
+import { useCreateTask, useSettings } from "../queries"
+import { strings } from "../strings"
+import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
+import { useToast } from "../toast"
+import { MarkdownBody } from "./MarkdownBody"
+import { MentionTextarea } from "./MentionTextarea"
+import { PrioritySlider } from "./PrioritySlider"
+
+interface NewTaskModalProps {
+  projects: ProjectSummary[]
+  allTasks: TaskRecord[]
+  defaultProjectUid: string | null
+  onClose: () => void
+  onCreated: (record: TaskRecord) => void
+}
+
+function mergeProjectTemplates(
+  globalTemplates: ReadonlyArray<Template>,
+  project: ProjectSummary | undefined,
+): Template[] {
+  const byId = new Map<string, Template>()
+  for (const tmpl of globalTemplates) {
+    byId.set(tmpl.id.toLowerCase(), tmpl)
+  }
+  if (project) {
+    for (const tmpl of project.config.templates) {
+      byId.set(tmpl.id.toLowerCase(), tmpl)
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function NewTaskModal({
+  projects,
+  allTasks,
+  defaultProjectUid,
+  onClose,
+  onCreated,
+}: NewTaskModalProps) {
+  const { data: settings } = useSettings()
+  const createTask = useCreateTask()
+  const { pushToast } = useToast()
+
+  const initialProject =
+    (defaultProjectUid
+      ? projects.find((p) => p.uid === defaultProjectUid)
+      : undefined) ?? projects[0]
+
+  const initialTemplates = useMemo(
+    () => mergeProjectTemplates(settings?.global_templates ?? [], initialProject),
+    [settings?.global_templates, initialProject],
+  )
+
+  const [draft, setDraft] = useState<NewTaskDraft>(() =>
+    buildInitialNewTaskDraft(initialProject, initialTemplates),
+  )
+  const [pendingTemplateConfirm, setPendingTemplateConfirm] = useState<{
+    open: boolean
+    targetId: string | null
+  }>({ open: false, targetId: null })
+  const [previewMode, setPreviewMode] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [onClose])
+
+  const selectedProject =
+    projects.find((p) => p.uid === draft.projectUid) ?? projects[0]
+
+  const availableTemplates = useMemo(
+    () => mergeProjectTemplates(settings?.global_templates ?? [], selectedProject),
+    [settings?.global_templates, selectedProject],
+  )
+
+  const projectTasks = useMemo(
+    () =>
+      selectedProject
+        ? allTasks.filter((t) => t.project_uid === selectedProject.uid)
+        : [],
+    [allTasks, selectedProject],
+  )
+
+  const handleProjectChange = (nextProjectUid: string) => {
+    const nextProj = projects.find((p) => p.uid === nextProjectUid)
+    const nextTemplates = mergeProjectTemplates(
+      settings?.global_templates ?? [],
+      nextProj,
+    )
+    setPendingTemplateConfirm({ open: false, targetId: null })
+    setDraft(buildInitialNewTaskDraft(nextProj, nextTemplates))
+  }
+
+  const handleTemplateSelect = (nextTemplateId: string) => {
+    const target = nextTemplateId
+      ? availableTemplates.find((t) => t.id === nextTemplateId) ?? null
+      : null
+    const decision = evaluateTemplateSwitch(draft, target, false)
+    if (decision.kind === "apply") {
+      setPendingTemplateConfirm({ open: false, targetId: null })
+      setDraft(decision.nextDraft)
+    } else {
+      setPendingTemplateConfirm({ open: true, targetId: decision.pendingTemplateId })
+    }
+  }
+
+  const resolvePendingTemplate = (replaceDescription: boolean) => {
+    const target = pendingTemplateConfirm.targetId
+      ? availableTemplates.find((t) => t.id === pendingTemplateConfirm.targetId) ?? null
+      : null
+    setDraft((prev) => applyTemplateToNewTaskDraft(prev, target, replaceDescription))
+    setPendingTemplateConfirm({ open: false, targetId: null })
+  }
+
+  const toggleLabel = (labelId: string) => {
+    setDraft((prev) => {
+      const exists = prev.labels.some(
+        (existing) => existing.toLowerCase() === labelId.toLowerCase(),
+      )
+      return {
+        ...prev,
+        labels: exists
+          ? prev.labels.filter((existing) => existing.toLowerCase() !== labelId.toLowerCase())
+          : [...prev.labels, labelId],
+      }
+    })
+  }
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!selectedProject || !draft.title.trim()) {
+      return
+    }
+    try {
+      const created = await createTask.mutateAsync({
+        project_uid: selectedProject.uid,
+        title: draft.title.trim(),
+        description: draft.description,
+        type: draft.taskType,
+        status: draft.status,
+        priority: draft.priority,
+        labels: draft.labels,
+        template_id: draft.templateId,
+        parent: draft.parent.trim() || null,
+        blocked_by: draft.blockedBy,
+      })
+      pushToast({
+        tone: "success",
+        title: strings.newTaskModal.createdToastTitle,
+        message: `${created.task.id} — ${created.task.title}`,
+      })
+      onCreated(created)
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.newTaskModal.createFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const isQuickWin = hasActiveQuickWin(draft.labels)
+  const extraLabels =
+    selectedProject?.config.labels.filter(
+      (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
+    ) ?? []
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={strings.newTaskModal.title}
+      onClick={onClose}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
+      >
+        <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-base font-semibold text-fg">{strings.newTaskModal.title}</h2>
+          <button
+            type="button"
+            aria-label={strings.actions.cancel}
+            title={strings.actions.cancel}
+            onClick={onClose}
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        {!selectedProject ? (
+          <div className="p-6 text-sm text-fg-secondary">
+            {strings.newTaskModal.noProjectsNotice}
+          </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
+            <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.projectLabel}
+                  </span>
+                  <select
+                    value={selectedProject.uid}
+                    onChange={(event) => handleProjectChange(event.target.value)}
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    {projects.map((proj) => (
+                      <option key={proj.uid} value={proj.uid}>
+                        {proj.name} ({proj.prefix})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.templateLabel}
+                  </span>
+                  <select
+                    value={draft.templateId ?? ""}
+                    onChange={(event) => handleTemplateSelect(event.target.value)}
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    <option value="">{strings.newTaskModal.noTemplate}</option>
+                    {availableTemplates.map((tmpl) => (
+                      <option key={tmpl.id} value={tmpl.id}>
+                        {tmpl.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {pendingTemplateConfirm.open ? (
+                <div className="flex flex-col gap-2.5 rounded-xl border border-warning-border bg-warning-soft p-3">
+                  <div className="flex items-start gap-2 text-xs text-fg">
+                    <AlertTriangle
+                      className="mt-0.5 size-4 shrink-0 text-warning"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-semibold">{strings.newTaskModal.confirmTemplateTitle}</p>
+                      <p className="mt-0.5 text-fg-secondary">
+                        {strings.newTaskModal.confirmTemplateBody}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => resolvePendingTemplate(false)}
+                      className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                    >
+                      {strings.newTaskModal.keepMyText}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolvePendingTemplate(true)}
+                      className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+                    >
+                      {strings.newTaskModal.replaceDescription}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-fg-secondary">
+                  {strings.newTaskModal.titleLabel}
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={draft.title}
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, title: event.target.value }))
+                  }
+                  placeholder={strings.newTaskModal.titlePlaceholder}
+                  className="h-9 rounded-lg border border-line bg-input px-3 text-sm text-fg placeholder:text-fg-muted"
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.typeLabel}
+                  </span>
+                  <select
+                    value={draft.taskType}
+                    onChange={(event) =>
+                      setDraft((prev) => ({ ...prev, taskType: event.target.value }))
+                    }
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    {selectedProject.config.types.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.statusLabel}
+                  </span>
+                  <select
+                    value={draft.status}
+                    onChange={(event) =>
+                      setDraft((prev) => ({ ...prev, status: event.target.value }))
+                    }
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    {selectedProject.config.statuses.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-fg-secondary">
+                  {strings.newTaskModal.priorityLabel}
+                </span>
+                <PrioritySlider
+                  value={draft.priority}
+                  onChange={(nextPriority) =>
+                    setDraft((prev) => ({ ...prev, priority: nextPriority }))
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-fg-secondary">
+                  {strings.newTaskModal.labelsLabel}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={isQuickWin}
+                    onClick={() => toggleLabel(QUICK_WIN_LABEL)}
+                    className={`inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                      isQuickWin
+                        ? "border-accent-border bg-accent-soft text-accent"
+                        : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+                    }`}
+                  >
+                    <Zap className="size-3" aria-hidden="true" />
+                    <span>{strings.task.quickWin}</span>
+                  </button>
+
+                  {extraLabels.map((label) => {
+                    const active = draft.labels.some(
+                      (existing) => existing.toLowerCase() === label.id.toLowerCase(),
+                    )
+                    return (
+                      <button
+                        key={label.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleLabel(label.id)}
+                        className={`h-7 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "border-line-strong bg-active text-fg"
+                            : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+                        }`}
+                      >
+                        {label.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.parentLabel}
+                  </span>
+                  <select
+                    value={draft.parent}
+                    onChange={(event) =>
+                      setDraft((prev) => ({ ...prev, parent: event.target.value }))
+                    }
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    <option value="">{strings.newTaskModal.noParent}</option>
+                    {projectTasks.map((rec) => (
+                      <option key={rec.internal_uid} value={rec.task.id}>
+                        {rec.task.id} — {rec.task.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.blockedByLabel}
+                  </span>
+                  <select
+                    value=""
+                    onChange={(event) => {
+                      const val = event.target.value
+                      if (val && !draft.blockedBy.includes(val)) {
+                        setDraft((prev) => ({
+                          ...prev,
+                          blockedBy: [...prev.blockedBy, val],
+                        }))
+                      }
+                    }}
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  >
+                    <option value="">{strings.newTaskModal.addBlockerPlaceholder}</option>
+                    {allTasks
+                      .filter((rec) => !draft.blockedBy.includes(rec.task.id))
+                      .map((rec) => (
+                        <option key={rec.internal_uid} value={rec.task.id}>
+                          {rec.task.id} ({rec.project_name}) — {rec.task.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+
+              {draft.blockedBy.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {draft.blockedBy.map((blockerId) => (
+                    <span
+                      key={blockerId}
+                      className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 font-mono text-[11px] text-danger"
+                    >
+                      <span>{blockerId}</span>
+                      <button
+                        type="button"
+                        aria-label={`${strings.actions.dismiss} ${blockerId}`}
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            blockedBy: prev.blockedBy.filter((b) => b !== blockerId),
+                          }))
+                        }
+                        className="rounded hover:text-fg"
+                      >
+                        <X className="size-3" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.newTaskModal.descriptionLabel}
+                  </span>
+                  <div className="flex items-center gap-1 rounded-md border border-line bg-input p-0.5">
+                    <button
+                      type="button"
+                      aria-pressed={!previewMode}
+                      onClick={() => setPreviewMode(false)}
+                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
+                        !previewMode
+                          ? "bg-active text-fg"
+                          : "text-fg-secondary hover:text-fg"
+                      }`}
+                    >
+                      <Pencil className="size-3" aria-hidden="true" />
+                      <span>{strings.markdown.writeTab}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={previewMode}
+                      onClick={() => setPreviewMode(true)}
+                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
+                        previewMode
+                          ? "bg-active text-fg"
+                          : "text-fg-secondary hover:text-fg"
+                      }`}
+                    >
+                      <Eye className="size-3" aria-hidden="true" />
+                      <span>{strings.markdown.previewTab}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {previewMode ? (
+                  <div className="min-h-28 rounded-lg border border-line bg-card p-3">
+                    <MarkdownBody content={draft.description} allTasks={allTasks} />
+                  </div>
+                ) : (
+                  <MentionTextarea
+                    value={draft.description}
+                    onChange={(nextDesc) =>
+                      setDraft((prev) => ({ ...prev, description: nextDesc }))
+                    }
+                    allTasks={allTasks}
+                    rows={5}
+                    ariaLabel={strings.newTaskModal.descriptionLabel}
+                    placeholder={strings.newTaskModal.descriptionPlaceholder}
+                  />
+                )}
+              </div>
+            </div>
+
+            <footer className="flex shrink-0 items-center justify-between border-t border-line px-5 py-3">
+              <span className="text-xs text-fg-muted">{strings.markdown.mentionHint}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+                >
+                  {strings.actions.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={!draft.title.trim() || createTask.isPending}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>{strings.newTaskModal.createButton}</span>
+                </button>
+              </div>
+            </footer>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}

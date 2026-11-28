@@ -1,0 +1,520 @@
+import { invoke } from "@tauri-apps/api/core"
+import { listen, type UnlistenFn } from "@tauri-apps/api/event"
+import { getCurrentWindow } from "@tauri-apps/api/window"
+import { open as openDialog } from "@tauri-apps/plugin-dialog"
+import { openUrl } from "@tauri-apps/plugin-opener"
+import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { AppMeta } from "./bindings/AppMeta"
+import type { AppSettings } from "./bindings/AppSettings"
+import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { MoveTaskInput } from "./bindings/MoveTaskInput"
+import type { MoveTaskResult } from "./bindings/MoveTaskResult"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
+import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
+import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
+import type { SyncResolutionSummary } from "./bindings/SyncResolutionSummary"
+import type { TaskDetail } from "./bindings/TaskDetail"
+import type { TaskFilter } from "./bindings/TaskFilter"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
+import type { Template } from "./bindings/Template"
+import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
+import type { WatchEvent } from "./bindings/WatchEvent"
+import {
+  standInAddComment,
+  standInAddWatchedRoot,
+  standInAppMeta,
+  standInCreateTask,
+  standInDeleteTask,
+  standInGetSettings,
+  standInGetTask,
+  standInGetTaskDetail,
+  standInInitProject,
+  standInListProjects,
+  standInListTasks,
+  standInListTemplates,
+  standInMoveTask,
+  standInPinProject,
+  standInReadyTasks,
+  standInRemoveProject,
+  standInReorderTask,
+  standInResolveProjectSync,
+  standInResolveTaskSync,
+  standInSaveSettings,
+  standInScanProjectSync,
+  standInSyncStatusAll,
+  standInUpdateProjectConfig,
+  standInUpdateTask,
+} from "./standIns"
+
+export const EVENT_TASKS_CHANGED = "koma://tasks-changed"
+export const EVENT_DIVERGENCE_CHANGED = "koma://divergence-changed"
+export const EVENT_PROJECTS_CHANGED = "koma://projects-changed"
+
+export interface KomaEventHandlers {
+  onTasksChanged?: (event: WatchEvent) => void
+  onDivergenceChanged?: (event: WatchEvent) => void
+  onProjectsChanged?: (event: WatchEvent) => void
+}
+
+function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
+}
+
+function buildTaskFilter(partial?: Partial<TaskFilter>): TaskFilter {
+  return {
+    project_uid: partial?.project_uid ?? null,
+    status: partial?.status ?? null,
+    group: partial?.group ?? null,
+    type: partial?.type ?? null,
+    label: partial?.label ?? null,
+    quick_win_only: partial?.quick_win_only ?? null,
+    min_priority: partial?.min_priority ?? null,
+    search: partial?.search ?? null,
+    include_archived: partial?.include_archived ?? null,
+    limit: partial?.limit ?? null,
+  }
+}
+
+export function formatApiError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+  if (typeof error === "string") {
+    return error
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof (error as { message: unknown }).message === "string"
+  ) {
+    return (error as { message: string }).message
+  }
+  return "An unexpected workspace error occurred."
+}
+
+export async function getAppMeta(): Promise<AppMeta> {
+  if (!isTauri()) {
+    return standInAppMeta()
+  }
+  return invoke<AppMeta>("get_app_meta")
+}
+
+export async function hasMicaBackdrop(): Promise<boolean> {
+  if (!isTauri()) {
+    return false
+  }
+  return invoke<boolean>("has_mica_backdrop")
+}
+
+export async function getSettings(): Promise<AppSettings> {
+  if (!isTauri()) {
+    return standInGetSettings()
+  }
+  return invoke<AppSettings>("get_settings")
+}
+
+export async function saveSettings(settings: AppSettings): Promise<AppSettings> {
+  if (!isTauri()) {
+    return standInSaveSettings(settings)
+  }
+  return invoke<AppSettings>("save_settings", { settings })
+}
+
+export async function listProjectsSummary(): Promise<ProjectSummary[]> {
+  if (!isTauri()) {
+    return standInListProjects()
+  }
+  return invoke<ProjectSummary[]>("list_projects_summary")
+}
+
+export async function initProject(
+  rootPath: string,
+  name: string,
+  prefix: string,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInInitProject(rootPath, name, prefix)
+  }
+  return invoke<ProjectSummary>("init_project", { rootPath, name, prefix })
+}
+
+export async function addWatchedRoot(rootPath: string): Promise<ProjectSummary[]> {
+  if (!isTauri()) {
+    return standInAddWatchedRoot(rootPath)
+  }
+  return invoke<ProjectSummary[]>("add_watched_root", { rootPath })
+}
+
+export async function pinProject(rootPath: string): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInPinProject(rootPath)
+  }
+  return invoke<ProjectSummary>("pin_project", { rootPath })
+}
+
+export async function removeProject(projectUid: string): Promise<boolean> {
+  if (!isTauri()) {
+    return standInRemoveProject(projectUid)
+  }
+  return invoke<boolean>("remove_project", { projectUid })
+}
+
+export async function scanWatchedRoots(): Promise<ProjectSummary[]> {
+  if (!isTauri()) {
+    return standInListProjects()
+  }
+  return invoke<ProjectSummary[]>("scan_watched_roots")
+}
+
+export async function updateProjectConfig(
+  projectUid: string,
+  config: ProjectConfig,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInUpdateProjectConfig(projectUid, config)
+  }
+  return invoke<ProjectSummary>("update_project_config", { projectUid, config })
+}
+
+export async function listTasks(filter?: Partial<TaskFilter>): Promise<TaskRecord[]> {
+  const normalized = buildTaskFilter(filter)
+  if (!isTauri()) {
+    return standInListTasks(normalized)
+  }
+  return invoke<TaskRecord[]>("list_tasks", { filter: normalized })
+}
+
+export async function readyTasks(
+  projectUid: string | null = null,
+  limit: number | null = null,
+): Promise<TaskRecord[]> {
+  if (!isTauri()) {
+    return standInReadyTasks(projectUid, limit)
+  }
+  return invoke<TaskRecord[]>("ready_tasks", { projectUid, limit })
+}
+
+export async function getTask(
+  idOrAlias: string,
+  projectUid: string | null = null,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInGetTask(idOrAlias, projectUid)
+  }
+  return invoke<TaskRecord>("get_task", { idOrAlias, projectUid })
+}
+
+export async function getTaskDetail(
+  idOrAlias: string,
+  projectUid: string | null = null,
+): Promise<TaskDetail> {
+  if (!isTauri()) {
+    return standInGetTaskDetail(idOrAlias, projectUid)
+  }
+  return invoke<TaskDetail>("get_task_detail", { idOrAlias, projectUid })
+}
+
+export async function createTask(
+  input: Pick<CreateTaskInput, "project_uid" | "title"> & Partial<CreateTaskInput>,
+): Promise<TaskRecord> {
+  const payload: CreateTaskInput = {
+    project_uid: input.project_uid,
+    title: input.title,
+    description: input.description ?? null,
+    type: input.type ?? null,
+    status: input.status ?? null,
+    priority: input.priority ?? null,
+    labels: input.labels ?? null,
+    template_id: input.template_id ?? null,
+    parent: input.parent ?? null,
+    blocked_by: input.blocked_by ?? null,
+  }
+  if (!isTauri()) {
+    return standInCreateTask(payload)
+  }
+  return invoke<TaskRecord>("create_task", { input: payload })
+}
+
+export async function updateTask(
+  idOrAlias: string,
+  projectUid: string | null,
+  partial: Partial<UpdateTaskInput>,
+): Promise<TaskRecord> {
+  const payload: UpdateTaskInput = {
+    title: partial.title ?? null,
+    description: partial.description ?? null,
+    type: partial.type ?? null,
+    status: partial.status ?? null,
+    priority: partial.priority ?? null,
+    labels: partial.labels ?? null,
+    parent: partial.parent,
+    blocked_by: partial.blocked_by ?? null,
+  }
+  if (!isTauri()) {
+    return standInUpdateTask(idOrAlias, projectUid, payload)
+  }
+  return invoke<TaskRecord>("update_task", { idOrAlias, projectUid, input: payload })
+}
+
+export async function reorderTask(input: ReorderTaskInput): Promise<TaskRecord[]> {
+  if (!isTauri()) {
+    return standInReorderTask(input)
+  }
+  return invoke<TaskRecord[]>("reorder_task", { input })
+}
+
+export async function addComment(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: AddCommentInput,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInAddComment(idOrAlias, projectUid, input)
+  }
+  return invoke<TaskRecord>("add_comment", { idOrAlias, projectUid, input })
+}
+
+export async function deleteTask(
+  idOrAlias: string,
+  projectUid: string | null = null,
+): Promise<void> {
+  if (!isTauri()) {
+    standInDeleteTask(idOrAlias, projectUid)
+    return
+  }
+  await invoke<void>("delete_task", { idOrAlias, projectUid })
+}
+
+export async function moveTask(input: MoveTaskInput): Promise<MoveTaskResult> {
+  if (!isTauri()) {
+    return standInMoveTask(input)
+  }
+  return invoke<MoveTaskResult>("move_task", { input })
+}
+
+export async function listTemplates(projectUid: string | null = null): Promise<Template[]> {
+  if (!isTauri()) {
+    return standInListTemplates(projectUid)
+  }
+  return invoke<Template[]>("list_templates", { projectUid })
+}
+
+export async function upsertGlobalTemplate(template: Template): Promise<Template[]> {
+  if (!isTauri()) {
+    const current = standInGetSettings()
+    const next = {
+      ...current,
+      global_templates: [
+        ...current.global_templates.filter((t) => t.id !== template.id),
+        template,
+      ],
+    }
+    standInSaveSettings(next)
+    return next.global_templates
+  }
+  return invoke<Template[]>("upsert_global_template", { template })
+}
+
+export async function deleteGlobalTemplate(templateId: string): Promise<boolean> {
+  if (!isTauri()) {
+    const current = standInGetSettings()
+    const nextTemplates = current.global_templates.filter((t) => t.id !== templateId)
+    standInSaveSettings({ ...current, global_templates: nextTemplates })
+    return nextTemplates.length !== current.global_templates.length
+  }
+  return invoke<boolean>("delete_global_template", { templateId })
+}
+
+export async function upsertProjectTemplate(
+  projectUid: string,
+  template: Template,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    const projects = standInListProjects()
+    const proj = projects.find((p) => p.uid === projectUid)
+    if (!proj) {
+      throw new Error(`Project '${projectUid}' not found`)
+    }
+    const config: ProjectConfig = {
+      ...proj.config,
+      templates: [...proj.config.templates.filter((t) => t.id !== template.id), template],
+    }
+    return standInUpdateProjectConfig(projectUid, config)
+  }
+  return invoke<ProjectSummary>("upsert_project_template", { projectUid, template })
+}
+
+export async function deleteProjectTemplate(
+  projectUid: string,
+  templateId: string,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    const projects = standInListProjects()
+    const proj = projects.find((p) => p.uid === projectUid)
+    if (!proj) {
+      throw new Error(`Project '${projectUid}' not found`)
+    }
+    const config: ProjectConfig = {
+      ...proj.config,
+      templates: proj.config.templates.filter((t) => t.id !== templateId),
+      default_template:
+        proj.config.default_template === templateId ? null : proj.config.default_template,
+    }
+    return standInUpdateProjectConfig(projectUid, config)
+  }
+  return invoke<ProjectSummary>("delete_project_template", { projectUid, templateId })
+}
+
+export async function scanProjectSync(projectUid: string): Promise<ProjectSyncStatus> {
+  if (!isTauri()) {
+    return standInScanProjectSync(projectUid)
+  }
+  return invoke<ProjectSyncStatus>("scan_project_sync", { projectUid })
+}
+
+export async function syncStatusAll(): Promise<ProjectSyncStatus[]> {
+  if (!isTauri()) {
+    return standInSyncStatusAll()
+  }
+  return invoke<ProjectSyncStatus[]>("sync_status_all")
+}
+
+export async function resolveTaskSync(
+  projectUid: string,
+  taskId: string,
+  resolution: TaskSyncResolution,
+): Promise<ProjectSyncStatus> {
+  if (!isTauri()) {
+    return standInResolveTaskSync(projectUid, taskId, resolution)
+  }
+  return invoke<ProjectSyncStatus>("resolve_task_sync", { projectUid, taskId, resolution })
+}
+
+export async function resolveProjectSync(
+  projectUid: string,
+  direction: ProjectSyncDirection,
+): Promise<SyncResolutionSummary> {
+  if (!isTauri()) {
+    return standInResolveProjectSync(projectUid, direction)
+  }
+  return invoke<SyncResolutionSummary>("resolve_project_sync", { projectUid, direction })
+}
+
+export async function subscribeKomaEvents(
+  handlers: KomaEventHandlers,
+): Promise<() => void> {
+  if (!isTauri()) {
+    return () => {}
+  }
+  const unlisteners: UnlistenFn[] = []
+  if (handlers.onTasksChanged) {
+    const cb = handlers.onTasksChanged
+    unlisteners.push(await listen<WatchEvent>(EVENT_TASKS_CHANGED, (evt) => cb(evt.payload)))
+  }
+  if (handlers.onDivergenceChanged) {
+    const cb = handlers.onDivergenceChanged
+    unlisteners.push(
+      await listen<WatchEvent>(EVENT_DIVERGENCE_CHANGED, (evt) => cb(evt.payload)),
+    )
+  }
+  if (handlers.onProjectsChanged) {
+    const cb = handlers.onProjectsChanged
+    unlisteners.push(await listen<WatchEvent>(EVENT_PROJECTS_CHANGED, (evt) => cb(evt.payload)))
+  }
+  return () => {
+    for (const unlisten of unlisteners) {
+      unlisten()
+    }
+  }
+}
+
+export async function pickDirectory(title?: string): Promise<string | null> {
+  if (!isTauri()) {
+    return null
+  }
+  const selected = await openDialog({
+    directory: true,
+    multiple: false,
+    title,
+  })
+  return typeof selected === "string" ? selected : null
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, "_blank", "noopener,noreferrer")
+    return
+  }
+  await openUrl(url)
+}
+
+export async function showMainWindow(): Promise<void> {
+  if (!isTauri()) {
+    return
+  }
+  await getCurrentWindow().show()
+}
+
+export async function minimizeWindow(): Promise<void> {
+  if (!isTauri()) {
+    return
+  }
+  await getCurrentWindow().minimize()
+}
+
+export async function toggleMaximizeWindow(): Promise<void> {
+  if (!isTauri()) {
+    return
+  }
+  await getCurrentWindow().toggleMaximize()
+}
+
+export async function closeWindow(): Promise<void> {
+  if (!isTauri()) {
+    return
+  }
+  await getCurrentWindow().close()
+}
+
+export async function isWindowMaximized(): Promise<boolean> {
+  if (!isTauri()) {
+    return false
+  }
+  return getCurrentWindow().isMaximized()
+}
+
+export async function subscribeWindowState(handlers: {
+  onMaximizedChange?: (maximized: boolean) => void
+  onFocusChange?: (focused: boolean) => void
+}): Promise<() => void> {
+  if (!isTauri()) {
+    return () => {}
+  }
+  const win = getCurrentWindow()
+  const unlisteners: UnlistenFn[] = []
+  if (handlers.onMaximizedChange) {
+    const onMax = handlers.onMaximizedChange
+    unlisteners.push(
+      await win.onResized(async () => {
+        onMax(await win.isMaximized())
+      }),
+    )
+  }
+  if (handlers.onFocusChange) {
+    const onFocus = handlers.onFocusChange
+    unlisteners.push(
+      await win.onFocusChanged((evt) => {
+        onFocus(evt.payload)
+      }),
+    )
+  }
+  return () => {
+    for (const unlisten of unlisteners) {
+      unlisten()
+    }
+  }
+}

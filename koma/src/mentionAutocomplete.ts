@@ -1,0 +1,113 @@
+import type { TaskRecord } from "./bindings/TaskRecord"
+
+export interface ActiveMentionMatch {
+  query: string
+  startIndex: number
+  endIndex: number
+}
+
+const MAX_DEFAULT_CANDIDATES = 8
+
+/**
+ * Detects an active `@query` mention token ending at `caretIndex` when `@` starts a word.
+ */
+export function detectActiveMentionQuery(
+  text: string,
+  caretIndex: number,
+): ActiveMentionMatch | null {
+  if (caretIndex < 0 || caretIndex > text.length) {
+    return null
+  }
+  const beforeCaret = text.slice(0, caretIndex)
+  const atIndex = beforeCaret.lastIndexOf("@")
+  if (atIndex === -1) {
+    return null
+  }
+  if (atIndex > 0) {
+    const prev = beforeCaret[atIndex - 1]
+    if (!/[\s([{"'.,;:]/.test(prev)) {
+      return null
+    }
+  }
+  const query = beforeCaret.slice(atIndex + 1)
+  if (/[\s\n\r]/.test(query) || !/^[A-Za-z0-9_-]*$/.test(query)) {
+    return null
+  }
+  return {
+    query,
+    startIndex: atIndex,
+    endIndex: caretIndex,
+  }
+}
+
+/**
+ * Filters and ranks tasks across all projects by ID, aliases, prefix, project name, and title.
+ */
+export function filterMentionCandidates(
+  tasks: ReadonlyArray<TaskRecord>,
+  query: string,
+  limit: number = MAX_DEFAULT_CANDIDATES,
+): TaskRecord[] {
+  const needle = query.trim().toLowerCase()
+  const scored: Array<{ rank: number; record: TaskRecord }> = []
+
+  for (const record of tasks) {
+    if (!needle) {
+      scored.push({ rank: 10, record })
+      continue
+    }
+    const idLower = record.task.id.toLowerCase()
+    const titleLower = record.task.title.toLowerCase()
+    const projLower = record.project_name.toLowerCase()
+    const prefixLower = record.project_prefix.toLowerCase()
+    const aliasExactOrPrefix = record.task.aliases.some((alias) =>
+      alias.toLowerCase().startsWith(needle),
+    )
+    const aliasContains = record.task.aliases.some((alias) =>
+      alias.toLowerCase().includes(needle),
+    )
+
+    let rank: number | null = null
+    if (idLower.startsWith(needle) || aliasExactOrPrefix) {
+      rank = 0
+    } else if (idLower.includes(needle) || aliasContains) {
+      rank = 1
+    } else if (prefixLower.startsWith(needle)) {
+      rank = 2
+    } else if (titleLower.includes(needle) || projLower.includes(needle)) {
+      rank = 3
+    }
+
+    if (rank !== null) {
+      scored.push({ rank, record })
+    }
+  }
+
+  scored.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      b.record.task.priority - a.record.task.priority ||
+      a.record.task.id.localeCompare(b.record.task.id),
+  )
+
+  return scored.slice(0, limit).map((item) => item.record)
+}
+
+/**
+ * Replaces the active `@query` slice with `@ID-### ` and returns the updated text and cursor offset.
+ */
+export function insertMentionAtRange(
+  text: string,
+  startIndex: number,
+  endIndex: number,
+  taskId: string,
+): { text: string; nextCaret: number } {
+  const after = text.slice(endIndex)
+  const needsTrailingSpace = after.length === 0 || !/^[\s.,;:!?)\]]/.test(after[0])
+  const replacement = `@${taskId}${needsTrailingSpace ? " " : ""}`
+  const nextText = `${text.slice(0, startIndex)}${replacement}${after}`
+  return {
+    text: nextText,
+    nextCaret: startIndex + replacement.length,
+  }
+}

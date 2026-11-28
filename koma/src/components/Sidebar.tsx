@@ -1,0 +1,256 @@
+import {
+  AlertTriangle,
+  FileText,
+  FolderGit2,
+  LayoutDashboard,
+  RefreshCw,
+  Search,
+  Settings,
+} from "lucide-react"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import { isProjectActive, type Route } from "../navigation"
+import { strings } from "../strings"
+
+interface SidebarProps {
+  collapsed: boolean
+  route: Route
+  projects: ProjectSummary[]
+  totalReviewCount: number
+  isRescanning: boolean
+  onOpenSearch: () => void
+  onSelectCommandCenter: () => void
+  onSelectProject: (projectUid: string) => void
+  onSelectTemplates: () => void
+  onSelectSettings: () => void
+  onRescanProjects: () => void
+}
+
+export function Sidebar({
+  collapsed,
+  route,
+  projects,
+  totalReviewCount,
+  isRescanning,
+  onOpenSearch,
+  onSelectCommandCenter,
+  onSelectProject,
+  onSelectTemplates,
+  onSelectSettings,
+  onRescanProjects,
+}: SidebarProps) {
+  const isCommandCenter = route.kind === "command-center"
+  const isTemplates = route.kind === "templates"
+  const isSettings = route.kind === "settings"
+
+  return (
+    <aside
+      aria-label={strings.appName}
+      className={`flex shrink-0 select-none flex-col justify-between pb-3 transition-[width] duration-150 ${
+        collapsed ? "w-14 px-2" : "w-60 px-2.5"
+      }`}
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          title={`${strings.sidebar.searchButton} (${strings.sidebar.searchShortcut})`}
+          aria-label={strings.sidebar.searchButton}
+          className={`flex h-8 items-center rounded-lg border border-line bg-input text-xs text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg ${
+            collapsed ? "justify-center px-0" : "justify-between px-2.5"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            {!collapsed ? <span>{strings.sidebar.searchButton}</span> : null}
+          </span>
+          {!collapsed ? (
+            <kbd className="rounded bg-card px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              {strings.sidebar.searchShortcut}
+            </kbd>
+          ) : null}
+        </button>
+
+        <nav className="mt-1 flex flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={onSelectCommandCenter}
+            aria-current={isCommandCenter ? "page" : undefined}
+            title={strings.sidebar.commandCenter}
+            className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
+              collapsed ? "justify-center px-0" : "justify-between px-2.5"
+            } ${
+              isCommandCenter
+                ? "bg-active text-fg"
+                : "text-fg-secondary hover:bg-input hover:text-fg"
+            }`}
+          >
+            {isCommandCenter ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+              />
+            ) : null}
+            <span className="flex min-w-0 items-center gap-2">
+              <LayoutDashboard
+                className={`size-4 shrink-0 ${
+                  isCommandCenter ? "text-fg" : "text-fg-muted"
+                }`}
+                aria-hidden="true"
+              />
+              {!collapsed ? (
+                <span className="truncate">{strings.sidebar.commandCenter}</span>
+              ) : null}
+            </span>
+            {!collapsed && totalReviewCount > 0 ? (
+              <span
+                title={strings.sidebar.reviewBadgeTitle}
+                className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+              >
+                {totalReviewCount}
+              </span>
+            ) : null}
+          </button>
+        </nav>
+
+        <div className="mt-3 flex min-h-0 flex-1 flex-col">
+          {!collapsed ? (
+            <div className="mb-1 flex items-center justify-between px-2">
+              <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                {strings.sidebar.projectsHeading}
+              </span>
+              <button
+                type="button"
+                onClick={onRescanProjects}
+                disabled={isRescanning}
+                aria-label={strings.sidebar.rescanProjects}
+                title={strings.sidebar.rescanProjects}
+                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${isRescanning ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          ) : null}
+
+          <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+            {projects.length === 0 && !collapsed ? (
+              <p className="px-2 py-2 text-xs text-fg-muted">{strings.sidebar.noProjects}</p>
+            ) : null}
+
+            {projects.map((project) => {
+              const active = isProjectActive(route, project.uid)
+              return (
+                <button
+                  key={project.uid}
+                  type="button"
+                  onClick={() => onSelectProject(project.uid)}
+                  aria-current={active ? "page" : undefined}
+                  title={`${project.name} (${project.prefix}) — ${project.path}`}
+                  className={`relative flex h-8 shrink-0 items-center rounded-md text-xs transition-colors ${
+                    collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
+                  } ${
+                    active
+                      ? "bg-active font-medium text-fg"
+                      : "text-fg-secondary hover:bg-input hover:text-fg"
+                  }`}
+                >
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+                    />
+                  ) : null}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <FolderGit2
+                      className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
+                      aria-hidden="true"
+                    />
+                    {!collapsed ? <span className="truncate">{project.name}</span> : null}
+                  </span>
+
+                  {!collapsed ? (
+                    <span className="flex shrink-0 items-center gap-1">
+                      {project.divergence_count > 0 ? (
+                        <span
+                          title={strings.sidebar.divergenceBadgeTitle}
+                          className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
+                        >
+                          <AlertTriangle className="size-2.5" aria-hidden="true" />
+                          {project.divergence_count}
+                        </span>
+                      ) : null}
+                      {project.review_count > 0 ? (
+                        <span
+                          title={strings.sidebar.reviewBadgeTitle}
+                          className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+                        >
+                          {project.review_count}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-2 flex flex-col gap-0.5 border-t border-line pt-2">
+        <button
+          type="button"
+          onClick={onSelectTemplates}
+          aria-current={isTemplates ? "page" : undefined}
+          title={strings.sidebar.templates}
+          className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-2 px-2.5"
+          } ${
+            isTemplates
+              ? "bg-active text-fg"
+              : "text-fg-secondary hover:bg-input hover:text-fg"
+          }`}
+        >
+          {isTemplates ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+            />
+          ) : null}
+          <FileText
+            className={`size-4 shrink-0 ${isTemplates ? "text-fg" : "text-fg-muted"}`}
+            aria-hidden="true"
+          />
+          {!collapsed ? <span>{strings.sidebar.templates}</span> : null}
+        </button>
+
+        <button
+          type="button"
+          onClick={onSelectSettings}
+          aria-current={isSettings ? "page" : undefined}
+          title={strings.sidebar.settings}
+          className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
+            collapsed ? "justify-center px-0" : "gap-2 px-2.5"
+          } ${
+            isSettings
+              ? "bg-active text-fg"
+              : "text-fg-secondary hover:bg-input hover:text-fg"
+          }`}
+        >
+          {isSettings ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+            />
+          ) : null}
+          <Settings
+            className={`size-4 shrink-0 ${isSettings ? "text-fg" : "text-fg-muted"}`}
+            aria-hidden="true"
+          />
+          {!collapsed ? <span>{strings.sidebar.settings}</span> : null}
+        </button>
+      </div>
+    </aside>
+  )
+}

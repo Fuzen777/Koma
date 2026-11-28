@@ -1,0 +1,105 @@
+//! Thin Tauri v2 desktop shell exposing `koma-core` to the React UI.
+
+mod commands;
+mod events;
+
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use koma_core::config::{BuildKind, resolve_data_dir};
+use koma_core::engine::Engine;
+use koma_core::watcher::WorkspaceWatcher;
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_plugin_window_state::StateFlags;
+
+const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
+const DB_FILE_NAME: &str = "koma.db";
+
+fn focus_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn show_main_window_if_still_hidden(window: WebviewWindow) {
+    thread::spawn(move || {
+        thread::sleep(SHOW_WINDOW_FALLBACK_DELAY);
+        if !window.is_visible().unwrap_or(true) {
+            let _ = window.show();
+        }
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            focus_main_window(app);
+        }))
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data_dir = resolve_data_dir(BuildKind::current())?;
+            let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);
+            let _ = engine.scan_watched_roots_and_register();
+
+            let callback = events::build_watch_callback(app.handle().clone());
+            let watcher = WorkspaceWatcher::start(Arc::clone(&engine), callback).ok();
+
+            let window = app
+                .get_webview_window("main")
+                .expect("tauri.conf.json defines the main window");
+            let has_mica = window_vibrancy::apply_mica(&window, None).is_ok();
+
+            app.manage(commands::Backdrop { has_mica });
+            app.manage(commands::AppState {
+                engine,
+                watcher: Mutex::new(watcher),
+            });
+
+            show_main_window_if_still_hidden(window);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_app_meta,
+            commands::has_mica_backdrop,
+            commands::get_settings,
+            commands::save_settings,
+            commands::list_projects_summary,
+            commands::init_project,
+            commands::add_watched_root,
+            commands::pin_project,
+            commands::remove_project,
+            commands::scan_watched_roots,
+            commands::update_project_config,
+            commands::list_tasks,
+            commands::ready_tasks,
+            commands::get_task,
+            commands::get_task_detail,
+            commands::create_task,
+            commands::update_task,
+            commands::reorder_task,
+            commands::add_comment,
+            commands::delete_task,
+            commands::move_task,
+            commands::list_templates,
+            commands::upsert_global_template,
+            commands::delete_global_template,
+            commands::upsert_project_template,
+            commands::delete_project_template,
+            commands::scan_project_sync,
+            commands::sync_status_all,
+            commands::resolve_task_sync,
+            commands::resolve_project_sync,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Koma desktop application");
+}

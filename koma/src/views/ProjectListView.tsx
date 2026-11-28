@@ -1,0 +1,475 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  ListFilter,
+  Search,
+  X,
+  Zap,
+} from "lucide-react"
+import { formatApiError } from "../api"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import { HoverPreviewCard } from "../components/HoverPreviewCard"
+import { LabelChip } from "../components/LabelChip"
+import { PriorityBadge } from "../components/PriorityBadge"
+import { type AnchorRect } from "../hoverPreview"
+import { useUpdateTask } from "../queries"
+import { strings } from "../strings"
+import {
+  createDefaultListFilter,
+  filterAndSortListTasks,
+  formatLabelName,
+  formatShortDate,
+  hasActiveQuickWin,
+  isTaskBlocked,
+  QUICK_WIN_LABEL,
+  toTaskPreview,
+  toggleQuickWinLabels,
+  type ListFilterState,
+  type ListSortField,
+  type ListSortState,
+} from "../taskUtils"
+import { useToast } from "../toast"
+
+interface ProjectListViewProps {
+  project: ProjectSummary
+  tasks: TaskRecord[]
+  searchFocusTrigger: number
+  onSelectTask: (record: TaskRecord) => void
+}
+
+const PRIORITY_VALUES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const
+
+export function ProjectListView({
+  project,
+  tasks,
+  searchFocusTrigger,
+  onSelectTask,
+}: ProjectListViewProps) {
+  const [filters, setFilters] = useState<ListFilterState>(createDefaultListFilter)
+  const [sort, setSort] = useState<ListSortState>({
+    field: "priority",
+    direction: "desc",
+  })
+  const [hoverState, setHoverState] = useState<{
+    record: TaskRecord
+    anchor: AnchorRect
+  } | null>(null)
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const hoverTimerRef = useRef<number | null>(null)
+  const updateTask = useUpdateTask()
+  const { pushToast } = useToast()
+
+  useEffect(() => {
+    if (searchFocusTrigger > 0) {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+  }, [searchFocusTrigger])
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current)
+      }
+    }
+  }, [])
+
+  const rows = useMemo(
+    () => filterAndSortListTasks(tasks, filters, sort),
+    [tasks, filters, sort],
+  )
+
+  const hasActiveFilter =
+    filters.search.trim().length > 0 ||
+    filters.status !== null ||
+    filters.type !== null ||
+    filters.label !== null ||
+    filters.minPriority !== null ||
+    filters.quickWinOnly ||
+    filters.includeDone
+
+  const toggleSort = (field: ListSortField) => {
+    setSort((prev) => {
+      if (prev.field === field) {
+        return { field, direction: prev.direction === "asc" ? "desc" : "asc" }
+      }
+      return {
+        field,
+        direction: field === "priority" || field === "updated" ? "desc" : "asc",
+      }
+    })
+  }
+
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+  }
+
+  const patchTask = (
+    record: TaskRecord,
+    patch: { status?: string; type?: string; priority?: number; labels?: string[] },
+  ) => {
+    void updateTask
+      .mutateAsync({
+        idOrAlias: record.task.id,
+        projectUid: project.uid,
+        input: patch,
+      })
+      .catch((error) => {
+        pushToast({
+          tone: "error",
+          title: strings.task.updateFailed,
+          message: formatApiError(error),
+        })
+      })
+  }
+
+  const renderSortHeader = (field: ListSortField, label: string, alignRight = false) => {
+    const active = sort.field === field
+    return (
+      <th className={`px-3 py-2 text-xs font-medium text-fg-muted ${alignRight ? "text-right" : "text-left"}`}>
+        <button
+          type="button"
+          onClick={() => toggleSort(field)}
+          className={`inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-input hover:text-fg ${
+            active ? "text-fg" : ""
+          }`}
+        >
+          <span>{label}</span>
+          {active ? (
+            sort.direction === "asc" ? (
+              <ArrowUp className="size-3" aria-hidden="true" />
+            ) : (
+              <ArrowDown className="size-3" aria-hidden="true" />
+            )
+          ) : null}
+        </button>
+      </th>
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={filters.search}
+            onChange={(event) =>
+              setFilters((prev) => ({ ...prev, search: event.target.value }))
+            }
+            placeholder={strings.list.searchPlaceholder}
+            className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+          />
+        </div>
+
+        <select
+          aria-label={strings.list.columns.status}
+          value={filters.status ?? ""}
+          onChange={(event) =>
+            setFilters((prev) => ({ ...prev, status: event.target.value || null }))
+          }
+          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
+        >
+          <option value="">{strings.list.allStatuses}</option>
+          {project.config.statuses.map((st) => (
+            <option key={st.id} value={st.id}>
+              {st.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={strings.list.columns.type}
+          value={filters.type ?? ""}
+          onChange={(event) =>
+            setFilters((prev) => ({ ...prev, type: event.target.value || null }))
+          }
+          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
+        >
+          <option value="">{strings.list.allTypes}</option>
+          {project.config.types.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={strings.list.columns.labels}
+          value={filters.label ?? ""}
+          onChange={(event) =>
+            setFilters((prev) => ({ ...prev, label: event.target.value || null }))
+          }
+          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
+        >
+          <option value="">{strings.list.allLabels}</option>
+          {project.config.labels.map((label) => (
+            <option key={label.id} value={label.id}>
+              {label.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label={strings.list.columns.priority}
+          value={filters.minPriority ?? ""}
+          onChange={(event) =>
+            setFilters((prev) => ({
+              ...prev,
+              minPriority: event.target.value ? Number(event.target.value) : null,
+            }))
+          }
+          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
+        >
+          <option value="">{strings.list.anyPriority}</option>
+          {[9, 7, 5, 3].map((minP) => (
+            <option key={minP} value={minP}>
+              {strings.list.minPriorityPrefix} {minP}
+              {strings.list.minPrioritySuffix}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          aria-pressed={filters.quickWinOnly}
+          onClick={() =>
+            setFilters((prev) => ({ ...prev, quickWinOnly: !prev.quickWinOnly }))
+          }
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+            filters.quickWinOnly
+              ? "border-accent-border bg-accent-soft text-accent"
+              : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+          }`}
+        >
+          <Zap className="size-3.5" aria-hidden="true" />
+          <span>{strings.list.quickWinFilter}</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={filters.includeDone}
+          onClick={() =>
+            setFilters((prev) => ({ ...prev, includeDone: !prev.includeDone }))
+          }
+          className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+            filters.includeDone
+              ? "border-line-strong bg-active text-fg"
+              : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+          }`}
+        >
+          {strings.list.includeDone}
+        </button>
+
+        {hasActiveFilter ? (
+          <button
+            type="button"
+            onClick={() => setFilters(createDefaultListFilter())}
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            <span>{strings.actions.clearFilters}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
+          <ListFilter className="size-8 text-fg-muted" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-fg">{strings.list.emptyTitle}</h2>
+          <p className="text-xs text-fg-secondary">{strings.list.emptyBody}</p>
+        </div>
+      ) : (
+        <div className="koma-scroll min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-card">
+          <table className="w-full border-collapse text-left">
+            <thead className="sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur-sm">
+              <tr>
+                {renderSortHeader("id", strings.list.columns.id)}
+                {renderSortHeader("title", strings.list.columns.title)}
+                {renderSortHeader("type", strings.list.columns.type)}
+                {renderSortHeader("status", strings.list.columns.status)}
+                {renderSortHeader("priority", strings.list.columns.priority)}
+                <th className="px-3 py-2 text-xs font-medium text-fg-muted">
+                  {strings.list.columns.labels}
+                </th>
+                {renderSortHeader("updated", strings.list.columns.updated, true)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((rec) => {
+                const blocked = isTaskBlocked(rec, tasks)
+                const isQuickWin = hasActiveQuickWin(rec.task.labels)
+                const otherLabels = rec.task.labels.filter(
+                  (l) => l.toLowerCase() !== QUICK_WIN_LABEL,
+                )
+
+                return (
+                  <tr
+                    key={rec.internal_uid}
+                    onClick={() => onSelectTask(rec)}
+                    onPointerEnter={(event) => {
+                      const el = event.currentTarget
+                      clearHoverTimer()
+                      hoverTimerRef.current = window.setTimeout(() => {
+                        const rect = el.getBoundingClientRect()
+                        setHoverState({
+                          record: rec,
+                          anchor: {
+                            top: rect.top,
+                            left: rect.left,
+                            right: rect.right,
+                            bottom: rect.bottom,
+                            width: rect.width,
+                            height: rect.height,
+                          },
+                        })
+                      }, 450)
+                    }}
+                    onPointerLeave={() => {
+                      clearHoverTimer()
+                      setHoverState(null)
+                    }}
+                    onPointerDown={() => {
+                      clearHoverTimer()
+                      setHoverState(null)
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-input/60"
+                  >
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-medium text-fg-secondary">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{rec.task.id}</span>
+                        {rec.sync_state !== "synced" ? (
+                          <span title={strings.task.divergenceTitle} className="text-warning">
+                            <AlertTriangle className="size-3" aria-hidden="true" />
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
+
+                    <td className="max-w-md px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[13px] font-medium text-fg">
+                          {rec.task.title}
+                        </span>
+                        {blocked ? (
+                          <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
+                            <Ban className="size-2.5" aria-hidden="true" />
+                            <span>{strings.task.blocked}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        aria-label={`${rec.task.id} ${strings.list.columns.type}`}
+                        value={rec.task.type}
+                        onChange={(event) => patchTask(rec, { type: event.target.value })}
+                        className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
+                      >
+                        {project.config.types.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        aria-label={`${rec.task.id} ${strings.list.columns.status}`}
+                        value={rec.task.status}
+                        onChange={(event) => patchTask(rec, { status: event.target.value })}
+                        className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
+                      >
+                        {project.config.statuses.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1.5">
+                        <PriorityBadge priority={rec.task.priority} />
+                        <select
+                          aria-label={`${rec.task.id} ${strings.list.columns.priority}`}
+                          value={rec.task.priority}
+                          onChange={(event) =>
+                            patchTask(rec, { priority: Number(event.target.value) })
+                          }
+                          className="h-7 rounded border border-line bg-input px-1.5 font-mono text-xs text-fg-secondary"
+                        >
+                          {PRIORITY_VALUES.map((val) => (
+                            <option key={val} value={val}>
+                              {val}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={isQuickWin}
+                          title={strings.list.toggleQuickWin}
+                          onClick={() =>
+                            patchTask(rec, { labels: toggleQuickWinLabels(rec.task.labels) })
+                          }
+                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium transition-colors ${
+                            isQuickWin
+                              ? "border-accent-border bg-accent-soft text-accent"
+                              : "border-line bg-input text-fg-muted hover:border-line-strong hover:text-fg"
+                          }`}
+                        >
+                          <Zap className="size-2.5" aria-hidden="true" />
+                          <span>{strings.task.quickWin}</span>
+                        </button>
+                        {otherLabels.map((labelId) => (
+                          <LabelChip
+                            key={labelId}
+                            labelId={labelId}
+                            labelText={formatLabelName(project.config, labelId)}
+                          />
+                        ))}
+                      </div>
+                    </td>
+
+                    <td className="tabular-nums whitespace-nowrap px-3 py-2 text-right text-xs text-fg-muted">
+                      {formatShortDate(rec.task.updated_at)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {hoverState ? (
+        <HoverPreviewCard
+          preview={toTaskPreview(hoverState.record, tasks)}
+          anchor={hoverState.anchor}
+          projectConfig={project.config}
+          onClose={() => setHoverState(null)}
+        />
+      ) : null}
+    </div>
+  )
+}

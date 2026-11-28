@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-013",
+  "aliases": [],
+  "title": "\"Similar tasks\" suggestions (duplicates helper, etc.)",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 2,
+  "labels": [
+    "design"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:59:21Z",
+  "updated_at": "2026-11-28T03:59:21Z",
+  "closed_at": null
+}

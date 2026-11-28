@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import {
+  detectActiveMentionQuery,
+  filterMentionCandidates,
+  insertMentionAtRange,
+} from "./mentionAutocomplete"
+
+function makeCandidate(
+  id: string,
+  title: string,
+  projectName: string,
+  priority: number,
+  aliases: string[] = [],
+): TaskRecord {
+  return {
+    internal_uid: `uid-${id}`,
+    project_uid: `proj-${projectName}`,
+    project_name: projectName,
+    project_prefix: id.split("-")[0],
+    status_group: "pending",
+    sync_state: "synced",
+    task: {
+      schema_version: 1,
+      id,
+      aliases,
+      title,
+      description: "",
+      type: "task",
+      status: "pending",
+      priority,
+      labels: [],
+      order: 1000,
+      parent: null,
+      blocked_by: [],
+      comments: [],
+      created_at: "2026-11-27T10:00:00Z",
+      updated_at: "2026-11-27T10:00:00Z",
+      closed_at: null,
+    },
+  }
+}
+
+describe("mentionAutocomplete", () => {
+  it("detects word-start @ queries and ignores email local parts", () => {
+    expect(detectActiveMentionQuery("Check @koto", 11)).toEqual({
+      query: "koto",
+      startIndex: 6,
+      endIndex: 11,
+    })
+    expect(detectActiveMentionQuery("(@TSUN", 6)).toEqual({
+      query: "TSUN",
+      startIndex: 1,
+      endIndex: 6,
+    })
+    expect(detectActiveMentionQuery("user@koto", 9)).toBeNull()
+  })
+
+  it("matches candidates across projects and historical aliases and inserts cleanly", () => {
+    const tasks = [
+      makeCandidate("KOTO-001", "Audio DSP pipeline", "Kotodama", 6),
+      makeCandidate("TSUN-012", "Queue archive view", "Tsundoku", 9, ["KOTO-099"]),
+    ]
+
+    expect(filterMentionCandidates(tasks, "KOTO-09").map((t) => t.task.id)).toEqual([
+      "TSUN-012",
+    ])
+    expect(filterMentionCandidates(tasks, "queue").map((t) => t.task.id)).toEqual([
+      "TSUN-012",
+    ])
+
+    const inserted = insertMentionAtRange("Linked to @tsu here", 10, 14, "TSUN-012")
+    expect(inserted.text).toBe("Linked to @TSUN-012 here")
+    expect(inserted.nextCaret).toBe(19)
+  })
+})

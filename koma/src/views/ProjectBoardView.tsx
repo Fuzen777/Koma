@@ -1,0 +1,446 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { useQueryClient } from "@tanstack/react-query"
+import { Archive, Columns3, Search, X, Zap } from "lucide-react"
+import { formatApiError } from "../api"
+import type { ProjectConfig } from "../bindings/ProjectConfig"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { StatusDef } from "../bindings/StatusDef"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import {
+  applyOptimisticBoardReorder,
+  columnDropId,
+  computeBoardReorderPayload,
+  sortColumnTasks,
+} from "../boardMath"
+import { HoverPreviewCard } from "../components/HoverPreviewCard"
+import { TaskCard } from "../components/TaskCard"
+import { type AnchorRect } from "../hoverPreview"
+import { queryKeys, useReorderTask } from "../queries"
+import { strings } from "../strings"
+import {
+  filterBoardDoneTasks,
+  getBoardColumns,
+  hasActiveQuickWin,
+  isTaskBlocked,
+  matchesTaskTextQuery,
+  toTaskPreview,
+} from "../taskUtils"
+import { useToast } from "../toast"
+
+interface ProjectBoardViewProps {
+  project: ProjectSummary
+  tasks: TaskRecord[]
+  doneBoardDays: number
+  doneBoardLimit: number
+  searchFocusTrigger: number
+  onOpenArchive: () => void
+  onSelectTask: (record: TaskRecord) => void
+}
+
+function SortableTaskItem({
+  record,
+  projectConfig,
+  isBlocked,
+  disabled,
+  onSelect,
+  onHoverPreview,
+  onHoverLeave,
+}: {
+  record: TaskRecord
+  projectConfig: ProjectConfig
+  isBlocked: boolean
+  disabled: boolean
+  onSelect: (record: TaskRecord) => void
+  onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
+  onHoverLeave: () => void
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: record.internal_uid,
+    disabled,
+  })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={disabled ? undefined : "touch-none"}
+    >
+      <TaskCard
+        record={record}
+        projectConfig={projectConfig}
+        isBlocked={isBlocked}
+        isDragging={isDragging}
+        onSelect={onSelect}
+        onHoverPreview={onHoverPreview}
+        onHoverLeave={onHoverLeave}
+      />
+    </div>
+  )
+}
+
+function BoardColumn({
+  column,
+  projectConfig,
+  cards,
+  totalCount,
+  hiddenDoneCount,
+  allTasks,
+  dragDisabled,
+  onOpenArchive,
+  onSelectTask,
+  onHoverPreview,
+  onHoverLeave,
+}: {
+  column: StatusDef
+  projectConfig: ProjectConfig
+  cards: TaskRecord[]
+  totalCount: number
+  hiddenDoneCount: number
+  allTasks: TaskRecord[]
+  dragDisabled: boolean
+  onOpenArchive: () => void
+  onSelectTask: (record: TaskRecord) => void
+  onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
+  onHoverLeave: () => void
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: columnDropId(column.id),
+  })
+
+  return (
+    <section
+      className={`flex h-full w-72 shrink-0 flex-col rounded-xl border transition-colors ${
+        isOver
+          ? "border-accent-border bg-accent-soft/40"
+          : "border-line bg-card/60"
+      }`}
+    >
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-[13px] font-semibold text-fg">{column.label}</h2>
+        </div>
+        <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
+          {totalCount}
+        </span>
+      </header>
+
+      <div
+        ref={setNodeRef}
+        className="koma-scroll flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
+      >
+        <SortableContext
+          items={cards.map((c) => c.internal_uid)}
+          strategy={verticalListSortingStrategy}
+        >
+          {cards.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
+              {strings.board.emptyColumn}
+            </div>
+          ) : (
+            cards.map((card) => (
+              <SortableTaskItem
+                key={card.internal_uid}
+                record={card}
+                projectConfig={projectConfig}
+                isBlocked={isTaskBlocked(card, allTasks)}
+                disabled={dragDisabled}
+                onSelect={onSelectTask}
+                onHoverPreview={onHoverPreview}
+                onHoverLeave={onHoverLeave}
+              />
+            ))
+          )}
+        </SortableContext>
+
+        {column.group === "done" && hiddenDoneCount > 0 ? (
+          <button
+            type="button"
+            onClick={onOpenArchive}
+            className="mt-1 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg"
+          >
+            <Archive className="size-3.5" aria-hidden="true" />
+            <span>
+              {strings.board.viewOlderPrefix} {hiddenDoneCount} {strings.board.viewOlderSuffix}
+            </span>
+          </button>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+export function ProjectBoardView({
+  project,
+  tasks,
+  doneBoardDays,
+  doneBoardLimit,
+  searchFocusTrigger,
+  onOpenArchive,
+  onSelectTask,
+}: ProjectBoardViewProps) {
+  const [search, setSearch] = useState("")
+  const [quickWinOnly, setQuickWinOnly] = useState(false)
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
+  const [hoverState, setHoverState] = useState<{
+    record: TaskRecord
+    anchor: AnchorRect
+  } | null>(null)
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const queryClient = useQueryClient()
+  const reorderTask = useReorderTask()
+  const { pushToast } = useToast()
+
+  useEffect(() => {
+    if (searchFocusTrigger > 0) {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+  }, [searchFocusTrigger])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  )
+
+  const columns = useMemo(() => getBoardColumns(project.config), [project.config])
+  const isFiltered = search.trim().length > 0 || quickWinOnly
+
+  const filteredTasks = useMemo(() => {
+    if (!isFiltered) {
+      return tasks
+    }
+    return tasks.filter((rec) => {
+      if (quickWinOnly && !hasActiveQuickWin(rec.task.labels)) {
+        return false
+      }
+      return matchesTaskTextQuery(rec, search)
+    })
+  }, [tasks, isFiltered, quickWinOnly, search])
+
+  const activeTask = useMemo(
+    () => (activeTaskId ? tasks.find((t) => t.internal_uid === activeTaskId) ?? null : null),
+    [tasks, activeTaskId],
+  )
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setHoverState(null)
+    setActiveTaskId(String(event.active.id))
+  }
+
+  const handleDragCancel = () => {
+    setActiveTaskId(null)
+  }
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const activeId = String(event.active.id)
+    setActiveTaskId(null)
+    if (!event.over || isFiltered) {
+      return
+    }
+
+    const computed = computeBoardReorderPayload({
+      tasks,
+      projectUid: project.uid,
+      activeInternalUid: activeId,
+      overId: String(event.over.id),
+    })
+    if (!computed) {
+      return
+    }
+
+    const cacheKey = queryKeys.tasks({ project_uid: project.uid, include_archived: true })
+    const previousTasks = queryClient.getQueryData<TaskRecord[]>(cacheKey)
+    const optimisticNow = new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
+
+    queryClient.setQueryData<TaskRecord[]>(cacheKey, (current) =>
+      current
+        ? applyOptimisticBoardReorder(
+            current,
+            computed.input,
+            computed.optimisticOrder,
+            project.config,
+            optimisticNow,
+          )
+        : current,
+    )
+
+    try {
+      await reorderTask.mutateAsync(computed.input)
+    } catch (error) {
+      if (previousTasks !== undefined) {
+        queryClient.setQueryData(cacheKey, previousTasks)
+      }
+      pushToast({
+        tone: "error",
+        title: strings.board.moveFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={strings.board.searchPlaceholder}
+              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+            />
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={quickWinOnly}
+            onClick={() => setQuickWinOnly((prev) => !prev)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              quickWinOnly
+                ? "border-accent-border bg-accent-soft text-accent"
+                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+            }`}
+          >
+            <Zap className="size-3.5" aria-hidden="true" />
+            <span>{strings.board.quickWinsOnly}</span>
+          </button>
+
+          {isFiltered ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("")
+                setQuickWinOnly(false)
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              <span>{strings.actions.clearFilters}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {isFiltered ? (
+          <p className="text-xs text-fg-muted">{strings.board.dragDisabledNotice}</p>
+        ) : null}
+      </div>
+
+      {columns.length === 0 ? (
+        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
+          <Columns3 className="size-8 text-fg-muted" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-fg">{strings.board.noColumnsTitle}</h2>
+          <p className="text-xs text-fg-secondary">{strings.board.noColumnsBody}</p>
+        </div>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={handleDragStart}
+          onDragCancel={handleDragCancel}
+          onDragEnd={(event) => void handleDragEnd(event)}
+        >
+          <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+            {columns.map((column) => {
+              const rawColumnTasks = sortColumnTasks(
+                filteredTasks.filter(
+                  (t) => t.task.status.toLowerCase() === column.id.toLowerCase(),
+                ),
+              )
+              const donePartition =
+                column.group === "done"
+                  ? filterBoardDoneTasks(rawColumnTasks, doneBoardDays, doneBoardLimit)
+                  : { visible: rawColumnTasks, hiddenCount: 0 }
+
+              return (
+                <BoardColumn
+                  key={column.id}
+                  column={column}
+                  projectConfig={project.config}
+                  cards={donePartition.visible}
+                  totalCount={rawColumnTasks.length}
+                  hiddenDoneCount={donePartition.hiddenCount}
+                  allTasks={tasks}
+                  dragDisabled={isFiltered}
+                  onOpenArchive={onOpenArchive}
+                  onSelectTask={onSelectTask}
+                  onHoverPreview={(rec, anchor) => {
+                    if (!activeTaskId) {
+                      setHoverState({ record: rec, anchor })
+                    }
+                  }}
+                  onHoverLeave={() => setHoverState(null)}
+                />
+              )
+            })}
+          </div>
+
+          <DragOverlay>
+            {activeTask ? (
+              <div className="w-72 cursor-grabbing">
+                <TaskCard
+                  record={activeTask}
+                  projectConfig={project.config}
+                  isBlocked={isTaskBlocked(activeTask, tasks)}
+                  isOverlay
+                />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      )}
+
+      {hoverState && !activeTaskId ? (
+        <HoverPreviewCard
+          preview={toTaskPreview(hoverState.record, tasks)}
+          anchor={hoverState.anchor}
+          projectConfig={project.config}
+          onClose={() => setHoverState(null)}
+        />
+      ) : null}
+    </div>
+  )
+}

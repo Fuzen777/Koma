@@ -1,0 +1,338 @@
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { StatusDef } from "./bindings/StatusDef"
+import type { StatusGroup } from "./bindings/StatusGroup"
+import type { TaskPreview } from "./bindings/TaskPreview"
+import type { TaskRecord } from "./bindings/TaskRecord"
+
+export const QUICK_WIN_LABEL = "quick-win"
+const MS_PER_DAY = 86_400_000
+
+export type ListSortField = "priority" | "id" | "title" | "status" | "type" | "updated"
+export type SortDirection = "asc" | "desc"
+
+export interface ListFilterState {
+  search: string
+  status: string | null
+  type: string | null
+  label: string | null
+  minPriority: number | null
+  quickWinOnly: boolean
+  includeDone: boolean
+}
+
+export interface ListSortState {
+  field: ListSortField
+  direction: SortDirection
+}
+
+export interface CommandCenterBuckets {
+  review: TaskRecord[]
+  active: TaskRecord[]
+  triage: TaskRecord[]
+}
+
+export function createDefaultListFilter(): ListFilterState {
+  return {
+    search: "",
+    status: null,
+    type: null,
+    label: null,
+    minPriority: null,
+    quickWinOnly: false,
+    includeDone: false,
+  }
+}
+
+export function hasActiveQuickWin(labels: ReadonlyArray<string>): boolean {
+  return labels.some((label) => label.toLowerCase() === QUICK_WIN_LABEL)
+}
+
+export function toggleQuickWinLabels(labels: ReadonlyArray<string>): string[] {
+  if (hasActiveQuickWin(labels)) {
+    return labels.filter((label) => label.toLowerCase() !== QUICK_WIN_LABEL)
+  }
+  return [...labels, QUICK_WIN_LABEL]
+}
+
+export function isTaskBlocked(
+  record: TaskRecord,
+  knownTasks: ReadonlyArray<TaskRecord>,
+): boolean {
+  if (record.task.blocked_by.length === 0) {
+    return false
+  }
+  for (const blockerId of record.task.blocked_by) {
+    const needle = blockerId.trim().toLowerCase()
+    if (!needle) {
+      continue
+    }
+    const match = knownTasks.find(
+      (candidate) =>
+        candidate.task.id.toLowerCase() === needle ||
+        candidate.task.aliases.some((alias) => alias.toLowerCase() === needle),
+    )
+    if (match && match.status_group !== "done" && match.status_group !== "parked") {
+      return true
+    }
+  }
+  return false
+}
+
+export function toTaskPreview(
+  record: TaskRecord,
+  knownTasks: ReadonlyArray<TaskRecord>,
+): TaskPreview {
+  const excerpt = record.task.description
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" ")
+    .slice(0, 200)
+
+  return {
+    id: record.task.id,
+    project_uid: record.project_uid,
+    project_name: record.project_name,
+    title: record.task.title,
+    type: record.task.type,
+    status: record.task.status,
+    status_group: record.status_group,
+    priority: record.task.priority,
+    labels: [...record.task.labels],
+    is_blocked: isTaskBlocked(record, knownTasks),
+    description_excerpt: excerpt,
+  }
+}
+
+export function getBoardColumns(config: ProjectConfig): StatusDef[] {
+  return [...config.statuses]
+    .filter((status) => status.visible_on_board)
+    .sort((a, b) => a.order - b.order)
+}
+
+export function getParkedStatuses(config: ProjectConfig): StatusDef[] {
+  return [...config.statuses]
+    .filter((status) => status.group === "parked")
+    .sort((a, b) => a.order - b.order)
+}
+
+export function findStatusIdByGroup(
+  config: ProjectConfig,
+  group: StatusGroup,
+): string | null {
+  const sorted = [...config.statuses].sort((a, b) => a.order - b.order)
+  return sorted.find((status) => status.group === group)?.id ?? null
+}
+
+export function formatStatusLabel(
+  config: ProjectConfig | undefined,
+  statusId: string,
+): string {
+  const match = config?.statuses.find(
+    (s) => s.id.toLowerCase() === statusId.toLowerCase(),
+  )
+  return match?.label ?? statusId
+}
+
+export function formatTypeLabel(
+  config: ProjectConfig | undefined,
+  typeId: string,
+): string {
+  const match = config?.types.find(
+    (t) => t.id.toLowerCase() === typeId.toLowerCase(),
+  )
+  return match?.label ?? typeId
+}
+
+export function formatLabelName(
+  config: ProjectConfig | undefined,
+  labelId: string,
+): string {
+  const match = config?.labels.find(
+    (l) => l.id.toLowerCase() === labelId.toLowerCase(),
+  )
+  if (match) {
+    return match.label
+  }
+  return labelId
+    .split("-")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+    .join(" ")
+}
+
+export function comparePriorityOrderCreated(a: TaskRecord, b: TaskRecord): number {
+  return (
+    b.task.priority - a.task.priority ||
+    a.task.order - b.task.order ||
+    a.task.created_at.localeCompare(b.task.created_at)
+  )
+}
+
+function parseTimestampMs(iso: string | null): number {
+  if (!iso) {
+    return 0
+  }
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? ms : 0
+}
+
+export function filterBoardDoneTasks(
+  doneTasks: ReadonlyArray<TaskRecord>,
+  doneBoardDays: number,
+  doneBoardLimit: number,
+  nowMs: number = Date.now(),
+): { visible: TaskRecord[]; hiddenCount: number } {
+  const sorted = [...doneTasks].sort(
+    (a, b) =>
+      parseTimestampMs(b.task.closed_at ?? b.task.updated_at) -
+      parseTimestampMs(a.task.closed_at ?? a.task.updated_at),
+  )
+
+  const maxAgeMs = doneBoardDays > 0 ? doneBoardDays * MS_PER_DAY : null
+  const recent =
+    maxAgeMs === null
+      ? sorted
+      : sorted.filter((rec) => {
+          const closedMs = parseTimestampMs(rec.task.closed_at ?? rec.task.updated_at)
+          return closedMs > 0 && nowMs - closedMs <= maxAgeMs
+        })
+
+  const visible = doneBoardLimit > 0 ? recent.slice(0, doneBoardLimit) : recent
+  return {
+    visible,
+    hiddenCount: Math.max(0, doneTasks.length - visible.length),
+  }
+}
+
+export function selectArchiveTasks(tasks: ReadonlyArray<TaskRecord>): TaskRecord[] {
+  return tasks
+    .filter((rec) => rec.status_group === "done")
+    .sort(
+      (a, b) =>
+        parseTimestampMs(b.task.closed_at ?? b.task.updated_at) -
+        parseTimestampMs(a.task.closed_at ?? a.task.updated_at),
+    )
+}
+
+export function groupCommandCenterTasks(
+  tasks: ReadonlyArray<TaskRecord>,
+): CommandCenterBuckets {
+  const review: TaskRecord[] = []
+  const active: TaskRecord[] = []
+  const triage: TaskRecord[] = []
+
+  for (const rec of tasks) {
+    if (rec.status_group === "review") {
+      review.push(rec)
+    } else if (rec.status_group === "active") {
+      active.push(rec)
+    } else if (rec.status_group === "triage") {
+      triage.push(rec)
+    }
+  }
+
+  review.sort(comparePriorityOrderCreated)
+  active.sort(comparePriorityOrderCreated)
+  triage.sort(comparePriorityOrderCreated)
+
+  return { review, active, triage }
+}
+
+export function matchesTaskTextQuery(record: TaskRecord, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase()
+  if (!q) {
+    return true
+  }
+  return (
+    record.task.id.toLowerCase().includes(q) ||
+    record.task.aliases.some((alias) => alias.toLowerCase().includes(q)) ||
+    record.task.title.toLowerCase().includes(q) ||
+    record.task.description.toLowerCase().includes(q) ||
+    record.task.labels.some((label) => label.toLowerCase().includes(q))
+  )
+}
+
+function compareTaskIds(aId: string, bId: string): number {
+  const matchA = /^([A-Za-z0-9]+)-(\d+)$/.exec(aId)
+  const matchB = /^([A-Za-z0-9]+)-(\d+)$/.exec(bId)
+  if (matchA && matchB && matchA[1].toLowerCase() === matchB[1].toLowerCase()) {
+    return Number(matchA[2]) - Number(matchB[2])
+  }
+  return aId.localeCompare(bId)
+}
+
+export function filterAndSortListTasks(
+  tasks: ReadonlyArray<TaskRecord>,
+  filters: ListFilterState,
+  sort: ListSortState,
+): TaskRecord[] {
+  const filtered = tasks.filter((rec) => {
+    if (!filters.includeDone && rec.status_group === "done") {
+      return false
+    }
+    if (filters.status && rec.task.status.toLowerCase() !== filters.status.toLowerCase()) {
+      return false
+    }
+    if (filters.type && rec.task.type.toLowerCase() !== filters.type.toLowerCase()) {
+      return false
+    }
+    if (
+      filters.label &&
+      !rec.task.labels.some((label) => label.toLowerCase() === filters.label?.toLowerCase())
+    ) {
+      return false
+    }
+    if (filters.quickWinOnly && !hasActiveQuickWin(rec.task.labels)) {
+      return false
+    }
+    if (filters.minPriority !== null && rec.task.priority < filters.minPriority) {
+      return false
+    }
+    return matchesTaskTextQuery(rec, filters.search)
+  })
+
+  const factor = sort.direction === "asc" ? 1 : -1
+  return [...filtered].sort((a, b) => {
+    let cmp = 0
+    switch (sort.field) {
+      case "priority":
+        cmp = a.task.priority - b.task.priority
+        break
+      case "id":
+        cmp = compareTaskIds(a.task.id, b.task.id)
+        break
+      case "title":
+        cmp = a.task.title.localeCompare(b.task.title)
+        break
+      case "status":
+        cmp = a.task.status.localeCompare(b.task.status)
+        break
+      case "type":
+        cmp = a.task.type.localeCompare(b.task.type)
+        break
+      case "updated":
+        cmp =
+          parseTimestampMs(a.task.updated_at) - parseTimestampMs(b.task.updated_at)
+        break
+    }
+    if (cmp !== 0) {
+      return cmp * factor
+    }
+    return compareTaskIds(a.task.id, b.task.id)
+  })
+}
+
+export function formatShortDate(iso: string | null): string {
+  if (!iso) {
+    return "—"
+  }
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) {
+    return iso.slice(0, 10)
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(ms)
+}

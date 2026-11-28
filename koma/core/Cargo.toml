@@ -1,0 +1,22 @@
+[package]
+name = "koma-core"
+description = "Koma domain logic, local task storage, SQLite mirror, divergence sync, and MCP core (no Tauri dependency)."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+notify.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+uuid.workspace = true

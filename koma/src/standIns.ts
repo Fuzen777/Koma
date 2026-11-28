@@ -1,0 +1,1014 @@
+import type { AppMeta } from "./bindings/AppMeta"
+import type { AppSettings } from "./bindings/AppSettings"
+import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { MoveTaskInput } from "./bindings/MoveTaskInput"
+import type { MoveTaskResult } from "./bindings/MoveTaskResult"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
+import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
+import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
+import type { StatusDef } from "./bindings/StatusDef"
+import type { StatusGroup } from "./bindings/StatusGroup"
+import type { SyncResolutionSummary } from "./bindings/SyncResolutionSummary"
+import type { TaskDetail } from "./bindings/TaskDetail"
+import type { TaskFilter } from "./bindings/TaskFilter"
+import type { TaskPreview } from "./bindings/TaskPreview"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
+import type { Template } from "./bindings/Template"
+import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
+
+function defaultStatuses(): StatusDef[] {
+  return [
+    { id: "triage", label: "Triage", group: "triage", visible_on_board: true, order: 0 },
+    { id: "pending", label: "Pending", group: "pending", visible_on_board: true, order: 1 },
+    { id: "current", label: "Current", group: "active", visible_on_board: true, order: 2 },
+    { id: "review", label: "Review", group: "review", visible_on_board: true, order: 3 },
+    { id: "done", label: "Done", group: "done", visible_on_board: true, order: 4 },
+    { id: "later", label: "Later", group: "parked", visible_on_board: false, order: 5 },
+    {
+      id: "in-consideration",
+      label: "In Consideration",
+      group: "parked",
+      visible_on_board: false,
+      order: 6,
+    },
+  ]
+}
+
+function makeProjectConfig(
+  name: string,
+  prefix: string,
+  nextId: number,
+  templates: Template[] = [],
+): ProjectConfig {
+  return {
+    schema_version: 1,
+    name,
+    prefix,
+    next_id: nextId,
+    default_template: templates[0]?.id ?? null,
+    types: [
+      { id: "bug", label: "Bug" },
+      { id: "feature", label: "Feature" },
+      { id: "improvement", label: "Improvement" },
+      { id: "task", label: "Task" },
+    ],
+    statuses: defaultStatuses(),
+    labels: [
+      { id: "quick-win", label: "Quick Win" },
+      { id: "only-if-proven-necessary", label: "Only If Proven Necessary" },
+    ],
+    templates,
+  }
+}
+
+function initialSettings(): AppSettings {
+  return {
+    watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
+    pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
+    global_templates: [
+      {
+        id: "bug-repro",
+        name: "Bug Report",
+        title_prefix: "[Bug] ",
+        default_type: "bug",
+        default_status: "triage",
+        default_priority: 7,
+        default_labels: [],
+        body: "## Steps To Reproduce\n1. \n\n## Expected\n\n## Actual\n",
+      },
+      {
+        id: "quick-chore",
+        name: "Quick Win",
+        title_prefix: null,
+        default_type: "improvement",
+        default_status: "pending",
+        default_priority: 6,
+        default_labels: ["quick-win"],
+        body: "## Goal\n- Small, self-contained cleanup.\n",
+      },
+    ],
+    done_board_days: 14,
+    done_board_limit: 15,
+    new_task_shortcut: "ctrl+shift+n",
+  }
+}
+
+const TSUN_UID = "proj-tsundoku"
+const KOTO_UID = "proj-kotodama"
+const EMOD_UID = "proj-enshrouded-mods"
+
+function initialProjects(): ProjectSummary[] {
+  const tsunConfig = makeProjectConfig("Tsundoku", "TSUN", 4)
+  const kotoConfig = makeProjectConfig("Kotodama", "KOTO", 8, [
+    {
+      id: "audio-dsp",
+      name: "Audio Pipeline Change",
+      title_prefix: null,
+      default_type: "feature",
+      default_status: "pending",
+      default_priority: 8,
+      default_labels: [],
+      body: "## Signal Chain Impact\n- Check WASAPI exclusive mode.\n",
+    },
+  ])
+  const emodConfig = makeProjectConfig("Enshrouded Mods", "EMOD", 3)
+
+  return [
+    {
+      uid: TSUN_UID,
+      path: "C:\\Users\\Fuzen\\Coding\\Apps\\Tsundoku",
+      name: "Tsundoku",
+      prefix: "TSUN",
+      next_id: 4,
+      is_pinned: false,
+      last_branch: "main",
+      config: tsunConfig,
+      open_count: 2,
+      review_count: 1,
+      triage_count: 1,
+      active_count: 0,
+      divergence_count: 0,
+    },
+    {
+      uid: KOTO_UID,
+      path: "C:\\Users\\Fuzen\\Coding\\Apps\\Kotodama",
+      name: "Kotodama",
+      prefix: "KOTO",
+      next_id: 8,
+      is_pinned: false,
+      last_branch: "feat/gapless-eq",
+      config: kotoConfig,
+      open_count: 3,
+      review_count: 1,
+      triage_count: 1,
+      active_count: 1,
+      divergence_count: 0,
+    },
+    {
+      uid: EMOD_UID,
+      path: "C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods",
+      name: "Enshrouded Mods",
+      prefix: "EMOD",
+      next_id: 3,
+      is_pinned: true,
+      last_branch: "main",
+      config: emodConfig,
+      open_count: 2,
+      review_count: 0,
+      triage_count: 1,
+      active_count: 1,
+      divergence_count: 1,
+    },
+  ]
+}
+
+function initialTasks(): TaskRecord[] {
+  return [
+    {
+      internal_uid: "task-koto-1",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "review",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-001",
+        aliases: [],
+        title: "Verify WASAPI exclusive buffer handoff across track changes",
+        description:
+          "Switching from FLAC 96kHz to 44.1kHz still needs final listening check. Coordinate UI indicator with @TSUN-002 status badge pattern.",
+        type: "bug",
+        status: "review",
+        priority: 9,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [
+          {
+            id: "c-koto-1",
+            author: "claude-code",
+            author_type: "agent",
+            body: "Reset audio client cleanly on sample-rate mismatch and added unit test coverage. Ready for listening review.",
+            created_at: "2026-11-27T18:15:00Z",
+            updated_at: "2026-11-27T18:15:00Z",
+          },
+        ],
+        created_at: "2026-11-26T14:10:00Z",
+        updated_at: "2026-11-27T18:15:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-koto-2",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "active",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-002",
+        aliases: [],
+        title: "Persist per-album replay gain offset in library SQLite",
+        description: "Store preamp trim alongside loudness metadata.",
+        type: "feature",
+        status: "current",
+        priority: 7,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-26T16:00:00Z",
+        updated_at: "2026-11-27T11:30:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-koto-3",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "triage",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-003",
+        aliases: [],
+        title: "Trim extra vertical padding in compact playlist header",
+        description: "Quick spacing adjustment around filter bar.",
+        type: "improvement",
+        status: "triage",
+        priority: 5,
+        labels: ["quick-win"],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-27T09:00:00Z",
+        updated_at: "2026-11-27T09:00:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-koto-4",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "pending",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-004",
+        aliases: [],
+        title: "Add album-level preamp calibration slider to DSP panel",
+        description: "Depends on @KOTO-002 schema persistence before exposing UI controls.",
+        type: "feature",
+        status: "pending",
+        priority: 6,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: ["KOTO-002"],
+        comments: [],
+        created_at: "2026-11-27T12:00:00Z",
+        updated_at: "2026-11-27T12:00:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-koto-5",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "parked",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-005",
+        aliases: [],
+        title: "Explore spectrogram overlay mode for audiophile inspection",
+        description: "Deferred until core playback stability and equalizer polish ship.",
+        type: "feature",
+        status: "later",
+        priority: 3,
+        labels: ["only-if-proven-necessary"],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-20T10:00:00Z",
+        updated_at: "2026-11-20T10:00:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-koto-6",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "done",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-006",
+        aliases: [],
+        title: "Cache decoded album art thumbnails in local data directory",
+        description: "Eliminates repeated FLAC cover extraction on scroll.",
+        type: "improvement",
+        status: "done",
+        priority: 8,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-24T09:00:00Z",
+        updated_at: "2026-11-26T16:00:00Z",
+        closed_at: "2026-11-26T16:00:00Z",
+      },
+    },
+    {
+      internal_uid: "task-koto-7",
+      project_uid: KOTO_UID,
+      project_name: "Kotodama",
+      project_prefix: "KOTO",
+      status_group: "done",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "KOTO-007",
+        aliases: [],
+        title: "Migrate SQLite connection helper to WAL mode on startup",
+        description: "Older baseline improvement kept in Archive history.",
+        type: "task",
+        status: "done",
+        priority: 7,
+        labels: [],
+        order: 2000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-09-28T11:00:00Z",
+        updated_at: "2026-10-01T12:00:00Z",
+        closed_at: "2026-10-01T12:00:00Z",
+      },
+    },
+    {
+      internal_uid: "task-tsun-1",
+      project_uid: TSUN_UID,
+      project_name: "Tsundoku",
+      project_prefix: "TSUN",
+      status_group: "review",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "TSUN-001",
+        aliases: [],
+        title: "Verify yt-dlp chapter metadata extraction on multi-part uploads",
+        description: "Confirm archive index records chapter duration totals accurately.",
+        type: "task",
+        status: "review",
+        priority: 8,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [
+          {
+            id: "c-tsun-1",
+            author: "codex",
+            author_type: "agent",
+            body: "Updated parser fallback when uploader omits chapter end timestamps.",
+            created_at: "2026-11-27T17:40:00Z",
+            updated_at: "2026-11-27T17:40:00Z",
+          },
+        ],
+        created_at: "2026-11-25T19:00:00Z",
+        updated_at: "2026-11-27T17:40:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-tsun-2",
+      project_uid: TSUN_UID,
+      project_name: "Tsundoku",
+      project_prefix: "TSUN",
+      status_group: "triage",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "TSUN-002",
+        aliases: [],
+        title: "Document shared StatusPill styling tokens",
+        description: "Alignment note referenced by @KOTO-001.",
+        type: "improvement",
+        status: "triage",
+        priority: 4,
+        labels: ["quick-win"],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-27T08:15:00Z",
+        updated_at: "2026-11-27T08:15:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-tsun-3",
+      project_uid: TSUN_UID,
+      project_name: "Tsundoku",
+      project_prefix: "TSUN",
+      status_group: "done",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "TSUN-003",
+        aliases: [],
+        title: "Ship Mica backdrop fallback detection for Windows 10",
+        description: "Set `data-backdrop` cleanly before React first paint.",
+        type: "feature",
+        status: "done",
+        priority: 8,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-22T12:00:00Z",
+        updated_at: "2026-11-24T15:20:00Z",
+        closed_at: "2026-11-24T15:20:00Z",
+      },
+    },
+    {
+      internal_uid: "task-emod-1",
+      project_uid: EMOD_UID,
+      project_name: "Enshrouded Mods",
+      project_prefix: "EMOD",
+      status_group: "active",
+      sync_state: "diverged_repo_newer",
+      task: {
+        schema_version: 1,
+        id: "EMOD-001",
+        aliases: [],
+        title: "Update loot-table override offsets for Hollow Halls patch",
+        description: "Repo JSON updated on external branch; review before pulling.",
+        type: "bug",
+        status: "current",
+        priority: 10,
+        labels: [],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-26T20:00:00Z",
+        updated_at: "2026-11-27T19:10:00Z",
+        closed_at: null,
+      },
+    },
+    {
+      internal_uid: "task-emod-2",
+      project_uid: EMOD_UID,
+      project_name: "Enshrouded Mods",
+      project_prefix: "EMOD",
+      status_group: "parked",
+      sync_state: "synced",
+      task: {
+        schema_version: 1,
+        id: "EMOD-002",
+        aliases: [],
+        title: "Evaluate slider presets for stamina regeneration rebalance",
+        description: "Keep under consideration until multiplayer playtest feedback.",
+        type: "task",
+        status: "in-consideration",
+        priority: 3,
+        labels: ["only-if-proven-necessary"],
+        order: 1000,
+        parent: null,
+        blocked_by: [],
+        comments: [],
+        created_at: "2026-11-25T10:00:00Z",
+        updated_at: "2026-11-25T10:00:00Z",
+        closed_at: null,
+      },
+    },
+  ]
+}
+
+interface StandInStore {
+  settings: AppSettings
+  projects: ProjectSummary[]
+  tasks: TaskRecord[]
+}
+
+const store: StandInStore = {
+  settings: initialSettings(),
+  projects: initialProjects(),
+  tasks: initialTasks(),
+}
+
+function nowIso(): string {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
+}
+
+function recalculateProjectCounts(): void {
+  for (const proj of store.projects) {
+    const owned = store.tasks.filter((t) => t.project_uid === proj.uid)
+    proj.open_count = owned.filter(
+      (t) => t.status_group !== "done" && t.status_group !== "parked",
+    ).length
+    proj.review_count = owned.filter((t) => t.status_group === "review").length
+    proj.triage_count = owned.filter((t) => t.status_group === "triage").length
+    proj.active_count = owned.filter((t) => t.status_group === "active").length
+    proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
+  }
+}
+
+recalculateProjectCounts()
+
+function toPreview(record: TaskRecord): TaskPreview {
+  const isBlocked = record.task.blocked_by.some((blockerId) => {
+    const blocker = store.tasks.find(
+      (candidate) => candidate.task.id.toLowerCase() === blockerId.toLowerCase(),
+    )
+    return blocker ? blocker.status_group !== "done" && blocker.status_group !== "parked" : false
+  })
+  return {
+    id: record.task.id,
+    project_uid: record.project_uid,
+    project_name: record.project_name,
+    title: record.task.title,
+    type: record.task.type,
+    status: record.task.status,
+    status_group: record.status_group,
+    priority: record.task.priority,
+    labels: [...record.task.labels],
+    is_blocked: isBlocked,
+    description_excerpt: record.task.description.slice(0, 140),
+  }
+}
+
+export function standInAppMeta(): AppMeta {
+  return {
+    name: "Koma",
+    version: "0.1.2",
+  }
+}
+
+export function standInGetSettings(): AppSettings {
+  return structuredClone(store.settings)
+}
+
+export function standInSaveSettings(next: AppSettings): AppSettings {
+  store.settings = structuredClone(next)
+  return structuredClone(store.settings)
+}
+
+export function standInListProjects(): ProjectSummary[] {
+  recalculateProjectCounts()
+  return structuredClone(store.projects)
+}
+
+export function standInInitProject(rootPath: string, name: string, prefix: string): ProjectSummary {
+  const cleanPrefix = prefix.trim().toUpperCase() || "TASK"
+  const proj: ProjectSummary = {
+    uid: `proj-${crypto.randomUUID()}`,
+    path: rootPath,
+    name: name.trim() || "Project",
+    prefix: cleanPrefix,
+    next_id: 1,
+    is_pinned: false,
+    last_branch: "main",
+    config: makeProjectConfig(name, cleanPrefix, 1),
+    open_count: 0,
+    review_count: 0,
+    triage_count: 0,
+    active_count: 0,
+    divergence_count: 0,
+  }
+  store.projects.push(proj)
+  return structuredClone(proj)
+}
+
+export function standInAddWatchedRoot(rootPath: string): ProjectSummary[] {
+  if (!store.settings.watched_roots.includes(rootPath)) {
+    store.settings.watched_roots.push(rootPath)
+  }
+  return standInListProjects()
+}
+
+export function standInPinProject(rootPath: string): ProjectSummary {
+  const existing = store.projects.find((p) => p.path.toLowerCase() === rootPath.toLowerCase())
+  if (existing) {
+    existing.is_pinned = true
+    return structuredClone(existing)
+  }
+  const folderName = rootPath.split(/[\\/]/).filter(Boolean).pop() ?? "Project"
+  const prefix = folderName.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "TASK"
+  const created = standInInitProject(rootPath, folderName, prefix)
+  const target = store.projects.find((p) => p.uid === created.uid)
+  if (target) {
+    target.is_pinned = true
+  }
+  if (!store.settings.pinned_projects.includes(rootPath)) {
+    store.settings.pinned_projects.push(rootPath)
+  }
+  return structuredClone(target ?? created)
+}
+
+export function standInRemoveProject(projectUid: string): boolean {
+  const before = store.projects.length
+  store.projects = store.projects.filter((p) => p.uid !== projectUid)
+  store.tasks = store.tasks.filter((t) => t.project_uid !== projectUid)
+  return store.projects.length !== before
+}
+
+export function standInUpdateProjectConfig(
+  projectUid: string,
+  config: ProjectConfig,
+): ProjectSummary {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  proj.config = structuredClone(config)
+  proj.name = config.name
+  proj.prefix = config.prefix
+  recalculateProjectCounts()
+  return structuredClone(proj)
+}
+
+export function standInListTasks(filter: TaskFilter): TaskRecord[] {
+  let rows = [...store.tasks]
+  if (filter.project_uid) {
+    rows = rows.filter((t) => t.project_uid === filter.project_uid)
+  }
+  if (filter.status) {
+    rows = rows.filter((t) => t.task.status.toLowerCase() === filter.status?.toLowerCase())
+  }
+  if (filter.group) {
+    rows = rows.filter((t) => t.status_group === filter.group)
+  } else if (!filter.include_archived) {
+    rows = rows.filter((t) => t.status_group !== "done")
+  }
+  if (filter.type) {
+    rows = rows.filter((t) => t.task.type.toLowerCase() === filter.type?.toLowerCase())
+  }
+  if (filter.quick_win_only) {
+    rows = rows.filter((t) => t.task.labels.some((l) => l.toLowerCase() === "quick-win"))
+  }
+  if (filter.label) {
+    rows = rows.filter((t) =>
+      t.task.labels.some((l) => l.toLowerCase() === filter.label?.toLowerCase()),
+    )
+  }
+  if (filter.min_priority !== null) {
+    const minPrio = filter.min_priority
+    rows = rows.filter((t) => t.task.priority >= minPrio)
+  }
+  if (filter.search?.trim()) {
+    const q = filter.search.trim().toLowerCase()
+    rows = rows.filter(
+      (t) =>
+        t.task.id.toLowerCase().includes(q) ||
+        t.task.aliases.some((alias) => alias.toLowerCase().includes(q)) ||
+        t.task.title.toLowerCase().includes(q) ||
+        t.task.description.toLowerCase().includes(q) ||
+        t.task.labels.some((label) => label.toLowerCase().includes(q)) ||
+        t.task.comments.some((comment) => comment.body.toLowerCase().includes(q)),
+    )
+  }
+  rows.sort((a, b) => b.task.priority - a.task.priority || a.task.order - b.task.order)
+  if (filter.limit !== null) {
+    rows = rows.slice(0, filter.limit)
+  }
+  return structuredClone(rows)
+}
+
+export function standInReadyTasks(projectUid: string | null, limit: number | null): TaskRecord[] {
+  const candidates = store.tasks.filter((row) => {
+    if (projectUid && row.project_uid !== projectUid) {
+      return false
+    }
+    if (row.status_group !== "triage" && row.status_group !== "pending") {
+      return false
+    }
+    return !toPreview(row).is_blocked
+  })
+  candidates.sort((a, b) => b.task.priority - a.task.priority || a.task.order - b.task.order)
+  return structuredClone(limit !== null ? candidates.slice(0, limit) : candidates)
+}
+
+function findStandInTask(idOrAlias: string, projectUid: string | null): TaskRecord {
+  const needle = idOrAlias.trim().toLowerCase()
+  const found = store.tasks.find((row) => {
+    if (projectUid && row.project_uid !== projectUid) {
+      return false
+    }
+    return (
+      row.task.id.toLowerCase() === needle ||
+      row.task.aliases.some((alias) => alias.toLowerCase() === needle)
+    )
+  })
+  if (!found) {
+    throw new Error(`Task '${idOrAlias}' not found`)
+  }
+  return found
+}
+
+export function standInGetTask(idOrAlias: string, projectUid: string | null): TaskRecord {
+  return structuredClone(findStandInTask(idOrAlias, projectUid))
+}
+
+export function standInGetTaskDetail(idOrAlias: string, projectUid: string | null): TaskDetail {
+  const record = findStandInTask(idOrAlias, projectUid)
+  const mentionIds: string[] = []
+  const addMentionsFrom = (text: string) => {
+    for (const match of text.matchAll(/@([A-Za-z0-9]+-\d+)/g)) {
+      const id = match[1]
+      if (!mentionIds.some((existing) => existing.toLowerCase() === id.toLowerCase())) {
+        mentionIds.push(id)
+      }
+    }
+  }
+  addMentionsFrom(record.task.description)
+  for (const comment of record.task.comments) {
+    addMentionsFrom(comment.body)
+  }
+
+  const mentions: TaskPreview[] = []
+  for (const id of mentionIds) {
+    const needle = id.toLowerCase()
+    const target = store.tasks.find(
+      (r) =>
+        r.task.id.toLowerCase() === needle ||
+        r.task.aliases.some((alias) => alias.toLowerCase() === needle),
+    )
+    if (target) {
+      mentions.push(toPreview(target))
+    }
+  }
+  const blockers: TaskPreview[] = []
+  for (const blockerId of record.task.blocked_by) {
+    const needle = blockerId.toLowerCase()
+    const target = store.tasks.find(
+      (r) =>
+        r.task.id.toLowerCase() === needle ||
+        r.task.aliases.some((alias) => alias.toLowerCase() === needle),
+    )
+    if (target) {
+      blockers.push(toPreview(target))
+    }
+  }
+  return {
+    record: structuredClone(record),
+    mentions,
+    blockers,
+  }
+}
+
+export function standInCreateTask(input: CreateTaskInput): TaskRecord {
+  const proj = store.projects.find((p) => p.uid === input.project_uid)
+  if (!proj) {
+    throw new Error(`Project '${input.project_uid}' not found`)
+  }
+  const nextNum = proj.next_id
+  proj.next_id += 1
+  proj.config.next_id = proj.next_id
+
+  const statusId = input.status ?? "triage"
+  const group: StatusGroup =
+    proj.config.statuses.find((s) => s.id === statusId)?.group ?? "triage"
+  const now = nowIso()
+  const record: TaskRecord = {
+    internal_uid: `task-${crypto.randomUUID()}`,
+    project_uid: proj.uid,
+    project_name: proj.name,
+    project_prefix: proj.prefix,
+    status_group: group,
+    sync_state: "synced",
+    task: {
+      schema_version: 1,
+      id: `${proj.prefix}-${String(nextNum).padStart(3, "0")}`,
+      aliases: [],
+      title: input.title,
+      description: input.description ?? "",
+      type: input.type ?? proj.config.types[0]?.id ?? "task",
+      status: statusId,
+      priority: input.priority ?? 5,
+      labels: input.labels ?? [],
+      order: 1000 * (store.tasks.filter((t) => t.project_uid === proj.uid).length + 1),
+      parent: input.parent,
+      blocked_by: input.blocked_by ?? [],
+      comments: [],
+      created_at: now,
+      updated_at: now,
+      closed_at: group === "done" ? now : null,
+    },
+  }
+  store.tasks.push(record)
+  recalculateProjectCounts()
+  return structuredClone(record)
+}
+
+export function standInUpdateTask(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: UpdateTaskInput,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const proj = store.projects.find((p) => p.uid === row.project_uid)
+  const now = nowIso()
+
+  if (input.title !== null) {
+    row.task.title = input.title
+  }
+  if (input.description !== null) {
+    row.task.description = input.description
+  }
+  if (input.type !== null) {
+    row.task.type = input.type
+  }
+  if (input.status !== null) {
+    row.task.status = input.status
+    const nextGroup = proj?.config.statuses.find((s) => s.id === input.status)?.group ?? "pending"
+    row.status_group = nextGroup
+    row.task.closed_at = nextGroup === "done" ? now : null
+  }
+  if (input.priority !== null) {
+    row.task.priority = input.priority
+  }
+  if (input.labels !== null) {
+    row.task.labels = [...input.labels]
+  }
+  if (input.parent !== undefined) {
+    row.task.parent = input.parent
+  }
+  if (input.blocked_by !== null) {
+    row.task.blocked_by = [...input.blocked_by]
+  }
+  row.task.updated_at = now
+  recalculateProjectCounts()
+  return structuredClone(row)
+}
+
+export function standInReorderTask(input: ReorderTaskInput): TaskRecord[] {
+  const row = findStandInTask(input.task_id, input.project_uid)
+  const proj = store.projects.find((p) => p.uid === input.project_uid)
+  const group = proj?.config.statuses.find((s) => s.id === input.target_status)?.group ?? "pending"
+  const now = nowIso()
+
+  row.task.status = input.target_status
+  row.status_group = group
+  row.task.closed_at = group === "done" ? now : null
+  if (input.prev_order !== null && input.next_order !== null) {
+    row.task.order = (input.prev_order + input.next_order) / 2
+  } else if (input.next_order !== null) {
+    row.task.order = input.next_order / 2
+  } else if (input.prev_order !== null) {
+    row.task.order = input.prev_order + 1000
+  }
+  row.task.updated_at = now
+  recalculateProjectCounts()
+
+  return structuredClone(
+    store.tasks
+      .filter((t) => t.project_uid === input.project_uid && t.task.status === input.target_status)
+      .sort((a, b) => a.task.order - b.task.order),
+  )
+}
+
+export function standInAddComment(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: AddCommentInput,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const now = nowIso()
+  row.task.comments.push({
+    id: `c-${crypto.randomUUID()}`,
+    author: input.author,
+    author_type: input.author_type,
+    body: input.body,
+    created_at: now,
+    updated_at: now,
+  })
+  row.task.updated_at = now
+  return structuredClone(row)
+}
+
+export function standInDeleteTask(idOrAlias: string, projectUid: string | null): void {
+  const row = findStandInTask(idOrAlias, projectUid)
+  store.tasks = store.tasks.filter((t) => t.internal_uid !== row.internal_uid)
+  recalculateProjectCounts()
+}
+
+export function standInMoveTask(input: MoveTaskInput): MoveTaskResult {
+  const row = findStandInTask(input.task_id, null)
+  const target = store.projects.find((p) => p.uid === input.target_project_uid)
+  if (!target) {
+    throw new Error(`Target project '${input.target_project_uid}' not found`)
+  }
+  const oldId = row.task.id
+  const nextNum = target.next_id
+  target.next_id += 1
+  const newId = `${target.prefix}-${String(nextNum).padStart(3, "0")}`
+  row.task.aliases.push(oldId)
+  row.task.id = newId
+  row.project_uid = target.uid
+  row.project_name = target.name
+  row.project_prefix = target.prefix
+  row.task.updated_at = nowIso()
+  recalculateProjectCounts()
+  return {
+    old_id: oldId,
+    new_id: newId,
+    task: structuredClone(row.task),
+    rewritten_task_ids: [],
+    warnings: [],
+  }
+}
+
+export function standInListTemplates(projectUid: string | null): Template[] {
+  const proj = projectUid ? store.projects.find((p) => p.uid === projectUid) : undefined
+  const merged = [...store.settings.global_templates]
+  if (proj) {
+    for (const tmpl of proj.config.templates) {
+      if (!merged.some((g) => g.id === tmpl.id)) {
+        merged.push(tmpl)
+      }
+    }
+  }
+  return structuredClone(merged)
+}
+
+export function standInScanProjectSync(projectUid: string): ProjectSyncStatus {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  const diverged = store.tasks.filter(
+    (t) => t.project_uid === projectUid && t.sync_state !== "synced",
+  )
+  return {
+    project_uid: proj.uid,
+    project_name: proj.name,
+    current_branch: proj.last_branch,
+    last_synced_branch: proj.last_branch,
+    divergences: diverged.map((t) => ({
+      project_uid: proj.uid,
+      task_id: t.task.id,
+      sync_state: t.sync_state,
+      db_hash: "standin-db",
+      disk_hash: "standin-disk",
+      last_synced_hash: "standin-base",
+      last_synced_branch: proj.last_branch,
+      current_branch: proj.last_branch,
+    })),
+    parse_warnings: [],
+  }
+}
+
+export function standInSyncStatusAll(): ProjectSyncStatus[] {
+  return store.projects.map((p) => standInScanProjectSync(p.uid))
+}
+
+export function standInResolveTaskSync(
+  projectUid: string,
+  taskId: string,
+  _resolution: TaskSyncResolution,
+): ProjectSyncStatus {
+  const row = findStandInTask(taskId, projectUid)
+  row.sync_state = "synced"
+  recalculateProjectCounts()
+  return standInScanProjectSync(projectUid)
+}
+
+export function standInResolveProjectSync(
+  projectUid: string,
+  _direction: ProjectSyncDirection,
+): SyncResolutionSummary {
+  let resolvedCount = 0
+  for (const row of store.tasks) {
+    if (row.project_uid === projectUid && row.sync_state !== "synced") {
+      row.sync_state = "synced"
+      resolvedCount += 1
+    }
+  }
+  recalculateProjectCounts()
+  return {
+    project_uid: projectUid,
+    pushed_count: resolvedCount,
+    pulled_count: 0,
+    deleted_files_count: 0,
+    removed_db_count: 0,
+    remaining_divergences: 0,
+  }
+}

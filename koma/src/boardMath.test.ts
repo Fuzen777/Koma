@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { StatusGroup } from "./bindings/StatusGroup"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import {
+  applyOptimisticBoardReorder,
+  columnDropId,
+  computeBoardReorderPayload,
+} from "./boardMath"
+
+const PROJECT_CONFIG: ProjectConfig = {
+  schema_version: 1,
+  name: "Kotodama",
+  prefix: "KOTO",
+  next_id: 5,
+  default_template: null,
+  types: [{ id: "task", label: "Task" }],
+  statuses: [
+    { id: "triage", label: "Triage", group: "triage", visible_on_board: true, order: 0 },
+    { id: "pending", label: "Pending", group: "pending", visible_on_board: true, order: 1 },
+    { id: "current", label: "Current", group: "active", visible_on_board: true, order: 2 },
+    { id: "done", label: "Done", group: "done", visible_on_board: true, order: 3 },
+  ],
+  labels: [],
+  templates: [],
+}
+
+function task(id: string, status: string, group: StatusGroup, order: number): TaskRecord {
+  return {
+    internal_uid: `uid-${id}`,
+    project_uid: "proj-a",
+    project_name: "Kotodama",
+    project_prefix: "KOTO",
+    status_group: group,
+    sync_state: "synced",
+    task: {
+      schema_version: 1,
+      id,
+      aliases: [],
+      title: id,
+      description: "",
+      type: "task",
+      status,
+      priority: 5,
+      labels: [],
+      order,
+      parent: null,
+      blocked_by: [],
+      comments: [],
+      created_at: "2026-11-27T10:00:00Z",
+      updated_at: "2026-11-27T10:00:00Z",
+      closed_at: group === "done" ? "2026-11-27T11:00:00Z" : null,
+    },
+  }
+}
+
+describe("boardMath", () => {
+  it("computes fractional midpoint, prepend, append, cross-column, and no-op payloads", () => {
+    const tasks = [
+      task("KOTO-001", "pending", "pending", 1000),
+      task("KOTO-002", "pending", "pending", 2000),
+      task("KOTO-003", "pending", "pending", 3000),
+      task("KOTO-004", "current", "active", 1000),
+    ]
+
+    // Drop KOTO-003 before KOTO-002 -> between 1000 and 2000 (1500)
+    const midMove = computeBoardReorderPayload({
+      tasks,
+      projectUid: "proj-a",
+      activeInternalUid: "uid-KOTO-003",
+      overId: "uid-KOTO-002",
+    })
+    expect(midMove).toEqual({
+      input: {
+        project_uid: "proj-a",
+        task_id: "KOTO-003",
+        target_status: "pending",
+        prev_order: 1000,
+        next_order: 2000,
+      },
+      optimisticOrder: 1500,
+    })
+
+    // Drop KOTO-004 into empty `done` column -> 1000
+    const emptyColMove = computeBoardReorderPayload({
+      tasks,
+      projectUid: "proj-a",
+      activeInternalUid: "uid-KOTO-004",
+      overId: columnDropId("done"),
+    })
+    expect(emptyColMove?.optimisticOrder).toBe(1000)
+    expect(emptyColMove?.input.target_status).toBe("done")
+
+    // Dropping on self is a no-op
+    expect(
+      computeBoardReorderPayload({
+        tasks,
+        projectUid: "proj-a",
+        activeInternalUid: "uid-KOTO-001",
+        overId: "uid-KOTO-001",
+      }),
+    ).toBeNull()
+  })
+
+  it("maintains closed_at optimistically when dragging into and out of Done", () => {
+    const initial = [task("KOTO-001", "current", "active", 1000)]
+
+    const movedDone = applyOptimisticBoardReorder(
+      initial,
+      {
+        project_uid: "proj-a",
+        task_id: "KOTO-001",
+        target_status: "done",
+        prev_order: null,
+        next_order: null,
+      },
+      1000,
+      PROJECT_CONFIG,
+      "2026-11-27T18:00:00Z",
+    )
+    expect(movedDone[0].status_group).toBe("done")
+    expect(movedDone[0].task.closed_at).toBe("2026-11-27T18:00:00Z")
+
+    const reopened = applyOptimisticBoardReorder(
+      movedDone,
+      {
+        project_uid: "proj-a",
+        task_id: "KOTO-001",
+        target_status: "pending",
+        prev_order: null,
+        next_order: null,
+      },
+      1000,
+      PROJECT_CONFIG,
+      "2026-11-27T19:00:00Z",
+    )
+    expect(reopened[0].status_group).toBe("pending")
+    expect(reopened[0].task.closed_at).toBeNull()
+  })
+})

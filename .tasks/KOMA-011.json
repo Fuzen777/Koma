@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-011",
+  "aliases": [],
+  "title": "RMB Menus in columns to create new tasks, including a type submenu.",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 3,
+  "labels": [],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:54:22Z",
+  "updated_at": "2026-11-28T03:54:22Z",
+  "closed_at": null
+}

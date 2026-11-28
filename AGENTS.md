@@ -1,0 +1,54 @@
+---
+type: Agent Instructions
+title: AGENTS
+---
+
+# Koma Agent Instructions
+
+## Introduction
+
+- Koma is a local-first Windows desktop project management and issue triage app (Tauri v2 + React + TypeScript over a shared Rust core) paired with a unified `koma` CLI and stdio MCP server.
+- [PROJECT.md](./PROJECT.md) holds the product specification and resolved decisions; [PLAN.md](./PLAN.md) defines the phased implementation blueprint.
+
+---
+
+## Rules
+
+- Keep `koma/core` and `koma/cli` completely free of Tauri dependencies. Business logic, `.tasks/` JSON I/O, SQLite mirroring, divergence sync, ID allocation, fractional ordering, and MCP request handling belong in `koma-core`.
+- Rust types exposed to the UI derive `ts_rs::TS` with `#[ts(export)]`, and `cargo test --workspace` regenerates `koma/src/bindings/`. Never hand-write TypeScript copies of Rust domain types, and always commit regenerated bindings alongside Rust changes.
+- All user-facing UI text lives in `koma/src/strings.ts`. Labels use Title Case (minor words `a, an, the, and, or, of, to, in, on, for, with, as, at, by, from` lowercase unless first or last); descriptions, empty states, and status messages use sentence case.
+- All colors are tokens in `koma/src/index.css` using `light-dark(...)` and `[data-backdrop="mica"]`. Follow [DESIGN.md](./DESIGN.md) and the shared [DESIGN.md](../../DESIGN.md) before visual work.
+- `koma/src/api.ts` is the only frontend module allowed to call `@tauri-apps/api` (`invoke`, `listen`, or window APIs), backed by `koma/src/standIns.ts` for browser preview (`npm run dev`).
+- Never suppress Clippy, ESLint, or TypeScript warnings (`#[allow(...)]`, `eslint-disable`, `@ts-ignore`). Fix the underlying cause.
+- Never print logs or debug banners to stdout when running `koma mcp`; stdout carries JSON-RPC 2.0 frames only and all diagnostics must go to stderr.
+- Keep all source code inside `koma/`; meta documentation and `Scripts/` live at the project root.
+- Never read or write `%LocalAppData%\io.github.fuzen777.koma` during dev or automated tests; use `D:\Dev\koma\data` (via `KOMA_DATA_DIR`) or `tempfile::TempDir`.
+- Every implementation phase updates [FEATURES.md](./FEATURES.md) for shipped user-facing capabilities, logs visual/real-app checks in [TESTING.md](./TESTING.md), and records Semantic Versioning entries in [CHANGELOG.md](./CHANGELOG.md).
+
+---
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `koma/core` | `koma-core`: UI-free Rust domain models, `.tasks/` storage, SQLite mirror, 3-way divergence sync, file watcher, and MCP handler |
+| `koma/cli` | `koma`: standalone CLI (`--json`) and stdio MCP server (`koma mcp`) over `koma-core` |
+| `koma/src-tauri` | Thin Tauri v2 shell (`koma-desktop` binary + `koma_lib` rlib; bundled as `Koma.exe`): frameless Mica window, IPC commands, watcher event bridge |
+| `koma/src` | React 19 + TypeScript + Tailwind v4 UI (`strings.ts`, `api.ts`, `standIns.ts`, `index.css`, `bindings/`, `components/`, `views/`) |
+| `Scripts/` | `Check.cmd`, `Dev.cmd`, `Build.cmd`, and `Prune-Build.ps1` |
+
+---
+
+## Building and Testing
+
+| Script | Purpose |
+| --- | --- |
+| `Scripts\Check.cmd` | Runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm run check`, and `Prune-Build.ps1` |
+| `Scripts\Dev.cmd` | Launches `npm run tauri dev` (Vite on port `1422`) |
+| `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
+| `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
+
+- On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` and sets `KOMA_DATA_DIR = D:\Dev\koma\data` so build artifacts stay out of Google Drive.
+- `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
+- Run `cargo build --release -p koma-cli` inside `koma/` to build the standalone release `koma.exe` CLI/MCP binary.
+- Bump the version together in `koma/package.json` and `[workspace.package]` of `koma/Cargo.toml`.

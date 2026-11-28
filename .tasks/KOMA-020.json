@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-020",
+  "aliases": [],
+  "title": "RMB on a card ⇒ Copy task ID",
+  "description": "Or something along these lines, to easily point an agent toward a task.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 12000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T09:54:36Z",
+  "updated_at": "2026-11-28T09:54:36Z",
+  "closed_at": null
+}

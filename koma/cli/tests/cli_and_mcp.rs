@@ -1,0 +1,377 @@
+//! Integration tests spawning the compiled `koma` CLI binary and stdio MCP server.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+const KOMA_BIN: &str = env!("CARGO_BIN_EXE_koma");
+
+fn run_koma(data_dir: &Path, cwd: &Path, args: &[&str]) -> Value {
+    let output = Command::new(KOMA_BIN)
+        .current_dir(cwd)
+        .env("KOMA_DATA_DIR", data_dir)
+        .args(args)
+        .output()
+        .expect("spawn koma binary");
+
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    assert!(
+        output.status.success(),
+        "koma {:?} failed (status: {:?})\nstdout: {stdout}\nstderr: {stderr}",
+        args,
+        output.status.code()
+    );
+    let parsed: Value = serde_json::from_str(&stdout)
+        .unwrap_or_else(|e| panic!("invalid JSON stdout for {:?}: {e}\nstdout: {stdout}", args));
+    assert_eq!(parsed["ok"], true, "expected ok:true in {parsed}");
+    parsed["data"].clone()
+}
+
+#[test]
+fn cli_end_to_end_workflow() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj_a = sandbox.path().join("Kotodama");
+    let proj_b = sandbox.path().join("Tsundoku");
+    let nested = proj_a.join("src").join("audio");
+    fs::create_dir_all(&nested).expect("create nested dir");
+    fs::create_dir_all(&proj_b).expect("create proj_b");
+
+    // 1. Initialize both projects.
+    let init_a = run_koma(
+        &data_dir,
+        &proj_a,
+        &["init", "--prefix", "KOTO", "--name", "Kotodama", "--json"],
+    );
+    assert_eq!(init_a["prefix"], "KOTO");
+    run_koma(
+        &data_dir,
+        &proj_b,
+        &["init", "--prefix", "TSUN", "--name", "Tsundoku", "--json"],
+    );
+
+    // 2. Create tasks from a deep subdirectory (`proj_a/src/audio`).
+    let t1 = run_koma(
+        &data_dir,
+        &nested,
+        &[
+            "create",
+            "Fix gapless playback",
+            "-d",
+            "Core mixer defect.",
+            "--type",
+            "bug",
+            "--status",
+            "pending",
+            "-p",
+            "6",
+            "--json",
+        ],
+    );
+    assert_eq!(t1["task"]["id"], "KOTO-001");
+
+    let t2 = run_koma(
+        &data_dir,
+        &nested,
+        &[
+            "create",
+            "Dependent EQ slider",
+            "-d",
+            "Depends on @KOTO-001 cleanly.",
+            "--status",
+            "pending",
+            "-p",
+            "10",
+            "--blocked-by",
+            "KOTO-001",
+            "--json",
+        ],
+    );
+    assert_eq!(t2["task"]["id"], "KOTO-002");
+
+    let t3 = run_koma(
+        &data_dir,
+        &nested,
+        &[
+            "create",
+            "Tune keyboard focus ring",
+            "--status",
+            "triage",
+            "-p",
+            "9",
+            "-l",
+            "quick-win",
+            "--json",
+        ],
+    );
+    assert_eq!(t3["task"]["id"], "KOTO-003");
+
+    // 3. Ready queue excludes blocked KOTO-002 and puts P9 KOTO-003 ahead of P6 KOTO-001.
+    let ready = run_koma(&data_dir, &nested, &["ready", "--json"]);
+    let ready_arr = ready.as_array().expect("ready array");
+    assert_eq!(ready_arr.len(), 2);
+    assert_eq!(ready_arr[0]["task"]["id"], "KOTO-003");
+    assert_eq!(ready_arr[1]["task"]["id"], "KOTO-001");
+
+    // 4. Filter list by --quick-win and append comment.
+    let quick_wins = run_koma(&data_dir, &nested, &["list", "--quick-win", "--json"]);
+    assert_eq!(quick_wins.as_array().unwrap().len(), 1);
+
+    let commented = run_koma(
+        &data_dir,
+        &nested,
+        &[
+            "comment",
+            "KOTO-001",
+            "Reproduced on WASAPI output.",
+            "--author",
+            "Fuzen",
+            "--author-type",
+            "human",
+            "--json",
+        ],
+    );
+    assert_eq!(commented["task"]["comments"].as_array().unwrap().len(), 1);
+
+    // 5. Move KOTO-001 -> TSUN with mention rewrite, then resolve by old alias.
+    let moved = run_koma(
+        &data_dir,
+        &nested,
+        &[
+            "move",
+            "KOTO-001",
+            "--to",
+            "TSUN",
+            "--rewrite-mentions",
+            "--json",
+        ],
+    );
+    assert_eq!(moved["old_id"], "KOTO-001");
+    assert_eq!(moved["new_id"], "TSUN-001");
+
+    let shown_alias = run_koma(&data_dir, &nested, &["show", "KOTO-001", "--json"]);
+    assert_eq!(shown_alias["record"]["task"]["id"], "TSUN-001");
+
+    let shown_koto2 = run_koma(&data_dir, &nested, &["show", "KOTO-002", "--json"]);
+    assert!(
+        shown_koto2["record"]["task"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("@TSUN-001")
+    );
+
+    // 6. Simulate external repo edit to TSUN-001.json, check sync-status, and pull into app.
+    let disk_file = proj_b.join(".tasks").join("TSUN-001.json");
+    let raw_disk = fs::read_to_string(&disk_file).expect("read TSUN-001.json");
+    let mut disk_json: Value = serde_json::from_str(&raw_disk).expect("parse TSUN-001.json");
+    disk_json["title"] = Value::String("Updated externally on branch".to_string());
+    fs::write(
+        &disk_file,
+        format!("{}\n", serde_json::to_string_pretty(&disk_json).unwrap()),
+    )
+    .expect("write modified TSUN-001.json");
+
+    let sync_status = run_koma(&data_dir, &proj_b, &["sync-status", "--json"]);
+    assert_eq!(sync_status["divergences"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        sync_status["divergences"][0]["sync_state"],
+        "diverged_repo_newer"
+    );
+
+    let synced = run_koma(
+        &data_dir,
+        &proj_b,
+        &["sync", "--direction", "pull", "--json"],
+    );
+    assert_eq!(synced["remaining_divergences"], 0);
+
+    // 7. Verify `koma prime` and `koma delete`.
+    let prime = run_koma(&data_dir, &nested, &["prime", "--json"]);
+    assert_eq!(prime["active_project"]["prefix"], "KOTO");
+
+    let deleted = run_koma(&data_dir, &nested, &["delete", "KOTO-003", "--json"]);
+    assert_eq!(deleted["deleted"], true);
+}
+
+#[test]
+fn mcp_stdio_round_trip() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Kotodama");
+    fs::create_dir_all(&proj).expect("create proj dir");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--prefix", "KOTO", "--name", "Kotodama", "--json"],
+    );
+
+    let mut child = Command::new(KOMA_BIN)
+        .current_dir(&proj)
+        .env("KOMA_DATA_DIR", &data_dir)
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn koma mcp");
+
+    {
+        let mut stdin = child.stdin.take().expect("open stdin");
+        let requests = [
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": { "protocolVersion": "2024-11-05" }
+            }),
+            // Notification must produce zero lines on stdout.
+            json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/initialized"
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list"
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_create_task",
+                    "arguments": {
+                        "title": "Build MCP stdio transport",
+                        "priority": 8,
+                        "status": "pending",
+                        "labels": ["quick-win"]
+                    }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_ready_tasks",
+                    "arguments": {}
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_add_comment",
+                    "arguments": {
+                        "id": "KOTO-001",
+                        "body": "Verified stdio transport cleanly."
+                    }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_get_task",
+                    "arguments": { "id": "KOTO-001" }
+                }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_sync_status",
+                    "arguments": {}
+                }
+            }),
+        ];
+
+        for req in requests {
+            writeln!(stdin, "{}", serde_json::to_string(&req).unwrap()).expect("write request");
+        }
+        stdin.flush().expect("flush stdin");
+    }
+
+    // Hard 10-second timeout ceiling per testing guardrails.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        match child.try_wait().expect("poll koma mcp child") {
+            Some(exit) => break exit,
+            None if Instant::now() >= deadline => {
+                let _ = child.kill();
+                panic!("koma mcp exceeded 10-second test deadline");
+            }
+            None => thread::sleep(Duration::from_millis(25)),
+        }
+    };
+    assert!(status.success(), "koma mcp exited with {status:?}");
+
+    let stdout = child.stdout.take().expect("take stdout");
+    let lines: Vec<String> = BufReader::new(stdout)
+        .lines()
+        .collect::<Result<Vec<_>, _>>()
+        .expect("read stdout lines");
+
+    // 8 messages sent, 1 notification -> strictly 7 JSON-RPC responses.
+    assert_eq!(
+        lines.len(),
+        7,
+        "expected 7 stdout JSON lines, got {lines:?}"
+    );
+
+    let responses: Vec<Value> = lines
+        .iter()
+        .map(|line| {
+            serde_json::from_str(line)
+                .unwrap_or_else(|e| panic!("stdout line is not valid JSON: {e}\nline: {line}"))
+        })
+        .collect();
+
+    assert_eq!(responses[0]["id"], 1);
+    assert_eq!(responses[1]["id"], 2);
+    assert_eq!(
+        responses[1]["result"]["tools"].as_array().unwrap().len(),
+        11
+    );
+
+    let ready_text = responses[3]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    let ready_items: Vec<Value> = serde_json::from_str(ready_text).unwrap();
+    assert_eq!(ready_items.len(), 1);
+    assert_eq!(ready_items[0]["id"], "KOTO-001");
+
+    let detail_text = responses[5]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    let detail: Value = serde_json::from_str(detail_text).unwrap();
+    assert_eq!(
+        detail["record"]["task"]["comments"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        detail["record"]["task"]["comments"][0]["author_type"],
+        "agent"
+    );
+
+    let sync_text = responses[6]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    let syncs: Vec<Value> = serde_json::from_str(sync_text).unwrap();
+    assert_eq!(syncs.len(), 1);
+    assert!(syncs[0]["divergences"].as_array().unwrap().is_empty());
+}

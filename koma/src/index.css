@@ -1,0 +1,263 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-caption: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+
+  /* Neutral ladder (zero chroma; aligned with workspace DESIGN.md and Mica Variant). */
+  --color-bg: light-dark(#f3f3f3, #202020);
+  --color-surface: light-dark(rgb(0 0 0 / 0.035), rgb(0 0 0 / 0.45));
+  --color-card: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.04));
+  --color-input: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.075));
+  --color-input-hover: light-dark(rgb(0 0 0 / 0.075), rgb(255 255 255 / 0.11));
+  --color-active: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16));
+  --color-line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+  --color-line-strong: light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.24));
+
+  --color-fg: light-dark(#1b1b1b, #f5f5f5);
+  --color-fg-secondary: light-dark(#575757, #a1a1a1);
+  --color-fg-muted: light-dark(#767676, #737373);
+
+  /* Placeholder signature tokens until Apps/Koma/DESIGN.md declares Koma's final hue. */
+  --color-accent: light-dark(#6d28d9, #a78bfa);
+  --color-accent-hover: light-dark(#5b21b6, #c4b5fd);
+  --color-accent-fill: light-dark(#6d28d9, #7c3aed);
+  --color-accent-fill-hover: light-dark(#5b21b6, #8b5cf6);
+  --color-on-accent: #ffffff;
+  --color-accent-soft: light-dark(rgb(109 40 217 / 0.12), rgb(167 139 250 / 0.16));
+  --color-accent-border: light-dark(rgb(109 40 217 / 0.3), rgb(167 139 250 / 0.34));
+
+  /* Status tokens. */
+  --color-danger: light-dark(#b3261e, #ff6467);
+  --color-danger-fill: light-dark(#b3261e, #8f1d1d);
+  --color-danger-fill-hover: light-dark(#931f19, #a32424);
+  --color-danger-soft: light-dark(rgb(179 38 30 / 0.12), rgb(251 44 54 / 0.2));
+  --color-danger-border: light-dark(rgb(179 38 30 / 0.3), rgb(251 44 54 / 0.3));
+  --color-on-danger: #ffffff;
+
+  --color-warning: light-dark(#9a5b00, #ffb900);
+  --color-warning-soft: light-dark(rgb(154 91 0 / 0.12), rgb(255 185 0 / 0.15));
+  --color-warning-border: light-dark(rgb(154 91 0 / 0.3), rgb(255 185 0 / 0.3));
+
+  --color-success: light-dark(#0f7b0f, #05df72);
+  --color-success-soft: light-dark(rgb(15 123 15 / 0.12), rgb(5 223 114 / 0.15));
+  --color-success-border: light-dark(rgb(15 123 15 / 0.3), rgb(5 223 114 / 0.3));
+
+  --color-close: #c42b1c;
+  --color-close-pressed: #b22417;
+  --color-on-close: #ffffff;
+  --color-backdrop: rgb(0 0 0 / 0.6);
+}
+
+:root {
+  color-scheme: light dark;
+  font-family: var(--font-sans);
+  color: var(--color-fg);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+
+html[data-backdrop="mica"],
+html[data-backdrop="mica"] body,
+html[data-backdrop="mica"] #root {
+  background: transparent;
+}
+
+.koma-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Slim Windows 11 overlay scrollbars across scrollable views and lists. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3));
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5));
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-fill);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--color-fg-secondary);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rendered Markdown prose inside Detail Drawer, Templates, and Comment threads. */
+.koma-markdown {
+  color: var(--color-fg);
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.koma-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.koma-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.koma-markdown h1,
+.koma-markdown h2,
+.koma-markdown h3,
+.koma-markdown h4 {
+  margin: 0.9em 0 0.4em;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.koma-markdown h1 {
+  font-size: 1.15em;
+}
+
+.koma-markdown h2 {
+  font-size: 1.05em;
+}
+
+.koma-markdown p,
+.koma-markdown ul,
+.koma-markdown ol,
+.koma-markdown blockquote,
+.koma-markdown pre,
+.koma-markdown table {
+  margin: 0.55em 0;
+}
+
+.koma-markdown ul,
+.koma-markdown ol {
+  padding-left: 1.4em;
+}
+
+.koma-markdown ul {
+  list-style-type: disc;
+}
+
+.koma-markdown ol {
+  list-style-type: decimal;
+}
+
+.koma-markdown li + li {
+  margin-top: 0.2em;
+}
+
+.koma-markdown blockquote {
+  border-left: 2px solid var(--color-line-strong);
+  padding-left: 0.85em;
+  color: var(--color-fg-secondary);
+}
+
+.koma-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 0.9em 0;
+}
+
+.koma-markdown a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.koma-markdown a:hover {
+  color: var(--color-accent-hover);
+}
+
+.koma-markdown :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  border-radius: 4px;
+  border: 1px solid var(--color-line);
+  background: var(--color-input);
+  padding: 0.08em 0.35em;
+  color: var(--color-fg);
+}
+
+.koma-markdown pre {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  padding: 0.75em 0.9em;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.koma-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.koma-markdown th,
+.koma-markdown td {
+  border: 1px solid var(--color-line);
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+
+.koma-markdown th {
+  background: var(--color-input);
+  font-weight: 600;
+}
+
+.koma-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  border: 1px solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  padding: 0 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--color-accent);
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.koma-mention-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-hover);
+}

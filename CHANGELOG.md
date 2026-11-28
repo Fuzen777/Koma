@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
+
+## 0.1.2 - 2026-11-28
+
+### Fixed
+
+- KOMA-017. The board, sidebar, and task drawer now follow the Windows app theme, including when it changes while Koma is open.
+
+## 0.1.1 - 2026-11-28
+
+### Changed
+- Replaced the placeholder desktop icon with the Minimal Crest Shogi piece (`駒`) mark (`koma/src-tauri/icons/source.svg` and generated Tauri `.ico`/`.png` bundle set) plus browser favicon (`koma/public/favicon.svg`), styled with Terminal Control Center's dark squircle (`#171717`, `#404040` border, `#51a2ff` line work) so both developer tools read cohesively on the taskbar while keeping Koma's in-app placeholder violet accent separate for now.
+
+## 0.1.0 - 2026-11-28
+
+### Added
+- Phase 0 workspace scaffold: Cargo workspace (`koma-core`, `koma-cli`, `koma`), Tauri v2 Mica desktop shell, React 19 + TypeScript + Vite + Tailwind v4 frontend starter, `ts-rs` binding generation, build/check scripts, and project documentation.
+- Phase 1 `koma-core` domain foundation: error codes, TypeScript-exported task/project/sync models, Linear-style `ID-###` and `@ID-###` mention parser/rewriter, fractional ordering math, atomic `.tasks/` JSON I/O with canonical SHA-256 hashing, watched-root discovery, `.git/HEAD` branch reader, and dev/release data folder isolation.
+- Phase 2 `koma-core` SQLite mirror and domain engine: WAL SQLite database with FTS5 full-text search, unified `Engine` project/template/task CRUD, `ready` queue filtering, fractional column reordering, Linear-style comments, and cross-project moves with `aliases[]` and `@ID-###` mention rewriting.
+- Phase 3 `koma-core` divergence sync and watcher: 3-way repo/SQLite/baseline/tombstone divergence scanner and Push/Pull/Keep resolution (`sync.rs`), plus debounced `notify` filesystem watcher with Windows `SelfWriteGuard` temp-file and self-write suppression (`watcher.rs`).
+- Phase 4 `koma` CLI and stdio MCP server: `mcp_core.rs` JSON-RPC 2.0 handler with all 11 MCP tools, line-buffered `koma mcp` stdio transport (`mcp_stdio.rs`), full CLI subcommand surface (`init`, `projects`, `list`, `ready`, `show`, `create`, `update`, `comment`, `move`, `delete`, `sync-status`, `sync`, `templates`, `prime`, `mcp`) with strict `--json` envelopes and upward CWD discovery, plus compiled-binary CLI and MCP integration tests.
+- Phase 5 Tauri v2 desktop shell and frontend foundation: 30 `#[tauri::command]` IPC endpoints (`commands.rs`), live watcher event emission (`events.rs`), `@theme` Mica/solid tokens (`index.css`), Title Case/sentence-case copy (`strings.ts`), multi-project browser stand-ins (`standIns.ts`), isolated IPC wrapper (`api.ts`), React Query cache/event hooks (`queries.ts`), `event.code` Windows `Ctrl` shortcut dispatcher (`shortcuts.ts`), bottom-right `ToastStack`, and frameless Mica `WindowTitleBar` + collapsible `Sidebar` navigation shell.
+- Phase 6 global Command Center and per-project task views: cross-project `CommandCenterView` (Needs Review / Active / Needs Triage buckets with quick status transitions), `ProjectBoardView` (`@dnd-kit` drag-and-drop with optimistic fractional ordering, rollback on error, and recent `Done` cutoff linked to Archive), dense sortable/filterable `ProjectListView` with inline triage controls, `ParkedView`, `ArchiveView`, shared `HoverPreviewCard` (450 ms hover delay + viewport clamping), and tokenized task badges (`PriorityBadge`, `StatusPill`, `LabelChip`, `TaskCard`).
+- Phase 7 task authoring, detail editing, Markdown links, comments, and templates: `PrioritySlider` (1–10 stepped selector), `MarkdownBody` (`marked` + `dompurify` with `@ID-###` chip rendering, hover previews, and click navigation outside code blocks), `MentionTextarea` (cross-project and alias `@` autocomplete), `NewTaskModal` (project/global default template pre-selection and dirty description protection), `TaskDrawer` (expand toggle, debounced/blur auto-save, focus-aware external conflict notice, cross-project move with mention rewriting, inline delete confirm, and Linear-style comments), and full `TemplatesView`.
+- Phase 8 Command Palette, Settings, Divergence Sync UI, and release verification: `Ctrl+K` `CommandPalette` (FTS5 + alias search, quick navigation, `New Task`), full `SettingsView` (watched folders, pinned projects, inline `.tasks/` init, per-project display name/prefix/default template/taxonomy & board-column editor, global `Done` cutoff, configurable `New Task` shortcut defaulting to `Ctrl+Shift+N`, copyable MCP & `AGENTS.md` setup snippets), `DivergenceBanner` + `DivergenceModal` with per-task **Keep App** / **Keep Repo** and impact-counted bulk confirmation before **Push App to Repo** / **Pull Repo to App**, end-to-end CLI/MCP/sync/desktop sandbox verification, and packaged `Koma_0.1.0_x64-setup.exe` NSIS installer + standalone release `koma.exe` binary.

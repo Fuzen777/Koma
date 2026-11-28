@@ -1,0 +1,810 @@
+//! Domain structs, enums, defaults, and validation rules exported to TypeScript via `ts-rs`.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Deserializer, Serialize};
+use ts_rs::TS;
+
+use crate::error::{KomaError, KomaResult};
+use crate::id::{parse_id, validate_prefix};
+
+pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+pub const MIN_PRIORITY: u8 = 1;
+pub const MAX_PRIORITY: u8 = 10;
+pub const DEFAULT_PRIORITY: u8 = 5;
+pub const DEFAULT_DONE_BOARD_DAYS: u32 = 14;
+pub const DEFAULT_DONE_BOARD_LIMIT: u32 = 15;
+pub const DEFAULT_NEW_TASK_SHORTCUT: &str = "ctrl+shift+n";
+
+fn default_new_task_shortcut() -> String {
+    DEFAULT_NEW_TASK_SHORTCUT.to_string()
+}
+
+pub const LABEL_QUICK_WIN: &str = "quick-win";
+pub const LABEL_ONLY_IF_PROVEN_NECESSARY: &str = "only-if-proven-necessary";
+
+/// Who authored a task comment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AuthorType {
+    Human,
+    Agent,
+}
+
+/// Linear-style chronological comment stored inside a task JSON file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Comment {
+    pub id: String,
+    pub author: String,
+    pub author_type: AuthorType,
+    pub body: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Fixed semantic bucket enabling global views and agent logic across custom project statuses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum StatusGroup {
+    Triage,
+    Pending,
+    Active,
+    Review,
+    Done,
+    Parked,
+}
+
+/// Per-project workflow status definition mapped to a fixed semantic group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StatusDef {
+    pub id: String,
+    pub label: String,
+    pub group: StatusGroup,
+    pub visible_on_board: bool,
+    pub order: u32,
+}
+
+/// Task category definition (e.g., `bug`, `feature`, `improvement`, `task`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TypeDef {
+    pub id: String,
+    pub label: String,
+}
+
+/// Tag label definition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LabelDef {
+    pub id: String,
+    pub label: String,
+}
+
+/// Reusable task template (global or project-specific).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Template {
+    pub id: String,
+    pub name: String,
+    pub title_prefix: Option<String>,
+    pub default_type: Option<String>,
+    pub default_status: Option<String>,
+    pub default_priority: Option<u8>,
+    #[serde(default)]
+    pub default_labels: Vec<String>,
+    pub body: String,
+}
+
+/// Project configuration persisted at `<project>/.tasks/project.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProjectConfig {
+    pub schema_version: u32,
+    pub name: String,
+    pub prefix: String,
+    pub next_id: u32,
+    pub default_template: Option<String>,
+    pub types: Vec<TypeDef>,
+    pub statuses: Vec<StatusDef>,
+    pub labels: Vec<LabelDef>,
+    #[serde(default)]
+    pub templates: Vec<Template>,
+}
+
+impl ProjectConfig {
+    /// Builds a valid default project configuration with standard types, 7 statuses across 6 groups, and built-in labels.
+    pub fn default_for(name: impl Into<String>, prefix: impl Into<String>) -> KomaResult<Self> {
+        let name = name.into().trim().to_string();
+        let prefix = prefix.into().trim().to_string();
+        let config = Self {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            name,
+            prefix,
+            next_id: 1,
+            default_template: None,
+            types: default_types(),
+            statuses: default_statuses(),
+            labels: default_labels(),
+            templates: Vec::new(),
+        };
+        config.validate()?;
+        Ok(config)
+    }
+
+    /// Validates project config schema version, identity fields, statuses, and templates.
+    pub fn validate(&self) -> KomaResult<()> {
+        if self.schema_version == 0 || self.schema_version > CURRENT_SCHEMA_VERSION {
+            return Err(KomaError::UnsupportedSchemaVersion {
+                found: self.schema_version,
+                max_supported: CURRENT_SCHEMA_VERSION,
+            });
+        }
+        if self.name.trim().is_empty() {
+            return Err(KomaError::Validation(
+                "Project name cannot be empty".to_string(),
+            ));
+        }
+        validate_prefix(&self.prefix)?;
+        if self.next_id == 0 {
+            return Err(KomaError::Validation(
+                "Project next_id must be at least 1".to_string(),
+            ));
+        }
+        if self.types.is_empty() {
+            return Err(KomaError::Validation(
+                "Project must define at least one task type".to_string(),
+            ));
+        }
+        if self.statuses.is_empty() {
+            return Err(KomaError::Validation(
+                "Project must define at least one status".to_string(),
+            ));
+        }
+
+        let mut seen_types = HashSet::new();
+        for item in &self.types {
+            if item.id.trim().is_empty() || item.label.trim().is_empty() {
+                return Err(KomaError::Validation(
+                    "Project type id and label cannot be empty".to_string(),
+                ));
+            }
+            if !seen_types.insert(item.id.to_ascii_lowercase()) {
+                return Err(KomaError::Validation(format!(
+                    "Duplicate project type id: {}",
+                    item.id
+                )));
+            }
+        }
+
+        let mut seen_statuses = HashSet::new();
+        for status in &self.statuses {
+            if status.id.trim().is_empty() || status.label.trim().is_empty() {
+                return Err(KomaError::Validation(
+                    "Project status id and label cannot be empty".to_string(),
+                ));
+            }
+            if !seen_statuses.insert(status.id.to_ascii_lowercase()) {
+                return Err(KomaError::Validation(format!(
+                    "Duplicate project status id: {}",
+                    status.id
+                )));
+            }
+        }
+
+        for template in &self.templates {
+            if let Some(priority) = template.default_priority {
+                validate_priority(priority)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Looks up a status definition by ID (case-insensitive).
+    pub fn status_def(&self, status_id: &str) -> Option<&StatusDef> {
+        self.statuses
+            .iter()
+            .find(|s| s.id.eq_ignore_ascii_case(status_id.trim()))
+    }
+
+    /// Resolves the semantic group for a status ID (case-insensitive).
+    pub fn status_group_of(&self, status_id: &str) -> Option<StatusGroup> {
+        self.status_def(status_id).map(|s| s.group)
+    }
+
+    /// Checks whether a task type ID exists in this project (case-insensitive).
+    pub fn has_type(&self, type_id: &str) -> bool {
+        self.types
+            .iter()
+            .any(|t| t.id.eq_ignore_ascii_case(type_id.trim()))
+    }
+}
+
+/// Validates a priority rating on the 1..=10 scale (`10 = Highest`, `1 = Lowest`).
+pub fn validate_priority(priority: u8) -> KomaResult<()> {
+    if !(MIN_PRIORITY..=MAX_PRIORITY).contains(&priority) {
+        return Err(KomaError::Validation(format!(
+            "Priority must be between {MIN_PRIORITY} and {MAX_PRIORITY}, got {priority}"
+        )));
+    }
+    Ok(())
+}
+
+/// Returns the default task type definitions seeded into newly initialized projects.
+pub fn default_types() -> Vec<TypeDef> {
+    vec![
+        TypeDef {
+            id: "bug".to_string(),
+            label: "Bug".to_string(),
+        },
+        TypeDef {
+            id: "feature".to_string(),
+            label: "Feature".to_string(),
+        },
+        TypeDef {
+            id: "improvement".to_string(),
+            label: "Improvement".to_string(),
+        },
+        TypeDef {
+            id: "task".to_string(),
+            label: "Task".to_string(),
+        },
+    ]
+}
+
+/// Returns the 7 default statuses covering all 6 semantic groups.
+pub fn default_statuses() -> Vec<StatusDef> {
+    vec![
+        StatusDef {
+            id: "triage".to_string(),
+            label: "Triage".to_string(),
+            group: StatusGroup::Triage,
+            visible_on_board: true,
+            order: 0,
+        },
+        StatusDef {
+            id: "pending".to_string(),
+            label: "Pending".to_string(),
+            group: StatusGroup::Pending,
+            visible_on_board: true,
+            order: 1,
+        },
+        StatusDef {
+            id: "current".to_string(),
+            label: "Current".to_string(),
+            group: StatusGroup::Active,
+            visible_on_board: true,
+            order: 2,
+        },
+        StatusDef {
+            id: "review".to_string(),
+            label: "Review".to_string(),
+            group: StatusGroup::Review,
+            visible_on_board: true,
+            order: 3,
+        },
+        StatusDef {
+            id: "done".to_string(),
+            label: "Done".to_string(),
+            group: StatusGroup::Done,
+            visible_on_board: true,
+            order: 4,
+        },
+        StatusDef {
+            id: "later".to_string(),
+            label: "Later".to_string(),
+            group: StatusGroup::Parked,
+            visible_on_board: false,
+            order: 5,
+        },
+        StatusDef {
+            id: "in-consideration".to_string(),
+            label: "In Consideration".to_string(),
+            group: StatusGroup::Parked,
+            visible_on_board: false,
+            order: 6,
+        },
+    ]
+}
+
+/// Returns the built-in labels seeded into newly initialized projects.
+pub fn default_labels() -> Vec<LabelDef> {
+    vec![
+        LabelDef {
+            id: LABEL_QUICK_WIN.to_string(),
+            label: "Quick Win".to_string(),
+        },
+        LabelDef {
+            id: LABEL_ONLY_IF_PROVEN_NECESSARY.to_string(),
+            label: "Only If Proven Necessary".to_string(),
+        },
+    ]
+}
+
+/// Task record serialized to `<project>/.tasks/<ID>.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Task {
+    pub schema_version: u32,
+    pub id: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    pub title: String,
+    pub description: String,
+    #[serde(rename = "type")]
+    pub task_type: String,
+    pub status: String,
+    pub priority: u8,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    pub order: f64,
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub blocked_by: Vec<String>,
+    #[serde(default)]
+    pub comments: Vec<Comment>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub closed_at: Option<String>,
+}
+
+impl Task {
+    /// Validates task schema version, identifier, non-empty title, priority bounds, and finite ordering rank.
+    pub fn validate(&self) -> KomaResult<()> {
+        if self.schema_version == 0 || self.schema_version > CURRENT_SCHEMA_VERSION {
+            return Err(KomaError::UnsupportedSchemaVersion {
+                found: self.schema_version,
+                max_supported: CURRENT_SCHEMA_VERSION,
+            });
+        }
+        parse_id(&self.id)?;
+        for alias in &self.aliases {
+            parse_id(alias)?;
+        }
+        if self.title.trim().is_empty() {
+            return Err(KomaError::Validation(
+                "Task title cannot be empty".to_string(),
+            ));
+        }
+        if self.task_type.trim().is_empty() {
+            return Err(KomaError::Validation(
+                "Task type cannot be empty".to_string(),
+            ));
+        }
+        if self.status.trim().is_empty() {
+            return Err(KomaError::Validation(
+                "Task status cannot be empty".to_string(),
+            ));
+        }
+        validate_priority(self.priority)?;
+        if !self.order.is_finite() {
+            return Err(KomaError::Validation(
+                "Task order must be a finite number".to_string(),
+            ));
+        }
+        if let Some(parent) = &self.parent {
+            parse_id(parent)?;
+        }
+        for blocker in &self.blocked_by {
+            parse_id(blocker)?;
+        }
+        Ok(())
+    }
+}
+
+/// Compact summary returned for hover preview cards and `@ID-###` links.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskPreview {
+    pub id: String,
+    pub project_uid: String,
+    pub project_name: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub task_type: String,
+    pub status: String,
+    pub status_group: StatusGroup,
+    pub priority: u8,
+    pub labels: Vec<String>,
+    pub is_blocked: bool,
+    pub description_excerpt: String,
+}
+
+/// Three-way sync status comparing SQLite mirror, repo disk file, baseline hash, and tombstones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SyncState {
+    Synced,
+    UntrackedOnDisk,
+    MissingOnDisk,
+    DivergedAppNewer,
+    DivergedRepoNewer,
+    DivergedConflict,
+    DivergedDeletedInApp,
+}
+
+/// Detailed divergence record surfaced to the Sync UI and CLI/MCP sync checks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DivergenceInfo {
+    pub project_uid: String,
+    pub task_id: String,
+    pub sync_state: SyncState,
+    pub db_hash: Option<String>,
+    pub disk_hash: Option<String>,
+    pub last_synced_hash: Option<String>,
+    pub last_synced_branch: Option<String>,
+    pub current_branch: Option<String>,
+}
+
+/// Query filter used across List view, Command Center, CLI, and MCP.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskFilter {
+    pub project_uid: Option<String>,
+    pub status: Option<String>,
+    pub group: Option<StatusGroup>,
+    #[serde(rename = "type")]
+    pub task_type: Option<String>,
+    pub label: Option<String>,
+    pub quick_win_only: Option<bool>,
+    pub min_priority: Option<u8>,
+    pub search: Option<String>,
+    pub include_archived: Option<bool>,
+    pub limit: Option<u32>,
+}
+
+/// Input payload for creating a task through `Engine`, CLI, MCP, or Tauri commands.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CreateTaskInput {
+    pub project_uid: String,
+    pub title: String,
+    pub description: Option<String>,
+    #[serde(rename = "type")]
+    pub task_type: Option<String>,
+    pub status: Option<String>,
+    pub priority: Option<u8>,
+    pub labels: Option<Vec<String>>,
+    pub template_id: Option<String>,
+    pub parent: Option<String>,
+    pub blocked_by: Option<Vec<String>>,
+}
+
+/// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
+fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// Partial update payload where omitted fields keep their existing values.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct UpdateTaskInput {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    #[serde(rename = "type")]
+    pub task_type: Option<String>,
+    pub status: Option<String>,
+    pub priority: Option<u8>,
+    pub labels: Option<Vec<String>>,
+    #[ts(type = "string | null | undefined")]
+    pub parent: Option<Option<String>>,
+    pub blocked_by: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct RawUpdateTaskInput {
+    title: Option<String>,
+    description: Option<String>,
+    #[serde(rename = "type")]
+    task_type: Option<String>,
+    status: Option<String>,
+    priority: Option<u8>,
+    labels: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    parent: Option<Option<String>>,
+    blocked_by: Option<Vec<String>>,
+}
+
+impl<'de> Deserialize<'de> for UpdateTaskInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = RawUpdateTaskInput::deserialize(deserializer)?;
+        Ok(Self {
+            title: raw.title,
+            description: raw.description,
+            task_type: raw.task_type,
+            status: raw.status,
+            priority: raw.priority,
+            labels: raw.labels,
+            parent: raw.parent,
+            blocked_by: raw.blocked_by,
+        })
+    }
+}
+
+/// Input payload for moving a task across projects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MoveTaskInput {
+    pub task_id: String,
+    pub target_project_uid: String,
+    #[serde(default)]
+    pub rewrite_mentions: bool,
+}
+
+/// Result returned after moving a task into another project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MoveTaskResult {
+    pub old_id: String,
+    pub new_id: String,
+    pub task: Task,
+    pub rewritten_task_ids: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// Global application settings stored in SQLite (`app_settings`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AppSettings {
+    pub watched_roots: Vec<String>,
+    pub pinned_projects: Vec<String>,
+    pub global_templates: Vec<Template>,
+    pub done_board_days: u32,
+    pub done_board_limit: u32,
+    #[serde(default = "default_new_task_shortcut")]
+    pub new_task_shortcut: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            watched_roots: Vec::new(),
+            pinned_projects: Vec::new(),
+            global_templates: Vec::new(),
+            done_board_days: DEFAULT_DONE_BOARD_DAYS,
+            done_board_limit: DEFAULT_DONE_BOARD_LIMIT,
+            new_task_shortcut: default_new_task_shortcut(),
+        }
+    }
+}
+
+/// Result of scanning watched parent folders for `.tasks/project.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DiscoveredProject {
+    #[ts(type = "string")]
+    pub root_path: PathBuf,
+    #[ts(type = "string")]
+    pub tasks_dir: PathBuf,
+    pub config: ProjectConfig,
+}
+
+/// Registered project overview with live task and divergence counts for navigation and CLI/MCP.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProjectSummary {
+    pub uid: String,
+    pub path: String,
+    pub name: String,
+    pub prefix: String,
+    pub next_id: u32,
+    pub is_pinned: bool,
+    pub last_branch: Option<String>,
+    pub config: ProjectConfig,
+    pub open_count: u32,
+    pub review_count: u32,
+    pub triage_count: u32,
+    pub active_count: u32,
+    pub divergence_count: u32,
+}
+
+/// Full task record paired with mirror/project metadata.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskRecord {
+    pub internal_uid: String,
+    pub project_uid: String,
+    pub project_name: String,
+    pub project_prefix: String,
+    pub status_group: StatusGroup,
+    pub sync_state: SyncState,
+    pub task: Task,
+}
+
+/// Expanded task payload returned for the detail drawer, CLI `show`, and MCP `koma_get_task`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskDetail {
+    pub record: TaskRecord,
+    pub mentions: Vec<TaskPreview>,
+    pub blockers: Vec<TaskPreview>,
+}
+
+/// Project-wide divergence report combining branch info, task states, and external JSON parse errors.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProjectSyncStatus {
+    pub project_uid: String,
+    pub project_name: String,
+    pub current_branch: Option<String>,
+    pub last_synced_branch: Option<String>,
+    pub divergences: Vec<DivergenceInfo>,
+    pub parse_warnings: Vec<String>,
+}
+
+/// Whole-project sync direction for resolving divergence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProjectSyncDirection {
+    PushAppToRepo,
+    PullRepoToApp,
+}
+
+/// Per-task conflict resolution choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum TaskSyncResolution {
+    KeepApp,
+    KeepRepo,
+}
+
+/// Summary returned after resolving project-wide sync divergence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SyncResolutionSummary {
+    pub project_uid: String,
+    pub pushed_count: u32,
+    pub pulled_count: u32,
+    pub deleted_files_count: u32,
+    pub removed_db_count: u32,
+    pub remaining_divergences: u32,
+}
+
+/// Input payload for moving or reordering a task card within or across Kanban columns.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReorderTaskInput {
+    pub project_uid: String,
+    pub task_id: String,
+    pub target_status: String,
+    pub prev_order: Option<f64>,
+    pub next_order: Option<f64>,
+}
+
+/// Input payload for appending a Linear-style comment to a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AddCommentInput {
+    pub author: String,
+    pub author_type: AuthorType,
+    pub body: String,
+}
+
+/// Event emitted by the workspace filesystem watcher when external changes occur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WatchEvent {
+    pub project_uid: String,
+    pub task_ids: Vec<String>,
+    pub has_divergence: bool,
+    pub projects_changed: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_project_config_seeds_expected_taxonomies() {
+        let config = ProjectConfig::default_for("Kotodama", "KOTO").expect("valid default config");
+        assert_eq!(config.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(config.next_id, 1);
+        assert_eq!(config.types.len(), 4);
+        assert_eq!(config.statuses.len(), 7);
+        assert_eq!(
+            config
+                .statuses
+                .iter()
+                .filter(|s| s.visible_on_board)
+                .count(),
+            5
+        );
+        assert_eq!(
+            config
+                .statuses
+                .iter()
+                .filter(|s| s.group == StatusGroup::Parked && !s.visible_on_board)
+                .count(),
+            2
+        );
+        assert!(config.labels.iter().any(|l| l.id == LABEL_QUICK_WIN));
+    }
+
+    #[test]
+    fn task_validation_enforces_schema_title_priority_and_order() {
+        let base = Task {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            id: "KOTO-001".to_string(),
+            aliases: vec![],
+            title: "Implement schema".to_string(),
+            description: String::new(),
+            task_type: "feature".to_string(),
+            status: "pending".to_string(),
+            priority: DEFAULT_PRIORITY,
+            labels: vec![],
+            order: 1000.0,
+            parent: None,
+            blocked_by: vec![],
+            comments: vec![],
+            created_at: "2026-11-27T16:00:00Z".to_string(),
+            updated_at: "2026-11-27T16:00:00Z".to_string(),
+            closed_at: None,
+        };
+        assert!(base.validate().is_ok());
+
+        let mut low_prio = base.clone();
+        low_prio.priority = 0;
+        assert!(matches!(low_prio.validate(), Err(KomaError::Validation(_))));
+
+        let mut high_prio = base.clone();
+        high_prio.priority = 11;
+        assert!(matches!(
+            high_prio.validate(),
+            Err(KomaError::Validation(_))
+        ));
+
+        let mut empty_title = base.clone();
+        empty_title.title = "   ".to_string();
+        assert!(matches!(
+            empty_title.validate(),
+            Err(KomaError::Validation(_))
+        ));
+
+        let mut future_schema = base.clone();
+        future_schema.schema_version = 2;
+        assert!(matches!(
+            future_schema.validate(),
+            Err(KomaError::UnsupportedSchemaVersion {
+                found: 2,
+                max_supported: 1
+            })
+        ));
+
+        let mut nan_order = base;
+        nan_order.order = f64::NAN;
+        assert!(matches!(
+            nan_order.validate(),
+            Err(KomaError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn update_task_input_distinguishes_omitted_and_explicit_null_parent() {
+        let omitted: UpdateTaskInput = serde_json::from_str("{}").expect("valid omitted payload");
+        assert_eq!(omitted.parent, None);
+
+        let cleared: UpdateTaskInput =
+            serde_json::from_str(r#"{"parent":null}"#).expect("valid null payload");
+        assert_eq!(cleared.parent, Some(None));
+
+        let set: UpdateTaskInput =
+            serde_json::from_str(r#"{"parent":"KOTO-002"}"#).expect("valid string payload");
+        assert_eq!(set.parent, Some(Some("KOTO-002".to_string())));
+    }
+}

@@ -1,0 +1,1186 @@
+//! Standalone `koma` CLI and stdio MCP server entrypoint.
+
+mod mcp_stdio;
+
+use std::path::{Path, PathBuf};
+use std::process;
+
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use koma_core::config::{BuildKind, resolve_data_dir};
+use koma_core::db::StoredProject;
+use koma_core::engine::Engine;
+use koma_core::error::{KomaError, KomaResult};
+use koma_core::model::{
+    AddCommentInput, AuthorType, CreateTaskInput, MoveTaskInput, MoveTaskResult, ProjectSummary,
+    ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SyncResolutionSummary, TaskDetail,
+    TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateTaskInput,
+};
+use serde::Serialize;
+
+const DB_FILE_NAME: &str = "koma.db";
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "koma",
+    about = "Local-first project management and issue triage for humans and agents"
+)]
+struct Cli {
+    /// Emit machine-readable JSON envelope on stdout.
+    #[arg(long, global = true)]
+    json: bool,
+
+    /// Select project by UID, exact name, or ID prefix.
+    #[arg(long, global = true, value_name = "PROJECT")]
+    project: Option<String>,
+
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Print Koma name and version.
+    Version,
+
+    /// Initialize `.tasks/project.json` in the current directory and register the project.
+    Init {
+        /// Task ID prefix (e.g. KOTO, TSUN). Derived from directory name if omitted.
+        #[arg(long)]
+        prefix: Option<String>,
+
+        /// Human-readable project display name. Defaults to directory name.
+        #[arg(long)]
+        name: Option<String>,
+    },
+
+    /// Manage tracked projects and watched root directories.
+    Projects {
+        #[command(subcommand)]
+        action: Option<ProjectsAction>,
+    },
+
+    /// List tasks using structured filters and FTS5 search.
+    List(ListArgs),
+
+    /// List unblocked tasks in `triage` or `pending` semantic groups sorted by priority descending.
+    Ready {
+        /// Maximum number of tasks to return.
+        #[arg(long)]
+        limit: Option<u32>,
+
+        /// Query across all tracked projects instead of just the active project.
+        #[arg(long)]
+        all: bool,
+    },
+
+    /// Show full task JSON, comments, blockers, and resolved `@ID-###` links.
+    Show {
+        /// Task ID or historical alias (e.g. KOTO-001).
+        id: String,
+    },
+
+    /// Create a new task in `.tasks/` and SQLite.
+    Create(CreateArgs),
+
+    /// Partially update an existing task without overwriting omitted fields.
+    Update(UpdateArgs),
+
+    /// Append a chronological Markdown comment to a task.
+    Comment {
+        /// Task ID or historical alias.
+        id: String,
+
+        /// Markdown comment body.
+        body: String,
+
+        /// Author display name.
+        #[arg(long)]
+        author: Option<String>,
+
+        /// Author category (`human` or `agent`).
+        #[arg(long, value_enum, default_value_t = CliAuthorType::Human)]
+        author_type: CliAuthorType,
+    },
+
+    /// Move a task to another registered project, allocating a fresh ID and preserving `aliases[]`.
+    Move {
+        /// Task ID or historical alias.
+        id: String,
+
+        /// Destination project UID, name, or prefix.
+        #[arg(long, value_name = "PROJECT")]
+        to: String,
+
+        /// Rewrite `@OLD-ID` mentions across tracked tasks to the new ID.
+        #[arg(long)]
+        rewrite_mentions: bool,
+    },
+
+    /// Delete a task file from `.tasks/` and record a tombstone in SQLite.
+    Delete {
+        /// Task ID or historical alias.
+        id: String,
+    },
+
+    /// Report three-way repo/SQLite sync divergences without modifying files.
+    SyncStatus {
+        /// Inspect all tracked projects rather than only the active project.
+        #[arg(long)]
+        all: bool,
+    },
+
+    /// Resolve repo/SQLite divergences at project or task granularity.
+    Sync {
+        /// Whole-project sync direction (`push` or `pull`).
+        #[arg(long, value_enum)]
+        direction: Option<CliSyncDirection>,
+
+        /// Resolve only a single task by ID or alias (requires `--keep`).
+        #[arg(long, value_name = "ID")]
+        task: Option<String>,
+
+        /// Side to keep when resolving `--task` (`app` or `repo`).
+        #[arg(long, value_enum)]
+        keep: Option<CliTaskKeep>,
+    },
+
+    /// Inspect global and project-specific task templates.
+    Templates {
+        #[command(subcommand)]
+        action: Option<TemplatesAction>,
+    },
+
+    /// Output compact project state, valid types/statuses, and workflow rules for AI agents.
+    Prime,
+
+    /// Start the stdio JSON-RPC 2.0 MCP server.
+    Mcp,
+}
+
+#[derive(Debug, Subcommand)]
+enum ProjectsAction {
+    /// List registered projects with task and divergence counts.
+    List,
+    /// Pin an existing `.tasks/` project directory.
+    Add { path: PathBuf },
+    /// Watch a parent folder recursively for `.tasks/` projects.
+    Watch { path: PathBuf },
+    /// Unregister a project from SQLite (keeps on-disk `.tasks/` files intact).
+    Remove { selector: String },
+}
+
+#[derive(Debug, Subcommand)]
+enum TemplatesAction {
+    /// List available templates (global plus active project overrides).
+    List,
+    /// Show a single template definition.
+    Show { id: String },
+}
+
+#[derive(Debug, Args)]
+struct ListArgs {
+    #[arg(long)]
+    status: Option<String>,
+    #[arg(long, value_enum)]
+    group: Option<CliStatusGroup>,
+    #[arg(long, rename_all = "kebab-case")]
+    r#type: Option<String>,
+    #[arg(long)]
+    label: Option<String>,
+    #[arg(long)]
+    quick_win: bool,
+    #[arg(long, value_name = "1-10")]
+    min_priority: Option<u8>,
+    #[arg(long)]
+    search: Option<String>,
+    #[arg(long)]
+    include_archived: bool,
+    #[arg(long)]
+    limit: Option<u32>,
+    /// Span all tracked projects instead of scoping to the active CWD project.
+    #[arg(long)]
+    all: bool,
+}
+
+#[derive(Debug, Args)]
+struct CreateArgs {
+    /// Concise task title.
+    title: String,
+
+    /// Markdown description.
+    #[arg(short = 'd', long)]
+    description: Option<String>,
+
+    /// Task type ID (defaults to template or project default).
+    #[arg(long)]
+    r#type: Option<String>,
+
+    /// Initial status ID (defaults to template or `triage`).
+    #[arg(long)]
+    status: Option<String>,
+
+    /// Priority 1..=10 (10 = Highest).
+    #[arg(short = 'p', long, value_name = "1-10")]
+    priority: Option<u8>,
+
+    /// Labels to attach (repeatable or comma-separated).
+    #[arg(short = 'l', long = "label", value_delimiter = ',')]
+    labels: Option<Vec<String>>,
+
+    /// Template ID override.
+    #[arg(long)]
+    template: Option<String>,
+
+    /// Parent task/epic ID.
+    #[arg(long)]
+    parent: Option<String>,
+
+    /// Blocker task IDs (repeatable or comma-separated).
+    #[arg(long = "blocked-by", value_delimiter = ',')]
+    blocked_by: Option<Vec<String>>,
+}
+
+#[derive(Debug, Args)]
+struct UpdateArgs {
+    /// Task ID or historical alias.
+    id: String,
+
+    #[arg(long)]
+    title: Option<String>,
+    #[arg(short = 'd', long)]
+    description: Option<String>,
+    #[arg(long)]
+    r#type: Option<String>,
+    #[arg(long)]
+    status: Option<String>,
+    #[arg(short = 'p', long, value_name = "1-10")]
+    priority: Option<u8>,
+    #[arg(long = "add-label", value_delimiter = ',')]
+    add_labels: Vec<String>,
+    #[arg(long = "remove-label", value_delimiter = ',')]
+    remove_labels: Vec<String>,
+    #[arg(long)]
+    parent: Option<String>,
+    #[arg(long, conflicts_with = "parent")]
+    clear_parent: bool,
+    #[arg(long = "blocked-by", value_delimiter = ',')]
+    blocked_by: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliStatusGroup {
+    Triage,
+    Pending,
+    Active,
+    Review,
+    Done,
+    Parked,
+}
+
+impl From<CliStatusGroup> for StatusGroup {
+    fn from(value: CliStatusGroup) -> Self {
+        match value {
+            CliStatusGroup::Triage => Self::Triage,
+            CliStatusGroup::Pending => Self::Pending,
+            CliStatusGroup::Active => Self::Active,
+            CliStatusGroup::Review => Self::Review,
+            CliStatusGroup::Done => Self::Done,
+            CliStatusGroup::Parked => Self::Parked,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliAuthorType {
+    Human,
+    Agent,
+}
+
+impl From<CliAuthorType> for AuthorType {
+    fn from(value: CliAuthorType) -> Self {
+        match value {
+            CliAuthorType::Human => Self::Human,
+            CliAuthorType::Agent => Self::Agent,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliSyncDirection {
+    Push,
+    Pull,
+}
+
+impl From<CliSyncDirection> for ProjectSyncDirection {
+    fn from(value: CliSyncDirection) -> Self {
+        match value {
+            CliSyncDirection::Push => Self::PushAppToRepo,
+            CliSyncDirection::Pull => Self::PullRepoToApp,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliTaskKeep {
+    App,
+    Repo,
+}
+
+impl From<CliTaskKeep> for TaskSyncResolution {
+    fn from(value: CliTaskKeep) -> Self {
+        match value {
+            CliTaskKeep::App => Self::KeepApp,
+            CliTaskKeep::Repo => Self::KeepRepo,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct JsonSuccessEnvelope<T: Serialize> {
+    ok: bool,
+    data: T,
+}
+
+#[derive(Serialize)]
+struct JsonErrorEnvelope<'a> {
+    ok: bool,
+    error: JsonErrorBody<'a>,
+}
+
+#[derive(Serialize)]
+struct JsonErrorBody<'a> {
+    code: &'a str,
+    message: &'a str,
+}
+
+#[derive(Serialize)]
+struct RemoveProjectResult {
+    removed: bool,
+    uid: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct DeleteTaskResult {
+    deleted: bool,
+    id: String,
+}
+
+#[derive(Serialize)]
+struct PrimeStatusEntry {
+    id: String,
+    label: String,
+    group: StatusGroup,
+}
+
+#[derive(Serialize)]
+struct PrimeProjectEntry {
+    uid: String,
+    name: String,
+    prefix: String,
+    open_count: u32,
+    review_count: u32,
+    triage_count: u32,
+    divergence_count: u32,
+    types: Vec<String>,
+    statuses: Vec<PrimeStatusEntry>,
+}
+
+#[derive(Serialize)]
+struct PrimePayload {
+    active_project: Option<PrimeProjectEntry>,
+    projects: Vec<ProjectSummary>,
+    workflow: Vec<&'static str>,
+    mcp_tools: Vec<&'static str>,
+}
+
+enum RenderedOutput {
+    Nothing,
+    Output {
+        json: serde_json::Value,
+        human: String,
+    },
+}
+
+impl RenderedOutput {
+    fn from_data<T: Serialize>(data: T, human: String) -> KomaResult<Self> {
+        Ok(Self::Output {
+            json: serde_json::to_value(data)?,
+            human,
+        })
+    }
+}
+
+fn format_json_success(data: &serde_json::Value) -> KomaResult<String> {
+    let envelope = JsonSuccessEnvelope { ok: true, data };
+    Ok(serde_json::to_string(&envelope)?)
+}
+
+fn format_json_error(code: &str, message: &str) -> String {
+    let envelope = JsonErrorEnvelope {
+        ok: false,
+        error: JsonErrorBody { code, message },
+    };
+    serde_json::to_string(&envelope).unwrap_or_else(|_| {
+        r#"{"ok":false,"error":{"code":"JSON_ERROR","message":"Error"}}"#.into()
+    })
+}
+
+fn default_project_name(cwd: &Path) -> String {
+    cwd.file_name()
+        .and_then(|n| n.to_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Project")
+        .to_string()
+}
+
+fn derive_default_prefix(name: &str) -> String {
+    let initials: String = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .filter_map(|word| word.chars().next())
+        .map(|c| c.to_ascii_uppercase())
+        .take(5)
+        .collect();
+    if initials.len() >= 2 {
+        return initials;
+    }
+
+    let leading: String = name
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .take(4)
+        .collect();
+    if leading.is_empty() {
+        "TASK".to_string()
+    } else {
+        leading
+    }
+}
+
+fn open_engine() -> KomaResult<(Engine, PathBuf)> {
+    let data_dir = resolve_data_dir(BuildKind::current())?;
+    let db_path = data_dir.join(DB_FILE_NAME);
+    let engine = Engine::open(&db_path)?;
+    let cwd = std::env::current_dir()?;
+    Ok((engine, cwd))
+}
+
+fn resolve_task_record(
+    engine: &Engine,
+    cwd: &Path,
+    project_flag: Option<&str>,
+    id_or_alias: &str,
+) -> KomaResult<TaskRecord> {
+    if let Some(selector) = project_flag {
+        let proj = engine.resolve_project_for_cwd(cwd, Some(selector))?;
+        return engine.get_task(id_or_alias, Some(&proj.uid));
+    }
+    if let Ok(local) = engine.resolve_project_for_cwd(cwd, None)
+        && let Ok(record) = engine.get_task(id_or_alias, Some(&local.uid))
+    {
+        return Ok(record);
+    }
+    engine.get_task(id_or_alias, None)
+}
+
+fn resolve_task_detail(
+    engine: &Engine,
+    cwd: &Path,
+    project_flag: Option<&str>,
+    id_or_alias: &str,
+) -> KomaResult<TaskDetail> {
+    if let Some(selector) = project_flag {
+        let proj = engine.resolve_project_for_cwd(cwd, Some(selector))?;
+        return engine.get_task_detail(id_or_alias, Some(&proj.uid));
+    }
+    if let Ok(local) = engine.resolve_project_for_cwd(cwd, None)
+        && let Ok(detail) = engine.get_task_detail(id_or_alias, Some(&local.uid))
+    {
+        return Ok(detail);
+    }
+    engine.get_task_detail(id_or_alias, None)
+}
+
+fn resolve_optional_project(
+    engine: &Engine,
+    cwd: &Path,
+    project_flag: Option<&str>,
+) -> KomaResult<Option<StoredProject>> {
+    if let Some(selector) = project_flag {
+        return engine
+            .resolve_project_for_cwd(cwd, Some(selector))
+            .map(Some);
+    }
+    Ok(engine.resolve_project_for_cwd(cwd, None).ok())
+}
+
+fn clean_list(items: Vec<String>) -> Vec<String> {
+    items
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn format_projects_human(projects: &[ProjectSummary]) -> String {
+    if projects.is_empty() {
+        return "No tracked projects. Run `koma init` inside a project or `koma projects add <path>`.".to_string();
+    }
+    let mut lines = Vec::with_capacity(projects.len());
+    for proj in projects {
+        lines.push(format!(
+            "{} [{}] — {} open, {} review, {} triage, {} diverged ({})",
+            proj.name,
+            proj.prefix,
+            proj.open_count,
+            proj.review_count,
+            proj.triage_count,
+            proj.divergence_count,
+            proj.path
+        ));
+    }
+    lines.join("\n")
+}
+
+fn format_tasks_human(tasks: &[TaskRecord]) -> String {
+    if tasks.is_empty() {
+        return "No matching tasks.".to_string();
+    }
+    let mut lines = Vec::with_capacity(tasks.len());
+    for rec in tasks {
+        let labels = if rec.task.labels.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", rec.task.labels.join(", "))
+        };
+        let blocked = if rec.task.blocked_by.is_empty() {
+            String::new()
+        } else {
+            format!(" (blocked by {})", rec.task.blocked_by.join(", "))
+        };
+        lines.push(format!(
+            "{:<10} [P{:>2}] {:<12} {:<10} {}{}{}",
+            rec.task.id,
+            rec.task.priority,
+            rec.task.status,
+            rec.task.task_type,
+            rec.task.title,
+            labels,
+            blocked
+        ));
+    }
+    lines.join("\n")
+}
+
+fn format_task_detail_human(detail: &TaskDetail) -> String {
+    let task = &detail.record.task;
+    let mut lines = vec![
+        format!("{} — {}", task.id, task.title),
+        format!(
+            "Project: {} ({}) | Status: {} | Type: {} | Priority: {}/10",
+            detail.record.project_name,
+            detail.record.project_prefix,
+            task.status,
+            task.task_type,
+            task.priority
+        ),
+    ];
+    if !task.aliases.is_empty() {
+        lines.push(format!("Aliases: {}", task.aliases.join(", ")));
+    }
+    if !task.labels.is_empty() {
+        lines.push(format!("Labels: {}", task.labels.join(", ")));
+    }
+    if let Some(parent) = &task.parent {
+        lines.push(format!("Parent: {parent}"));
+    }
+    if !detail.blockers.is_empty() {
+        let blocker_summaries: Vec<String> = detail
+            .blockers
+            .iter()
+            .map(|b| format!("{} [{}] {}", b.id, b.status, b.title))
+            .collect();
+        lines.push(format!("Blocked By: {}", blocker_summaries.join("; ")));
+    } else if !task.blocked_by.is_empty() {
+        lines.push(format!("Blocked By: {}", task.blocked_by.join(", ")));
+    }
+    if !task.description.trim().is_empty() {
+        lines.push(String::new());
+        lines.push(task.description.clone());
+    }
+    if !detail.mentions.is_empty() {
+        lines.push(String::new());
+        lines.push("Mentioned Tasks:".to_string());
+        for mention in &detail.mentions {
+            lines.push(format!(
+                "  - {} ({}) [{}]: {}",
+                mention.id, mention.project_name, mention.status, mention.title
+            ));
+        }
+    }
+    if !task.comments.is_empty() {
+        lines.push(String::new());
+        lines.push(format!("Comments ({}):", task.comments.len()));
+        for comment in &task.comments {
+            lines.push(format!(
+                "  - [{}] {} ({:?}): {}",
+                comment.created_at, comment.author, comment.author_type, comment.body
+            ));
+        }
+    }
+    lines.join("\n")
+}
+
+fn format_sync_status_human(statuses: &[ProjectSyncStatus]) -> String {
+    if statuses.is_empty() {
+        return "No tracked projects to check.".to_string();
+    }
+    let mut lines = Vec::new();
+    for status in statuses {
+        let branch = status.current_branch.as_deref().unwrap_or("none");
+        let last = status.last_synced_branch.as_deref().unwrap_or("none");
+        lines.push(format!(
+            "{}: {} divergence(s), {} parse warning(s) (branch: {}, last synced: {})",
+            status.project_name,
+            status.divergences.len(),
+            status.parse_warnings.len(),
+            branch,
+            last
+        ));
+        for div in &status.divergences {
+            lines.push(format!("  - {}: {:?}", div.task_id, div.sync_state));
+        }
+        for warn in &status.parse_warnings {
+            lines.push(format!("  ! {warn}"));
+        }
+    }
+    lines.join("\n")
+}
+
+fn format_sync_resolution_human(summary: &SyncResolutionSummary) -> String {
+    format!(
+        "Synced project {}: {} pushed, {} pulled, {} files removed, {} DB rows removed ({} remaining divergences).",
+        summary.project_uid,
+        summary.pushed_count,
+        summary.pulled_count,
+        summary.deleted_files_count,
+        summary.removed_db_count,
+        summary.remaining_divergences
+    )
+}
+
+fn format_move_human(result: &MoveTaskResult) -> String {
+    let mut msg = format!(
+        "Moved {} -> {} ({})",
+        result.old_id, result.new_id, result.task.status
+    );
+    if !result.rewritten_task_ids.is_empty() {
+        msg.push_str(&format!(
+            "; rewrote mentions in {}",
+            result.rewritten_task_ids.join(", ")
+        ));
+    }
+    if !result.warnings.is_empty() {
+        msg.push('\n');
+        msg.push_str(&result.warnings.join("\n"));
+    }
+    msg
+}
+
+fn format_templates_human(templates: &[Template]) -> String {
+    if templates.is_empty() {
+        return "No templates configured.".to_string();
+    }
+    let mut lines = Vec::with_capacity(templates.len());
+    for tmpl in templates {
+        lines.push(format!(
+            "{} — {} (type: {}, status: {}, priority: {})",
+            tmpl.id,
+            tmpl.name,
+            tmpl.default_type.as_deref().unwrap_or("-"),
+            tmpl.default_status.as_deref().unwrap_or("-"),
+            tmpl.default_priority
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| "-".to_string())
+        ));
+    }
+    lines.join("\n")
+}
+
+fn build_prime_payload(
+    engine: &Engine,
+    cwd: &Path,
+    project_flag: Option<&str>,
+) -> KomaResult<(PrimePayload, String)> {
+    let projects = engine.list_projects_summary()?;
+    let active_proj = resolve_optional_project(engine, cwd, project_flag)?;
+    let active_summary = active_proj
+        .as_ref()
+        .and_then(|proj| projects.iter().find(|s| s.uid == proj.uid).cloned());
+
+    let active_entry = active_summary.as_ref().map(|summary| {
+        let mut statuses = summary.config.statuses.clone();
+        statuses.sort_by_key(|s| s.order);
+        PrimeProjectEntry {
+            uid: summary.uid.clone(),
+            name: summary.name.clone(),
+            prefix: summary.prefix.clone(),
+            open_count: summary.open_count,
+            review_count: summary.review_count,
+            triage_count: summary.triage_count,
+            divergence_count: summary.divergence_count,
+            types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
+            statuses: statuses
+                .into_iter()
+                .map(|s| PrimeStatusEntry {
+                    id: s.id,
+                    label: s.label,
+                    group: s.group,
+                })
+                .collect(),
+        }
+    });
+
+    let mut text = String::from("# Koma Agent Context\n\n");
+    if let Some(active) = &active_entry {
+        text.push_str(&format!(
+            "Active Project: {} (prefix: {})\nCounts: {} open, {} triage, {} review, {} diverged\n",
+            active.name,
+            active.prefix,
+            active.open_count,
+            active.triage_count,
+            active.review_count,
+            active.divergence_count
+        ));
+        text.push_str(&format!("Valid Types: {}\n", active.types.join(", ")));
+        let status_list: Vec<String> = active
+            .statuses
+            .iter()
+            .map(|s| format!("{} ({:?})", s.id, s.group))
+            .collect();
+        text.push_str(&format!("Valid Statuses: {}\n\n", status_list.join(", ")));
+    } else {
+        text.push_str(&format!("Tracked Projects: {}\n", projects.len()));
+        for proj in &projects {
+            text.push_str(&format!(
+                "- {} [{}]: {} open, {} review, {} diverged\n",
+                proj.name, proj.prefix, proj.open_count, proj.review_count, proj.divergence_count
+            ));
+        }
+        text.push('\n');
+    }
+
+    text.push_str("Workflow Rules:\n");
+    text.push_str("1. Start by checking `koma ready --json` or `koma_ready_tasks` for unblocked work sorted by priority.\n");
+    text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use `koma update` / `koma comment` or MCP tools.\n");
+    text.push_str("3. Record progress in Linear-style comments (`koma comment <ID> \"...\" --author-type agent`) instead of mutating task descriptions.\n");
+    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked.\n");
+
+    let payload = PrimePayload {
+        active_project: active_entry,
+        projects,
+        workflow: vec![
+            "Inspect unblocked tasks with `koma ready --json` or `koma_ready_tasks`.",
+            "Fetch full task context and `@ID-###` mentions with `koma show <ID> --json` or `koma_get_task`.",
+            "Log progress via `koma comment` / `koma_add_comment` (`author_type: agent`) to preserve descriptions.",
+            "Verify branch consistency anytime with `koma sync-status --json` or `koma_sync_status`.",
+        ],
+        mcp_tools: vec![
+            "koma_list_projects",
+            "koma_list_tasks",
+            "koma_ready_tasks",
+            "koma_get_task",
+            "koma_create_task",
+            "koma_update_task",
+            "koma_add_comment",
+            "koma_move_task",
+            "koma_delete_task",
+            "koma_sync_status",
+            "koma_list_templates",
+        ],
+    };
+
+    Ok((payload, text))
+}
+
+fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
+    let project_flag = cli.project.as_deref();
+
+    match cli.command {
+        Command::Version => {
+            let meta = koma_core::app_meta();
+            let human = format!("{} {}", meta.name, meta.version);
+            RenderedOutput::from_data(meta, human)
+        }
+        Command::Init { prefix, name } => {
+            let (engine, cwd) = open_engine()?;
+            let resolved_name = name
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| default_project_name(&cwd));
+            let resolved_prefix = prefix
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| derive_default_prefix(&resolved_name));
+            let summary = engine.init_project(&cwd, &resolved_name, &resolved_prefix)?;
+            let human = format!(
+                "Initialized {} [{}] at {}",
+                summary.name, summary.prefix, summary.path
+            );
+            RenderedOutput::from_data(summary, human)
+        }
+        Command::Projects { action } => {
+            let (engine, cwd) = open_engine()?;
+            match action.unwrap_or(ProjectsAction::List) {
+                ProjectsAction::List => {
+                    let projects = engine.list_projects_summary()?;
+                    let human = format_projects_human(&projects);
+                    RenderedOutput::from_data(projects, human)
+                }
+                ProjectsAction::Add { path } => {
+                    let abs = if path.is_absolute() {
+                        path
+                    } else {
+                        cwd.join(path)
+                    };
+                    let summary = engine.pin_project(&abs)?;
+                    let human = format!(
+                        "Pinned project {} [{}] ({})",
+                        summary.name, summary.prefix, summary.path
+                    );
+                    RenderedOutput::from_data(summary, human)
+                }
+                ProjectsAction::Watch { path } => {
+                    let abs = if path.is_absolute() {
+                        path
+                    } else {
+                        cwd.join(path)
+                    };
+                    let projects = engine.add_watched_root(&abs)?;
+                    let human = format!(
+                        "Added watched root {}. {} tracked project(s).",
+                        abs.display(),
+                        projects.len()
+                    );
+                    RenderedOutput::from_data(projects, human)
+                }
+                ProjectsAction::Remove { selector } => {
+                    let proj = engine.resolve_project_for_cwd(&cwd, Some(&selector))?;
+                    let removed = engine.remove_project(&proj.uid)?;
+                    let human = format!("Unregistered {} ({})", proj.name, proj.path);
+                    RenderedOutput::from_data(
+                        RemoveProjectResult {
+                            removed,
+                            uid: proj.uid,
+                            name: proj.name,
+                        },
+                        human,
+                    )
+                }
+            }
+        }
+        Command::List(args) => {
+            let (engine, cwd) = open_engine()?;
+            let project_uid = if args.all {
+                None
+            } else {
+                Some(engine.resolve_project_for_cwd(&cwd, project_flag)?.uid)
+            };
+            let filter = TaskFilter {
+                project_uid,
+                status: args.status,
+                group: args.group.map(Into::into),
+                task_type: args.r#type,
+                label: args.label,
+                quick_win_only: args.quick_win.then_some(true),
+                min_priority: args.min_priority,
+                search: args.search,
+                include_archived: args.include_archived.then_some(true),
+                limit: args.limit,
+            };
+            let tasks = engine.list_tasks(filter)?;
+            let human = format_tasks_human(&tasks);
+            RenderedOutput::from_data(tasks, human)
+        }
+        Command::Ready { limit, all } => {
+            let (engine, cwd) = open_engine()?;
+            let project_uid = if all {
+                None
+            } else {
+                Some(engine.resolve_project_for_cwd(&cwd, project_flag)?.uid)
+            };
+            let tasks = engine.ready_tasks(project_uid.as_deref(), limit)?;
+            let human = format_tasks_human(&tasks);
+            RenderedOutput::from_data(tasks, human)
+        }
+        Command::Show { id } => {
+            let (engine, cwd) = open_engine()?;
+            let detail = resolve_task_detail(&engine, &cwd, project_flag, &id)?;
+            let human = format_task_detail_human(&detail);
+            RenderedOutput::from_data(detail, human)
+        }
+        Command::Create(args) => {
+            let (engine, cwd) = open_engine()?;
+            let proj = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let record = engine.create_task(CreateTaskInput {
+                project_uid: proj.uid,
+                title: args.title,
+                description: args.description,
+                task_type: args.r#type,
+                status: args.status,
+                priority: args.priority,
+                labels: args.labels.map(clean_list),
+                template_id: args.template,
+                parent: args.parent,
+                blocked_by: args.blocked_by.map(clean_list),
+            })?;
+            let human = format!(
+                "Created {} — {} ({}, P{})",
+                record.task.id, record.task.title, record.task.status, record.task.priority
+            );
+            RenderedOutput::from_data(record, human)
+        }
+        Command::Update(args) => {
+            let (engine, cwd) = open_engine()?;
+            let existing = resolve_task_record(&engine, &cwd, project_flag, &args.id)?;
+            let merged_labels = if !args.add_labels.is_empty() || !args.remove_labels.is_empty() {
+                let removals = clean_list(args.remove_labels);
+                let additions = clean_list(args.add_labels);
+                let mut next = existing.task.labels.clone();
+                next.retain(|label| !removals.iter().any(|r| r.eq_ignore_ascii_case(label)));
+                for add in additions {
+                    if !next
+                        .iter()
+                        .any(|existing_l| existing_l.eq_ignore_ascii_case(&add))
+                    {
+                        next.push(add);
+                    }
+                }
+                Some(next)
+            } else {
+                None
+            };
+            let parent = if args.clear_parent {
+                Some(None)
+            } else {
+                args.parent.map(Some)
+            };
+            let updated = engine.update_task(
+                &existing.task.id,
+                Some(&existing.project_uid),
+                UpdateTaskInput {
+                    title: args.title,
+                    description: args.description,
+                    task_type: args.r#type,
+                    status: args.status,
+                    priority: args.priority,
+                    labels: merged_labels,
+                    parent,
+                    blocked_by: args.blocked_by.map(clean_list),
+                },
+            )?;
+            let human = format!(
+                "Updated {} — {} ({}, P{})",
+                updated.task.id, updated.task.title, updated.task.status, updated.task.priority
+            );
+            RenderedOutput::from_data(updated, human)
+        }
+        Command::Comment {
+            id,
+            body,
+            author,
+            author_type,
+        } => {
+            let (engine, cwd) = open_engine()?;
+            let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+            let kind: AuthorType = author_type.into();
+            let resolved_author = author
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| match kind {
+                    AuthorType::Human => std::env::var("USERNAME")
+                        .or_else(|_| std::env::var("USER"))
+                        .unwrap_or_else(|_| "human".to_string()),
+                    AuthorType::Agent => "agent".to_string(),
+                });
+            let updated = engine.add_comment(
+                &existing.task.id,
+                Some(&existing.project_uid),
+                AddCommentInput {
+                    author: resolved_author,
+                    author_type: kind,
+                    body,
+                },
+            )?;
+            let human = format!(
+                "Added comment to {} ({} comment(s))",
+                updated.task.id,
+                updated.task.comments.len()
+            );
+            RenderedOutput::from_data(updated, human)
+        }
+        Command::Move {
+            id,
+            to,
+            rewrite_mentions,
+        } => {
+            let (engine, cwd) = open_engine()?;
+            let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+            let target = engine.resolve_project_for_cwd(&cwd, Some(&to))?;
+            let result = engine.move_task(MoveTaskInput {
+                task_id: existing.task.id,
+                target_project_uid: target.uid,
+                rewrite_mentions,
+            })?;
+            let human = format_move_human(&result);
+            RenderedOutput::from_data(result, human)
+        }
+        Command::Delete { id } => {
+            let (engine, cwd) = open_engine()?;
+            let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+            engine.delete_task(&existing.task.id, Some(&existing.project_uid))?;
+            let human = format!("Deleted {}", existing.task.id);
+            RenderedOutput::from_data(
+                DeleteTaskResult {
+                    deleted: true,
+                    id: existing.task.id,
+                },
+                human,
+            )
+        }
+        Command::SyncStatus { all } => {
+            let (engine, cwd) = open_engine()?;
+            if all {
+                let statuses = engine.sync_status_all()?;
+                let human = format_sync_status_human(&statuses);
+                RenderedOutput::from_data(statuses, human)
+            } else {
+                let proj = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+                let status = engine.scan_project_sync(&proj.uid)?;
+                let human = format_sync_status_human(std::slice::from_ref(&status));
+                RenderedOutput::from_data(status, human)
+            }
+        }
+        Command::Sync {
+            direction,
+            task,
+            keep,
+        } => {
+            let (engine, cwd) = open_engine()?;
+            let proj = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            if let Some(task_id) = task {
+                let resolution = keep.ok_or_else(|| {
+                    KomaError::Validation(
+                        "--keep <app|repo> is required when resolving a single --task".to_string(),
+                    )
+                })?;
+                let status = engine.resolve_task_sync(&proj.uid, &task_id, resolution.into())?;
+                let human = format_sync_status_human(std::slice::from_ref(&status));
+                RenderedOutput::from_data(status, human)
+            } else {
+                let dir = direction.ok_or_else(|| {
+                    KomaError::Validation(
+                        "Specify --direction <push|pull> or --task <ID> --keep <app|repo>"
+                            .to_string(),
+                    )
+                })?;
+                let summary = engine.resolve_project_sync(&proj.uid, dir.into())?;
+                let human = format_sync_resolution_human(&summary);
+                RenderedOutput::from_data(summary, human)
+            }
+        }
+        Command::Templates { action } => {
+            let (engine, cwd) = open_engine()?;
+            let active = resolve_optional_project(&engine, &cwd, project_flag)?;
+            let templates = engine.list_templates(active.as_ref().map(|p| p.uid.as_str()))?;
+            match action.unwrap_or(TemplatesAction::List) {
+                TemplatesAction::List => {
+                    let human = format_templates_human(&templates);
+                    RenderedOutput::from_data(templates, human)
+                }
+                TemplatesAction::Show { id } => {
+                    let found = templates
+                        .into_iter()
+                        .find(|t| t.id.eq_ignore_ascii_case(id.trim()))
+                        .ok_or_else(|| KomaError::NotFound(format!("Template '{id}' not found")))?;
+                    let human = format!(
+                        "{} — {}\nType: {:?} | Status: {:?} | Priority: {:?}\nLabels: {}\n\n{}",
+                        found.id,
+                        found.name,
+                        found.default_type,
+                        found.default_status,
+                        found.default_priority,
+                        found.default_labels.join(", "),
+                        found.body
+                    );
+                    RenderedOutput::from_data(found, human)
+                }
+            }
+        }
+        Command::Prime => {
+            let (engine, cwd) = open_engine()?;
+            let (payload, human) = build_prime_payload(&engine, &cwd, project_flag)?;
+            RenderedOutput::from_data(payload, human)
+        }
+        Command::Mcp => {
+            let (engine, cwd) = open_engine()?;
+            mcp_stdio::run(&engine, &cwd)?;
+            Ok(RenderedOutput::Nothing)
+        }
+    }
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let json_mode = cli.json;
+
+    match execute_command(cli) {
+        Ok(RenderedOutput::Nothing) => {}
+        Ok(RenderedOutput::Output { json, human }) => {
+            if json_mode {
+                match format_json_success(&json) {
+                    Ok(line) => println!("{line}"),
+                    Err(err) => {
+                        println!("{}", format_json_error(err.code(), &err.to_string()));
+                        process::exit(1);
+                    }
+                }
+            } else {
+                println!("{human}");
+            }
+        }
+        Err(error) => {
+            if json_mode {
+                println!("{}", format_json_error(error.code(), &error.to_string()));
+            } else {
+                eprintln!("Error [{}]: {error}", error.code());
+            }
+            process::exit(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_success_envelope_serializes_cleanly() {
+        let meta = koma_core::app_meta();
+        let val = serde_json::to_value(meta).expect("serialize meta");
+        let line = format_json_success(&val).expect("envelope serializes");
+        let parsed: serde_json::Value = serde_json::from_str(&line).expect("valid json");
+        assert_eq!(parsed["ok"], true);
+        assert_eq!(parsed["data"]["name"], "Koma");
+    }
+
+    #[test]
+    fn derives_clean_default_prefixes() {
+        assert_eq!(derive_default_prefix("Enshrouded Mods"), "EM");
+        assert_eq!(derive_default_prefix("Kotodama"), "KOTO");
+        assert_eq!(derive_default_prefix("---"), "TASK");
+    }
+}

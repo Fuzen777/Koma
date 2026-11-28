@@ -1,0 +1,444 @@
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { showMainWindow } from "./api"
+import type { MoveTaskResult } from "./bindings/MoveTaskResult"
+import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import type { WatchEvent } from "./bindings/WatchEvent"
+import { CommandPalette } from "./components/CommandPalette"
+import { DivergenceBanner } from "./components/DivergenceBanner"
+import { NewTaskModal } from "./components/NewTaskModal"
+import { Sidebar } from "./components/Sidebar"
+import { TaskDrawer } from "./components/TaskDrawer"
+import { ToastProvider } from "./components/ToastStack"
+import { WindowTitleBar } from "./components/WindowTitleBar"
+import {
+  createInitialNavigationState,
+  PROJECT_VIEW_TABS,
+  selectProjectRoute,
+  selectProjectView,
+  selectTopLevelRoute,
+  type ProjectViewTab,
+} from "./navigation"
+import {
+  useKomaEventSync,
+  useProjectSyncStatus,
+  useProjects,
+  useScanWatchedRoots,
+  useSettings,
+  useTasks,
+} from "./queries"
+import {
+  formatShortcutLabel,
+  normalizeNewTaskShortcut,
+  useGlobalShortcuts,
+} from "./shortcuts"
+import { strings } from "./strings"
+import { useToast } from "./toast"
+import { ArchiveView } from "./views/ArchiveView"
+import { CommandCenterView } from "./views/CommandCenterView"
+import { DivergenceModal } from "./views/DivergenceModal"
+import { ParkedView } from "./views/ParkedView"
+import { ProjectBoardView } from "./views/ProjectBoardView"
+import { ProjectListView } from "./views/ProjectListView"
+import { SettingsView } from "./views/SettingsView"
+import { TemplatesView } from "./views/TemplatesView"
+
+function projectTabLabel(tab: ProjectViewTab): string {
+  switch (tab) {
+    case "board":
+      return strings.projectTabs.board
+    case "list":
+      return strings.projectTabs.list
+    case "parked":
+      return strings.projectTabs.parked
+    case "archive":
+      return strings.projectTabs.archive
+  }
+}
+
+function ProjectWorkspace({
+  project,
+  activeTab,
+  doneBoardDays,
+  doneBoardLimit,
+  searchFocusTrigger,
+  onSelectTab,
+  onSelectTask,
+}: {
+  project: ProjectSummary
+  activeTab: ProjectViewTab
+  doneBoardDays: number
+  doneBoardLimit: number
+  searchFocusTrigger: number
+  onSelectTab: (tab: ProjectViewTab) => void
+  onSelectTask: (record: TaskRecord) => void
+}) {
+  const { data: tasks = [] } = useTasks({
+    project_uid: project.uid,
+    include_archived: true,
+  })
+  const { data: syncStatus } = useProjectSyncStatus(project.uid)
+  const [syncModalState, setSyncModalState] = useState<{
+    open: boolean
+    confirmDirection: ProjectSyncDirection | null
+    session: number
+  }>({ open: false, confirmDirection: null, session: 0 })
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-line px-6 pt-5 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
+              <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
+                {project.prefix}
+              </span>
+              {project.last_branch ? (
+                <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-muted">
+                  {project.last_branch}
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1 truncate font-mono text-xs text-fg-muted">{project.path}</p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label={project.name}
+            className="flex items-center gap-1 rounded-lg border border-line bg-input p-0.5"
+          >
+            {PROJECT_VIEW_TABS.map((tab) => {
+              const selected = tab === activeTab
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => onSelectTab(tab)}
+                  className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${
+                    selected
+                      ? "bg-active text-fg"
+                      : "text-fg-secondary hover:bg-input-hover hover:text-fg"
+                  }`}
+                >
+                  {projectTabLabel(tab)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <DivergenceBanner
+          project={project}
+          syncStatus={syncStatus}
+          onReview={() =>
+            setSyncModalState((prev) => ({
+              open: true,
+              confirmDirection: null,
+              session: prev.session + 1,
+            }))
+          }
+          onRequestBulkSync={(direction) =>
+            setSyncModalState((prev) => ({
+              open: true,
+              confirmDirection: direction,
+              session: prev.session + 1,
+            }))
+          }
+        />
+      </div>
+
+      {activeTab === "board" ? (
+        <ProjectBoardView
+          project={project}
+          tasks={tasks}
+          doneBoardDays={doneBoardDays}
+          doneBoardLimit={doneBoardLimit}
+          searchFocusTrigger={searchFocusTrigger}
+          onOpenArchive={() => onSelectTab("archive")}
+          onSelectTask={onSelectTask}
+        />
+      ) : activeTab === "list" ? (
+        <ProjectListView
+          project={project}
+          tasks={tasks}
+          searchFocusTrigger={searchFocusTrigger}
+          onSelectTask={onSelectTask}
+        />
+      ) : activeTab === "parked" ? (
+        <ParkedView
+          project={project}
+          tasks={tasks}
+          searchFocusTrigger={searchFocusTrigger}
+          onSelectTask={onSelectTask}
+        />
+      ) : (
+        <ArchiveView
+          project={project}
+          tasks={tasks}
+          searchFocusTrigger={searchFocusTrigger}
+          onSelectTask={onSelectTask}
+        />
+      )}
+
+      {syncModalState.open ? (
+        <DivergenceModal
+          key={`${project.uid}:${syncModalState.session}`}
+          project={project}
+          initialConfirmDirection={syncModalState.confirmDirection}
+          onClose={() =>
+            setSyncModalState((prev) => ({
+              ...prev,
+              open: false,
+              confirmDirection: null,
+            }))
+          }
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function KomaShell() {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [nav, setNav] = useState(createInitialNavigationState)
+  const [searchFocusTrigger, setSearchFocusTrigger] = useState(0)
+  const [modalSession, setModalSession] = useState<number | null>(null)
+  const [paletteSession, setPaletteSession] = useState<number | null>(null)
+  const [drawerTarget, setDrawerTarget] = useState<{
+    idOrAlias: string
+    projectUid: string | null
+  } | null>(null)
+  const { pushToast } = useToast()
+
+  const { data: projects = [] } = useProjects()
+  const { data: settings } = useSettings()
+  const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const scanRoots = useScanWatchedRoots()
+
+  const newTaskShortcut = normalizeNewTaskShortcut(settings?.new_task_shortcut)
+  const newTaskShortcutLabel = formatShortcutLabel(newTaskShortcut)
+
+  const handleWatchEvent = useCallback(
+    (event: WatchEvent) => {
+      if (event.has_divergence) {
+        pushToast({
+          tone: "warning",
+          title: strings.notices.divergenceDetectedTitle,
+          message: strings.notices.divergenceDetectedBody,
+        })
+      }
+    },
+    [pushToast],
+  )
+
+  useKomaEventSync(handleWatchEvent)
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      void showMainWindow()
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [])
+
+  const openCommandPalette = useCallback(() => {
+    setPaletteSession((prev) => (prev === null ? 1 : prev + 1))
+  }, [])
+
+  const openNewTask = useCallback(() => {
+    setModalSession((prev) => (prev === null ? 1 : prev + 1))
+  }, [])
+
+  const focusSearch = useCallback(() => {
+    setSearchFocusTrigger((prev) => prev + 1)
+  }, [])
+
+  const handleSelectTask = useCallback((record: TaskRecord) => {
+    setDrawerTarget({ idOrAlias: record.task.id, projectUid: record.project_uid })
+  }, [])
+
+  const handleOpenTaskById = useCallback(
+    (idOrAlias: string, projectUid: string | null) => {
+      setDrawerTarget({ idOrAlias, projectUid })
+    },
+    [],
+  )
+
+  const handleMovedTask = useCallback(
+    (result: MoveTaskResult, targetProjectUid: string) => {
+      setDrawerTarget({ idOrAlias: result.new_id, projectUid: targetProjectUid })
+    },
+    [],
+  )
+
+  const shortcutHandlers = useMemo(
+    () => ({
+      "command-palette": openCommandPalette,
+      "new-task": openNewTask,
+      "focus-search": focusSearch,
+    }),
+    [openCommandPalette, openNewTask, focusSearch],
+  )
+
+  useGlobalShortcuts(shortcutHandlers, newTaskShortcut)
+
+  const totalReviewCount = useMemo(
+    () => projects.reduce((sum, proj) => sum + proj.review_count, 0),
+    [projects],
+  )
+
+  const route = nav.route
+  const selectedProject =
+    route.kind === "project"
+      ? projects.find((proj) => proj.uid === route.projectUid) ?? null
+      : null
+
+  const contextTitle =
+    route.kind === "command-center"
+      ? strings.views.commandCenterTitle
+      : route.kind === "templates"
+        ? strings.views.templatesTitle
+        : route.kind === "settings"
+          ? strings.views.settingsTitle
+          : selectedProject
+            ? `${selectedProject.name} · ${projectTabLabel(route.tab)}`
+            : strings.views.commandCenterTitle
+
+  useEffect(() => {
+    document.title = `${strings.appName} — ${contextTitle}`
+  }, [contextTitle])
+
+  const handleRescanProjects = useCallback(() => {
+    void scanRoots
+      .mutateAsync()
+      .then(() => {
+        pushToast({
+          tone: "success",
+          title: strings.notices.projectsRefreshedTitle,
+          message: strings.notices.projectsRefreshedBody,
+        })
+      })
+      .catch((error) => {
+        pushToast({
+          tone: "error",
+          title: strings.sidebar.rescanProjects,
+          message: String(error),
+        })
+      })
+  }, [scanRoots, pushToast])
+
+  return (
+    <div className="flex h-full flex-col">
+      <WindowTitleBar
+        contextTitle={contextTitle}
+        sidebarCollapsed={sidebarCollapsed}
+        newTaskShortcutLabel={newTaskShortcutLabel}
+        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+        onNewTask={openNewTask}
+      />
+
+      <div className="flex min-h-0 flex-1">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          route={nav.route}
+          projects={projects}
+          totalReviewCount={totalReviewCount}
+          isRescanning={scanRoots.isPending}
+          onOpenSearch={openCommandPalette}
+          onSelectCommandCenter={() =>
+            setNav((prev) => selectTopLevelRoute(prev, "command-center"))
+          }
+          onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+          onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
+          onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+          onRescanProjects={handleRescanProjects}
+        />
+
+        <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
+          {route.kind === "project" && selectedProject ? (
+            <ProjectWorkspace
+              project={selectedProject}
+              activeTab={route.tab}
+              doneBoardDays={settings?.done_board_days ?? 14}
+              doneBoardLimit={settings?.done_board_limit ?? 15}
+              searchFocusTrigger={searchFocusTrigger}
+              onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
+              onSelectTask={handleSelectTask}
+            />
+          ) : route.kind === "templates" ? (
+            <TemplatesView projects={projects} />
+          ) : route.kind === "settings" ? (
+            <SettingsView
+              projects={projects}
+              activeProjectUid={selectedProject?.uid ?? null}
+              onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+            />
+          ) : (
+            <CommandCenterView
+              projects={projects}
+              tasks={allTasks}
+              searchFocusTrigger={searchFocusTrigger}
+              onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+              onSelectTask={handleSelectTask}
+            />
+          )}
+        </main>
+      </div>
+
+      {paletteSession !== null ? (
+        <CommandPalette
+          key={paletteSession}
+          projects={projects}
+          allTasks={allTasks}
+          newTaskShortcutLabel={newTaskShortcutLabel}
+          onClose={() => setPaletteSession(null)}
+          onNewTask={openNewTask}
+          onSelectCommandCenter={() =>
+            setNav((prev) => selectTopLevelRoute(prev, "command-center"))
+          }
+          onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
+          onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+          onRescanProjects={handleRescanProjects}
+          onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+          onOpenTask={handleOpenTaskById}
+        />
+      ) : null}
+
+      {modalSession !== null ? (
+        <NewTaskModal
+          key={modalSession}
+          projects={projects}
+          allTasks={allTasks}
+          defaultProjectUid={selectedProject?.uid ?? projects[0]?.uid ?? null}
+          onClose={() => setModalSession(null)}
+          onCreated={() => setModalSession(null)}
+        />
+      ) : null}
+
+      {drawerTarget ? (
+        <TaskDrawer
+          key={`${drawerTarget.projectUid ?? "any"}:${drawerTarget.idOrAlias}`}
+          taskId={drawerTarget.idOrAlias}
+          projectUid={drawerTarget.projectUid}
+          projects={projects}
+          allTasks={allTasks}
+          onClose={() => setDrawerTarget(null)}
+          onOpenTask={handleOpenTaskById}
+          onMovedTask={handleMovedTask}
+          onDeletedTask={() => setDrawerTarget(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <KomaShell />
+    </ToastProvider>
+  )
+}

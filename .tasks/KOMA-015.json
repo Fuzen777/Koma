@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-015",
+  "aliases": [],
+  "title": "Add \"Related\" task alongside Parent and Blocked By.",
+  "description": "So two tasks that should be handled together for instance can be linked.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 7000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T04:00:29Z",
+  "updated_at": "2026-11-28T04:00:29Z",
+  "closed_at": null
+}

@@ -1,0 +1,222 @@
+import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { Template } from "./bindings/Template"
+import { findStatusIdByGroup } from "./taskUtils"
+
+export const PRIORITY_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
+
+export function clampPriority(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 5
+  }
+  return Math.min(10, Math.max(1, Math.round(value)))
+}
+
+export interface NewTaskDraft {
+  projectUid: string
+  templateId: string | null
+  title: string
+  description: string
+  /** Matches `template.body` from the last template application; used to detect dirty user edits. */
+  lastAppliedBody: string
+  taskType: string
+  status: string
+  priority: number
+  labels: string[]
+  parent: string
+  blockedBy: string[]
+}
+
+export type TemplateSwitchDecision =
+  | { kind: "apply"; nextDraft: NewTaskDraft }
+  | { kind: "confirm"; pendingTemplateId: string | null }
+
+export function buildInitialNewTaskDraft(
+  project: ProjectSummary | undefined,
+  templates: ReadonlyArray<Template>,
+): NewTaskDraft {
+  if (!project) {
+    return {
+      projectUid: "",
+      templateId: null,
+      title: "",
+      description: "",
+      lastAppliedBody: "",
+      taskType: "task",
+      status: "triage",
+      priority: 5,
+      labels: [],
+      parent: "",
+      blockedBy: [],
+    }
+  }
+
+  const defaultTemplateId = project.config.default_template
+  const defaultTemplate = defaultTemplateId
+    ? templates.find((t) => t.id.toLowerCase() === defaultTemplateId.toLowerCase()) ?? null
+    : null
+
+  const defaultType =
+    defaultTemplate?.default_type &&
+    project.config.types.some((t) => t.id === defaultTemplate.default_type)
+      ? defaultTemplate.default_type
+      : (project.config.types[0]?.id ?? "task")
+
+  const fallbackStatus =
+    findStatusIdByGroup(project.config, "triage") ??
+    project.config.statuses[0]?.id ??
+    "triage"
+  const defaultStatus =
+    defaultTemplate?.default_status &&
+    project.config.statuses.some((s) => s.id === defaultTemplate.default_status)
+      ? defaultTemplate.default_status
+      : fallbackStatus
+
+  const body = defaultTemplate?.body ?? ""
+  const titlePrefix = defaultTemplate?.title_prefix ?? ""
+
+  return {
+    projectUid: project.uid,
+    templateId: defaultTemplate?.id ?? null,
+    title: titlePrefix,
+    description: body,
+    lastAppliedBody: body,
+    taskType: defaultType,
+    status: defaultStatus,
+    priority: clampPriority(defaultTemplate?.default_priority ?? 5),
+    labels: [...(defaultTemplate?.default_labels ?? [])],
+    parent: "",
+    blockedBy: [],
+  }
+}
+
+export function isNewTaskDescriptionDirty(draft: NewTaskDraft): boolean {
+  const current = draft.description.trim()
+  if (current.length === 0) {
+    return false
+  }
+  return current !== draft.lastAppliedBody.trim()
+}
+
+export function applyTemplateToNewTaskDraft(
+  draft: NewTaskDraft,
+  targetTemplate: Template | null,
+  replaceDescription: boolean,
+): NewTaskDraft {
+  const nextBody = targetTemplate?.body ?? ""
+  const nextType = targetTemplate?.default_type ?? draft.taskType
+  const nextStatus = targetTemplate?.default_status ?? draft.status
+  const nextPriority =
+    targetTemplate?.default_priority !== null &&
+    targetTemplate?.default_priority !== undefined
+      ? clampPriority(targetTemplate.default_priority)
+      : draft.priority
+  const nextLabels =
+    targetTemplate && targetTemplate.default_labels.length > 0
+      ? [...targetTemplate.default_labels]
+      : draft.labels
+
+  let nextTitle = draft.title
+  if (targetTemplate?.title_prefix && nextTitle.trim().length === 0) {
+    nextTitle = targetTemplate.title_prefix
+  }
+
+  return {
+    ...draft,
+    templateId: targetTemplate?.id ?? null,
+    title: nextTitle,
+    description: replaceDescription ? nextBody : draft.description,
+    lastAppliedBody: replaceDescription ? nextBody : draft.lastAppliedBody,
+    taskType: nextType,
+    status: nextStatus,
+    priority: nextPriority,
+    labels: nextLabels,
+  }
+}
+
+export function evaluateTemplateSwitch(
+  draft: NewTaskDraft,
+  targetTemplate: Template | null,
+  forceReplace: boolean = false,
+): TemplateSwitchDecision {
+  if (!forceReplace && isNewTaskDescriptionDirty(draft)) {
+    return {
+      kind: "confirm",
+      pendingTemplateId: targetTemplate?.id ?? null,
+    }
+  }
+  return {
+    kind: "apply",
+    nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, true),
+  }
+}
+
+export interface DrawerDescriptionState {
+  localText: string
+  savedText: string
+  isFocused: boolean
+  externalConflict: string | null
+}
+
+export function createDrawerDescriptionState(initialText: string): DrawerDescriptionState {
+  return {
+    localText: initialText,
+    savedText: initialText,
+    isFocused: false,
+    externalConflict: null,
+  }
+}
+
+/**
+ * Reconciles an incoming remote description from SQLite/watcher with active editor state.
+ * Preserves local text and raises an inline conflict when the user is focused or has unsaved changes.
+ */
+export function reconcileExternalDescription(
+  state: DrawerDescriptionState,
+  incomingRemoteText: string,
+): DrawerDescriptionState {
+  if (incomingRemoteText === state.savedText) {
+    return state
+  }
+  if (incomingRemoteText === state.localText) {
+    return {
+      ...state,
+      savedText: incomingRemoteText,
+      externalConflict: null,
+    }
+  }
+  const hasLocalEdits = state.localText !== state.savedText
+  if (state.isFocused || hasLocalEdits) {
+    return {
+      ...state,
+      savedText: incomingRemoteText,
+      externalConflict: incomingRemoteText,
+    }
+  }
+  return {
+    ...state,
+    localText: incomingRemoteText,
+    savedText: incomingRemoteText,
+    externalConflict: null,
+  }
+}
+
+export function resolveConflictLoadExternal(
+  state: DrawerDescriptionState,
+): DrawerDescriptionState {
+  const nextText = state.externalConflict ?? state.savedText
+  return {
+    ...state,
+    localText: nextText,
+    savedText: nextText,
+    externalConflict: null,
+  }
+}
+
+export function resolveConflictOverwriteMine(
+  state: DrawerDescriptionState,
+): DrawerDescriptionState {
+  return {
+    ...state,
+    externalConflict: null,
+  }
+}

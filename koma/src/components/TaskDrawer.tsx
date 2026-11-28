@@ -1,0 +1,977 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  Ban,
+  Bot,
+  Eye,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Pencil,
+  Send,
+  Trash2,
+  User,
+  X,
+  Zap,
+} from "lucide-react"
+import { formatApiError } from "../api"
+import type { MoveTaskResult } from "../bindings/MoveTaskResult"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { TaskDetail } from "../bindings/TaskDetail"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import {
+  createDrawerDescriptionState,
+  reconcileExternalDescription,
+  resolveConflictLoadExternal,
+  resolveConflictOverwriteMine,
+  type DrawerDescriptionState,
+} from "../draftState"
+import {
+  useAddComment,
+  useDeleteTask,
+  useMoveTask,
+  useTaskDetail,
+  useUpdateTask,
+} from "../queries"
+import { strings } from "../strings"
+import { QUICK_WIN_LABEL, formatShortDate, hasActiveQuickWin } from "../taskUtils"
+import { useToast } from "../toast"
+import { MarkdownBody } from "./MarkdownBody"
+import { MentionTextarea } from "./MentionTextarea"
+import { PrioritySlider } from "./PrioritySlider"
+
+interface TaskDrawerProps {
+  taskId: string
+  projectUid: string | null
+  projects: ProjectSummary[]
+  allTasks: TaskRecord[]
+  onClose: () => void
+  onOpenTask: (idOrAlias: string, projectUid: string | null) => void
+  onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
+  onDeletedTask: () => void
+}
+
+function DrawerBody({
+  detail,
+  projects,
+  allTasks,
+  expanded,
+  onToggleExpand,
+  onClose,
+  onOpenTask,
+  onMovedTask,
+  onDeletedTask,
+}: {
+  detail: TaskDetail
+  projects: ProjectSummary[]
+  allTasks: TaskRecord[]
+  expanded: boolean
+  onToggleExpand: () => void
+  onClose: () => void
+  onOpenTask: (idOrAlias: string, projectUid: string | null) => void
+  onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
+  onDeletedTask: () => void
+}) {
+  const { record, blockers, mentions } = detail
+  const { task } = record
+
+  const [prevRemoteTitle, setPrevRemoteTitle] = useState(task.title)
+  const [titleDraft, setTitleDraft] = useState(task.title)
+  const [titleFocused, setTitleFocused] = useState(false)
+
+  const [prevRemoteDesc, setPrevRemoteDesc] = useState(task.description)
+  const [descState, setDescState] = useState<DrawerDescriptionState>(() =>
+    createDrawerDescriptionState(task.description),
+  )
+
+  const [descEditMode, setDescEditMode] = useState(false)
+  const [commentBody, setCommentBody] = useState("")
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [targetProjectUid, setTargetProjectUid] = useState("")
+  const [rewriteMentions, setRewriteMentions] = useState(true)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle")
+
+  const updateTask = useUpdateTask()
+  const addComment = useAddComment()
+  const moveTask = useMoveTask()
+  const deleteTask = useDeleteTask()
+  const { pushToast } = useToast()
+
+  const titleTimerRef = useRef<number | null>(null)
+  const descTimerRef = useRef<number | null>(null)
+
+  if (task.title !== prevRemoteTitle) {
+    setPrevRemoteTitle(task.title)
+    if (!titleFocused && titleDraft === prevRemoteTitle) {
+      setTitleDraft(task.title)
+    }
+  }
+
+  if (task.description !== prevRemoteDesc) {
+    setPrevRemoteDesc(task.description)
+    setDescState((prev) => reconcileExternalDescription(prev, task.description))
+  }
+
+  const project = useMemo(
+    () => projects.find((p) => p.uid === record.project_uid),
+    [projects, record.project_uid],
+  )
+  const otherProjects = useMemo(
+    () => projects.filter((p) => p.uid !== record.project_uid),
+    [projects, record.project_uid],
+  )
+  const projectTasks = useMemo(
+    () =>
+      allTasks.filter(
+        (candidate) =>
+          candidate.project_uid === record.project_uid && candidate.task.id !== task.id,
+      ),
+    [allTasks, record.project_uid, task.id],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (titleTimerRef.current !== null) {
+        window.clearTimeout(titleTimerRef.current)
+      }
+      if (descTimerRef.current !== null) {
+        window.clearTimeout(descTimerRef.current)
+      }
+    }
+  }, [])
+
+  const saveField = async (patch: {
+    title?: string
+    description?: string
+    type?: string
+    status?: string
+    priority?: number
+    labels?: string[]
+    parent?: string | null
+    blocked_by?: string[]
+  }) => {
+    setSaveState("saving")
+    try {
+      await updateTask.mutateAsync({
+        idOrAlias: task.id,
+        projectUid: record.project_uid,
+        input: patch,
+      })
+      setSaveState("saved")
+    } catch (error) {
+      setSaveState("idle")
+      pushToast({
+        tone: "error",
+        title: strings.taskDrawer.saveFailed,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const flushPendingEdits = () => {
+    if (titleTimerRef.current !== null) {
+      window.clearTimeout(titleTimerRef.current)
+      titleTimerRef.current = null
+    }
+    if (descTimerRef.current !== null) {
+      window.clearTimeout(descTimerRef.current)
+      descTimerRef.current = null
+    }
+
+    const trimmedTitle = titleDraft.trim()
+    const titleChanged = trimmedTitle.length > 0 && trimmedTitle !== prevRemoteTitle
+    const descChanged =
+      descState.externalConflict === null && descState.localText !== descState.savedText
+
+    if (titleChanged || descChanged) {
+      if (descChanged) {
+        setDescState((prev) => ({ ...prev, savedText: prev.localText }))
+      }
+      void saveField({
+        ...(titleChanged ? { title: trimmedTitle } : {}),
+        ...(descChanged ? { description: descState.localText } : {}),
+      })
+    }
+  }
+
+  const handleRequestClose = () => {
+    flushPendingEdits()
+    onClose()
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (titleTimerRef.current !== null) {
+          window.clearTimeout(titleTimerRef.current)
+          titleTimerRef.current = null
+        }
+        if (descTimerRef.current !== null) {
+          window.clearTimeout(descTimerRef.current)
+          descTimerRef.current = null
+        }
+        onClose()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [onClose])
+
+  const handleTitleChange = (nextTitle: string) => {
+    setTitleDraft(nextTitle)
+    if (titleTimerRef.current !== null) {
+      window.clearTimeout(titleTimerRef.current)
+    }
+    titleTimerRef.current = window.setTimeout(() => {
+      titleTimerRef.current = null
+      const trimmed = nextTitle.trim()
+      if (trimmed && trimmed !== prevRemoteTitle) {
+        void saveField({ title: trimmed })
+      }
+    }, 450)
+  }
+
+  const handleTitleBlur = () => {
+    setTitleFocused(false)
+    if (titleTimerRef.current !== null) {
+      window.clearTimeout(titleTimerRef.current)
+      titleTimerRef.current = null
+    }
+    const trimmed = titleDraft.trim()
+    if (trimmed && trimmed !== prevRemoteTitle) {
+      void saveField({ title: trimmed })
+    }
+  }
+
+  const handleDescriptionChange = (nextDesc: string) => {
+    setDescState((prev) => ({ ...prev, localText: nextDesc }))
+    if (descState.externalConflict !== null) {
+      return
+    }
+    if (descTimerRef.current !== null) {
+      window.clearTimeout(descTimerRef.current)
+    }
+    descTimerRef.current = window.setTimeout(() => {
+      descTimerRef.current = null
+      setDescState((prev) => {
+        if (prev.externalConflict !== null || prev.localText === prev.savedText) {
+          return prev
+        }
+        void saveField({ description: prev.localText })
+        return { ...prev, savedText: prev.localText }
+      })
+    }, 600)
+  }
+
+  const handleDescriptionBlur = () => {
+    setDescState((prev) => ({ ...prev, isFocused: false }))
+    if (descTimerRef.current !== null) {
+      window.clearTimeout(descTimerRef.current)
+      descTimerRef.current = null
+    }
+    if (descState.externalConflict === null && descState.localText !== descState.savedText) {
+      const textToSave = descState.localText
+      setDescState((prev) => ({ ...prev, savedText: textToSave }))
+      void saveField({ description: textToSave })
+    }
+  }
+
+  const handleLoadExternal = () => {
+    if (descTimerRef.current !== null) {
+      window.clearTimeout(descTimerRef.current)
+      descTimerRef.current = null
+    }
+    setDescState((prev) => resolveConflictLoadExternal(prev))
+  }
+
+  const handleOverwriteWithMine = () => {
+    if (descTimerRef.current !== null) {
+      window.clearTimeout(descTimerRef.current)
+      descTimerRef.current = null
+    }
+    const textToSave = descState.localText
+    setDescState((prev) => ({
+      ...resolveConflictOverwriteMine(prev),
+      savedText: textToSave,
+    }))
+    void saveField({ description: textToSave })
+  }
+
+  const toggleLabel = (labelId: string) => {
+    const exists = task.labels.some(
+      (existing) => existing.toLowerCase() === labelId.toLowerCase(),
+    )
+    const nextLabels = exists
+      ? task.labels.filter((existing) => existing.toLowerCase() !== labelId.toLowerCase())
+      : [...task.labels, labelId]
+    void saveField({ labels: nextLabels })
+  }
+
+  const handleMove = async () => {
+    const dest = targetProjectUid || otherProjects[0]?.uid
+    if (!dest) {
+      return
+    }
+    try {
+      const result = await moveTask.mutateAsync({
+        task_id: task.id,
+        target_project_uid: dest,
+        rewrite_mentions: rewriteMentions,
+      })
+      setMoveOpen(false)
+      const warningText =
+        result.warnings.length > 0 ? ` ${result.warnings.join(" ")}` : ""
+      pushToast({
+        tone: "success",
+        title: strings.taskDrawer.movedToastTitle,
+        message: `${result.old_id} → ${result.new_id}.${warningText}`,
+      })
+      onMovedTask(result, dest)
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.taskDrawer.moveFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true)
+      return
+    }
+    try {
+      await deleteTask.mutateAsync({
+        idOrAlias: task.id,
+        projectUid: record.project_uid,
+      })
+      pushToast({
+        tone: "info",
+        title: strings.taskDrawer.deletedToastTitle,
+        message: `${task.id} — ${task.title}`,
+      })
+      onDeletedTask()
+    } catch (error) {
+      setConfirmDelete(false)
+      pushToast({
+        tone: "error",
+        title: strings.taskDrawer.deleteFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const handleAddComment = async () => {
+    const trimmed = commentBody.trim()
+    if (!trimmed) {
+      return
+    }
+    try {
+      await addComment.mutateAsync({
+        idOrAlias: task.id,
+        projectUid: record.project_uid,
+        input: {
+          author: strings.taskDrawer.authorHuman,
+          author_type: "human",
+          body: trimmed,
+        },
+      })
+      setCommentBody("")
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.taskDrawer.commentFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const isQuickWin = hasActiveQuickWin(task.labels)
+  const extraLabels =
+    project?.config.labels.filter(
+      (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
+    ) ?? []
+
+  return (
+    <aside
+      onClick={(event) => event.stopPropagation()}
+      className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-150 ${
+        expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
+      }`}
+    >
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="font-mono text-sm font-semibold text-fg">{task.id}</span>
+          <span className="rounded border border-line bg-input px-2 py-0.5 text-xs text-fg-secondary">
+            {record.project_name}
+          </span>
+          {task.aliases.length > 0 ? (
+            <span
+              title={`${strings.taskDrawer.aliasesPrefix}: ${task.aliases.join(", ")}`}
+              className="truncate rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted"
+            >
+              {task.aliases.join(", ")}
+            </span>
+          ) : null}
+          {saveState === "saving" ? (
+            <span className="text-[11px] text-fg-muted">{strings.taskDrawer.saving}</span>
+          ) : saveState === "saved" ? (
+            <span className="text-[11px] text-success">{strings.taskDrawer.saved}</span>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            disabled={otherProjects.length === 0}
+            title={strings.taskDrawer.moveToProject}
+            onClick={() => setMoveOpen((prev) => !prev)}
+            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+          >
+            <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+            <span>{strings.taskDrawer.moveToProject}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleDelete()}
+            onBlur={() => setConfirmDelete(false)}
+            aria-label={
+              confirmDelete ? strings.taskDrawer.confirmDelete : strings.taskDrawer.deleteTask
+            }
+            title={
+              confirmDelete ? strings.taskDrawer.confirmDelete : strings.taskDrawer.deleteTask
+            }
+            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition-colors ${
+              confirmDelete
+                ? "border-danger-border bg-danger-fill text-on-danger hover:bg-danger-fill-hover"
+                : "border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger"
+            }`}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            {confirmDelete ? <span>{strings.taskDrawer.confirmDelete}</span> : null}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={
+              expanded ? strings.taskDrawer.collapseWidth : strings.taskDrawer.expandWidth
+            }
+            title={
+              expanded ? strings.taskDrawer.collapseWidth : strings.taskDrawer.expandWidth
+            }
+            className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            {expanded ? (
+              <Minimize2 className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="size-3.5" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRequestClose}
+            aria-label={strings.taskDrawer.closeDrawer}
+            title={strings.taskDrawer.closeDrawer}
+            className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {moveOpen ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="flex items-center gap-1.5 text-xs text-fg-secondary">
+              <span>{strings.taskDrawer.moveTargetLabel}</span>
+              <select
+                value={targetProjectUid || otherProjects[0]?.uid || ""}
+                onChange={(event) => setTargetProjectUid(event.target.value)}
+                className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
+              >
+                {otherProjects.map((proj) => (
+                  <option key={proj.uid} value={proj.uid}>
+                    {proj.name} ({proj.prefix})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
+              <input
+                type="checkbox"
+                checked={rewriteMentions}
+                onChange={(event) => setRewriteMentions(event.target.checked)}
+              />
+              <span>{strings.taskDrawer.rewriteMentionsLabel}</span>
+            </label>
+          </div>
+
+          <button
+            type="button"
+            disabled={moveTask.isPending}
+            onClick={() => void handleMove()}
+            className="h-7 rounded bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+          >
+            {strings.taskDrawer.moveConfirm}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <input
+          type="text"
+          value={titleDraft}
+          onFocus={() => setTitleFocused(true)}
+          onBlur={handleTitleBlur}
+          onChange={(event) => handleTitleChange(event.target.value)}
+          placeholder={strings.taskDrawer.titlePlaceholder}
+          className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-fg transition-colors hover:border-line focus:border-line-strong focus:bg-input"
+        />
+
+        <div className="grid gap-3 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.list.columns.status}
+            </span>
+            <select
+              value={task.status}
+              onChange={(event) => void saveField({ status: event.target.value })}
+              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+            >
+              {(project?.config.statuses ?? []).map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.list.columns.type}
+            </span>
+            <select
+              value={task.type}
+              onChange={(event) => void saveField({ type: event.target.value })}
+              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+            >
+              {(project?.config.types ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.list.columns.priority}
+            </span>
+            <PrioritySlider
+              value={task.priority}
+              onChange={(nextPriority) => void saveField({ priority: nextPriority })}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.list.columns.labels}
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={isQuickWin}
+                onClick={() => toggleLabel(QUICK_WIN_LABEL)}
+                className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[11px] font-medium transition-colors ${
+                  isQuickWin
+                    ? "border-accent-border bg-accent-soft text-accent"
+                    : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+                }`}
+              >
+                <Zap className="size-3" aria-hidden="true" />
+                <span>{strings.task.quickWin}</span>
+              </button>
+
+              {extraLabels.map((label) => {
+                const active = task.labels.some(
+                  (existing) => existing.toLowerCase() === label.id.toLowerCase(),
+                )
+                return (
+                  <button
+                    key={label.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleLabel(label.id)}
+                    className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
+                      active
+                        ? "border-line-strong bg-active text-fg"
+                        : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+                    }`}
+                  >
+                    {label.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.taskDrawer.parentLabel}
+            </span>
+            <select
+              value={task.parent ?? ""}
+              onChange={(event) =>
+                void saveField({ parent: event.target.value || null })
+              }
+              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+            >
+              <option value="">{strings.newTaskModal.noParent}</option>
+              {projectTasks.map((rec) => (
+                <option key={rec.internal_uid} value={rec.task.id}>
+                  {rec.task.id} — {rec.task.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.taskDrawer.blockersHeading}
+            </span>
+            <select
+              value=""
+              onChange={(event) => {
+                const val = event.target.value
+                if (val && !task.blocked_by.includes(val)) {
+                  void saveField({ blocked_by: [...task.blocked_by, val] })
+                }
+              }}
+              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+            >
+              <option value="">{strings.taskDrawer.addBlockerPlaceholder}</option>
+              {allTasks
+                .filter(
+                  (candidate) =>
+                    candidate.task.id !== task.id &&
+                    !task.blocked_by.includes(candidate.task.id),
+                )
+                .map((candidate) => (
+                  <option key={candidate.internal_uid} value={candidate.task.id}>
+                    {candidate.task.id} ({candidate.project_name}) — {candidate.task.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          {task.blocked_by.length > 0 || blockers.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 sm:col-span-2">
+              {task.blocked_by.map((blockerId) => {
+                const preview = blockers.find(
+                  (b) => b.id.toLowerCase() === blockerId.toLowerCase(),
+                )
+                return (
+                  <span
+                    key={blockerId}
+                    className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 text-[11px] text-danger"
+                  >
+                    <Ban className="size-2.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => onOpenTask(blockerId, null)}
+                      className="font-mono font-medium hover:underline"
+                    >
+                      {blockerId}
+                    </button>
+                    {preview ? (
+                      <span className="max-w-44 truncate text-fg-secondary">
+                        {preview.title}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`${strings.actions.dismiss} ${blockerId}`}
+                      onClick={() =>
+                        void saveField({
+                          blocked_by: task.blocked_by.filter((id) => id !== blockerId),
+                        })
+                      }
+                      className="hover:text-fg"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                )
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+              {strings.taskDrawer.descriptionHeading}
+            </h2>
+            <div className="flex items-center gap-1 rounded-md border border-line bg-input p-0.5">
+              <button
+                type="button"
+                aria-pressed={!descEditMode}
+                onClick={() => setDescEditMode(false)}
+                className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
+                  !descEditMode
+                    ? "bg-active text-fg"
+                    : "text-fg-secondary hover:text-fg"
+                }`}
+              >
+                <Eye className="size-3" aria-hidden="true" />
+                <span>{strings.markdown.previewTab}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={descEditMode}
+                onClick={() => setDescEditMode(true)}
+                className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
+                  descEditMode
+                    ? "bg-active text-fg"
+                    : "text-fg-secondary hover:text-fg"
+                }`}
+              >
+                <Pencil className="size-3" aria-hidden="true" />
+                <span>{strings.markdown.writeTab}</span>
+              </button>
+            </div>
+          </div>
+
+          {descState.externalConflict !== null ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs">
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 size-4 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <p className="text-fg">{strings.notices.externalUpdateNotice}</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleLoadExternal}
+                  className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                >
+                  {strings.taskDrawer.loadExternal}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOverwriteWithMine}
+                  className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+                >
+                  {strings.taskDrawer.overwriteWithMine}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {descEditMode ? (
+            <MentionTextarea
+              value={descState.localText}
+              onChange={handleDescriptionChange}
+              onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
+              onBlur={handleDescriptionBlur}
+              allTasks={allTasks}
+              rows={7}
+              ariaLabel={strings.taskDrawer.descriptionHeading}
+              placeholder={strings.taskDrawer.descriptionPlaceholder}
+            />
+          ) : (
+            <div className="rounded-xl border border-line bg-card p-3.5">
+              <MarkdownBody
+                content={descState.localText}
+                mentions={mentions}
+                allTasks={allTasks}
+                onOpenTask={(id) => onOpenTask(id, null)}
+              />
+            </div>
+          )}
+
+          {mentions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] font-medium text-fg-muted">
+                {strings.taskDrawer.mentionsHeading}:
+              </span>
+              {mentions.map((mention) => (
+                <button
+                  key={mention.id}
+                  type="button"
+                  onClick={() => onOpenTask(mention.id, mention.project_uid)}
+                  className="inline-flex h-6 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 font-mono text-[11px] font-medium text-accent transition-colors hover:text-accent-hover"
+                >
+                  <span>@{mention.id}</span>
+                  <span className="font-sans text-fg-secondary">{mention.title}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section className="flex flex-col gap-3 border-t border-line pt-4">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="size-3.5 text-fg-muted" aria-hidden="true" />
+            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+              {strings.taskDrawer.commentsHeading}
+            </h2>
+            <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] text-fg-secondary">
+              {task.comments.length}
+            </span>
+          </div>
+
+          {task.comments.length === 0 ? (
+            <p className="text-xs text-fg-muted">{strings.taskDrawer.commentsEmpty}</p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {task.comments.map((comment) => {
+                const isAgent = comment.author_type === "agent"
+                return (
+                  <article
+                    key={comment.id}
+                    className="flex flex-col gap-2 rounded-xl border border-line bg-card p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium ${
+                            isAgent
+                              ? "border-accent-border bg-accent-soft text-accent"
+                              : "border-line bg-input text-fg-secondary"
+                          }`}
+                        >
+                          {isAgent ? (
+                            <Bot className="size-3" aria-hidden="true" />
+                          ) : (
+                            <User className="size-3" aria-hidden="true" />
+                          )}
+                          <span>
+                            {isAgent
+                              ? strings.taskDrawer.authorAgent
+                              : strings.taskDrawer.authorHuman}
+                          </span>
+                        </span>
+                        <span className="text-xs font-medium text-fg">{comment.author}</span>
+                      </div>
+
+                      <span className="tabular-nums text-[11px] text-fg-muted">
+                        {formatShortDate(comment.created_at)}
+                      </span>
+                    </div>
+
+                    <MarkdownBody
+                      content={comment.body}
+                      mentions={mentions}
+                      allTasks={allTasks}
+                      onOpenTask={(id) => onOpenTask(id, null)}
+                    />
+                  </article>
+                )
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 pt-1">
+            <MentionTextarea
+              value={commentBody}
+              onChange={setCommentBody}
+              allTasks={allTasks}
+              rows={3}
+              ariaLabel={strings.taskDrawer.commentsHeading}
+              placeholder={strings.taskDrawer.commentPlaceholder}
+              onSubmitShortcut={() => void handleAddComment()}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-fg-muted">
+                {strings.taskDrawer.commentShortcutHint}
+              </span>
+              <button
+                type="button"
+                disabled={!commentBody.trim() || addComment.isPending}
+                onClick={() => void handleAddComment()}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+              >
+                <Send className="size-3" aria-hidden="true" />
+                <span>{strings.taskDrawer.addComment}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  )
+}
+
+export function TaskDrawer({
+  taskId,
+  projectUid,
+  projects,
+  allTasks,
+  onClose,
+  onOpenTask,
+  onMovedTask,
+  onDeletedTask,
+}: TaskDrawerProps) {
+  const [expanded, setExpanded] = useState(false)
+  const { data: detail, isLoading, isError } = useTaskDetail(taskId, projectUid)
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={taskId}
+      onClick={onClose}
+      className="fixed inset-0 z-30 flex justify-end bg-backdrop"
+    >
+      {detail ? (
+        <DrawerBody
+          key={detail.record.internal_uid}
+          detail={detail}
+          projects={projects}
+          allTasks={allTasks}
+          expanded={expanded}
+          onToggleExpand={() => setExpanded((prev) => !prev)}
+          onClose={onClose}
+          onOpenTask={onOpenTask}
+          onMovedTask={onMovedTask}
+          onDeletedTask={onDeletedTask}
+        />
+      ) : (
+        <aside
+          onClick={(event) => event.stopPropagation()}
+          className="flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line-strong bg-bg shadow-2xl"
+        >
+          <header className="flex items-center justify-between border-b border-line px-5 py-3">
+            <span className="font-mono text-sm font-semibold text-fg">{taskId}</span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={strings.taskDrawer.closeDrawer}
+              title={strings.taskDrawer.closeDrawer}
+              className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </header>
+          <div className="p-6 text-xs text-fg-secondary">
+            {isLoading
+              ? strings.taskDrawer.loadingTask
+              : isError
+                ? strings.taskDrawer.taskNotFound
+                : strings.taskDrawer.loadingTask}
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}

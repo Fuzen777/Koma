@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest"
+import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { Template } from "./bindings/Template"
+import {
+  PRIORITY_STEPS,
+  buildInitialNewTaskDraft,
+  clampPriority,
+  createDrawerDescriptionState,
+  evaluateTemplateSwitch,
+  reconcileExternalDescription,
+  resolveConflictLoadExternal,
+  resolveConflictOverwriteMine,
+} from "./draftState"
+
+const SAMPLE_TEMPLATES: Template[] = [
+  {
+    id: "bug-report",
+    name: "Bug Report",
+    title_prefix: "[Bug] ",
+    default_type: "bug",
+    default_status: "triage",
+    default_priority: 8,
+    default_labels: ["quick-win"],
+    body: "## Repro\n1. Step",
+  },
+  {
+    id: "feature-spec",
+    name: "Feature Spec",
+    title_prefix: null,
+    default_type: "feature",
+    default_status: "pending",
+    default_priority: 6,
+    default_labels: [],
+    body: "## Proposal\n- Detail",
+  },
+]
+
+const SAMPLE_PROJECT: ProjectSummary = {
+  uid: "proj-koto",
+  path: "C:\\Kotodama",
+  name: "Kotodama",
+  prefix: "KOTO",
+  next_id: 2,
+  is_pinned: false,
+  last_branch: "main",
+  open_count: 1,
+  review_count: 0,
+  triage_count: 1,
+  active_count: 0,
+  divergence_count: 0,
+  config: {
+    schema_version: 1,
+    name: "Kotodama",
+    prefix: "KOTO",
+    next_id: 2,
+    default_template: "bug-report",
+    types: [
+      { id: "bug", label: "Bug" },
+      { id: "feature", label: "Feature" },
+    ],
+    statuses: [
+      { id: "triage", label: "Triage", group: "triage", visible_on_board: true, order: 0 },
+      { id: "pending", label: "Pending", group: "pending", visible_on_board: true, order: 1 },
+    ],
+    labels: [],
+    templates: [],
+  },
+}
+
+describe("draftState", () => {
+  it("exposes 1-10 stepped priority values and clamps out-of-range numbers", () => {
+    expect(PRIORITY_STEPS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(clampPriority(0)).toBe(1)
+    expect(clampPriority(15)).toBe(10)
+    expect(clampPriority(7.4)).toBe(7)
+  })
+
+  it("protects dirty NewTaskModal description when switching templates", () => {
+    const initial = buildInitialNewTaskDraft(SAMPLE_PROJECT, SAMPLE_TEMPLATES)
+    expect(initial.templateId).toBe("bug-report")
+    expect(initial.priority).toBe(8)
+    expect(initial.description).toBe("## Repro\n1. Step")
+
+    // Switching while description still matches untouched template body applies immediately
+    const cleanSwitch = evaluateTemplateSwitch(initial, SAMPLE_TEMPLATES[1])
+    expect(cleanSwitch.kind).toBe("apply")
+
+    // Once edited by hand, switching triggers confirmation before overwriting
+    const edited = { ...initial, description: "My custom crash notes" }
+    const dirtySwitch = evaluateTemplateSwitch(edited, SAMPLE_TEMPLATES[1])
+    expect(dirtySwitch).toEqual({ kind: "confirm", pendingTemplateId: "feature-spec" })
+
+    const forced = evaluateTemplateSwitch(edited, SAMPLE_TEMPLATES[1], true)
+    expect(forced.kind).toBe("apply")
+    if (forced.kind === "apply") {
+      expect(forced.nextDraft.description).toBe("## Proposal\n- Detail")
+    }
+  })
+
+  it("preserves user draft on focus-safe TaskDrawer conflict when external watcher updates description", () => {
+    let state = createDrawerDescriptionState("Initial text")
+    state = { ...state, isFocused: true, localText: "Human typing mid-sentence" }
+
+    const conflicted = reconcileExternalDescription(state, "Agent added verification summary")
+    expect(conflicted.localText).toBe("Human typing mid-sentence")
+    expect(conflicted.externalConflict).toBe("Agent added verification summary")
+
+    const keptMine = resolveConflictOverwriteMine(conflicted)
+    expect(keptMine.localText).toBe("Human typing mid-sentence")
+    expect(keptMine.externalConflict).toBeNull()
+
+    const loadedExternal = resolveConflictLoadExternal(conflicted)
+    expect(loadedExternal.localText).toBe("Agent added verification summary")
+    expect(loadedExternal.savedText).toBe("Agent added verification summary")
+    expect(loadedExternal.externalConflict).toBeNull()
+  })
+})

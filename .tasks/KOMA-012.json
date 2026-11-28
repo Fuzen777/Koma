@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-012",
+  "aliases": [],
+  "title": "Change \"Px\" (priority badge) to number only.",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:55:58Z",
+  "updated_at": "2026-11-28T03:55:58Z",
+  "closed_at": null
+}

@@ -1,0 +1,20 @@
+---
+type: General Documentation
+---
+# Koma Manual Testing
+
+> [!abstract]
+> Tracks real-app GUI and end-to-end checks that automated unit and lint suites cannot verify on their own.
+
+---
+
+## Pending Checks
+
+| Version | Area | Steps and Expected Result | Status |
+| --- | --- | --- | --- |
+| 0.1.2 | Windows App Theme | Switch Windows between Light and Dark with the same board open. Check text and surfaces with the drawer open and closed, including its dimming overlay. | Edge passed for both palettes and live switching. Native Mica appearance pending. |
+| 0.1.0 | Mica Shell and Window Controls | Launch `Scripts\Dev.cmd` on Windows 11; verify frameless window opens without white flash, Mica backdrop renders cleanly, Maximize/Restore + double-click toggle work, and BÉPO/QWERTY `Ctrl+K` / `Ctrl+Shift+N` shortcuts fire cleanly. (User confirmed Mica & window controls work; `Ctrl+N` Everything clash resolved via `Ctrl+Shift+N` default and Settings rebind options.) | Passed |
+| 0.1.0 | Command Center, Kanban Drag-and-Drop, and Hover Previews | Run `npm run dev` or `Scripts\Dev.cmd`; drag cards across and within Board columns, confirm `Done` cutoff shows `"View N Older in Archive"`, hover a Kanban card or List row near the right/bottom edge for 450 ms to verify `HoverPreviewCard` viewport clamping and Escape/scroll dismissal, and test inline triage controls in List, Parked, and Archive. | Pending |
+| 0.1.0 | New Task Modal, Detail Drawer, `@ID` Links, Comments, and Templates | Open `New Task`, switch templates cleanly vs with edited description (confirm guard), test `@` autocomplete across projects, open `TaskDrawer` to verify expand toggle, auto-save on blur, `@ID-###` chip hover/navigation, adding a Linear comment, **Move to Project…** with mention rewrite, external `.json` conflict banner (`Load External` / `Overwrite with Mine`), and creating/duplicating/setting default templates in `Templates`. | Pending |
+| 0.1.0 | Command Palette, Settings, and Divergence Sync UI | Press `Ctrl+K` to search tasks (including moved aliases), jump between projects/views, and trigger `New Task`; in `Settings`, add/rescan a watched folder, pin/initialize a `.tasks/` project, reorder project statuses & toggle `Show on Board`, adjust `Done` cutoff, rebind the `New Task` shortcut (`Ctrl+Shift+N` / `Ctrl+M` / `Alt+N` / `Ctrl+N`), and copy the MCP / `AGENTS.md` snippets; edit a task `.json` externally to trigger `DivergenceBanner` and test per-task **Keep App** / **Keep Repo** plus confirmed bulk **Push App to Repo** / **Pull Repo to App** in `DivergenceModal`. | Pending |
+| 0.1.1 | App Icon in Taskbar and Installer | Install or launch `Koma.exe` and `Koma_0.1.1_x64-setup.exe`; confirm the Minimal Crest Shogi icon renders crisply beside Terminal Control Center on the Windows 11 taskbar, Alt+Tab switcher, and desktop/Start Menu installer shortcut. | Pending |

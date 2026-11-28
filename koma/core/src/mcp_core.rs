@@ -1,0 +1,1012 @@
+//! Framework-agnostic MCP (Model Context Protocol) JSON-RPC 2.0 handler backed by `Engine`.
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::engine::Engine;
+use crate::error::{KomaError, KomaResult};
+use crate::model::{
+    AddCommentInput, AuthorType, CreateTaskInput, MoveTaskInput, StatusGroup, SyncState,
+    TaskFilter, TaskRecord, UpdateTaskInput,
+};
+
+const DEFAULT_PROTOCOL_VERSION: &str = "2024-11-05";
+const PARSE_ERROR_CODE: i64 = -32700;
+const INVALID_PARAMS_CODE: i64 = -32602;
+const METHOD_NOT_FOUND_CODE: i64 = -32601;
+
+/// Incoming JSON-RPC 2.0 request or notification.
+#[derive(Debug, Clone, Deserialize)]
+pub struct JsonRpcRequest {
+    #[serde(default)]
+    pub jsonrpc: String,
+    #[serde(default)]
+    pub id: Option<Value>,
+    pub method: String,
+    #[serde(default)]
+    pub params: Option<Value>,
+}
+
+/// Outgoing JSON-RPC 2.0 error body.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct JsonRpcError {
+    pub code: i64,
+    pub message: String,
+}
+
+/// Outgoing JSON-RPC 2.0 response.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct JsonRpcResponse {
+    pub jsonrpc: &'static str,
+    pub id: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<JsonRpcError>,
+}
+
+impl JsonRpcResponse {
+    fn ok(id: Value, result: Value) -> Self {
+        Self {
+            jsonrpc: "2.0",
+            id,
+            result: Some(result),
+            error: None,
+        }
+    }
+
+    fn err(id: Value, code: i64, message: impl Into<String>) -> Self {
+        Self {
+            jsonrpc: "2.0",
+            id,
+            result: None,
+            error: Some(JsonRpcError {
+                code,
+                message: message.into(),
+            }),
+        }
+    }
+}
+
+/// Compact low-token task representation returned by `koma_list_tasks` and `koma_ready_tasks`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct McpTaskSummary {
+    pub id: String,
+    pub project_uid: String,
+    pub project_name: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub task_type: String,
+    pub status: String,
+    pub status_group: StatusGroup,
+    pub priority: u8,
+    pub labels: Vec<String>,
+    pub order: f64,
+    pub parent: Option<String>,
+    pub blocked_by: Vec<String>,
+    pub comment_count: usize,
+    pub sync_state: SyncState,
+    pub updated_at: String,
+}
+
+impl From<TaskRecord> for McpTaskSummary {
+    fn from(record: TaskRecord) -> Self {
+        Self {
+            id: record.task.id,
+            project_uid: record.project_uid,
+            project_name: record.project_name,
+            title: record.task.title,
+            task_type: record.task.task_type,
+            status: record.task.status,
+            status_group: record.status_group,
+            priority: record.task.priority,
+            labels: record.task.labels,
+            order: record.task.order,
+            parent: record.task.parent,
+            blocked_by: record.task.blocked_by,
+            comment_count: record.task.comments.len(),
+            sync_state: record.sync_state,
+            updated_at: record.task.updated_at,
+        }
+    }
+}
+
+/// Parses a single JSON-RPC line, dispatches against `Engine`, and serializes the response if expected.
+pub fn handle_json_line(engine: &Engine, default_cwd: &Path, raw_line: &str) -> Option<String> {
+    let parsed: Result<JsonRpcRequest, _> = serde_json::from_str(raw_line);
+    let response = match parsed {
+        Ok(request) => handle_request(engine, default_cwd, request)?,
+        Err(error) => JsonRpcResponse::err(
+            Value::Null,
+            PARSE_ERROR_CODE,
+            format!("Invalid JSON: {error}"),
+        ),
+    };
+    serde_json::to_string(&response).ok()
+}
+
+/// Processes a parsed JSON-RPC 2.0 request. Returns `None` for notifications (requests without `id`).
+pub fn handle_request(
+    engine: &Engine,
+    default_cwd: &Path,
+    request: JsonRpcRequest,
+) -> Option<JsonRpcResponse> {
+    // JSON-RPC notifications omit `id` and must never produce a response line on stdout.
+    let id = request.id?;
+
+    let response = match request.method.as_str() {
+        "initialize" => {
+            let requested_version = request
+                .params
+                .as_ref()
+                .and_then(|p| p.get("protocolVersion"))
+                .and_then(Value::as_str)
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or(DEFAULT_PROTOCOL_VERSION);
+
+            JsonRpcResponse::ok(
+                id,
+                json!({
+                    "protocolVersion": requested_version,
+                    "capabilities": {
+                        "tools": {
+                            "listChanged": false
+                        }
+                    },
+                    "serverInfo": {
+                        "name": "koma",
+                        "version": env!("CARGO_PKG_VERSION")
+                    }
+                }),
+            )
+        }
+        "ping" => JsonRpcResponse::ok(id, json!({})),
+        "tools/list" => JsonRpcResponse::ok(id, json!({ "tools": tool_definitions() })),
+        "tools/call" => handle_tools_call(engine, default_cwd, id, request.params),
+        method => JsonRpcResponse::err(
+            id,
+            METHOD_NOT_FOUND_CODE,
+            format!("Method not found: {method}"),
+        ),
+    };
+
+    Some(response)
+}
+
+fn handle_tools_call(
+    engine: &Engine,
+    default_cwd: &Path,
+    id: Value,
+    params: Option<Value>,
+) -> JsonRpcResponse {
+    let Some(params_val) = params else {
+        return JsonRpcResponse::err(id, INVALID_PARAMS_CODE, "Missing params for tools/call");
+    };
+    let Some(name) = params_val.get("name").and_then(Value::as_str) else {
+        return JsonRpcResponse::err(
+            id,
+            INVALID_PARAMS_CODE,
+            "Missing string tool name in params.name",
+        );
+    };
+    let arguments = params_val
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    if !arguments.is_object() {
+        return JsonRpcResponse::err(
+            id,
+            INVALID_PARAMS_CODE,
+            "params.arguments must be a JSON object",
+        );
+    }
+
+    match dispatch_tool(engine, default_cwd, name, arguments) {
+        Ok(payload) => match serde_json::to_string(&payload) {
+            Ok(text) => JsonRpcResponse::ok(
+                id,
+                json!({
+                    "content": [{ "type": "text", "text": text }],
+                    "isError": false
+                }),
+            ),
+            Err(err) => tool_error_response(
+                id,
+                "JSON_ERROR",
+                format!("Failed to serialize tool output: {err}"),
+            ),
+        },
+        Err(error) => tool_error_response(id, error.code(), error.to_string()),
+    }
+}
+
+fn tool_error_response(id: Value, code: &str, message: String) -> JsonRpcResponse {
+    let body = json!({
+        "code": code,
+        "message": message,
+    })
+    .to_string();
+    JsonRpcResponse::ok(
+        id,
+        json!({
+            "content": [{ "type": "text", "text": body }],
+            "isError": true
+        }),
+    )
+}
+
+#[derive(Debug, Deserialize)]
+struct ListTasksArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    group: Option<StatusGroup>,
+    #[serde(default, rename = "type")]
+    task_type: Option<String>,
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    quick_win: Option<bool>,
+    #[serde(default)]
+    search: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReadyTasksArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GetTaskArgs {
+    id: String,
+    #[serde(default)]
+    project: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateTaskArgs {
+    title: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default, rename = "type")]
+    task_type: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    priority: Option<u8>,
+    #[serde(default)]
+    labels: Option<Vec<String>>,
+    #[serde(default)]
+    template: Option<String>,
+    #[serde(default)]
+    parent: Option<String>,
+    #[serde(default)]
+    blocked_by: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateTaskArgs {
+    id: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default, rename = "type")]
+    task_type: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    priority: Option<u8>,
+    #[serde(default)]
+    labels: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    parent: Option<Option<String>>,
+    #[serde(default)]
+    blocked_by: Option<Vec<String>>,
+}
+
+fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+#[derive(Debug, Deserialize)]
+struct AddCommentArgs {
+    id: String,
+    body: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    author: Option<String>,
+    #[serde(default)]
+    author_type: Option<AuthorType>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MoveTaskArgs {
+    id: String,
+    target_project: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    rewrite_mentions: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeleteTaskArgs {
+    id: String,
+    #[serde(default)]
+    project: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OptionalProjectArgs {
+    #[serde(default)]
+    project: Option<String>,
+}
+
+fn parse_tool_args<T: for<'de> Deserialize<'de>>(arguments: Value) -> KomaResult<T> {
+    serde_json::from_value(arguments)
+        .map_err(|err| KomaError::Validation(format!("Invalid tool arguments: {err}")))
+}
+
+fn is_all_selector(selector: &str) -> bool {
+    let trimmed = selector.trim();
+    trimmed.eq_ignore_ascii_case("all") || trimmed == "*"
+}
+
+/// Resolves project scope for read/query tools (`"all"`/`"*"` -> `None`, explicit -> required, omitted -> CWD best-effort).
+fn resolve_query_project_uid(
+    engine: &Engine,
+    default_cwd: &Path,
+    project_arg: Option<&str>,
+) -> KomaResult<Option<String>> {
+    match project_arg.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sel) if is_all_selector(sel) => Ok(None),
+        Some(sel) => engine
+            .resolve_project_for_cwd(default_cwd, Some(sel))
+            .map(|p| Some(p.uid)),
+        None => Ok(engine
+            .resolve_project_for_cwd(default_cwd, None)
+            .ok()
+            .map(|p| p.uid)),
+    }
+}
+
+/// Resolves explicit `project` selector for ID-based tools (`None` leaves lookup global across projects and aliases).
+fn resolve_explicit_project_uid(
+    engine: &Engine,
+    default_cwd: &Path,
+    project_arg: Option<&str>,
+) -> KomaResult<Option<String>> {
+    match project_arg.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sel) if is_all_selector(sel) => Ok(None),
+        Some(sel) => engine
+            .resolve_project_for_cwd(default_cwd, Some(sel))
+            .map(|p| Some(p.uid)),
+        None => Ok(None),
+    }
+}
+
+fn dispatch_tool(
+    engine: &Engine,
+    default_cwd: &Path,
+    name: &str,
+    arguments: Value,
+) -> KomaResult<Value> {
+    match name {
+        "koma_list_projects" => {
+            let projects = engine.list_projects_summary()?;
+            Ok(serde_json::to_value(projects)?)
+        }
+        "koma_list_tasks" => {
+            let args: ListTasksArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let filter = TaskFilter {
+                project_uid,
+                status: args.status,
+                group: args.group,
+                task_type: args.task_type,
+                label: args.label,
+                quick_win_only: args.quick_win,
+                search: args.search,
+                limit: args.limit,
+                ..Default::default()
+            };
+            let tasks: Vec<McpTaskSummary> = engine
+                .list_tasks(filter)?
+                .into_iter()
+                .map(McpTaskSummary::from)
+                .collect();
+            Ok(serde_json::to_value(tasks)?)
+        }
+        "koma_ready_tasks" => {
+            let args: ReadyTasksArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let tasks: Vec<McpTaskSummary> = engine
+                .ready_tasks(project_uid.as_deref(), args.limit)?
+                .into_iter()
+                .map(McpTaskSummary::from)
+                .collect();
+            Ok(serde_json::to_value(tasks)?)
+        }
+        "koma_get_task" => {
+            let args: GetTaskArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let detail = engine.get_task_detail(&args.id, project_uid.as_deref())?;
+            Ok(serde_json::to_value(detail)?)
+        }
+        "koma_create_task" => {
+            let args: CreateTaskArgs = parse_tool_args(arguments)?;
+            let project_selector = args
+                .project
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let project = engine.resolve_project_for_cwd(default_cwd, project_selector)?;
+            let created = engine.create_task(CreateTaskInput {
+                project_uid: project.uid,
+                title: args.title,
+                description: args.description,
+                task_type: args.task_type,
+                status: args.status,
+                priority: args.priority,
+                labels: args.labels,
+                template_id: args.template,
+                parent: args.parent,
+                blocked_by: args.blocked_by,
+            })?;
+            Ok(serde_json::to_value(created)?)
+        }
+        "koma_update_task" => {
+            let args: UpdateTaskArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let updated = engine.update_task(
+                &args.id,
+                project_uid.as_deref(),
+                UpdateTaskInput {
+                    title: args.title,
+                    description: args.description,
+                    task_type: args.task_type,
+                    status: args.status,
+                    priority: args.priority,
+                    labels: args.labels,
+                    parent: args.parent,
+                    blocked_by: args.blocked_by,
+                },
+            )?;
+            Ok(serde_json::to_value(updated)?)
+        }
+        "koma_add_comment" => {
+            let args: AddCommentArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let author_type = args.author_type.unwrap_or(AuthorType::Agent);
+            let default_author = match author_type {
+                AuthorType::Human => "human",
+                AuthorType::Agent => "agent",
+            };
+            let author = args
+                .author
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(default_author)
+                .to_string();
+            let updated = engine.add_comment(
+                &args.id,
+                project_uid.as_deref(),
+                AddCommentInput {
+                    author,
+                    author_type,
+                    body: args.body,
+                },
+            )?;
+            Ok(serde_json::to_value(updated)?)
+        }
+        "koma_move_task" => {
+            let args: MoveTaskArgs = parse_tool_args(arguments)?;
+            let source_project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let existing = engine.get_task(&args.id, source_project_uid.as_deref())?;
+            let target_project =
+                engine.resolve_project_for_cwd(default_cwd, Some(args.target_project.trim()))?;
+            let result = engine.move_task(MoveTaskInput {
+                task_id: existing.task.id,
+                target_project_uid: target_project.uid,
+                rewrite_mentions: args.rewrite_mentions.unwrap_or(false),
+            })?;
+            Ok(serde_json::to_value(result)?)
+        }
+        "koma_delete_task" => {
+            let args: DeleteTaskArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let record = engine.get_task(&args.id, project_uid.as_deref())?;
+            engine.delete_task(&record.task.id, Some(&record.project_uid))?;
+            Ok(json!({
+                "deleted": true,
+                "id": record.task.id
+            }))
+        }
+        "koma_sync_status" => {
+            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let statuses = match project_uid {
+                Some(uid) => vec![engine.scan_project_sync(&uid)?],
+                None => engine.sync_status_all()?,
+            };
+            Ok(serde_json::to_value(statuses)?)
+        }
+        "koma_list_templates" => {
+            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let templates = engine.list_templates(project_uid.as_deref())?;
+            Ok(serde_json::to_value(templates)?)
+        }
+        other => Err(KomaError::Validation(format!("Unknown MCP tool '{other}'"))),
+    }
+}
+
+/// Returns JSON Schema tool definitions advertised by `tools/list`.
+pub fn tool_definitions() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "koma_list_projects",
+            "description": "List tracked Koma projects with ID prefixes and open/review/divergence counts.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_list_tasks",
+            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' to span all projects)." },
+                    "status": { "type": "string", "description": "Project status ID filter." },
+                    "group": { "type": "string", "enum": ["triage", "pending", "active", "review", "done", "parked"] },
+                    "type": { "type": "string", "description": "Task type ID (e.g. bug, feature, improvement, task)." },
+                    "label": { "type": "string", "description": "Exact label ID filter." },
+                    "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
+                    "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
+                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_ready_tasks",
+            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' for all projects)." },
+                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of ready tasks to return." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_get_task",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias (case-insensitive, e.g. KOTO-001 or koto-1)." },
+                    "project": { "type": "string", "description": "Optional project UID, name, or prefix." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_create_task",
+            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "title": { "type": "string", "description": "Concise task title." },
+                    "project": { "type": "string", "description": "Target project UID, name, or prefix (defaults to CWD project)." },
+                    "description": { "type": "string", "description": "Markdown task description." },
+                    "type": { "type": "string", "description": "Task type ID." },
+                    "status": { "type": "string", "description": "Initial status ID." },
+                    "priority": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Priority rating 1..=10 (10 = Highest)." },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "template": { "type": "string", "description": "Explicit template ID override." },
+                    "parent": { "type": "string", "description": "Parent epic/task ID." },
+                    "blocked_by": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_update_task",
+            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "project": { "type": "string", "description": "Optional project scope." },
+                    "title": { "type": "string" },
+                    "description": { "type": "string" },
+                    "type": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
+                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
+                    "blocked_by": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_add_comment",
+            "description": "Append a chronological Markdown comment to a task without modifying its description.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "body"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "body": { "type": "string", "description": "Markdown comment content." },
+                    "project": { "type": "string", "description": "Optional project scope." },
+                    "author": { "type": "string", "description": "Display author name." },
+                    "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_move_task",
+            "description": "Move a task into another registered project, allocating a fresh target ID, recording its old ID in aliases[], and mapping status semantically.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "target_project"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "target_project": { "type": "string", "description": "Destination project UID, name, or prefix." },
+                    "project": { "type": "string", "description": "Optional source project scope." },
+                    "rewrite_mentions": { "type": "boolean", "description": "Rewrite @OLD-ID mentions across tasks when true." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_delete_task",
+            "description": "Remove a task's .json file from .tasks/ and record a deletion tombstone in SQLite.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "project": { "type": "string", "description": "Optional project scope." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_sync_status",
+            "description": "Check repo .tasks/ vs SQLite mirror divergence counts before or after Git branch changes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Optional project scope (pass 'all' for every project)." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_list_templates",
+            "description": "List available global and project-specific task templates.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Optional project scope." }
+                },
+                "additionalProperties": false
+            }
+        }),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn call_line(engine: &Engine, cwd: &Path, req: Value) -> Option<Value> {
+        let line = serde_json::to_string(&req).expect("serialize request");
+        handle_json_line(engine, cwd, &line)
+            .map(|raw| serde_json::from_str(&raw).expect("valid json response"))
+    }
+
+    #[test]
+    fn initialize_notifications_and_tools_list_follow_mcp_jsonrpc() {
+        let dir = TempDir::new().expect("tempdir");
+        let engine = Engine::open_in_memory().expect("in-memory engine");
+
+        let init = call_line(
+            &engine,
+            dir.path(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": { "protocolVersion": "2025-03-26" }
+            }),
+        )
+        .expect("initialize returns response");
+        assert_eq!(init["id"], 1);
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(init["result"]["serverInfo"]["name"], "koma");
+
+        // Notifications omit `id` and produce zero output lines.
+        assert!(
+            call_line(
+                &engine,
+                dir.path(),
+                json!({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/initialized"
+                })
+            )
+            .is_none()
+        );
+
+        let list = call_line(
+            &engine,
+            dir.path(),
+            json!({
+                "jsonrpc": "2.0",
+                "id": "list-1",
+                "method": "tools/list"
+            }),
+        )
+        .expect("tools/list returns response");
+        let tools = list["result"]["tools"].as_array().expect("tools array");
+        let names: Vec<&str> = tools
+            .iter()
+            .filter_map(|t| t.get("name").and_then(Value::as_str))
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                "koma_list_projects",
+                "koma_list_tasks",
+                "koma_ready_tasks",
+                "koma_get_task",
+                "koma_create_task",
+                "koma_update_task",
+                "koma_add_comment",
+                "koma_move_task",
+                "koma_delete_task",
+                "koma_sync_status",
+                "koma_list_templates",
+            ]
+        );
+    }
+
+    #[test]
+    fn mcp_tools_execute_full_task_workflow_and_handle_errors() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj_a = dir.path().join("Kotodama");
+        let proj_b = dir.path().join("Tsundoku");
+        let engine = Engine::open_in_memory().expect("in-memory engine");
+        engine
+            .init_project(&proj_a, "Kotodama", "KOTO")
+            .expect("init proj_a");
+        engine
+            .init_project(&proj_b, "Tsundoku", "TSUN")
+            .expect("init proj_b");
+
+        // Create parent epic and child task scoped automatically via CWD = proj_a.
+        let epic = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_create_task",
+                    "arguments": {
+                        "title": "Audio queue epic",
+                        "priority": 9,
+                        "labels": ["quick-win"]
+                    }
+                }
+            }),
+        )
+        .expect("create epic");
+        assert_eq!(epic["result"]["isError"], false);
+
+        let blocked = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_create_task",
+                    "arguments": {
+                        "title": "Implement fade out",
+                        "parent": "KOTO-001",
+                        "blocked_by": ["KOTO-001"],
+                        "priority": 10
+                    }
+                }
+            }),
+        )
+        .expect("create blocked");
+        assert_eq!(blocked["result"]["isError"], false);
+
+        // Ready queue excludes blocked task and sorts by priority descending.
+        let ready = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": { "name": "koma_ready_tasks", "arguments": {} }
+            }),
+        )
+        .expect("ready");
+        let ready_text = ready["result"]["content"][0]["text"]
+            .as_str()
+            .expect("ready text");
+        let ready_items: Vec<McpTaskSummary> =
+            serde_json::from_str(ready_text).expect("parse ready list");
+        assert_eq!(ready_items.len(), 1);
+        assert_eq!(ready_items[0].id, "KOTO-001");
+
+        // Explicit parent: null clears parent without failing.
+        let cleared = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 13,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_update_task",
+                    "arguments": {
+                        "id": "KOTO-002",
+                        "parent": null,
+                        "description": "Depends on @KOTO-001"
+                    }
+                }
+            }),
+        )
+        .expect("clear parent");
+        let updated_text = cleared["result"]["content"][0]["text"].as_str().unwrap();
+        let updated_rec: TaskRecord = serde_json::from_str(updated_text).unwrap();
+        assert_eq!(updated_rec.task.parent, None);
+
+        // Add agent comment (default author_type = agent) and fetch detail.
+        let commented = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 14,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_add_comment",
+                    "arguments": {
+                        "id": "KOTO-001",
+                        "body": "Starting audio pipeline review."
+                    }
+                }
+            }),
+        )
+        .expect("comment");
+        let commented_rec: TaskRecord =
+            serde_json::from_str(commented["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(
+            commented_rec.task.comments[0].author_type,
+            AuthorType::Agent
+        );
+
+        // Move KOTO-001 to Tsundoku and look up via old alias.
+        let moved = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 15,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_move_task",
+                    "arguments": {
+                        "id": "KOTO-001",
+                        "target_project": "TSUN",
+                        "rewrite_mentions": true
+                    }
+                }
+            }),
+        )
+        .expect("move");
+        assert_eq!(moved["result"]["isError"], false);
+
+        let detail = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 16,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_get_task",
+                    "arguments": { "id": "KOTO-001" }
+                }
+            }),
+        )
+        .expect("get moved via alias");
+        assert!(
+            detail["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("TSUN-001")
+        );
+
+        // Invalid priority surfaces `isError: true` without crashing server.
+        let invalid = call_line(
+            &engine,
+            &proj_a,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 17,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_create_task",
+                    "arguments": { "title": "Bad prio", "priority": 99 }
+                }
+            }),
+        )
+        .expect("invalid priority");
+        assert_eq!(invalid["result"]["isError"], true);
+
+        // Unknown JSON-RPC method returns -32601; parse error returns -32700.
+        let unknown_method = call_line(
+            &engine,
+            &proj_a,
+            json!({ "jsonrpc": "2.0", "id": 18, "method": "resources/list" }),
+        )
+        .expect("unknown method");
+        assert_eq!(unknown_method["error"]["code"], METHOD_NOT_FOUND_CODE);
+
+        let bad_json = handle_json_line(&engine, &proj_a, "{not valid json").expect("parse error");
+        let parsed_err: Value = serde_json::from_str(&bad_json).unwrap();
+        assert_eq!(parsed_err["error"]["code"], PARSE_ERROR_CODE);
+    }
+}

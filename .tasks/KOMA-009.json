@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-009",
+  "aliases": [],
+  "title": "Global Labels / Types",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T03:18:18Z",
+  "updated_at": "2026-11-28T03:18:18Z",
+  "closed_at": null
+}

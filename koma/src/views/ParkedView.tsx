@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ArrowRight, Inbox, Search, Zap } from "lucide-react"
+import { formatApiError } from "../api"
+import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import { HoverPreviewCard } from "../components/HoverPreviewCard"
+import { TaskCard } from "../components/TaskCard"
+import { type AnchorRect } from "../hoverPreview"
+import { useUpdateTask } from "../queries"
+import { strings } from "../strings"
+import {
+  findStatusIdByGroup,
+  getParkedStatuses,
+  hasActiveQuickWin,
+  isTaskBlocked,
+  matchesTaskTextQuery,
+  toTaskPreview,
+} from "../taskUtils"
+import { useToast } from "../toast"
+
+interface ParkedViewProps {
+  project: ProjectSummary
+  tasks: TaskRecord[]
+  searchFocusTrigger: number
+  onSelectTask: (record: TaskRecord) => void
+}
+
+export function ParkedView({
+  project,
+  tasks,
+  searchFocusTrigger,
+  onSelectTask,
+}: ParkedViewProps) {
+  const [search, setSearch] = useState("")
+  const [quickWinOnly, setQuickWinOnly] = useState(false)
+  const [hoverState, setHoverState] = useState<{
+    record: TaskRecord
+    anchor: AnchorRect
+  } | null>(null)
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const updateTask = useUpdateTask()
+  const { pushToast } = useToast()
+
+  useEffect(() => {
+    if (searchFocusTrigger > 0) {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }
+  }, [searchFocusTrigger])
+
+  const parkedStatuses = useMemo(
+    () => getParkedStatuses(project.config),
+    [project.config],
+  )
+  const triageStatusId = useMemo(
+    () => findStatusIdByGroup(project.config, "triage"),
+    [project.config],
+  )
+  const pendingStatusId = useMemo(
+    () => findStatusIdByGroup(project.config, "pending"),
+    [project.config],
+  )
+
+  const parkedTasks = useMemo(() => {
+    return tasks.filter((rec) => {
+      if (rec.status_group !== "parked") {
+        return false
+      }
+      if (quickWinOnly && !hasActiveQuickWin(rec.task.labels)) {
+        return false
+      }
+      return matchesTaskTextQuery(rec, search)
+    })
+  }, [tasks, quickWinOnly, search])
+
+  const moveTaskStatus = (record: TaskRecord, statusId: string) => {
+    void updateTask
+      .mutateAsync({
+        idOrAlias: record.task.id,
+        projectUid: project.uid,
+        input: { status: statusId },
+      })
+      .catch((error) => {
+        pushToast({
+          tone: "error",
+          title: strings.task.updateFailed,
+          message: formatApiError(error),
+        })
+      })
+  }
+
+  return (
+    <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-fg">{strings.parked.title}</h2>
+          <p className="mt-0.5 text-xs text-fg-secondary">{strings.parked.subtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={strings.parked.searchPlaceholder}
+              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+            />
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={quickWinOnly}
+            onClick={() => setQuickWinOnly((prev) => !prev)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              quickWinOnly
+                ? "border-accent-border bg-accent-soft text-accent"
+                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+            }`}
+          >
+            <Zap className="size-3.5" aria-hidden="true" />
+            <span>{strings.board.quickWinsOnly}</span>
+          </button>
+        </div>
+      </div>
+
+      {parkedTasks.length === 0 ? (
+        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
+          <Inbox className="size-8 text-fg-muted" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-fg">{strings.parked.emptyTitle}</h3>
+          <p className="text-xs text-fg-secondary">{strings.parked.emptyBody}</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {parkedStatuses.map((statusDef) => {
+            const bucketItems = parkedTasks
+              .filter((t) => t.task.status.toLowerCase() === statusDef.id.toLowerCase())
+              .sort((a, b) => b.task.priority - a.task.priority || a.task.order - b.task.order)
+
+            return (
+              <section
+                key={statusDef.id}
+                className="flex flex-col gap-3 rounded-xl border border-line bg-card p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-fg">{statusDef.label}</h3>
+                  <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-xs text-fg-secondary">
+                    {bucketItems.length}
+                  </span>
+                </div>
+
+                {bucketItems.length === 0 ? (
+                  <p className="py-4 text-xs text-fg-muted">{strings.parked.emptyColumn}</p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {bucketItems.map((item) => (
+                      <div key={item.internal_uid} className="flex flex-col gap-1.5">
+                        <TaskCard
+                          record={item}
+                          projectConfig={project.config}
+                          isBlocked={isTaskBlocked(item, tasks)}
+                          onSelect={onSelectTask}
+                          onHoverPreview={(rec, anchor) => setHoverState({ record: rec, anchor })}
+                          onHoverLeave={() => setHoverState(null)}
+                        />
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 px-1">
+                          {parkedStatuses.length > 1 ? (
+                            <select
+                              aria-label={strings.parked.moveToStatusLabel}
+                              value={item.task.status}
+                              onChange={(event) => moveTaskStatus(item, event.target.value)}
+                              className="h-6 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
+                            >
+                              {parkedStatuses.map((opt) => (
+                                <option key={opt.id} value={opt.id}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                          {triageStatusId ? (
+                            <button
+                              type="button"
+                              onClick={() => moveTaskStatus(item, triageStatusId)}
+                              className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                            >
+                              <ArrowRight className="size-3" aria-hidden="true" />
+                              <span>{strings.actions.moveToTriage}</span>
+                            </button>
+                          ) : null}
+                          {pendingStatusId ? (
+                            <button
+                              type="button"
+                              onClick={() => moveTaskStatus(item, pendingStatusId)}
+                              className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                            >
+                              <ArrowRight className="size-3" aria-hidden="true" />
+                              <span>{strings.actions.moveToPending}</span>
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      {hoverState ? (
+        <HoverPreviewCard
+          preview={toTaskPreview(hoverState.record, tasks)}
+          anchor={hoverState.anchor}
+          projectConfig={project.config}
+          onClose={() => setHoverState(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
