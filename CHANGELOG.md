@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.4 - 2026-11-28
+
+### Changed
+
+- The Backdrop control now shows all three modes side by side. Click a segment or use the arrow keys to select a mode.
+
 ## 0.1.3 - 2026-11-28
 
 ### Added

@@ -44,6 +44,8 @@ interface SettingsViewProps {
   onSelectProject: (uid: string) => void
 }
 
+const BACKDROP_MODES: readonly BackdropMode[] = ["mica", "acrylic", "off"]
+
 const STATUS_GROUPS: ReadonlyArray<StatusGroup> = [
   "triage",
   "pending",
@@ -868,26 +870,40 @@ export function SettingsView({
       {settings && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
           <h2 className="text-sm font-semibold text-fg">{strings.settings.appearance}</h2>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            {strings.settings.backdrop}
-            <select
-              className="rounded-lg border border-line bg-input px-3 py-1.5 text-fg"
-              value={settings.backdrop}
-              disabled={saveSettings.isPending}
-              onChange={(event) => saveSettings.mutate(
-                { ...settings, backdrop: event.target.value as BackdropMode },
-                { onError: (error) => pushToast({
-                  tone: "error",
-                  title: strings.settings.preferencesSaveFailedTitle,
-                  message: formatApiError(error),
-                }) },
-              )}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span id="backdrop-label">{strings.settings.backdrop}</span>
+            <div
+              role="radiogroup"
+              aria-labelledby="backdrop-label"
+              className="inline-flex rounded-lg border border-line bg-input p-0.5"
             >
-              {Object.entries(strings.settings.backdropModes).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+              {BACKDROP_MODES.map((mode) => (
+                <label key={mode} className="relative cursor-pointer">
+                  <input
+                    type="radio"
+                    name="backdrop"
+                    value={mode}
+                    checked={settings.backdrop === mode}
+                    className="peer sr-only"
+                    onChange={() => {
+                      if (saveSettings.isPending) return
+                      saveSettings.mutate(
+                        { ...settings, backdrop: mode },
+                        { onError: (error) => pushToast({
+                          tone: "error",
+                          title: strings.settings.preferencesSaveFailedTitle,
+                          message: formatApiError(error),
+                        }) },
+                      )
+                    }}
+                  />
+                  <span className="block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary hover:text-fg peer-checked:bg-active peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                    {strings.settings.backdropModes[mode]}
+                  </span>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
         </section>
       )}
 
