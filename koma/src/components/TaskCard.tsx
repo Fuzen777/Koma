@@ -21,6 +21,8 @@ interface TaskCardProps {
   onHoverPreview?: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave?: () => void
   onOpenMenu?: (record: TaskRecord, point: { x: number; y: number }) => void
+  /** Replaces the type label beside the ID (the Type board shows the status there instead). */
+  contextLabel?: string
 }
 
 export function TaskCard({
@@ -33,6 +35,7 @@ export function TaskCard({
   onHoverPreview,
   onHoverLeave,
   onOpenMenu,
+  contextLabel,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
@@ -126,7 +129,7 @@ export function TaskCard({
             {record.task.id}
           </span>
           <span className="truncate text-[11px] text-fg-muted">
-            {formatTypeLabel(projectConfig, record.task.type)}
+            {contextLabel ?? formatTypeLabel(projectConfig, record.task.type)}
           </span>
         </div>
 

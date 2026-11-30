@@ -13,4 +13,8 @@ comment_author_name: string,
 /**
  * Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
  */
-project_order: Array<string>, };
+project_order: Array<string>, 
+/**
+ * Project UIDs whose board is grouped by type instead of status (a personal view choice).
+ */
+board_type_view_projects: Array<string>, };

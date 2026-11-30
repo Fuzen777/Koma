@@ -240,6 +240,12 @@ export const strings = {
     moveFailedTitle: "Could Not Move Card",
     newTaskInColumn: "New Task in",
     newTaskHere: "New Task Here",
+    groupBy: "Group By",
+    groupByStatus: "Status",
+    groupByType: "Type",
+    groupBySaveFailedTitle: "Could Not Save Board View",
+    typeBoardNotice: "Open work only. Drag a card to another column to change its type.",
+    changeTypeFailedTitle: "Could Not Change Type",
     newTaskWithType: "New Task With Type",
   },
 

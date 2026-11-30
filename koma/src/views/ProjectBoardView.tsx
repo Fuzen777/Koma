@@ -19,6 +19,7 @@ import {
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
+  type SortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
@@ -26,25 +27,36 @@ import { Archive, Columns3, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import type { StatusDef } from "../bindings/StatusDef"
+import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
   applyOptimisticBoardReorder,
   columnDropId,
   computeBoardReorderPayload,
+  groupOpenTasksByType,
   parseColumnDropId,
   resolveDropStatus,
+  resolveDropType,
   sortColumnTasks,
+  type BoardGrouping,
 } from "../boardMath"
 import { ContextMenu } from "../components/ContextMenu"
 import { HoverPreviewCard } from "../components/HoverPreviewCard"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { type AnchorRect } from "../hoverPreview"
-import { queryKeys, useReorderTask } from "../queries"
+import {
+  queryKeys,
+  usePatchSettings,
+  useReorderTask,
+  useSettings,
+  useUpdateTask,
+} from "../queries"
 import { strings } from "../strings"
 import {
   filterBoardDoneTasks,
+  formatStatusLabel,
   getBoardColumns,
   hasActiveQuickWin,
   isTaskBlocked,
@@ -61,7 +73,7 @@ interface ProjectBoardViewProps {
   searchFocusTrigger: number
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
-  onNewTaskInStatus: (statusId: string, typeId?: string) => void
+  onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
 }
 
 /**
@@ -78,6 +90,17 @@ const boardCollisionDetection: CollisionDetection = (args) => {
   return cardHits.length > 0 ? cardHits : pointerHits
 }
 
+/** A board column: a status on the Status board, a type on the Type board. */
+interface BoardColumnDef {
+  id: string
+  label: string
+  /** Set for status columns only; type columns have no group. */
+  statusGroup?: StatusGroup
+}
+
+/** Type columns have no manual order, so cards stay put while another card is dragged. */
+const keepCardsInPlace: SortingStrategy = () => null
+
 function SortableTaskItem({
   record,
   projectConfig,
@@ -85,6 +108,7 @@ function SortableTaskItem({
   disabled,
   onSelect,
   onOpenMenu,
+  contextLabel,
   onHoverPreview,
   onHoverLeave,
 }: {
@@ -94,6 +118,7 @@ function SortableTaskItem({
   disabled: boolean
   onSelect: (record: TaskRecord) => void
   onOpenMenu: (record: TaskRecord, point: { x: number; y: number }) => void
+  contextLabel?: string
   onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave: () => void
 }) {
@@ -129,6 +154,7 @@ function SortableTaskItem({
         isDragging={isDragging}
         onSelect={onSelect}
         onOpenMenu={onOpenMenu}
+        contextLabel={contextLabel}
         onHoverPreview={onHoverPreview}
         onHoverLeave={onHoverLeave}
       />
@@ -153,7 +179,7 @@ function BoardColumn({
   onHoverPreview,
   onHoverLeave,
 }: {
-  column: StatusDef
+  column: BoardColumnDef
   projectConfig: ProjectConfig
   cards: TaskRecord[]
   totalCount: number
@@ -216,7 +242,7 @@ function BoardColumn({
       >
         <SortableContext
           items={cards.map((c) => c.internal_uid)}
-          strategy={verticalListSortingStrategy}
+          strategy={column.statusGroup ? verticalListSortingStrategy : keepCardsInPlace}
         >
           {cards.length === 0 ? (
             <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
@@ -232,6 +258,9 @@ function BoardColumn({
                 disabled={dragDisabled}
                 onSelect={onSelectTask}
                 onOpenMenu={onOpenCardMenu}
+                contextLabel={
+                  column.statusGroup ? undefined : formatStatusLabel(projectConfig, card.task.status)
+                }
                 onHoverPreview={onHoverPreview}
                 onHoverLeave={onHoverLeave}
               />
@@ -239,7 +268,7 @@ function BoardColumn({
           )}
         </SortableContext>
 
-        {column.group === "done" && hiddenDoneCount > 0 ? (
+        {column.statusGroup === "done" && hiddenDoneCount > 0 ? (
           <button
             type="button"
             onClick={onOpenArchive}
@@ -269,13 +298,33 @@ export function ProjectBoardView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
-  const [dropStatusId, setDropStatusId] = useState<string | null>(null)
+  const [dropColumnId, setDropColumnId] = useState<string | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [columnMenu, setColumnMenu] = useState<{
-    column: StatusDef
+    column: BoardColumnDef
     x: number
     y: number
   } | null>(null)
+  const { data: settings } = useSettings()
+  const patchSettings = usePatchSettings()
+  const updateTask = useUpdateTask()
+  const typeViewProjects = settings?.board_type_view_projects ?? []
+  const grouping: BoardGrouping = typeViewProjects.includes(project.uid) ? "type" : "status"
+
+  const handleGroupingChange = (next: BoardGrouping) => {
+    const others = typeViewProjects.filter((uid) => uid !== project.uid)
+    patchSettings.mutate(
+      { board_type_view_projects: next === "type" ? [...others, project.uid] : others },
+      {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.board.groupBySaveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
   const [hoverState, setHoverState] = useState<{
     record: TaskRecord
     anchor: AnchorRect
@@ -302,8 +351,28 @@ export function ProjectBoardView({
     }),
   )
 
-  const columns = useMemo(() => getBoardColumns(project.config), [project.config])
+  const statusColumns = useMemo(() => getBoardColumns(project.config), [project.config])
   const isFiltered = search.trim().length > 0 || quickWinOnly
+
+  const columns: BoardColumnDef[] = useMemo(
+    () =>
+      grouping === "type"
+        ? project.config.types.map((taskType) => ({ id: taskType.id, label: taskType.label }))
+        : statusColumns.map((status) => ({
+            id: status.id,
+            label: status.label,
+            statusGroup: status.group,
+          })),
+    [grouping, project.config.types, statusColumns],
+  )
+
+  const openNewTaskInColumn = (column: BoardColumnDef) => {
+    if (column.statusGroup) {
+      onNewTaskInStatus(column.id)
+    } else {
+      onNewTaskInStatus(null, column.id)
+    }
+  }
 
   const filteredTasks = useMemo(() => {
     if (!isFiltered) {
@@ -317,6 +386,11 @@ export function ProjectBoardView({
     })
   }, [tasks, isFiltered, quickWinOnly, search])
 
+  const tasksByType = useMemo(
+    () => groupOpenTasksByType(filteredTasks, project.config),
+    [filteredTasks, project.config],
+  )
+
   const activeTask = useMemo(
     () => (activeTaskId ? tasks.find((t) => t.internal_uid === activeTaskId) ?? null : null),
     [tasks, activeTaskId],
@@ -328,19 +402,57 @@ export function ProjectBoardView({
   }
 
   const handleDragOver = (event: DragOverEvent) => {
-    setDropStatusId(resolveDropStatus(tasks, event.over ? String(event.over.id) : null))
+    const overId = event.over ? String(event.over.id) : null
+    setDropColumnId(
+      grouping === "type" ? resolveDropType(tasks, overId) : resolveDropStatus(tasks, overId),
+    )
   }
 
   const handleDragCancel = () => {
     setActiveTaskId(null)
-    setDropStatusId(null)
+    setDropColumnId(null)
+  }
+
+  const changeTypeByDrop = async (activeId: string, overId: string) => {
+    const record = tasks.find((t) => t.internal_uid === activeId)
+    const targetType = resolveDropType(tasks, overId)
+    if (!record || !targetType || targetType.toLowerCase() === record.task.type.toLowerCase()) {
+      return
+    }
+    const cacheKey = queryKeys.tasks({ project_uid: project.uid, include_archived: true })
+    const previousTasks = queryClient.getQueryData<TaskRecord[]>(cacheKey)
+    queryClient.setQueryData<TaskRecord[]>(cacheKey, (current) =>
+      current?.map((row) =>
+        row.internal_uid === activeId ? { ...row, task: { ...row.task, type: targetType } } : row,
+      ),
+    )
+    try {
+      await updateTask.mutateAsync({
+        idOrAlias: record.task.id,
+        projectUid: project.uid,
+        input: { type: targetType },
+      })
+    } catch (error) {
+      if (previousTasks !== undefined) {
+        queryClient.setQueryData(cacheKey, previousTasks)
+      }
+      pushToast({
+        tone: "error",
+        title: strings.board.changeTypeFailedTitle,
+        message: formatApiError(error),
+      })
+    }
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const activeId = String(event.active.id)
     setActiveTaskId(null)
-    setDropStatusId(null)
+    setDropColumnId(null)
     if (!event.over || isFiltered) {
+      return
+    }
+    if (grouping === "type") {
+      await changeTypeByDrop(activeId, String(event.over.id))
       return
     }
 
@@ -388,6 +500,17 @@ export function ProjectBoardView({
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            label={strings.board.groupBy}
+            hideLabel
+            options={[
+              { value: "status", label: strings.board.groupByStatus },
+              { value: "type", label: strings.board.groupByType },
+            ]}
+            value={grouping}
+            onChange={handleGroupingChange}
+          />
+
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
@@ -434,6 +557,8 @@ export function ProjectBoardView({
 
         {isFiltered ? (
           <p className="text-xs text-fg-muted">{strings.board.dragDisabledNotice}</p>
+        ) : grouping === "type" ? (
+          <p className="text-xs text-fg-muted">{strings.board.typeBoardNotice}</p>
         ) : null}
       </div>
 
@@ -454,13 +579,16 @@ export function ProjectBoardView({
         >
           <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
             {columns.map((column) => {
-              const rawColumnTasks = sortColumnTasks(
-                filteredTasks.filter(
-                  (t) => t.task.status.toLowerCase() === column.id.toLowerCase(),
-                ),
-              )
+              const rawColumnTasks =
+                grouping === "type"
+                  ? (tasksByType.get(column.id.toLowerCase()) ?? [])
+                  : sortColumnTasks(
+                      filteredTasks.filter(
+                        (t) => t.task.status.toLowerCase() === column.id.toLowerCase(),
+                      ),
+                    )
               const donePartition =
-                column.group === "done"
+                column.statusGroup === "done"
                   ? filterBoardDoneTasks(rawColumnTasks, doneBoardDays, doneBoardLimit)
                   : { visible: rawColumnTasks, hiddenCount: 0 }
 
@@ -476,11 +604,11 @@ export function ProjectBoardView({
                   dragDisabled={isFiltered}
                   isDropTarget={
                     activeTaskId !== null &&
-                    dropStatusId?.toLowerCase() === column.id.toLowerCase()
+                    dropColumnId?.toLowerCase() === column.id.toLowerCase()
                   }
                   onOpenArchive={onOpenArchive}
                   onSelectTask={onSelectTask}
-                  onNewTask={() => onNewTaskInStatus(column.id)}
+                  onNewTask={() => openNewTaskInColumn(column)}
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
                   onHoverPreview={(rec, anchor) => {
@@ -522,18 +650,22 @@ export function ProjectBoardView({
                   id: "new-task-here",
                   label: strings.board.newTaskHere,
                   icon: <Plus className="size-3.5" aria-hidden="true" />,
-                  onSelect: () => onNewTaskInStatus(columnMenu.column.id),
+                  onSelect: () => openNewTaskInColumn(columnMenu.column),
                 },
-                {
-                  id: "new-task-with-type",
-                  label: strings.board.newTaskWithType,
-                  icon: <Tag className="size-3.5" aria-hidden="true" />,
-                  submenu: project.config.types.map((taskType) => ({
-                    id: `type-${taskType.id}`,
-                    label: taskType.label,
-                    onSelect: () => onNewTaskInStatus(columnMenu.column.id, taskType.id),
-                  })),
-                },
+                ...(columnMenu.column.statusGroup
+                  ? [
+                      {
+                        id: "new-task-with-type",
+                        label: strings.board.newTaskWithType,
+                        icon: <Tag className="size-3.5" aria-hidden="true" />,
+                        submenu: project.config.types.map((taskType) => ({
+                          id: `type-${taskType.id}`,
+                          label: taskType.label,
+                          onSelect: () => onNewTaskInStatus(columnMenu.column.id, taskType.id),
+                        })),
+                      },
+                    ]
+                  : []),
               ],
             },
           ]}

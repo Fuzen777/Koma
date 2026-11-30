@@ -19,6 +19,7 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { Template } from "../bindings/Template"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
 import {
   useAddWatchedRoot,
@@ -1011,39 +1012,30 @@ export function SettingsView({
       {settings && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
           <h2 className="text-sm font-semibold text-fg">{strings.settings.appearance}</h2>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span id="backdrop-label">{strings.settings.backdrop}</span>
-            <div
-              role="radiogroup"
-              aria-labelledby="backdrop-label"
-              className="inline-flex rounded-lg border border-line bg-input p-0.5"
-            >
-              {BACKDROP_MODES.map((mode) => (
-                <label key={mode} className="relative cursor-pointer">
-                  <input
-                    type="radio"
-                    name="backdrop"
-                    value={mode}
-                    checked={settings.backdrop === mode}
-                    className="peer sr-only"
-                    onChange={() => {
-                      if (saveSettings.isPending) return
-                      saveSettings.mutate(
-                        { ...settings, backdrop: mode },
-                        { onError: (error) => pushToast({
-                          tone: "error",
-                          title: strings.settings.preferencesSaveFailedTitle,
-                          message: formatApiError(error),
-                        }) },
-                      )
-                    }}
-                  />
-                  <span className="block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary hover:text-fg peer-checked:bg-active peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
-                    {strings.settings.backdropModes[mode]}
-                  </span>
-                </label>
-              ))}
-            </div>
+          <div className="text-sm">
+            <SegmentedControl
+              className="flex-wrap justify-between"
+              label={strings.settings.backdrop}
+              options={BACKDROP_MODES.map((mode) => ({
+                value: mode,
+                label: strings.settings.backdropModes[mode],
+              }))}
+              value={settings.backdrop}
+              disabled={saveSettings.isPending}
+              onChange={(mode) =>
+                saveSettings.mutate(
+                  { ...settings, backdrop: mode },
+                  {
+                    onError: (error) =>
+                      pushToast({
+                        tone: "error",
+                        title: strings.settings.preferencesSaveFailedTitle,
+                        message: formatApiError(error),
+                      }),
+                  },
+                )
+              }
+            />
           </div>
         </section>
       )}

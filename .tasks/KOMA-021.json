@@ -5,14 +5,23 @@
   "title": "Switch Status ⇔ Type View.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 9,
   "labels": [],
   "order": 13000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "40f9a2f3-730a-4bc6-a509-d3c899bf3e9d",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.24, following the agreed design:\n\n1. A `Status | Type` toggle at the start of the board toolbar. On the Type board, each project type gets a column, in the project's type order.\n2. Only open work appears: tasks in a visible board status that isn't Done. Parked and hidden statuses stay out.\n3. Within a type column, cards are ordered by board status and then by their existing position. Each card shows its status where the type label normally goes.\n4. Dropping a card on another column changes only its type, and the change shows at once. Dragging within a column does nothing, and the other cards don't shift.\n5. The choice is saved per project in app settings (`board_type_view_projects`), not in `project.json`.\n6. A column's `+` button and its New Task Here menu item open New Task with that type, and the status comes from the template. New Task With Type › stays on status columns only.\n\nThe backdrop toggle and this one now share a single `SegmentedControl` component. Grouping and drop-target logic have unit tests. Verified in the browser preview: Kotodama switched to Type showed Bug/Feature/Improvement/Task without Done; dragging KOTO-003 onto Task changed its type; Tsundoku stayed on Status; and \"+\" on Bug opened New Task as Bug despite the default template.",
+      "created_at": "2026-11-30T18:59:11Z",
+      "updated_at": "2026-11-30T18:59:11Z"
+    }
+  ],
   "created_at": "2026-11-28T11:54:01Z",
-  "updated_at": "2026-11-29T02:43:44Z",
+  "updated_at": "2026-11-30T18:59:11Z",
   "closed_at": null
 }

@@ -1,0 +1,60 @@
+import { useId } from "react"
+
+interface SegmentedControlProps<Value extends string> {
+  /** Visible label rendered before the segments; also names the group for screen readers. */
+  label: string
+  /** Hides the visible label while keeping it as the group's accessible name. */
+  hideLabel?: boolean
+  options: ReadonlyArray<{ value: Value; label: string }>
+  value: Value
+  disabled?: boolean
+  onChange: (value: Value) => void
+  className?: string
+}
+
+/**
+ * Joined segments built on native radios, so arrow keys move the selection. The selected
+ * segment takes the Active state.
+ */
+export function SegmentedControl<Value extends string>({
+  label,
+  hideLabel = false,
+  options,
+  value,
+  disabled = false,
+  onChange,
+  className = "",
+}: SegmentedControlProps<Value>) {
+  const groupId = useId()
+  const labelId = `${groupId}-label`
+
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <span id={labelId} className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="inline-flex rounded-lg border border-line bg-input p-0.5"
+      >
+        {options.map((option) => (
+          <label key={option.value} className="relative cursor-pointer">
+            <input
+              type="radio"
+              name={groupId}
+              value={option.value}
+              checked={value === option.value}
+              disabled={disabled}
+              className="peer sr-only"
+              onChange={() => onChange(option.value)}
+            />
+            <span className="block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary hover:text-fg peer-checked:bg-active peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}

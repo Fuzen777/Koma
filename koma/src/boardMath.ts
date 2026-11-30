@@ -162,3 +162,58 @@ export function applyOptimisticBoardReorder(
     }
   })
 }
+
+export type BoardGrouping = "status" | "type"
+
+/** Type column a drag would land in: the hovered type column itself, or the hovered card's type. */
+export function resolveDropType(
+  tasks: ReadonlyArray<TaskRecord>,
+  overId: string | null,
+): string | null {
+  if (!overId) {
+    return null
+  }
+  return (
+    parseColumnDropId(overId) ??
+    tasks.find((t) => t.internal_uid === overId)?.task.type ??
+    null
+  )
+}
+
+/**
+ * Open work for the Type board: tasks in a visible, non-Done board status, grouped by type
+ * (case-insensitive) and ordered by board status, then by their position within that status.
+ */
+export function groupOpenTasksByType(
+  tasks: ReadonlyArray<TaskRecord>,
+  config: ProjectConfig,
+): Map<string, TaskRecord[]> {
+  const statusRank = new Map(
+    [...config.statuses]
+      .filter((status) => status.visible_on_board && status.group !== "done")
+      .sort((a, b) => a.order - b.order)
+      .map((status, index) => [status.id.toLowerCase(), index]),
+  )
+  const groups = new Map<string, TaskRecord[]>()
+  for (const record of tasks) {
+    const rank = statusRank.get(record.task.status.toLowerCase())
+    if (rank === undefined) {
+      continue
+    }
+    const typeKey = record.task.type.toLowerCase()
+    groups.set(typeKey, [...(groups.get(typeKey) ?? []), record])
+  }
+  for (const [typeKey, records] of groups) {
+    groups.set(
+      typeKey,
+      [...records].sort(
+        (a, b) =>
+          (statusRank.get(a.task.status.toLowerCase()) ?? 0) -
+            (statusRank.get(b.task.status.toLowerCase()) ?? 0) ||
+          a.task.order - b.task.order ||
+          a.task.created_at.localeCompare(b.task.created_at),
+      ),
+    )
+  }
+  return groups
+}

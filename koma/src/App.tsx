@@ -76,7 +76,7 @@ function ProjectWorkspace({
   searchFocusTrigger: number
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
-  onNewTaskInStatus: (statusId: string, typeId?: string) => void
+  onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
 }) {
   const { data: tasks = [] } = useTasks({
     project_uid: project.uid,

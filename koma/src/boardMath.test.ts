@@ -6,7 +6,9 @@ import {
   applyOptimisticBoardReorder,
   columnDropId,
   computeBoardReorderPayload,
+  groupOpenTasksByType,
   resolveDropStatus,
+  resolveDropType,
 } from "./boardMath"
 
 const PROJECT_CONFIG: ProjectConfig = {
@@ -155,5 +157,35 @@ describe("resolveDropStatus", () => {
   it("returns null when nothing usable is hovered", () => {
     expect(resolveDropStatus(tasks, null)).toBeNull()
     expect(resolveDropStatus(tasks, "uid-missing")).toBeNull()
+  })
+})
+
+describe("Type board grouping", () => {
+  it("groups open work by type, ordered by board status then position", () => {
+    const feature = (id: string, status: string, group: StatusGroup, order: number) => {
+      const record = task(id, status, group, order)
+      return { ...record, task: { ...record.task, type: "Feature" } }
+    }
+    const tasks = [
+      feature("KOTO-001", "current", "active", 1000),
+      feature("KOTO-002", "triage", "triage", 2000),
+      feature("KOTO-003", "triage", "triage", 1000),
+      feature("KOTO-004", "done", "done", 1000),
+      task("KOTO-005", "pending", "pending", 1000),
+    ]
+    const groups = groupOpenTasksByType(tasks, PROJECT_CONFIG)
+    expect(groups.get("feature")?.map((t) => t.task.id)).toEqual([
+      "KOTO-003",
+      "KOTO-002",
+      "KOTO-001",
+    ])
+    expect(groups.get("task")?.map((t) => t.task.id)).toEqual(["KOTO-005"])
+  })
+
+  it("resolves the target type from a hovered type column or card", () => {
+    const tasks = [task("KOTO-001", "pending", "pending", 1000)]
+    expect(resolveDropType(tasks, columnDropId("bug"))).toBe("bug")
+    expect(resolveDropType(tasks, "uid-KOTO-001")).toBe("task")
+    expect(resolveDropType(tasks, null)).toBeNull()
   })
 })

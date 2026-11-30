@@ -610,6 +610,9 @@ pub struct AppSettings {
     /// Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
     #[serde(default)]
     pub project_order: Vec<String>,
+    /// Project UIDs whose board is grouped by type instead of status (a personal view choice).
+    #[serde(default)]
+    pub board_type_view_projects: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -625,6 +628,7 @@ impl Default for AppSettings {
             card_title_lines: DEFAULT_CARD_TITLE_LINES,
             comment_author_name: String::new(),
             project_order: Vec::new(),
+            board_type_view_projects: Vec::new(),
         }
     }
 }
@@ -866,6 +870,7 @@ mod tests {
         assert_eq!(settings.card_title_lines, DEFAULT_CARD_TITLE_LINES);
         assert!(settings.comment_author_name.is_empty());
         assert!(settings.project_order.is_empty());
+        assert!(settings.board_type_view_projects.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 

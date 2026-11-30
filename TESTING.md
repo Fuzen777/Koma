@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.24 | Type Board | Switch a project to Type, drag a card to another type, and use + on a type column. Switch projects and back; each keeps its own choice. | Passed in the browser preview. Windows app check pending. |
 | 0.1.23 | Reorder Templates | Drag global and project templates into a new order, then open New Task. The dropdown and F-keys follow that order. | Passed in the browser preview. Windows app check pending. |
 | 0.1.22 | Reorder Projects | Drag a project in the sidebar, then reorder one in Settings with the keyboard. Restart Koma; the order is kept everywhere. | Passed in the browser preview. Windows app check pending. |
 | 0.1.21 | Related Tasks | Link two tasks from the drawer, then open the other task. The link shows there and can be removed from either side. | Passed in the browser preview. Windows app check pending; republish the CLI before agents use related links. |

@@ -338,6 +338,35 @@ export function useSaveSettings() {
   })
 }
 
+/** Saves a few settings fields, showing them at once and rolling back if the save fails. */
+export function usePatchSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (patch: Partial<AppSettings>) => {
+      const current = queryClient.getQueryData<AppSettings>(queryKeys.settings)
+      if (!current) {
+        throw new Error("Settings are not loaded yet.")
+      }
+      return saveSettings({ ...current, ...patch })
+    },
+    onMutate: (patch: Partial<AppSettings>) => {
+      const previous = queryClient.getQueryData<AppSettings>(queryKeys.settings)
+      if (previous) {
+        queryClient.setQueryData<AppSettings>(queryKeys.settings, { ...previous, ...patch })
+      }
+      return { previous }
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKeys.settings, context.previous)
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+    },
+  })
+}
+
 /** Saves a new project order, showing it at once and rolling back if the save fails. */
 export function useReorderProjects() {
   const queryClient = useQueryClient()

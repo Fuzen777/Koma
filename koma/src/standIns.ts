@@ -97,6 +97,7 @@ function initialSettings(): AppSettings {
     card_title_lines: 4,
     comment_author_name: "",
     project_order: [],
+    board_type_view_projects: [],
     new_task_shortcut: "ctrl+shift+n",
   }
 }

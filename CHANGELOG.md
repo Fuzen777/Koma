@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.24 - 2026-11-30
+
+### Added
+
+- KOMA-021. Group the board by Status or Type. The Type board shows open work, and dropping a card on another column changes its type. The choice is remembered per project.
+
 ## 0.1.23 - 2026-11-30
 
 ### Added
