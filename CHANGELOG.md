@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.11 - 2026-11-30
+
+### Added
+
+- KOMA-010. Each board column has a + button that opens New Task in that column's status, even when a template sets another default.
+
 ## 0.1.10 - 2026-11-30
 
 ### Added

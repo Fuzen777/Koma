@@ -65,6 +65,7 @@ function ProjectWorkspace({
   searchFocusTrigger,
   onSelectTab,
   onSelectTask,
+  onNewTaskInStatus,
 }: {
   project: ProjectSummary
   activeTab: ProjectViewTab
@@ -73,6 +74,7 @@ function ProjectWorkspace({
   searchFocusTrigger: number
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
+  onNewTaskInStatus: (statusId: string) => void
 }) {
   const { data: tasks = [] } = useTasks({
     project_uid: project.uid,
@@ -160,6 +162,7 @@ function ProjectWorkspace({
           searchFocusTrigger={searchFocusTrigger}
           onOpenArchive={() => onSelectTab("archive")}
           onSelectTask={onSelectTask}
+          onNewTaskInStatus={onNewTaskInStatus}
         />
       ) : activeTab === "list" ? (
         <ProjectListView
@@ -206,7 +209,10 @@ function KomaShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [nav, setNav] = useState(createInitialNavigationState)
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0)
-  const [modalSession, setModalSession] = useState<number | null>(null)
+  const [modalSession, setModalSession] = useState<{
+    id: number
+    statusOverride: string | null
+  } | null>(null)
   const [paletteSession, setPaletteSession] = useState<number | null>(null)
   const [drawerTarget, setDrawerTarget] = useState<{
     idOrAlias: string
@@ -248,9 +254,11 @@ function KomaShell() {
     setPaletteSession((prev) => (prev === null ? 1 : prev + 1))
   }, [])
 
-  const openNewTask = useCallback(() => {
-    setModalSession((prev) => (prev === null ? 1 : prev + 1))
+  const openNewTaskWithStatus = useCallback((statusOverride: string | null) => {
+    setModalSession((prev) => ({ id: (prev?.id ?? 0) + 1, statusOverride }))
   }, [])
+
+  const openNewTask = useCallback(() => openNewTaskWithStatus(null), [openNewTaskWithStatus])
 
   const focusSearch = useCallback(() => {
     setSearchFocusTrigger((prev) => prev + 1)
@@ -367,6 +375,7 @@ function KomaShell() {
               searchFocusTrigger={searchFocusTrigger}
               onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
               onSelectTask={handleSelectTask}
+              onNewTaskInStatus={openNewTaskWithStatus}
             />
           ) : route.kind === "templates" ? (
             <TemplatesView projects={projects} />
@@ -409,8 +418,9 @@ function KomaShell() {
 
       {modalSession !== null ? (
         <NewTaskModal
-          key={modalSession}
+          key={modalSession.id}
           projects={projects}
+          statusOverride={modalSession.statusOverride}
           allTasks={allTasks}
           defaultProjectUid={selectedProject?.uid ?? projects[0]?.uid ?? null}
           onClose={() => setModalSession(null)}

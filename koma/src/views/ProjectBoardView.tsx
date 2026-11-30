@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, Columns3, Search, X, Zap } from "lucide-react"
+import { Archive, Columns3, Plus, Search, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -54,6 +54,7 @@ interface ProjectBoardViewProps {
   searchFocusTrigger: number
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
+  onNewTaskInStatus: (statusId: string) => void
 }
 
 function SortableTaskItem({
@@ -121,6 +122,7 @@ function BoardColumn({
   dragDisabled,
   onOpenArchive,
   onSelectTask,
+  onNewTask,
   onHoverPreview,
   onHoverLeave,
 }: {
@@ -133,9 +135,11 @@ function BoardColumn({
   dragDisabled: boolean
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
+  onNewTask: () => void
   onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave: () => void
 }) {
+  const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
   const { setNodeRef, isOver } = useDroppable({
     id: columnDropId(column.id),
   })
@@ -152,9 +156,20 @@ function BoardColumn({
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-[13px] font-semibold text-fg">{column.label}</h2>
         </div>
-        <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
-          {totalCount}
-        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
+            {totalCount}
+          </span>
+          <button
+            type="button"
+            aria-label={newTaskLabel}
+            title={newTaskLabel}
+            onClick={onNewTask}
+            className="flex size-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <div
@@ -210,6 +225,7 @@ export function ProjectBoardView({
   searchFocusTrigger,
   onOpenArchive,
   onSelectTask,
+  onNewTaskInStatus,
 }: ProjectBoardViewProps) {
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
@@ -407,6 +423,7 @@ export function ProjectBoardView({
                   dragDisabled={isFiltered}
                   onOpenArchive={onOpenArchive}
                   onSelectTask={onSelectTask}
+                  onNewTask={() => onNewTaskInStatus(column.id)}
                   onHoverPreview={(rec, anchor) => {
                     if (!activeTaskId) {
                       setHoverState({ record: rec, anchor })
