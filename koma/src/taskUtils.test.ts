@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
+  collectRelatedLinks,
   clampCardTitleLines,
   createDefaultListFilter,
   filterAndSortListTasks,
@@ -21,6 +22,7 @@ function makeTaskRecord(overrides: {
   labels?: string[]
   order?: number
   blockedBy?: string[]
+  related?: string[]
   closedAt?: string | null
   title?: string
 }): TaskRecord {
@@ -45,6 +47,7 @@ function makeTaskRecord(overrides: {
       order: overrides.order ?? 1000,
       parent: null,
       blocked_by: overrides.blockedBy ?? [],
+      related: overrides.related,
       comments: [],
       created_at: "2026-11-20T10:00:00Z",
       updated_at: "2026-11-25T10:00:00Z",
@@ -134,5 +137,29 @@ describe("clampCardTitleLines", () => {
     expect(clampCardTitleLines(2.6)).toBe(3)
     expect(clampCardTitleLines(undefined)).toBe(4)
     expect(clampCardTitleLines(Number.NaN)).toBe(4)
+  })
+})
+
+describe("collectRelatedLinks", () => {
+  it("shows links stored on either task, once each", () => {
+    const first = makeTaskRecord({ id: "KOTO-001", related: ["KOTO-002"] })
+    const second = makeTaskRecord({ id: "KOTO-002" })
+    const third = makeTaskRecord({ id: "KOTO-003", related: ["koto-001"] })
+    const all = [first, second, third]
+
+    expect(collectRelatedLinks(first, all).map((link) => [link.id, link.owner.task.id])).toEqual([
+      ["KOTO-002", "KOTO-001"],
+      ["KOTO-003", "KOTO-003"],
+    ])
+    expect(collectRelatedLinks(second, all).map((link) => [link.id, link.owner.task.id])).toEqual([
+      ["KOTO-001", "KOTO-001"],
+    ])
+  })
+
+  it("keeps links to tasks that no longer exist so they can be removed", () => {
+    const lonely = makeTaskRecord({ id: "KOTO-004", related: ["KOTO-999"] })
+    const [link] = collectRelatedLinks(lonely, [lonely])
+    expect(link.id).toBe("KOTO-999")
+    expect(link.record).toBeUndefined()
   })
 })

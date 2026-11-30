@@ -24,6 +24,7 @@ export interface NewTaskDraft {
   labels: string[]
   parent: string
   blockedBy: string[]
+  related: string[]
 }
 
 export type TemplateSwitchDecision =
@@ -47,6 +48,7 @@ export function buildInitialNewTaskDraft(
       labels: [],
       parent: "",
       blockedBy: [],
+      related: [],
     }
   }
 
@@ -86,6 +88,7 @@ export function buildInitialNewTaskDraft(
     labels: [...(defaultTemplate?.default_labels ?? [])],
     parent: "",
     blockedBy: [],
+    related: [],
   }
 }
 

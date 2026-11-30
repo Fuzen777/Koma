@@ -86,6 +86,8 @@ pub struct McpTaskSummary {
     pub order: f64,
     pub parent: Option<String>,
     pub blocked_by: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub related: Vec<String>,
     pub comment_count: usize,
     pub sync_state: SyncState,
     pub updated_at: String,
@@ -106,6 +108,7 @@ impl From<TaskRecord> for McpTaskSummary {
             order: record.task.order,
             parent: record.task.parent,
             blocked_by: record.task.blocked_by,
+            related: record.task.related,
             comment_count: record.task.comments.len(),
             sync_state: record.sync_state,
             updated_at: record.task.updated_at,
@@ -293,6 +296,8 @@ struct CreateTaskArgs {
     parent: Option<String>,
     #[serde(default)]
     blocked_by: Option<Vec<String>>,
+    #[serde(default)]
+    related: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -316,6 +321,8 @@ struct UpdateTaskArgs {
     parent: Option<Option<String>>,
     #[serde(default)]
     blocked_by: Option<Vec<String>>,
+    #[serde(default)]
+    related: Option<Vec<String>>,
 }
 
 fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
@@ -474,6 +481,7 @@ fn dispatch_tool(
                 template_id: args.template,
                 parent: args.parent,
                 blocked_by: args.blocked_by,
+                related: args.related,
             })?;
             Ok(serde_json::to_value(created)?)
         }
@@ -493,6 +501,7 @@ fn dispatch_tool(
                     labels: args.labels,
                     parent: args.parent,
                     blocked_by: args.blocked_by,
+                    related: args.related,
                 },
             )?;
             Ok(serde_json::to_value(updated)?)
@@ -641,7 +650,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "labels": { "type": "array", "items": { "type": "string" } },
                     "template": { "type": "string", "description": "Explicit template ID override." },
                     "parent": { "type": "string", "description": "Parent epic/task ID." },
-                    "blocked_by": { "type": "array", "items": { "type": "string" } }
+                    "blocked_by": { "type": "array", "items": { "type": "string" } },
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." }
                 },
                 "additionalProperties": false
             }
@@ -662,7 +672,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
                     "labels": { "type": "array", "items": { "type": "string" } },
                     "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
-                    "blocked_by": { "type": "array", "items": { "type": "string" } }
+                    "blocked_by": { "type": "array", "items": { "type": "string" } },
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." }
                 },
                 "additionalProperties": false
             }

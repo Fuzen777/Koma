@@ -4,4 +4,9 @@ import type { Comment } from "./Comment";
 /**
  * Task record serialized to `<project>/.tasks/<ID>.json`.
  */
-export type Task = { schema_version: number, id: string, aliases: Array<string>, title: string, description: string, type: string, status: string, priority: number, labels: Array<string>, order: number, parent: string | null, blocked_by: Array<string>, comments: Array<Comment>, created_at: string, updated_at: string, closed_at: string | null, };
+export type Task = { schema_version: number, id: string, aliases: Array<string>, title: string, description: string, type: string, status: string, priority: number, labels: Array<string>, order: number, parent: string | null, blocked_by: Array<string>, 
+/**
+ * Tasks to handle together with this one. Stored on one side only and omitted from the
+ * file when empty, so tasks without links keep their existing canonical hash.
+ */
+related?: Array<string>, comments: Array<Comment>, created_at: string, updated_at: string, closed_at: string | null, };

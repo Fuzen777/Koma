@@ -238,6 +238,10 @@ struct CreateArgs {
     /// Blocker task IDs (repeatable or comma-separated).
     #[arg(long = "blocked-by", value_delimiter = ',')]
     blocked_by: Option<Vec<String>>,
+
+    /// Related task IDs to handle together (repeatable or comma-separated).
+    #[arg(long = "related", value_delimiter = ',')]
+    related: Option<Vec<String>>,
 }
 
 #[derive(Debug, Args)]
@@ -265,6 +269,9 @@ struct UpdateArgs {
     clear_parent: bool,
     #[arg(long = "blocked-by", value_delimiter = ',')]
     blocked_by: Option<Vec<String>>,
+    /// Replace related task IDs (repeatable or comma-separated; pass "" to clear).
+    #[arg(long = "related", value_delimiter = ',')]
+    related: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -607,6 +614,9 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     } else if !task.blocked_by.is_empty() {
         lines.push(format!("Blocked By: {}", task.blocked_by.join(", ")));
     }
+    if !task.related.is_empty() {
+        lines.push(format!("Related: {}", task.related.join(", ")));
+    }
     if !task.description.trim().is_empty() {
         lines.push(String::new());
         lines.push(task.description.clone());
@@ -936,6 +946,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 template_id: args.template,
                 parent: args.parent,
                 blocked_by: args.blocked_by.map(clean_list),
+                related: args.related.map(clean_list),
             })?;
             let human = format!(
                 "Created {} — {} ({}, P{})",
@@ -980,6 +991,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     labels: merged_labels,
                     parent,
                     blocked_by: args.blocked_by.map(clean_list),
+                    related: args.related.map(clean_list),
                 },
             )?;
             let human = format!(

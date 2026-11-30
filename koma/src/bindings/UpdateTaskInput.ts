@@ -3,4 +3,4 @@
 /**
  * Partial update payload where omitted fields keep their existing values.
  */
-export type UpdateTaskInput = { title: string | null, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, parent: string | null | undefined, blocked_by: Array<string> | null, };
+export type UpdateTaskInput = { title: string | null, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, parent: string | null | undefined, blocked_by: Array<string> | null, related?: Array<string>, };

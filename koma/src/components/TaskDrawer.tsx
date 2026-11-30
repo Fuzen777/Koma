@@ -5,6 +5,7 @@ import {
   Ban,
   Bot,
   Eye,
+  Link2,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -36,7 +37,13 @@ import {
   useUpdateTask,
 } from "../queries"
 import { strings } from "../strings"
-import { QUICK_WIN_LABEL, formatShortDate, hasActiveQuickWin } from "../taskUtils"
+import {
+  QUICK_WIN_LABEL,
+  collectRelatedLinks,
+  formatShortDate,
+  hasActiveQuickWin,
+  type RelatedLink,
+} from "../taskUtils"
 import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
@@ -145,6 +152,40 @@ function DrawerBody({
     }
   }, [])
 
+  const ownRelated = task.related ?? []
+  const relatedLinks = collectRelatedLinks(record, allTasks)
+  const relatedCandidates = allTasks.filter(
+    (candidate) =>
+      candidate.internal_uid !== record.internal_uid &&
+      !relatedLinks.some((link) => link.record?.internal_uid === candidate.internal_uid),
+  )
+
+  const removeRelatedLink = async (link: RelatedLink) => {
+    if (link.owner.internal_uid === record.internal_uid) {
+      await saveField({ related: ownRelated.filter((id) => id !== link.id) })
+      return
+    }
+    try {
+      await updateTask.mutateAsync({
+        idOrAlias: link.owner.task.id,
+        projectUid: link.owner.project_uid,
+        input: {
+          related: (link.owner.task.related ?? []).filter(
+            (id) =>
+              id.toLowerCase() !== task.id.toLowerCase() &&
+              !task.aliases.some((alias) => alias.toLowerCase() === id.toLowerCase()),
+          ),
+        },
+      })
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.taskDrawer.saveFailed,
+        message: formatApiError(error),
+      })
+    }
+  }
+
   const saveField = async (patch: {
     title?: string
     description?: string
@@ -154,6 +195,7 @@ function DrawerBody({
     labels?: string[]
     parent?: string | null
     blocked_by?: string[]
+    related?: string[]
   }) => {
     setSaveState("saving")
     try {
@@ -700,6 +742,49 @@ function DrawerBody({
               })}
             </div>
           ) : null}
+
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.taskDrawer.relatedHeading}
+            </span>
+            <TaskPicker
+              value={null}
+              candidates={relatedCandidates}
+              placeholder={strings.taskDrawer.addRelatedPlaceholder}
+              ariaLabel={strings.taskDrawer.relatedHeading}
+              onPick={(taskId) => void saveField({ related: [...ownRelated, taskId] })}
+            />
+            {relatedLinks.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {relatedLinks.map((link) => (
+                  <span
+                    key={`${link.owner.internal_uid}:${link.id}`}
+                    className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
+                  >
+                    <Link2 className="size-2.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => onOpenTask(link.id, link.record?.project_uid ?? null)}
+                      className="font-mono font-medium text-fg hover:underline"
+                    >
+                      {link.id}
+                    </button>
+                    {link.record ? (
+                      <span className="max-w-44 truncate">{link.record.task.title}</span>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`${strings.actions.dismiss} ${link.id}`}
+                      onClick={() => void removeRelatedLink(link)}
+                      className="hover:text-fg"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <section className="flex flex-col gap-2">

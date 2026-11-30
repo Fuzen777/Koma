@@ -352,6 +352,11 @@ pub struct Task {
     pub parent: Option<String>,
     #[serde(default)]
     pub blocked_by: Vec<String>,
+    /// Tasks to handle together with this one. Stored on one side only and omitted from the
+    /// file when empty, so tasks without links keep their existing canonical hash.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub related: Vec<String>,
     #[serde(default)]
     pub comments: Vec<Comment>,
     pub created_at: String,
@@ -398,6 +403,9 @@ impl Task {
         }
         for blocker in &self.blocked_by {
             parse_id(blocker)?;
+        }
+        for related_id in &self.related {
+            parse_id(related_id)?;
         }
         Ok(())
     }
@@ -481,6 +489,9 @@ pub struct CreateTaskInput {
     pub template_id: Option<String>,
     pub parent: Option<String>,
     pub blocked_by: Option<Vec<String>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub related: Option<Vec<String>>,
 }
 
 /// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
@@ -506,6 +517,8 @@ pub struct UpdateTaskInput {
     #[ts(type = "string | null | undefined")]
     pub parent: Option<Option<String>>,
     pub blocked_by: Option<Vec<String>>,
+    #[ts(optional)]
+    pub related: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -520,6 +533,8 @@ struct RawUpdateTaskInput {
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     blocked_by: Option<Vec<String>>,
+    #[serde(default)]
+    related: Option<Vec<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -537,6 +552,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             labels: raw.labels,
             parent: raw.parent,
             blocked_by: raw.blocked_by,
+            related: raw.related,
         })
     }
 }
@@ -778,6 +794,7 @@ mod tests {
             order: 1000.0,
             parent: None,
             blocked_by: vec![],
+            related: vec![],
             comments: vec![],
             created_at: "2026-11-27T16:00:00Z".to_string(),
             updated_at: "2026-11-27T16:00:00Z".to_string(),
@@ -845,5 +862,24 @@ mod tests {
         assert_eq!(settings.card_title_lines, DEFAULT_CARD_TITLE_LINES);
         assert!(settings.comment_author_name.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn related_links_are_omitted_from_task_files_when_empty() {
+        let mut task: Task = serde_json::from_str(
+            r#"{"schema_version":1,"id":"KOTO-001","title":"Link me","description":"","type":"task","status":"pending","priority":5,"order":1000.0,"parent":null,"created_at":"2026-11-27T16:00:00Z","updated_at":"2026-11-27T16:00:00Z","closed_at":null}"#,
+        )
+        .expect("task without related field");
+        assert!(task.related.is_empty());
+        let without_links = serde_json::to_value(&task).expect("serializes");
+        assert!(without_links.get("related").is_none());
+
+        task.related = vec!["KOTO-002".to_string()];
+        assert!(task.validate().is_ok());
+        let with_links = serde_json::to_value(&task).expect("serializes");
+        assert_eq!(with_links["related"], serde_json::json!(["KOTO-002"]));
+
+        task.related = vec!["not an id".to_string()];
+        assert!(matches!(task.validate(), Err(KomaError::Validation(_))));
     }
 }

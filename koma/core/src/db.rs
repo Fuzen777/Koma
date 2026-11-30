@@ -976,6 +976,7 @@ mod tests {
             order: 1000.0,
             parent: None,
             blocked_by: vec![],
+            related: vec![],
             comments: vec![Comment {
                 id: "c1".to_string(),
                 author: "agent".to_string(),

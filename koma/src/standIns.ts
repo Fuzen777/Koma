@@ -810,6 +810,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       order: 1000 * (store.tasks.filter((t) => t.project_uid === proj.uid).length + 1),
       parent: input.parent,
       blocked_by: input.blocked_by ?? [],
+      related: input.related ?? [],
       comments: [],
       created_at: now,
       updated_at: now,
@@ -856,6 +857,9 @@ export function standInUpdateTask(
   }
   if (input.blocked_by !== null) {
     row.task.blocked_by = [...input.blocked_by]
+  }
+  if (input.related) {
+    row.task.related = [...input.related]
   }
   row.task.updated_at = now
   recalculateProjectCounts()

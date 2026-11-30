@@ -43,6 +43,46 @@ export interface CommandCenterBuckets {
   triage: TaskRecord[]
 }
 
+export interface RelatedLink {
+  id: string
+  /** The task that stores the link: removing it edits that task. */
+  owner: TaskRecord
+  record: TaskRecord | undefined
+}
+
+/**
+ * Related links are stored on one task but shown on both: the IDs this task lists, then the
+ * tasks that list it. Matching is case-insensitive and also accepts historical aliases.
+ */
+export function collectRelatedLinks(
+  record: TaskRecord,
+  allTasks: ReadonlyArray<TaskRecord>,
+): RelatedLink[] {
+  const matches = (candidate: TaskRecord, id: string) => {
+    const needle = id.toLowerCase()
+    return (
+      candidate.task.id.toLowerCase() === needle ||
+      candidate.task.aliases.some((alias) => alias.toLowerCase() === needle)
+    )
+  }
+  const links: RelatedLink[] = (record.task.related ?? []).map((id) => ({
+    id,
+    owner: record,
+    record: allTasks.find((candidate) => matches(candidate, id)),
+  }))
+  for (const candidate of allTasks) {
+    if (candidate.internal_uid === record.internal_uid) {
+      continue
+    }
+    const pointsHere = (candidate.task.related ?? []).some((id) => matches(record, id))
+    const alreadyListed = links.some((link) => link.record?.internal_uid === candidate.internal_uid)
+    if (pointsHere && !alreadyListed) {
+      links.push({ id: candidate.task.id, owner: candidate, record: candidate })
+    }
+  }
+  return links
+}
+
 export function createDefaultListFilter(): ListFilterState {
   return {
     search: "",

@@ -232,6 +232,7 @@ export async function createTask(
     template_id: input.template_id ?? null,
     parent: input.parent ?? null,
     blocked_by: input.blocked_by ?? null,
+    related: input.related,
   }
   if (!isTauri()) {
     return standInCreateTask(payload)
@@ -253,6 +254,7 @@ export async function updateTask(
     labels: partial.labels ?? null,
     parent: partial.parent,
     blocked_by: partial.blocked_by ?? null,
+    related: partial.related,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)

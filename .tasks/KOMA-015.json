@@ -5,14 +5,23 @@
   "title": "Add \"Related\" task alongside Parent and Blocked By.",
   "description": "So two tasks that should be handled together for instance can be linked.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 7000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8211b8da-ca40-485a-b3d8-6db4fbf8d617",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.21.\n\n1. Data: tasks have an optional `related` list of task IDs. It is left out of the JSON file when empty, so no existing task file or sync hash changes, and it is validated like the other IDs.\n2. Behaviour: a link is stored on the task where it was added and shown on both tasks. The drawer's new Related section lists the IDs this task links to plus the tasks that link to it, and removing either kind edits whichever task holds the link. I chose one-sided storage so adding a link never rewrites a second file, which matters for cross-project links.\n3. UI: a searchable Related picker in the drawer and in New Task, with chips that open the linked task.\n4. CLI and MCP: `koma create/update --related` (comma-separated; an empty value clears) and `related` on `koma_create_task` and `koma_update_task`; `koma show` prints a Related line, and task summaries include it.\n\nCore and frontend tests cover the omitted field, validation, and the two-way link list. Verified in the browser preview: linking KOTO-001 → TSUN-001 showed KOTO-001 on TSUN-001, and removing it there cleared the link.\n\nCaveat: the installed 0.1.4 CLI/MCP doesn't know this field and will drop `related` if it rewrites a linked task, so republish the portable build (which bundles the CLI) before agents use it.",
+      "created_at": "2026-11-30T16:22:43Z",
+      "updated_at": "2026-11-30T16:22:43Z"
+    }
+  ],
   "created_at": "2026-11-28T04:00:29Z",
-  "updated_at": "2026-11-28T04:00:29Z",
+  "updated_at": "2026-11-30T16:22:43Z",
   "closed_at": null
 }

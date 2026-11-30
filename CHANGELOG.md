@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.21 - 2026-11-30
+
+### Added
+
+- KOMA-015. Link related tasks from the drawer, New Task, the CLI (--related), or MCP. A link shows on both tasks.
+
 ## 0.1.20 - 2026-11-30
 
 ### Added

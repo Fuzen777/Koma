@@ -130,6 +130,11 @@ export function NewTaskModal({
     [allTasks, draft.blockedBy],
   )
 
+  const relatedCandidates = useMemo(
+    () => allTasks.filter((rec) => !draft.related.includes(rec.task.id)),
+    [allTasks, draft.related],
+  )
+
   const handleProjectChange = (nextProjectUid: string) => {
     const nextProj = projects.find((p) => p.uid === nextProjectUid)
     const nextTemplates = mergeProjectTemplates(
@@ -225,6 +230,7 @@ export function NewTaskModal({
         template_id: draft.templateId,
         parent: draft.parent.trim() || null,
         blocked_by: draft.blockedBy,
+        related: draft.related,
       })
       pushToast({
         tone: "success",
@@ -536,6 +542,50 @@ export function NewTaskModal({
                   ))}
                 </div>
               ) : null}
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-fg-secondary">
+                  {strings.newTaskModal.relatedLabel}
+                </span>
+                <TaskPicker
+                  value={null}
+                  candidates={relatedCandidates}
+                  placeholder={strings.newTaskModal.addRelatedPlaceholder}
+                  ariaLabel={strings.newTaskModal.relatedLabel}
+                  onPick={(taskId) =>
+                    setDraft((prev) =>
+                      prev.related.includes(taskId)
+                        ? prev
+                        : { ...prev, related: [...prev.related, taskId] },
+                    )
+                  }
+                />
+                {draft.related.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {draft.related.map((relatedId) => (
+                      <span
+                        key={relatedId}
+                        className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 font-mono text-[11px] text-fg-secondary"
+                      >
+                        <span>{relatedId}</span>
+                        <button
+                          type="button"
+                          aria-label={`${strings.actions.dismiss} ${relatedId}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              related: prev.related.filter((id) => id !== relatedId),
+                            }))
+                          }
+                          className="rounded hover:text-fg"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
 
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">

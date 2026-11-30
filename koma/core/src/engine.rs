@@ -549,6 +549,7 @@ impl Engine {
             order,
             parent: input.parent.filter(|p| !p.trim().is_empty()),
             blocked_by: input.blocked_by.unwrap_or_default(),
+            related: input.related.unwrap_or_default(),
             comments: Vec::new(),
             created_at: now.clone(),
             updated_at: now.clone(),
@@ -724,6 +725,9 @@ impl Engine {
         }
         if let Some(parent_opt) = input.parent {
             task.parent = parent_opt.filter(|p| !p.trim().is_empty());
+        }
+        if let Some(related) = input.related {
+            task.related = related;
         }
         if let Some(blocked_by) = input.blocked_by {
             task.blocked_by = blocked_by;
