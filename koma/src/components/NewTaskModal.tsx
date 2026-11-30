@@ -11,6 +11,7 @@ import {
   type NewTaskDraft,
 } from "../draftState"
 import { useCreateTask, useSettings } from "../queries"
+import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { useToast } from "../toast"
@@ -40,6 +41,10 @@ function mergeProjectTemplates(
     }
   }
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function withKeyHint(label: string, keyLabel: string | null): string {
+  return keyLabel ? `${label} (${keyLabel})` : label
 }
 
 export function NewTaskModal({
@@ -72,6 +77,7 @@ export function NewTaskModal({
   }>({ open: false, targetId: null })
   const [previewMode, setPreviewMode] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
 
   // Grow the title field with its content so long titles stay fully visible.
   useLayoutEffect(() => {
@@ -82,16 +88,6 @@ export function NewTaskModal({
     field.style.height = "auto"
     field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
   }, [draft.title])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose()
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
 
   const selectedProject =
     projects.find((p) => p.uid === draft.projectUid) ?? projects[0]
@@ -153,6 +149,37 @@ export function NewTaskModal({
       }
     })
   }
+
+  const projectTypes = selectedProject?.config.types
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose()
+        return
+      }
+      const shortcut = matchNewTaskModalShortcut(event)
+      if (!shortcut) {
+        return
+      }
+      event.preventDefault()
+      if (shortcut.kind === "submit") {
+        formRef.current?.requestSubmit()
+      } else if (shortcut.kind === "template") {
+        const template = availableTemplates[shortcut.index]
+        if (template) {
+          handleTemplateSelect(template.id)
+        }
+      } else {
+        const taskType = projectTypes?.[shortcut.index]
+        if (taskType) {
+          setDraft((prev) => ({ ...prev, taskType: taskType.id }))
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  })
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -223,7 +250,11 @@ export function NewTaskModal({
             {strings.newTaskModal.noProjectsNotice}
           </div>
         ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
+          <form
+            ref={formRef}
+            onSubmit={(e) => void handleSubmit(e)}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
@@ -253,9 +284,9 @@ export function NewTaskModal({
                     className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                   >
                     <option value="">{strings.newTaskModal.noTemplate}</option>
-                    {availableTemplates.map((tmpl) => (
+                    {availableTemplates.map((tmpl, index) => (
                       <option key={tmpl.id} value={tmpl.id}>
-                        {tmpl.name}
+                        {withKeyHint(tmpl.name, functionKeyLabel(index, false))}
                       </option>
                     ))}
                   </select>
@@ -336,9 +367,9 @@ export function NewTaskModal({
                     }
                     className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                   >
-                    {selectedProject.config.types.map((item) => (
+                    {selectedProject.config.types.map((item, index) => (
                       <option key={item.id} value={item.id}>
-                        {item.label}
+                        {withKeyHint(item.label, functionKeyLabel(index, true))}
                       </option>
                     ))}
                   </select>
@@ -560,6 +591,7 @@ export function NewTaskModal({
                 </button>
                 <button
                   type="submit"
+                  title={withKeyHint(strings.newTaskModal.createButton, "Ctrl+Enter")}
                   disabled={!draft.title.trim() || createTask.isPending}
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
                 >

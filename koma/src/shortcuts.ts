@@ -133,3 +133,39 @@ export function useGlobalShortcuts(
     }
   }, [handlers, newTaskShortcut])
 }
+
+export type NewTaskModalShortcut =
+  | { kind: "template"; index: number }
+  | { kind: "type"; index: number }
+  | { kind: "submit" }
+
+const FUNCTION_KEY_PATTERN = /^F([1-9]|1[0-2])$/
+
+/**
+ * New Task modal chords: `F1`–`F12` pick a template, `Ctrl+F1`–`Ctrl+F12` pick a type,
+ * and `Ctrl+Enter` creates the task from any field.
+ */
+export function matchNewTaskModalShortcut(
+  event: Omit<ShortcutEventLike, "target">,
+): NewTaskModalShortcut | null {
+  if (event.altKey || event.metaKey || event.shiftKey) {
+    return null
+  }
+  if (event.ctrlKey && (event.code === "Enter" || event.code === "NumpadEnter")) {
+    return { kind: "submit" }
+  }
+  const functionKey = FUNCTION_KEY_PATTERN.exec(event.code)
+  if (!functionKey) {
+    return null
+  }
+  const index = Number(functionKey[1]) - 1
+  return event.ctrlKey ? { kind: "type", index } : { kind: "template", index }
+}
+
+/** Label for the function key that picks the item at `index`, or `null` past F12. */
+export function functionKeyLabel(index: number, withCtrl: boolean): string | null {
+  if (index < 0 || index > 11) {
+    return null
+  }
+  return `${withCtrl ? "Ctrl+" : ""}F${index + 1}`
+}

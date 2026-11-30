@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 import {
   DEFAULT_NEW_TASK_SHORTCUT,
   formatShortcutLabel,
+  functionKeyLabel,
   matchGlobalShortcut,
+  matchNewTaskModalShortcut,
   normalizeNewTaskShortcut,
   type ShortcutEventLike,
 } from "./shortcuts"
@@ -64,5 +66,37 @@ describe("matchGlobalShortcut", () => {
       expect(matchGlobalShortcut(makeEvent({ code: "KeyN", shiftKey: true, target }))).toBeNull()
       expect(matchGlobalShortcut(makeEvent({ code: "Slash", target }))).toBeNull()
     }
+  })
+})
+
+describe("matchNewTaskModalShortcut", () => {
+  const base = { code: "F1", ctrlKey: false, altKey: false, metaKey: false, shiftKey: false }
+
+  it("maps F1 to F12 to templates and Ctrl+F1 to Ctrl+F12 to types", () => {
+    expect(matchNewTaskModalShortcut(base)).toEqual({ kind: "template", index: 0 })
+    expect(matchNewTaskModalShortcut({ ...base, code: "F12" })).toEqual({
+      kind: "template",
+      index: 11,
+    })
+    expect(matchNewTaskModalShortcut({ ...base, code: "F3", ctrlKey: true })).toEqual({
+      kind: "type",
+      index: 2,
+    })
+  })
+
+  it("maps Ctrl+Enter to submit and ignores other chords", () => {
+    expect(matchNewTaskModalShortcut({ ...base, code: "Enter", ctrlKey: true })).toEqual({
+      kind: "submit",
+    })
+    expect(matchNewTaskModalShortcut({ ...base, code: "Enter" })).toBeNull()
+    expect(matchNewTaskModalShortcut({ ...base, code: "F13" })).toBeNull()
+    expect(matchNewTaskModalShortcut({ ...base, shiftKey: true })).toBeNull()
+    expect(matchNewTaskModalShortcut({ ...base, altKey: true })).toBeNull()
+  })
+
+  it("labels only the first twelve items", () => {
+    expect(functionKeyLabel(0, false)).toBe("F1")
+    expect(functionKeyLabel(4, true)).toBe("Ctrl+F5")
+    expect(functionKeyLabel(12, false)).toBeNull()
   })
 })

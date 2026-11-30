@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.10 - 2026-11-30
+
+### Added
+
+- KOMA-018. New Task keyboard picks: F1–F12 choose a template, Ctrl+F1–Ctrl+F12 choose a type, and Ctrl+Enter creates the task from any field.
+
 ## 0.1.9 - 2026-11-30
 
 ### Changed
