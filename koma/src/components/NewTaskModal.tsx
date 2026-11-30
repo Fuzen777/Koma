@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { AlertTriangle, Eye, Pencil, Plus, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -71,6 +71,17 @@ export function NewTaskModal({
     targetId: string | null
   }>({ open: false, targetId: null })
   const [previewMode, setPreviewMode] = useState(false)
+  const titleRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // Grow the title field with its content so long titles stay fully visible.
+  useLayoutEffect(() => {
+    const field = titleRef.current
+    if (!field) {
+      return
+    }
+    field.style.height = "auto"
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
+  }, [draft.title])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -288,16 +299,28 @@ export function NewTaskModal({
                 <span className="text-xs font-medium text-fg-secondary">
                   {strings.newTaskModal.titleLabel}
                 </span>
-                <input
-                  type="text"
+                <textarea
+                  ref={titleRef}
                   required
                   autoFocus
+                  rows={1}
                   value={draft.title}
                   onChange={(event) =>
-                    setDraft((prev) => ({ ...prev, title: event.target.value }))
+                    setDraft((prev) => ({
+                      ...prev,
+                      title: event.target.value.replace(/\r?\n/g, " "),
+                    }))
                   }
+                  onKeyDown={(event) => {
+                    const isPlainEnter =
+                      event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing
+                    if (isPlainEnter) {
+                      event.preventDefault()
+                      event.currentTarget.form?.requestSubmit()
+                    }
+                  }}
                   placeholder={strings.newTaskModal.titlePlaceholder}
-                  className="h-9 rounded-lg border border-line bg-input px-3 text-sm text-fg placeholder:text-fg-muted"
+                  className="min-h-9 resize-none overflow-hidden rounded-lg border border-line bg-input px-3 py-[7px] text-sm leading-5 text-fg placeholder:text-fg-muted"
                 />
               </label>
 

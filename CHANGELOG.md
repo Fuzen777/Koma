@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.9 - 2026-11-30
+
+### Changed
+
+- KOMA-031. The New Task title field wraps and grows so the full title stays visible. Enter still creates the task.
+
 ## 0.1.8 - 2026-11-30
 
 ### Changed

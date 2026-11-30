@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.9 | New Task Title | Type a long title in New Task. It wraps onto more lines, and Enter creates the task. | Passed in the browser preview. Windows app check pending. |
 | 0.1.7 | Right-Click Menu | Right-click the board, sidebar, and a card: no menu. Right-click a text field and selected text: the native menu appears. | Pending. Checks passed; needs a visual check in the Windows app. |
 | 0.1.5 | Priority Badge | Open a board and the list. Each priority badge shows only its number. | Pending. Checks passed; needs a visual check in the Windows app. |
 | 0.1.4 | Portable Build and MCP | Publish the desktop app and CLI together. Check the installed CLI version and all three client registrations. | Passed. The desktop app launched, the installed CLI reported 0.1.4, Claude Code connected, and Codex and Antigravity listed the installed server as enabled. |

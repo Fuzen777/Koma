@@ -5,14 +5,23 @@
   "title": "New Task Modal ⇒ Should always wrap to show the full title",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 22000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fcf4606e-2b09-4285-b4cd-f8f3b9bf61e6",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.9. The New Task title is now a field that grows with its text, so the full title is always visible. Enter still creates the task, and pasted line breaks become spaces. Verified in the browser preview with a 142-character title (wrapped onto two lines, Enter submitted).",
+      "created_at": "2026-11-30T15:05:42Z",
+      "updated_at": "2026-11-30T15:05:42Z"
+    }
+  ],
   "created_at": "2026-11-29T02:43:12Z",
-  "updated_at": "2026-11-29T02:43:12Z",
+  "updated_at": "2026-11-30T15:05:42Z",
   "closed_at": null
 }
