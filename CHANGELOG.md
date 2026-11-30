@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.19 - 2026-11-30
+
+### Added
+
+- KOMA-011. Right-click a board column for New Task Here or New Task With Type.
+
 ## 0.1.18 - 2026-11-30
 
 ### Added

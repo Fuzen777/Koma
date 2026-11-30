@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, Columns3, Plus, Search, X, Zap } from "lucide-react"
+import { Archive, Columns3, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -36,6 +36,7 @@ import {
   resolveDropStatus,
   sortColumnTasks,
 } from "../boardMath"
+import { ContextMenu } from "../components/ContextMenu"
 import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
@@ -60,7 +61,7 @@ interface ProjectBoardViewProps {
   searchFocusTrigger: number
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
-  onNewTaskInStatus: (statusId: string) => void
+  onNewTaskInStatus: (statusId: string, typeId?: string) => void
 }
 
 /**
@@ -147,6 +148,7 @@ function BoardColumn({
   onOpenArchive,
   onSelectTask,
   onNewTask,
+  onOpenColumnMenu,
   onOpenCardMenu,
   onHoverPreview,
   onHoverLeave,
@@ -162,6 +164,7 @@ function BoardColumn({
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
   onNewTask: () => void
+  onOpenColumnMenu: (point: { x: number; y: number }) => void
   onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave: () => void
@@ -173,6 +176,14 @@ function BoardColumn({
 
   return (
     <section
+      onContextMenu={(event) => {
+        // Cards open their own menu and mark the event handled.
+        if (event.defaultPrevented) {
+          return
+        }
+        event.preventDefault()
+        onOpenColumnMenu({ x: event.clientX, y: event.clientY })
+      }}
       className={`flex h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
           ? "border-accent-border bg-accent-soft/40"
@@ -260,6 +271,11 @@ export function ProjectBoardView({
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [dropStatusId, setDropStatusId] = useState<string | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
+  const [columnMenu, setColumnMenu] = useState<{
+    column: StatusDef
+    x: number
+    y: number
+  } | null>(null)
   const [hoverState, setHoverState] = useState<{
     record: TaskRecord
     anchor: AnchorRect
@@ -466,6 +482,7 @@ export function ProjectBoardView({
                   onSelectTask={onSelectTask}
                   onNewTask={() => onNewTaskInStatus(column.id)}
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
+                  onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
                   onHoverPreview={(rec, anchor) => {
                     if (!activeTaskId) {
                       setHoverState({ record: rec, anchor })
@@ -491,6 +508,37 @@ export function ProjectBoardView({
           </DragOverlay>
         </DndContext>
       )}
+
+      {columnMenu ? (
+        <ContextMenu
+          x={columnMenu.x}
+          y={columnMenu.y}
+          onClose={() => setColumnMenu(null)}
+          groups={[
+            {
+              id: "new-task",
+              items: [
+                {
+                  id: "new-task-here",
+                  label: strings.board.newTaskHere,
+                  icon: <Plus className="size-3.5" aria-hidden="true" />,
+                  onSelect: () => onNewTaskInStatus(columnMenu.column.id),
+                },
+                {
+                  id: "new-task-with-type",
+                  label: strings.board.newTaskWithType,
+                  icon: <Tag className="size-3.5" aria-hidden="true" />,
+                  submenu: project.config.types.map((taskType) => ({
+                    id: `type-${taskType.id}`,
+                    label: taskType.label,
+                    onSelect: () => onNewTaskInStatus(columnMenu.column.id, taskType.id),
+                  })),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
 
       {cardMenu ? (
         <TaskContextMenu

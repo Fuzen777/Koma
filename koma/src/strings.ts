@@ -225,6 +225,8 @@ export const strings = {
     viewOlderSuffix: "Older in Archive",
     moveFailedTitle: "Could Not Move Card",
     newTaskInColumn: "New Task in",
+    newTaskHere: "New Task Here",
+    newTaskWithType: "New Task With Type",
   },
 
   list: {

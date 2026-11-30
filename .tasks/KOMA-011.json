@@ -5,14 +5,23 @@
   "title": "RMB Menus in columns to create new tasks, including a type submenu.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 3,
   "labels": [],
   "order": 3000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b68beaad-aa44-4072-953e-0ae68f544ac5",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.19. Right-clicking a board column (anywhere except a card, which keeps its own menu from @KOMA-020) opens New Task Here and New Task With Type ›, the latter listing the project's types. Both open New Task in that column's status, and the type choice wins over the template's default type the same way the column status does. Verified in the browser preview: Pending › New Task With Type › Task opened the modal on Task and Pending.",
+      "created_at": "2026-11-30T16:13:27Z",
+      "updated_at": "2026-11-30T16:13:27Z"
+    }
+  ],
   "created_at": "2026-11-28T03:54:22Z",
-  "updated_at": "2026-11-28T03:54:22Z",
+  "updated_at": "2026-11-30T16:13:27Z",
   "closed_at": null
 }

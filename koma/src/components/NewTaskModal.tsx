@@ -25,6 +25,8 @@ interface NewTaskModalProps {
   defaultProjectUid: string | null
   /** Status that wins over the template's default, e.g. when created from a board column. */
   statusOverride?: string | null
+  /** Type that wins over the template's default, e.g. from a column's New Task With Type menu. */
+  typeOverride?: string | null
   onClose: () => void
   onCreated: (record: TaskRecord) => void
 }
@@ -54,6 +56,7 @@ export function NewTaskModal({
   allTasks,
   defaultProjectUid,
   statusOverride = null,
+  typeOverride = null,
   onClose,
   onCreated,
 }: NewTaskModalProps) {
@@ -71,17 +74,21 @@ export function NewTaskModal({
     [settings?.global_templates, initialProject],
   )
 
-  const keepStatusOverride = (nextDraft: NewTaskDraft): NewTaskDraft => {
-    if (!statusOverride) {
-      return nextDraft
-    }
+  const keepOverrides = (nextDraft: NewTaskDraft): NewTaskDraft => {
     const project = projects.find((p) => p.uid === nextDraft.projectUid)
-    const projectHasStatus = project?.config.statuses.some((s) => s.id === statusOverride)
-    return projectHasStatus ? { ...nextDraft, status: statusOverride } : nextDraft
+    const keepStatus =
+      statusOverride !== null && project?.config.statuses.some((s) => s.id === statusOverride)
+    const keepType =
+      typeOverride !== null && project?.config.types.some((t) => t.id === typeOverride)
+    return {
+      ...nextDraft,
+      status: keepStatus && statusOverride ? statusOverride : nextDraft.status,
+      taskType: keepType && typeOverride ? typeOverride : nextDraft.taskType,
+    }
   }
 
   const [draft, setDraft] = useState<NewTaskDraft>(() =>
-    keepStatusOverride(buildInitialNewTaskDraft(initialProject, initialTemplates)),
+    keepOverrides(buildInitialNewTaskDraft(initialProject, initialTemplates)),
   )
   const [pendingTemplateConfirm, setPendingTemplateConfirm] = useState<{
     open: boolean
@@ -124,7 +131,7 @@ export function NewTaskModal({
       nextProj,
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
-    setDraft(keepStatusOverride(buildInitialNewTaskDraft(nextProj, nextTemplates)))
+    setDraft(keepOverrides(buildInitialNewTaskDraft(nextProj, nextTemplates)))
   }
 
   const handleTemplateSelect = (nextTemplateId: string) => {
@@ -134,7 +141,7 @@ export function NewTaskModal({
     const decision = evaluateTemplateSwitch(draft, target, false)
     if (decision.kind === "apply") {
       setPendingTemplateConfirm({ open: false, targetId: null })
-      setDraft(keepStatusOverride(decision.nextDraft))
+      setDraft(keepOverrides(decision.nextDraft))
     } else {
       setPendingTemplateConfirm({ open: true, targetId: decision.pendingTemplateId })
     }
@@ -145,7 +152,7 @@ export function NewTaskModal({
       ? availableTemplates.find((t) => t.id === pendingTemplateConfirm.targetId) ?? null
       : null
     setDraft((prev) =>
-      keepStatusOverride(applyTemplateToNewTaskDraft(prev, target, replaceDescription)),
+      keepOverrides(applyTemplateToNewTaskDraft(prev, target, replaceDescription)),
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
   }
