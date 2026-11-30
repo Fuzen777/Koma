@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-034",
+  "aliases": [],
+  "title": "Should Koma give deferred work a structured description?",
+  "description": "Kotodama’s “Deferred Until Proven Needed” entries record why work was deferred, what evidence would justify building it, and how it would work if that trigger occurs. For example, the transient-scrape retry proposal records that genuine transient failures were rare, identifies a rise in logged failures as the trigger, and outlines a retry pass. A Markdown description already holds all three. Explore whether a reusable template or dedicated fields would make these decisions easier to record and revisit, and whether the benefit warrants a change.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design",
+    "in-consideration"
+  ],
+  "order": 25000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:47:42Z",
+  "updated_at": "2026-11-29T02:47:42Z",
+  "closed_at": null
+}

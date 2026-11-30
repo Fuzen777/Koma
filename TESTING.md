@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.4 | Portable Build and MCP | Publish the desktop app and CLI together. Check the installed CLI version and all three client registrations. | Passed. The desktop app launched, the installed CLI reported 0.1.4, Claude Code connected, and Codex and Antigravity listed the installed server as enabled. |
 | 0.1.4 | Backdrop Toggle | Click the segments and use arrow keys in both themes. Restart with Acrylic selected. | Passed in the Windows app. Verified keyboard focus, wraparound, active highlight, native effects, and saved selection. |
 | 0.1.3 | Window Backdrop | Switch between Mica, Acrylic, and Off in both Windows themes. Reopen Koma and check the saved choice. | Passed in an isolated Windows app instance. Verified native material, both WebView palettes, restart persistence, and older settings. |
 | 0.1.2 | Windows App Theme | Switch Windows between Light and Dark with the same board open. Check text and surfaces with the drawer open and closed, including its dimming overlay. | Edge passed for both palettes and live switching. Native Mica appearance pending. |

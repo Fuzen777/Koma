@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-035",
+  "aliases": [],
+  "title": "Design a home for manual testing in Koma",
+  "description": "Project TESTING.md files collect checks that need a person or a real environment. Explore how users could maintain and run these checks in Koma. For example, Tsundoku’s browser-drop check records that a synthetic drop passed and that dragging a link from Firefox, Chrome, and Edge still needs verification. Consider how to retain the steps, expected result, prior evidence, and outstanding checks, and how a repeatable check relates to a feature task in Review.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 26000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:47:43Z",
+  "updated_at": "2026-11-29T02:47:43Z",
+  "closed_at": null
+}

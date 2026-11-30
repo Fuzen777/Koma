@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-026",
+  "aliases": [],
+  "title": "Reorder projects",
+  "description": "Draggable in the sidebar + drag handle in the settings",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 17000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T01:30:08Z",
+  "updated_at": "2026-11-29T01:30:08Z",
+  "closed_at": null
+}

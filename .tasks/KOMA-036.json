@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-036",
+  "aliases": [],
+  "title": "Rework notification",
+  "description": "Currently, notifications only tell the user how many tasks are in review. No info about how many pending tasks are sitting in each project. The project page could help with that but I think the real solution is in the sidebar - might need a wider one to fit two notification badges if we go that route.",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 27000.0,
+  "parent": "KOMA-028",
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:49:39Z",
+  "updated_at": "2026-11-29T02:49:39Z",
+  "closed_at": null
+}

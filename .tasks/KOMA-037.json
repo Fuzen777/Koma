@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-037",
+  "aliases": [],
+  "title": "Search for \"Parent Task\" and \"Blocked By\" dropdowns.",
+  "description": "May be possible to use a shared component with the @ suggestion to avoid drift.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 28000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:50:54Z",
+  "updated_at": "2026-11-29T02:50:54Z",
+  "closed_at": null
+}

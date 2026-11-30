@@ -3,7 +3,7 @@
   "id": "KOMA-018",
   "aliases": [],
   "title": "Improve keyboard operations on the create task modal",
-  "description": "- F1~12 to pick a template.\n- Ctrl + F1~12 to pick a type\n- Ctrl + Enter to create task from the modal (same as clicking the button)",
+  "description": "- F1~12 to pick a template.\n- Ctrl + F1~12 to pick a type\n- Ctrl + Enter to create task from the description in the modal (same as clicking the button) Enter already works for the title I think.",
   "type": "feature",
   "status": "pending",
   "priority": 5,
@@ -13,6 +13,6 @@
   "blocked_by": [],
   "comments": [],
   "created_at": "2026-11-28T09:49:10Z",
-  "updated_at": "2026-11-28T09:49:10Z",
+  "updated_at": "2026-11-28T14:35:08Z",
   "closed_at": null
 }

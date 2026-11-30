@@ -7,12 +7,14 @@
   "type": "improvement",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "quick-win"
+  ],
   "order": 4000.0,
   "parent": null,
   "blocked_by": [],
   "comments": [],
   "created_at": "2026-11-28T03:55:58Z",
-  "updated_at": "2026-11-28T03:55:58Z",
+  "updated_at": "2026-11-29T01:41:39Z",
   "closed_at": null
 }

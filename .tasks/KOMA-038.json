@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-038",
+  "aliases": [],
+  "title": "Resize Columns",
+  "description": "The way I see it : \n- Each column can carry a \"minimum width\", 0 means full auto. \n- We also have a global minimum width, that can’t go below a given number so columns don’t break.\n- So if one column is say, minimum 1000 width and the window is 3000 px, the remaining columns will share the leftover, so 2000. If sum of mins + global min > window width, use horizontal scroll. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 29000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:53:36Z",
+  "updated_at": "2026-11-29T02:53:36Z",
+  "closed_at": null
+}

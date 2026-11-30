@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-025",
+  "aliases": [],
+  "title": "Verify MCP Task Creation",
+  "description": "Open this task in Koma to confirm that a task created through the installed MCP server appears in the project.",
+  "type": "task",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "quick-win"
+  ],
+  "order": 6750.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "ac0f3d82-a1b1-4768-86c8-e96b3547cf62",
+      "author": "Human",
+      "author_type": "human",
+      "body": "Working, no DB vs in-folder data prompt.",
+      "created_at": "2026-11-29T22:50:36Z",
+      "updated_at": "2026-11-29T22:50:36Z"
+    }
+  ],
+  "created_at": "2026-11-28T14:51:37Z",
+  "updated_at": "2026-11-29T22:50:44Z",
+  "closed_at": "2026-11-29T22:50:44Z"
+}

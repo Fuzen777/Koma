@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-039",
+  "aliases": [],
+  "title": "Transparency (Mica, Acrylic) ⇒ Off by Default",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 30000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T07:54:46Z",
+  "updated_at": "2026-11-29T07:54:46Z",
+  "closed_at": null
+}

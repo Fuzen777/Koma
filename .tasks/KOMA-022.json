@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-022",
+  "aliases": [],
+  "title": "Customize the Command Center / Dashboard",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 14000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T14:24:48Z",
+  "updated_at": "2026-11-29T02:43:54Z",
+  "closed_at": null
+}

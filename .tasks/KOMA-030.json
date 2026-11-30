@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-030",
+  "aliases": [],
+  "title": "Link or attach files to a task",
+  "description": "Allow a user or agent to link or attach a file to a task and let a later session discover and open it from that task.\n\nExample: For @KOMA-029, an agent could write the MCP call breakdown and design options in a separate Markdown file, then attach or link it. The task description could stay short while the next session would still have the full analysis.\n\nDecide whether Koma should reference an existing project file, store an attached copy, or support both. Consider how desktop users and MCP clients would add and retrieve the file, and what should happen if a linked file moves.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 21000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T01:45:57Z",
+  "updated_at": "2026-11-29T01:45:57Z",
+  "closed_at": null
+}

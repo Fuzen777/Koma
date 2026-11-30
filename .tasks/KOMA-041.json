@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-041",
+  "aliases": [],
+  "title": "Git Integration",
+  "description": "- Auto and Manual mode. \n- Possibility to pull automatically but push per task so tasks that should remain private remain out of Github. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 1,
+  "labels": [
+    "design"
+  ],
+  "order": 32000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "520d8ae4-bd01-4f24-8617-33d27701970d",
+      "author": "Human",
+      "author_type": "human",
+      "body": "- Store the Git Issue ID so if an issue’s name changes, we don’t pull it twice. \n- How to handle comments ? New \"GitHub Comments\" section ?",
+      "created_at": "2026-11-29T08:47:52Z",
+      "updated_at": "2026-11-29T08:47:52Z"
+    }
+  ],
+  "created_at": "2026-11-29T08:06:04Z",
+  "updated_at": "2026-11-29T08:47:52Z",
+  "closed_at": null
+}

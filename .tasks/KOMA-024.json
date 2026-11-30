@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-024",
+  "aliases": [],
+  "title": "Make onboarding easier + rerun onboarding at any time.",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 16000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T14:34:22Z",
+  "updated_at": "2026-11-28T14:34:22Z",
+  "closed_at": null
+}

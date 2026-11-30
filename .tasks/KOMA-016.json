@@ -3,7 +3,7 @@
   "id": "KOMA-016",
   "aliases": [],
   "title": "Project Configuration ⇒ Follow global",
-  "description": "This is basically your \"don’t deviate from the template mode\", which is probably best for most projects. ",
+  "description": "This is basically your \"don’t deviate from the template mode\", which is probably best for most projects.\n\nThe global configuration is always the baseline for every project. Each project stores only its own additions on top of that baseline. Project edits leave the shared configuration intact, and later global changes flow through to every project. This reduces configuration drift, with the trade-off that Koma is more opinionated about what projects can customize.",
   "type": "feature",
   "status": "pending",
   "priority": 5,
@@ -13,6 +13,6 @@
   "blocked_by": [],
   "comments": [],
   "created_at": "2026-11-28T04:10:51Z",
-  "updated_at": "2026-11-28T04:10:51Z",
+  "updated_at": "2026-11-29T02:57:16Z",
   "closed_at": null
 }

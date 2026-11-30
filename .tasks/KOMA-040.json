@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-040",
+  "aliases": [],
+  "title": "Visual Editor for Descriptions",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 2,
+  "labels": [],
+  "order": 31000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T08:04:10Z",
+  "updated_at": "2026-11-29T08:04:10Z",
+  "closed_at": null
+}

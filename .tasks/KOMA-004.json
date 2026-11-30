@@ -7,12 +7,31 @@
   "type": "bug",
   "status": "triage",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "quick-win"
+  ],
   "order": 1125.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "562c90ac-02c6-41db-89f6-089c92fbeb1c",
+      "author": "Human",
+      "author_type": "human",
+      "body": "Actually, it works, it just doesn’t preview when hovering Pending with an item in hand.",
+      "created_at": "2026-11-29T02:01:19Z",
+      "updated_at": "2026-11-29T02:01:19Z"
+    },
+    {
+      "id": "a674dd9b-464e-4aa1-8176-cef227aefa1f",
+      "author": "Human",
+      "author_type": "human",
+      "body": "Nope, it’s not just Pending. It’s whenever I try to move an item from a column to the one directly next to it. (Triage to Pending, Review to Done…) ; doesn’t happen systematically.",
+      "created_at": "2026-11-29T02:02:43Z",
+      "updated_at": "2026-11-29T02:02:43Z"
+    }
+  ],
   "created_at": "2026-11-28T03:12:26Z",
-  "updated_at": "2026-11-28T03:12:30Z",
+  "updated_at": "2026-11-29T02:02:43Z",
   "closed_at": null
 }

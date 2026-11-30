@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-032",
+  "aliases": [],
+  "title": "Sort By",
+  "description": "Up/Down toggle button. Dropdown for :\n- Recent activity (created, comment…)\n- Priority\n- ID\n- Effort\n- Custom : the user can mix and match rules. So for instance Priority first, then effort, then activity.\n… Suggest more.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 23000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:44:57Z",
+  "updated_at": "2026-11-29T02:54:21Z",
+  "closed_at": null
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-033",
+  "aliases": [],
+  "title": "Add native support for project concerns",
+  "description": "Kotodama’s TODO has a Concerns section with 19 open questions, observed limitations, and risks worth watching. For example, “What happens when a library path isn’t found anymore?” is worth tracking before anyone knows whether a change is needed. Give concerns a recognizable home in Koma where users can record the observation, revisit it, and link any follow-up work.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 24000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-29T02:47:40Z",
+  "updated_at": "2026-11-29T02:47:40Z",
+  "closed_at": null
+}

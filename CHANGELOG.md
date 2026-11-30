@@ -8,6 +8,10 @@ All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
 - The Backdrop control now shows all three modes side by side. Click a segment or use the arrow keys to select a mode.
 
+### Fixed
+
+- The portable build now includes the matching CLI and MCP server under `cli\koma.exe`.
+
 ## 0.1.3 - 2026-11-28
 
 ### Added

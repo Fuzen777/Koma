@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-021",
+  "aliases": [],
+  "title": "Switch Status ⇔ Type View.",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 9,
+  "labels": [],
+  "order": 13000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "created_at": "2026-11-28T11:54:01Z",
+  "updated_at": "2026-11-29T02:43:44Z",
+  "closed_at": null
+}
