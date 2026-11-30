@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.7 - 2026-11-30
+
+### Changed
+
+- KOMA-001. The default right-click menu now appears only in text fields and over selected text.
+
 ## 0.1.6 - 2026-11-30
 
 ### Changed

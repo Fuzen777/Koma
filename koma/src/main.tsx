@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { App } from "./App"
 import { getEffectiveBackdrop } from "./api"
+import { suppressNativeContextMenu } from "./contextMenu"
 import "./index.css"
 
 const queryClient = new QueryClient({
@@ -15,6 +16,7 @@ const queryClient = new QueryClient({
 })
 
 async function bootstrap() {
+  suppressNativeContextMenu()
   document.documentElement.dataset.backdrop = await getEffectiveBackdrop().catch(() => "off")
 
   createRoot(document.getElementById("root")!).render(
