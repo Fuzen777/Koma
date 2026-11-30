@@ -167,7 +167,7 @@ function BoardColumn({
 
   return (
     <section
-      className={`flex h-full w-72 shrink-0 flex-col rounded-xl border transition-colors ${
+      className={`flex h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
           ? "border-accent-border bg-accent-soft/40"
           : "border-line bg-card/60"
@@ -470,7 +470,7 @@ export function ProjectBoardView({
 
           <DragOverlay>
             {activeTask ? (
-              <div className="w-72 cursor-grabbing">
+              <div className="w-full cursor-grabbing">
                 <TaskCard
                   record={activeTask}
                   projectConfig={project.config}

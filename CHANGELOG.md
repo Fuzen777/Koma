@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.13 - 2026-11-30
+
+### Changed
+
+- KOMA-007. Board columns stretch to share the window width, keeping their previous width as a minimum before the board scrolls.
+
 ## 0.1.12 - 2026-11-30
 
 ### Fixed

@@ -5,14 +5,23 @@
   "title": "Auto match columns width to window size",
   "description": "",
   "type": "feature",
-  "status": "triage",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 4500.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "16d3cb23-aff2-4577-b15c-76b0960f6db4",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.13. Board columns now share the available width equally and keep the previous 288 px as their minimum; below that, the board scrolls horizontally as before. The drag overlay matches the dragged card's width. Verified in the browser preview at a 2200 px viewport (five columns of 379 px, no scrollbar) and at 1400 px (minimum width, scrolling). Per-column widths are left to @KOMA-038.",
+      "created_at": "2026-11-30T15:11:24Z",
+      "updated_at": "2026-11-30T15:11:24Z"
+    }
+  ],
   "created_at": "2026-11-28T03:15:16Z",
-  "updated_at": "2026-11-28T03:15:16Z",
+  "updated_at": "2026-11-30T15:11:24Z",
   "closed_at": null
 }
