@@ -18,6 +18,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { PrioritySlider } from "./PrioritySlider"
+import { TaskPicker } from "./TaskPicker"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -122,6 +123,11 @@ export function NewTaskModal({
         ? allTasks.filter((t) => t.project_uid === selectedProject.uid)
         : [],
     [allTasks, selectedProject],
+  )
+
+  const blockerCandidates = useMemo(
+    () => allTasks.filter((rec) => !draft.blockedBy.includes(rec.task.id)),
+    [allTasks, draft.blockedBy],
   )
 
   const handleProjectChange = (nextProjectUid: string) => {
@@ -475,48 +481,33 @@ export function NewTaskModal({
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.parentLabel}
                   </span>
-                  <select
-                    value={draft.parent}
-                    onChange={(event) =>
-                      setDraft((prev) => ({ ...prev, parent: event.target.value }))
-                    }
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    <option value="">{strings.newTaskModal.noParent}</option>
-                    {projectTasks.map((rec) => (
-                      <option key={rec.internal_uid} value={rec.task.id}>
-                        {rec.task.id} — {rec.task.title}
-                      </option>
-                    ))}
-                  </select>
+                  <TaskPicker
+                    value={draft.parent || null}
+                    candidates={projectTasks}
+                    placeholder={strings.newTaskModal.noParent}
+                    ariaLabel={strings.newTaskModal.parentLabel}
+                    onPick={(taskId) => setDraft((prev) => ({ ...prev, parent: taskId }))}
+                    onClear={() => setDraft((prev) => ({ ...prev, parent: "" }))}
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.blockedByLabel}
                   </span>
-                  <select
-                    value=""
-                    onChange={(event) => {
-                      const val = event.target.value
-                      if (val && !draft.blockedBy.includes(val)) {
-                        setDraft((prev) => ({
-                          ...prev,
-                          blockedBy: [...prev.blockedBy, val],
-                        }))
-                      }
-                    }}
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    <option value="">{strings.newTaskModal.addBlockerPlaceholder}</option>
-                    {allTasks
-                      .filter((rec) => !draft.blockedBy.includes(rec.task.id))
-                      .map((rec) => (
-                        <option key={rec.internal_uid} value={rec.task.id}>
-                          {rec.task.id} ({rec.project_name}) — {rec.task.title}
-                        </option>
-                      ))}
-                  </select>
+                  <TaskPicker
+                    value={null}
+                    candidates={blockerCandidates}
+                    placeholder={strings.newTaskModal.addBlockerPlaceholder}
+                    ariaLabel={strings.newTaskModal.blockedByLabel}
+                    onPick={(taskId) =>
+                      setDraft((prev) =>
+                        prev.blockedBy.includes(taskId)
+                          ? prev
+                          : { ...prev, blockedBy: [...prev.blockedBy, taskId] },
+                      )
+                    }
+                  />
                 </label>
               </div>
 

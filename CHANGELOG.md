@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.20 - 2026-11-30
+
+### Added
+
+- KOMA-037. Parent Task and Blocked By are searchable by ID, alias, title, or project, matching the @ mention suggestions.
+
 ## 0.1.19 - 2026-11-30
 
 ### Added

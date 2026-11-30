@@ -41,6 +41,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { PrioritySlider } from "./PrioritySlider"
+import { TaskPicker } from "./TaskPicker"
 
 interface TaskDrawerProps {
   taskId: string
@@ -628,49 +629,34 @@ function DrawerBody({
             <span className="text-[11px] font-medium text-fg-muted">
               {strings.taskDrawer.parentLabel}
             </span>
-            <select
-              value={task.parent ?? ""}
-              onChange={(event) =>
-                void saveField({ parent: event.target.value || null })
-              }
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              <option value="">{strings.newTaskModal.noParent}</option>
-              {projectTasks.map((rec) => (
-                <option key={rec.internal_uid} value={rec.task.id}>
-                  {rec.task.id} — {rec.task.title}
-                </option>
-              ))}
-            </select>
+            <TaskPicker
+              value={task.parent}
+              candidates={projectTasks}
+              placeholder={strings.newTaskModal.noParent}
+              ariaLabel={strings.taskDrawer.parentLabel}
+              onPick={(taskId) => void saveField({ parent: taskId })}
+              onClear={() => void saveField({ parent: null })}
+            />
           </label>
 
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium text-fg-muted">
               {strings.taskDrawer.blockersHeading}
             </span>
-            <select
-              value=""
-              onChange={(event) => {
-                const val = event.target.value
-                if (val && !task.blocked_by.includes(val)) {
-                  void saveField({ blocked_by: [...task.blocked_by, val] })
+            <TaskPicker
+              value={null}
+              candidates={allTasks.filter(
+                (candidate) =>
+                  candidate.task.id !== task.id && !task.blocked_by.includes(candidate.task.id),
+              )}
+              placeholder={strings.taskDrawer.addBlockerPlaceholder}
+              ariaLabel={strings.taskDrawer.blockersHeading}
+              onPick={(taskId) => {
+                if (!task.blocked_by.includes(taskId)) {
+                  void saveField({ blocked_by: [...task.blocked_by, taskId] })
                 }
               }}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              <option value="">{strings.taskDrawer.addBlockerPlaceholder}</option>
-              {allTasks
-                .filter(
-                  (candidate) =>
-                    candidate.task.id !== task.id &&
-                    !task.blocked_by.includes(candidate.task.id),
-                )
-                .map((candidate) => (
-                  <option key={candidate.internal_uid} value={candidate.task.id}>
-                    {candidate.task.id} ({candidate.project_name}) — {candidate.task.title}
-                  </option>
-                ))}
-            </select>
+            />
           </label>
 
           {task.blocked_by.length > 0 || blockers.length > 0 ? (

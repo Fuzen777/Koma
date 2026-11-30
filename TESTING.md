@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.20 | Task Pickers | In New Task and the drawer, search Parent Task and Blocked By, pick with Enter or a click, and clear the parent. | Passed in the browser preview. Windows app check pending. |
 | 0.1.19 | Column Right-Click Menu | Right-click an empty part of a column and choose New Task With Type, then a type. New Task opens with that type and status. | Passed in the browser preview. Windows app check pending. |
 | 0.1.18 | Card Right-Click Menu | Right-click a Board card near each window edge. Use Move To, Assign Type, Mark as Done, and Copy Task ID. Press Escape and click outside to close. | Passed in the browser preview. Windows app check pending. |
 | 0.1.17 | Comment Name | Set Your Comment Name, then comment on a task. The comment shows that name with the Human badge. | Passed in the browser preview. Windows app check pending. |

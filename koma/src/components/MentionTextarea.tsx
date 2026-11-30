@@ -6,7 +6,7 @@ import {
   insertMentionAtRange,
 } from "../mentionAutocomplete"
 import { strings } from "../strings"
-import { PriorityBadge } from "./PriorityBadge"
+import { TaskCandidateRow } from "./TaskCandidateRow"
 
 interface MentionTextareaProps {
   value: string
@@ -146,38 +146,15 @@ export function MentionTextarea({
               {strings.markdown.mentionNoMatches}
             </p>
           ) : (
-            candidates.map((candidate, index) => {
-              const active = index === clampedHighlight
-              return (
-                <button
-                  key={candidate.internal_uid}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                    selectCandidate(candidate)
-                  }}
-                  onMouseEnter={() => setHighlightedIndex(index)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
-                    active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="shrink-0 font-mono text-xs font-medium text-accent">
-                      {candidate.task.id}
-                    </span>
-                    <span className="truncate text-xs text-fg">{candidate.task.title}</span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="rounded bg-card px-1.5 py-0.5 text-[10px] text-fg-muted">
-                      {candidate.project_name}
-                    </span>
-                    <PriorityBadge priority={candidate.task.priority} />
-                  </div>
-                </button>
-              )
-            })
+            candidates.map((candidate, index) => (
+              <TaskCandidateRow
+                key={candidate.internal_uid}
+                candidate={candidate}
+                active={index === clampedHighlight}
+                onPick={selectCandidate}
+                onHover={() => setHighlightedIndex(index)}
+              />
+            ))
           )}
         </div>
       ) : null}

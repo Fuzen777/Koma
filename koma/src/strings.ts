@@ -117,6 +117,10 @@ export const strings = {
     noProjectsNotice: "Create or add a project before adding tasks.",
   },
 
+  taskPicker: {
+    clear: "Clear",
+  },
+
   taskMenu: {
     markDone: "Mark as Done",
     moveTo: "Move To",
