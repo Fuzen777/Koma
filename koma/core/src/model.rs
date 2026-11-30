@@ -561,9 +561,9 @@ pub struct MoveTaskResult {
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum BackdropMode {
-    #[default]
     Mica,
     Acrylic,
+    #[default]
     Off,
 }
 
@@ -820,5 +820,15 @@ mod tests {
         let set: UpdateTaskInput =
             serde_json::from_str(r#"{"parent":"KOTO-002"}"#).expect("valid string payload");
         assert_eq!(set.parent, Some(Some("KOTO-002".to_string())));
+    }
+
+    #[test]
+    fn settings_without_backdrop_default_to_off() {
+        let settings: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":15}"#,
+        )
+        .expect("valid settings payload");
+        assert_eq!(settings.backdrop, BackdropMode::Off);
+        assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 }

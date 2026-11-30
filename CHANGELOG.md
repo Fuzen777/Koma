@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.6 - 2026-11-30
+
+### Changed
+
+- KOMA-039. The window backdrop now defaults to Off. A saved Mica or Acrylic choice is kept.
+
 ## 0.1.5 - 2026-11-30
 
 ### Changed

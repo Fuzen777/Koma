@@ -67,7 +67,7 @@ function makeProjectConfig(
 
 function initialSettings(): AppSettings {
   return {
-    backdrop: "mica",
+    backdrop: "off",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
     global_templates: [
