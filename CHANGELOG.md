@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.12 - 2026-11-30
+
+### Fixed
+
+- KOMA-004. Dragging a card into the next column now highlights that column and drops there reliably, including when hovering one of its cards.
+
 ## 0.1.11 - 2026-11-30
 
 ### Added

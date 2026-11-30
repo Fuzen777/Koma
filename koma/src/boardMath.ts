@@ -18,6 +18,21 @@ export function parseColumnDropId(id: string): string | null {
   return statusId || null
 }
 
+/** Status of the column a drag would land in: the hovered column itself, or the hovered card's column. */
+export function resolveDropStatus(
+  tasks: ReadonlyArray<TaskRecord>,
+  overId: string | null,
+): string | null {
+  if (!overId) {
+    return null
+  }
+  return (
+    parseColumnDropId(overId) ??
+    tasks.find((t) => t.internal_uid === overId)?.task.status ??
+    null
+  )
+}
+
 export function sortColumnTasks(tasks: ReadonlyArray<TaskRecord>): TaskRecord[] {
   return [...tasks].sort(
     (a, b) =>

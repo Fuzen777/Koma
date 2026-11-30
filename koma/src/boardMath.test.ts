@@ -6,6 +6,7 @@ import {
   applyOptimisticBoardReorder,
   columnDropId,
   computeBoardReorderPayload,
+  resolveDropStatus,
 } from "./boardMath"
 
 const PROJECT_CONFIG: ProjectConfig = {
@@ -136,5 +137,23 @@ describe("boardMath", () => {
     )
     expect(reopened[0].status_group).toBe("pending")
     expect(reopened[0].task.closed_at).toBeNull()
+  })
+})
+
+describe("resolveDropStatus", () => {
+  const tasks = [
+    task("KOTO-001", "triage", "triage", 1000),
+    task("KOTO-002", "pending", "pending", 1000),
+  ]
+
+  it("resolves the target column from a hovered column or card", () => {
+    expect(resolveDropStatus(tasks, columnDropId("pending"))).toBe("pending")
+    expect(resolveDropStatus(tasks, "uid-KOTO-002")).toBe("pending")
+    expect(resolveDropStatus(tasks, "uid-KOTO-001")).toBe("triage")
+  })
+
+  it("returns null when nothing usable is hovered", () => {
+    expect(resolveDropStatus(tasks, null)).toBeNull()
+    expect(resolveDropStatus(tasks, "uid-missing")).toBeNull()
   })
 })

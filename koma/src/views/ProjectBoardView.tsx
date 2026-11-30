@@ -5,10 +5,13 @@ import {
   KeyboardSensor,
   PointerSensor,
   closestCorners,
+  pointerWithin,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core"
 import {
@@ -29,6 +32,8 @@ import {
   applyOptimisticBoardReorder,
   columnDropId,
   computeBoardReorderPayload,
+  parseColumnDropId,
+  resolveDropStatus,
   sortColumnTasks,
 } from "../boardMath"
 import { HoverPreviewCard } from "../components/HoverPreviewCard"
@@ -55,6 +60,20 @@ interface ProjectBoardViewProps {
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string) => void
+}
+
+/**
+ * Prefers what is under the pointer, cards before columns, so a card dragged into the
+ * neighbouring column targets that column instead of the closest corner left behind in its own.
+ * Falls back to the closest corners when the pointer is outside every droppable (e.g. a header).
+ */
+const boardCollisionDetection: CollisionDetection = (args) => {
+  const pointerHits = pointerWithin(args)
+  if (pointerHits.length === 0) {
+    return closestCorners(args)
+  }
+  const cardHits = pointerHits.filter((hit) => parseColumnDropId(String(hit.id)) === null)
+  return cardHits.length > 0 ? cardHits : pointerHits
 }
 
 function SortableTaskItem({
@@ -120,6 +139,7 @@ function BoardColumn({
   hiddenDoneCount,
   allTasks,
   dragDisabled,
+  isDropTarget,
   onOpenArchive,
   onSelectTask,
   onNewTask,
@@ -133,6 +153,7 @@ function BoardColumn({
   hiddenDoneCount: number
   allTasks: TaskRecord[]
   dragDisabled: boolean
+  isDropTarget: boolean
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
   onNewTask: () => void
@@ -140,14 +161,14 @@ function BoardColumn({
   onHoverLeave: () => void
 }) {
   const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef } = useDroppable({
     id: columnDropId(column.id),
   })
 
   return (
     <section
       className={`flex h-full w-72 shrink-0 flex-col rounded-xl border transition-colors ${
-        isOver
+        isDropTarget
           ? "border-accent-border bg-accent-soft/40"
           : "border-line bg-card/60"
       }`}
@@ -230,6 +251,7 @@ export function ProjectBoardView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
+  const [dropStatusId, setDropStatusId] = useState<string | null>(null)
   const [hoverState, setHoverState] = useState<{
     record: TaskRecord
     anchor: AnchorRect
@@ -281,13 +303,19 @@ export function ProjectBoardView({
     setActiveTaskId(String(event.active.id))
   }
 
+  const handleDragOver = (event: DragOverEvent) => {
+    setDropStatusId(resolveDropStatus(tasks, event.over ? String(event.over.id) : null))
+  }
+
   const handleDragCancel = () => {
     setActiveTaskId(null)
+    setDropStatusId(null)
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const activeId = String(event.active.id)
     setActiveTaskId(null)
+    setDropStatusId(null)
     if (!event.over || isFiltered) {
       return
     }
@@ -394,8 +422,9 @@ export function ProjectBoardView({
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={boardCollisionDetection}
           onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
           onDragCancel={handleDragCancel}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
@@ -421,6 +450,10 @@ export function ProjectBoardView({
                   hiddenDoneCount={donePartition.hiddenCount}
                   allTasks={tasks}
                   dragDisabled={isFiltered}
+                  isDropTarget={
+                    activeTaskId !== null &&
+                    dropStatusId?.toLowerCase() === column.id.toLowerCase()
+                  }
                   onOpenArchive={onOpenArchive}
                   onSelectTask={onSelectTask}
                   onNewTask={() => onNewTaskInStatus(column.id)}
