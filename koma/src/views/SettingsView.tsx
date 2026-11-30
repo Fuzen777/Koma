@@ -6,6 +6,7 @@ import {
   ClipboardCopy,
   FolderOpen,
   FolderPlus,
+  GripVertical,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -18,6 +19,7 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { Template } from "../bindings/Template"
+import { SortableProjectList } from "../components/SortableProjects"
 import {
   useAddWatchedRoot,
   useAppMeta,
@@ -42,11 +44,70 @@ import {
   clampCardTitleLines,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { useSortableProject } from "../useSortableProject"
 
 interface SettingsViewProps {
   projects: ProjectSummary[]
   activeProjectUid: string | null
   onSelectProject: (uid: string) => void
+  onReorderProjects: (activeUid: string, overUid: string) => void
+}
+
+function TrackedProjectRow({
+  project,
+  confirming,
+  onSelect,
+  onUnregister,
+  onCancelUnregister,
+}: {
+  project: ProjectSummary
+  confirming: boolean
+  onSelect: () => void
+  onUnregister: () => void
+  onCancelUnregister: () => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableProject(project.uid)
+  return (
+    <div
+      {...rowProps}
+      className={`relative flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface py-2 pr-3 pl-1.5 ${
+        isDragging ? "shadow-lg" : ""
+      }`}
+    >
+      <button
+        type="button"
+        {...handleProps}
+        aria-label={`${strings.projectOrder.dragHandle}: ${project.name}`}
+        title={strings.projectOrder.dragHandle}
+        className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+      >
+        <GripVertical className="size-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        <span className="text-xs font-medium text-fg hover:underline">{project.name}</span>
+        <span className="rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
+          {project.prefix}
+        </span>
+        <span className="truncate font-mono text-[11px] text-fg-muted">{project.path}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onUnregister}
+        onBlur={onCancelUnregister}
+        className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
+          confirming
+            ? "border-danger-border bg-danger-fill text-on-danger"
+            : "border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger"
+        }`}
+      >
+        {confirming ? strings.settings.confirmUnregister : strings.settings.unregisterProject}
+      </button>
+    </div>
+  )
 }
 
 const BACKDROP_MODES: readonly BackdropMode[] = ["mica", "acrylic", "off"]
@@ -781,6 +842,7 @@ export function SettingsView({
   projects,
   activeProjectUid,
   onSelectProject,
+  onReorderProjects,
 }: SettingsViewProps) {
   const { data: meta } = useAppMeta()
   const { data: settings } = useSettings()
@@ -1139,45 +1201,22 @@ export function SettingsView({
           ) : null}
 
           <div className="mt-3 flex flex-col gap-1.5">
-            {projects.map((proj) => {
-              const confirming = confirmUnregisterUid === proj.uid
-              return (
-                <div
+            <SortableProjectList
+              projectUids={projects.map((proj) => proj.uid)}
+              withKeyboard
+              onReorder={onReorderProjects}
+            >
+              {projects.map((proj) => (
+                <TrackedProjectRow
                   key={proj.uid}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectProject(proj.uid)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  >
-                    <span className="text-xs font-medium text-fg hover:underline">
-                      {proj.name}
-                    </span>
-                    <span className="rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
-                      {proj.prefix}
-                    </span>
-                    <span className="truncate font-mono text-[11px] text-fg-muted">
-                      {proj.path}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleUnregister(proj)}
-                    onBlur={() => setConfirmUnregisterUid(null)}
-                    className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
-                      confirming
-                        ? "border-danger-border bg-danger-fill text-on-danger"
-                        : "border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger"
-                    }`}
-                  >
-                    {confirming
-                      ? strings.settings.confirmUnregister
-                      : strings.settings.unregisterProject}
-                  </button>
-                </div>
-              )
-            })}
+                  project={proj}
+                  confirming={confirmUnregisterUid === proj.uid}
+                  onSelect={() => onSelectProject(proj.uid)}
+                  onUnregister={() => void handleUnregister(proj)}
+                  onCancelUnregister={() => setConfirmUnregisterUid(null)}
+                />
+              ))}
+            </SortableProjectList>
           </div>
           <p className="mt-2 text-[11px] text-fg-muted">{strings.settings.unregisterNote}</p>
         </div>

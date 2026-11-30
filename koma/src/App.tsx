@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { showMainWindow } from "./api"
+import { formatApiError, showMainWindow } from "./api"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
@@ -24,10 +24,12 @@ import {
   useKomaEventSync,
   useProjectSyncStatus,
   useProjects,
+  useReorderProjects,
   useScanWatchedRoots,
   useSettings,
   useTasks,
 } from "./queries"
+import { moveProjectUid, orderProjects } from "./projectOrder"
 import {
   formatShortcutLabel,
   normalizeNewTaskShortcut,
@@ -221,8 +223,13 @@ function KomaShell() {
   } | null>(null)
   const { pushToast } = useToast()
 
-  const { data: projects = [] } = useProjects()
+  const { data: unorderedProjects = [] } = useProjects()
   const { data: settings } = useSettings()
+  const projects = useMemo(
+    () => orderProjects(unorderedProjects, settings?.project_order),
+    [unorderedProjects, settings?.project_order],
+  )
+  const reorderProjects = useReorderProjects()
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 
@@ -327,6 +334,28 @@ function KomaShell() {
     document.title = `${strings.appName} — ${contextTitle}`
   }, [contextTitle])
 
+  const handleReorderProjects = useCallback(
+    (activeUid: string, overUid: string) => {
+      const nextOrder = moveProjectUid(
+        projects.map((proj) => proj.uid),
+        activeUid,
+        overUid,
+      )
+      if (!nextOrder) {
+        return
+      }
+      reorderProjects.mutate(nextOrder, {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.projectOrder.reorderFailedTitle,
+            message: formatApiError(error),
+          }),
+      })
+    },
+    [projects, reorderProjects, pushToast],
+  )
+
   const handleRescanProjects = useCallback(() => {
     void scanRoots
       .mutateAsync()
@@ -371,6 +400,7 @@ function KomaShell() {
           onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
           onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
           onRescanProjects={handleRescanProjects}
+          onReorderProjects={handleReorderProjects}
         />
 
         <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
@@ -390,6 +420,7 @@ function KomaShell() {
           ) : route.kind === "settings" ? (
             <SettingsView
               projects={projects}
+              onReorderProjects={handleReorderProjects}
               activeProjectUid={selectedProject?.uid ?? null}
               onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
             />

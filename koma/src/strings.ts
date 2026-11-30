@@ -119,6 +119,11 @@ export const strings = {
     noProjectsNotice: "Create or add a project before adding tasks.",
   },
 
+  projectOrder: {
+    dragHandle: "Drag to Reorder",
+    reorderFailedTitle: "Could Not Reorder Projects",
+  },
+
   taskPicker: {
     clear: "Clear",
   },

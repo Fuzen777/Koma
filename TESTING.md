@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.22 | Reorder Projects | Drag a project in the sidebar, then reorder one in Settings with the keyboard. Restart Koma; the order is kept everywhere. | Passed in the browser preview. Windows app check pending. |
 | 0.1.21 | Related Tasks | Link two tasks from the drawer, then open the other task. The link shows there and can be removed from either side. | Passed in the browser preview. Windows app check pending; republish the CLI before agents use related links. |
 | 0.1.20 | Task Pickers | In New Task and the drawer, search Parent Task and Blocked By, pick with Enter or a click, and clear the parent. | Passed in the browser preview. Windows app check pending. |
 | 0.1.19 | Column Right-Click Menu | Right-click an empty part of a column and choose New Task With Type, then a type. New Task opens with that type and status. | Passed in the browser preview. Windows app check pending. |

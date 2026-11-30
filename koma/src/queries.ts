@@ -338,6 +338,38 @@ export function useSaveSettings() {
   })
 }
 
+/** Saves a new project order, showing it at once and rolling back if the save fails. */
+export function useReorderProjects() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (projectOrder: string[]) => {
+      const current = queryClient.getQueryData<AppSettings>(queryKeys.settings)
+      if (!current) {
+        throw new Error("Settings are not loaded yet.")
+      }
+      return saveSettings({ ...current, project_order: projectOrder })
+    },
+    onMutate: (projectOrder: string[]) => {
+      const previous = queryClient.getQueryData<AppSettings>(queryKeys.settings)
+      if (previous) {
+        queryClient.setQueryData<AppSettings>(queryKeys.settings, {
+          ...previous,
+          project_order: projectOrder,
+        })
+      }
+      return { previous }
+    },
+    onError: (_error, _order, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKeys.settings, context.previous)
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+    },
+  })
+}
+
 export function useResolveTaskSync() {
   const queryClient = useQueryClient()
   return useMutation({

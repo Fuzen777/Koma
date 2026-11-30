@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.22 - 2026-11-30
+
+### Added
+
+- KOMA-026. Reorder projects by dragging them in the sidebar, or by grip handle in Settings → Tracked Projects. The order is used everywhere.
+
 ## 0.1.21 - 2026-11-30
 
 ### Added

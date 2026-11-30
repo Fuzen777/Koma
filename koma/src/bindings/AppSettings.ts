@@ -9,4 +9,8 @@ export type AppSettings = { backdrop: BackdropMode, watched_roots: Array<string>
 /**
  * Author name for comments written in the desktop app; empty uses the generic "Human".
  */
-comment_author_name: string, };
+comment_author_name: string, 
+/**
+ * Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
+ */
+project_order: Array<string>, };

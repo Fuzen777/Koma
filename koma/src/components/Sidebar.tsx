@@ -10,6 +10,8 @@ import {
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { isProjectActive, type Route } from "../navigation"
 import { strings } from "../strings"
+import { useSortableProject } from "../useSortableProject"
+import { SortableProjectList } from "./SortableProjects"
 
 interface SidebarProps {
   collapsed: boolean
@@ -23,6 +25,74 @@ interface SidebarProps {
   onSelectTemplates: () => void
   onSelectSettings: () => void
   onRescanProjects: () => void
+  onReorderProjects: (activeUid: string, overUid: string) => void
+}
+
+function SidebarProjectButton({
+  project,
+  active,
+  collapsed,
+  onSelect,
+}: {
+  project: ProjectSummary
+  active: boolean
+  collapsed: boolean
+  onSelect: () => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableProject(project.uid)
+  return (
+    <button
+      {...rowProps}
+      {...handleProps}
+      type="button"
+      onClick={onSelect}
+      aria-current={active ? "page" : undefined}
+      title={`${project.name} (${project.prefix}) — ${project.path}`}
+      className={`relative flex h-8 shrink-0 items-center rounded-md text-xs transition-colors ${
+        collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
+      } ${
+        active
+          ? "bg-active font-medium text-fg"
+          : "text-fg-secondary hover:bg-input hover:text-fg"
+      } ${isDragging ? "bg-input shadow-lg" : ""}`}
+    >
+      {active ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+        />
+      ) : null}
+      <span className="flex min-w-0 items-center gap-2">
+        <FolderGit2
+          className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
+          aria-hidden="true"
+        />
+        {!collapsed ? <span className="truncate">{project.name}</span> : null}
+      </span>
+
+      {!collapsed ? (
+        <span className="flex shrink-0 items-center gap-1">
+          {project.divergence_count > 0 ? (
+            <span
+              title={strings.sidebar.divergenceBadgeTitle}
+              className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
+            >
+              <AlertTriangle className="size-2.5" aria-hidden="true" />
+              {project.divergence_count}
+            </span>
+          ) : null}
+          {project.review_count > 0 ? (
+            <span
+              title={strings.sidebar.reviewBadgeTitle}
+              className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+            >
+              {project.review_count}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </button>
+  )
 }
 
 export function Sidebar({
@@ -37,6 +107,7 @@ export function Sidebar({
   onSelectTemplates,
   onSelectSettings,
   onRescanProjects,
+  onReorderProjects,
 }: SidebarProps) {
   const isCommandCenter = route.kind === "command-center"
   const isTemplates = route.kind === "templates"
@@ -139,61 +210,21 @@ export function Sidebar({
               <p className="px-2 py-2 text-xs text-fg-muted">{strings.sidebar.noProjects}</p>
             ) : null}
 
-            {projects.map((project) => {
-              const active = isProjectActive(route, project.uid)
-              return (
-                <button
+            <SortableProjectList
+              projectUids={projects.map((project) => project.uid)}
+              withKeyboard={false}
+              onReorder={onReorderProjects}
+            >
+              {projects.map((project) => (
+                <SidebarProjectButton
                   key={project.uid}
-                  type="button"
-                  onClick={() => onSelectProject(project.uid)}
-                  aria-current={active ? "page" : undefined}
-                  title={`${project.name} (${project.prefix}) — ${project.path}`}
-                  className={`relative flex h-8 shrink-0 items-center rounded-md text-xs transition-colors ${
-                    collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
-                  } ${
-                    active
-                      ? "bg-active font-medium text-fg"
-                      : "text-fg-secondary hover:bg-input hover:text-fg"
-                  }`}
-                >
-                  {active ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-                    />
-                  ) : null}
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FolderGit2
-                      className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
-                      aria-hidden="true"
-                    />
-                    {!collapsed ? <span className="truncate">{project.name}</span> : null}
-                  </span>
-
-                  {!collapsed ? (
-                    <span className="flex shrink-0 items-center gap-1">
-                      {project.divergence_count > 0 ? (
-                        <span
-                          title={strings.sidebar.divergenceBadgeTitle}
-                          className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
-                        >
-                          <AlertTriangle className="size-2.5" aria-hidden="true" />
-                          {project.divergence_count}
-                        </span>
-                      ) : null}
-                      {project.review_count > 0 ? (
-                        <span
-                          title={strings.sidebar.reviewBadgeTitle}
-                          className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
-                        >
-                          {project.review_count}
-                        </span>
-                      ) : null}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
+                  project={project}
+                  active={isProjectActive(route, project.uid)}
+                  collapsed={collapsed}
+                  onSelect={() => onSelectProject(project.uid)}
+                />
+              ))}
+            </SortableProjectList>
           </div>
         </div>
       </div>
