@@ -31,6 +31,7 @@ import {
   useAddComment,
   useDeleteTask,
   useMoveTask,
+  useSettings,
   useTaskDetail,
   useUpdateTask,
 } from "../queries"
@@ -95,6 +96,7 @@ function DrawerBody({
 
   const updateTask = useUpdateTask()
   const addComment = useAddComment()
+  const { data: settings } = useSettings()
   const moveTask = useMoveTask()
   const deleteTask = useDeleteTask()
   const { pushToast } = useToast()
@@ -374,7 +376,7 @@ function DrawerBody({
         idOrAlias: task.id,
         projectUid: record.project_uid,
         input: {
-          author: strings.taskDrawer.authorHuman,
+          author: settings?.comment_author_name.trim() || strings.taskDrawer.authorHuman,
           author_type: "human",
           body: trimmed,
         },

@@ -5,4 +5,8 @@ import type { Template } from "./Template";
 /**
  * Global application settings stored in SQLite (`app_settings`).
  */
-export type AppSettings = { backdrop: BackdropMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, };
+export type AppSettings = { backdrop: BackdropMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, 
+/**
+ * Author name for comments written in the desktop app; empty uses the generic "Human".
+ */
+comment_author_name: string, };

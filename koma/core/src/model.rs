@@ -588,6 +588,9 @@ pub struct AppSettings {
     pub new_task_shortcut: String,
     #[serde(default = "default_card_title_lines")]
     pub card_title_lines: u32,
+    /// Author name for comments written in the desktop app; empty uses the generic "Human".
+    #[serde(default)]
+    pub comment_author_name: String,
 }
 
 impl Default for AppSettings {
@@ -601,6 +604,7 @@ impl Default for AppSettings {
             done_board_limit: DEFAULT_DONE_BOARD_LIMIT,
             new_task_shortcut: default_new_task_shortcut(),
             card_title_lines: DEFAULT_CARD_TITLE_LINES,
+            comment_author_name: String::new(),
         }
     }
 }
@@ -839,6 +843,7 @@ mod tests {
         .expect("valid settings payload");
         assert_eq!(settings.backdrop, BackdropMode::Off);
         assert_eq!(settings.card_title_lines, DEFAULT_CARD_TITLE_LINES);
+        assert!(settings.comment_author_name.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 }

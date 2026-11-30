@@ -677,7 +677,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "body": { "type": "string", "description": "Markdown comment content." },
                     "project": { "type": "string", "description": "Optional project scope." },
-                    "author": { "type": "string", "description": "Display author name." },
+                    "author": { "type": "string", "description": "Your own display name, such as Claude, Codex, or Gemini, so comments from different agents stay distinguishable." },
                     "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." }
                 },
                 "additionalProperties": false

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.17 - 2026-11-30
+
+### Added
+
+- KOMA-043. Set Your Comment Name under Settings → Preferences to sign the comments you write. Agents are asked to give their own name when they comment.
+
 ## 0.1.16 - 2026-11-30
 
 ### Fixed

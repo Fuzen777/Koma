@@ -620,7 +620,53 @@ function SettingNumberField({
   )
 }
 
-function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
+interface SettingTextFieldProps {
+  label: string
+  hint: string
+  value: string
+  placeholder?: string
+  onCommit: (value: string) => void
+}
+
+/** Text preference that saves, trimmed, when the field loses focus or Enter is pressed. */
+function SettingTextField({ label, hint, value, placeholder, onCommit }: SettingTextFieldProps) {
+  const [draft, setDraft] = useState(value)
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (syncedValue !== value) {
+    setSyncedValue(value)
+    setDraft(value)
+  }
+
+  const commit = () => {
+    const next = draft.trim()
+    setDraft(next)
+    if (next !== value) {
+      onCommit(next)
+    }
+  }
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-fg-secondary">{label}</span>
+      <input
+        type="text"
+        value={draft}
+        placeholder={placeholder}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit()
+          }
+        }}
+        className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+      />
+      <span className="text-[11px] text-fg-muted">{hint}</span>
+    </label>
+  )
+}
+
+function PreferencesCard({ settings }: { settings: AppSettings }) {
   const newTaskShortcut = normalizeNewTaskShortcut(settings.new_task_shortcut)
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
@@ -640,7 +686,7 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
 
   return (
     <section className="rounded-xl border border-line bg-card p-5">
-      <h2 className="text-sm font-semibold text-fg">{strings.settings.boardAndKeyboardHeading}</h2>
+      <h2 className="text-sm font-semibold text-fg">{strings.settings.preferencesHeading}</h2>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <SettingNumberField
@@ -666,6 +712,13 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
           min={MIN_CARD_TITLE_LINES}
           max={MAX_CARD_TITLE_LINES}
           onCommit={(next) => void savePreference({ card_title_lines: next })}
+        />
+        <SettingTextField
+          label={strings.settings.commentAuthorNameLabel}
+          hint={strings.settings.commentAuthorNameHint}
+          value={settings.comment_author_name}
+          placeholder={strings.taskDrawer.authorHuman}
+          onCommit={(next) => void savePreference({ comment_author_name: next })}
         />
       </div>
 
@@ -1163,7 +1216,7 @@ export function SettingsView({
       </section>
 
       {settings ? (
-        <BoardAndKeyboardCard settings={settings} />
+        <PreferencesCard settings={settings} />
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
