@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.16 - 2026-11-30
+
+### Fixed
+
+- KOMA-047. Dropdown lists follow a Windows theme switch instead of keeping the previous theme until restart.
+
 ## 0.1.15 - 2026-11-30
 
 ### Changed

@@ -5,14 +5,23 @@
   "title": "When switching from dark mode to light mode, dropdowns remain in dark mode until an app restart, with text set for light mode.",
   "description": "This leads to illegible dropdown, since we have black text on dark background. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 38000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "77425f5c-3a10-4200-a2d4-531c38e01967",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Fix in 0.1.16, needs confirmation in the Windows app. Two changes:\n\n1. The page pins `color-scheme` to the current Windows theme and updates it the moment the theme changes, instead of relying on `light dark`, which WebView2 does not reapply to native dropdown popups until restart.\n2. Dropdown options get explicit colors: a new `--color-popup` token (white / #2b2b2b) with the regular text color. Even if the popup chrome lags, text and background now always match.\n\nIn the browser preview, switching dark → light live updated the root scheme and the option colors without a reload. The original bug only shows in WebView2, so please check by switching Windows themes with Koma open and opening a dropdown.",
+      "created_at": "2026-11-30T16:06:06Z",
+      "updated_at": "2026-11-30T16:06:06Z"
+    }
+  ],
   "created_at": "2026-11-30T07:45:09Z",
-  "updated_at": "2026-11-30T07:45:09Z",
+  "updated_at": "2026-11-30T16:06:06Z",
   "closed_at": null
 }
