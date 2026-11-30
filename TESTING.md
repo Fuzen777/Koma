@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.15 | Preferences Auto-Save | Change each Board and Keyboard preference, leave Settings, and return. Each value is kept. | Passed in the browser preview. Windows app check pending. |
 | 0.1.14 | Card Title Lines | Set Card Title Lines to 2, then 6, and save. Long titles on the Board cut off at that many lines. | Passed in the browser preview. Windows app check pending. |
 | 0.1.13 | Board Column Width | Resize the window wide and narrow. Columns fill the width equally, then scroll once they reach 288 px. | Passed in the browser preview at 2200 and 1400 px. Windows app check pending. |
 | 0.1.12 | Board Drag to Next Column | Drag cards Triage to Pending and Review to Done, hovering a card in the target column. The target highlights and the card lands there. | Passed in the browser preview. Windows app check pending. |

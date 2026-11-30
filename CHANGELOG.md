@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.15 - 2026-11-30
+
+### Changed
+
+- KOMA-006. Board and Keyboard preferences save as soon as they change. The Save Preferences button is gone.
+
 ## 0.1.14 - 2026-11-30
 
 ### Added

@@ -562,36 +562,73 @@ function ProjectConfigEditor({
   )
 }
 
-function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
-  const [doneDays, setDoneDays] = useState(settings.done_board_days)
-  const [doneLimit, setDoneLimit] = useState(settings.done_board_limit)
-  const [cardTitleLines, setCardTitleLines] = useState(settings.card_title_lines)
-  const [newTaskShortcut, setNewTaskShortcut] = useState<NewTaskShortcutId>(() =>
-    normalizeNewTaskShortcut(settings.new_task_shortcut),
-  )
+interface SettingNumberFieldProps {
+  label: string
+  hint: string
+  value: number
+  min: number
+  max: number
+  onCommit: (value: number) => void
+}
 
+/** Number preference that saves when the field loses focus or Enter is pressed. */
+function SettingNumberField({
+  label,
+  hint,
+  value,
+  min,
+  max,
+  onCommit,
+}: SettingNumberFieldProps) {
+  const [draft, setDraft] = useState(String(value))
+  const [syncedValue, setSyncedValue] = useState(value)
+  if (syncedValue !== value) {
+    setSyncedValue(value)
+    setDraft(String(value))
+  }
+
+  const commit = () => {
+    const parsed = Number(draft)
+    const next = Number.isFinite(parsed)
+      ? Math.min(max, Math.max(min, Math.round(parsed)))
+      : value
+    setDraft(String(next))
+    if (next !== value) {
+      onCommit(next)
+    }
+  }
+
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-fg-secondary">{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit()
+          }
+        }}
+        className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+      />
+      <span className="text-[11px] text-fg-muted">{hint}</span>
+    </label>
+  )
+}
+
+function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
+  const newTaskShortcut = normalizeNewTaskShortcut(settings.new_task_shortcut)
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
 
-  const isDirty =
-    doneDays !== settings.done_board_days ||
-    doneLimit !== settings.done_board_limit ||
-    cardTitleLines !== settings.card_title_lines ||
-    newTaskShortcut !== normalizeNewTaskShortcut(settings.new_task_shortcut)
-
-  const handleSave = async () => {
+  // Preferences save as soon as they change; only failures are reported.
+  const savePreference = async (patch: Partial<AppSettings>) => {
     try {
-      await saveSettings.mutateAsync({
-        ...settings,
-        done_board_days: Math.max(0, Math.round(doneDays)),
-        done_board_limit: Math.max(1, Math.round(doneLimit)),
-        card_title_lines: clampCardTitleLines(cardTitleLines),
-        new_task_shortcut: newTaskShortcut,
-      })
-      pushToast({
-        tone: "success",
-        title: strings.settings.preferencesSavedTitle,
-      })
+      await saveSettings.mutateAsync({ ...settings, ...patch })
     } catch (error) {
       pushToast({
         tone: "error",
@@ -603,71 +640,33 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
 
   return (
     <section className="rounded-xl border border-line bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-fg">
-          {strings.settings.boardAndKeyboardHeading}
-        </h2>
-        <button
-          type="button"
-          disabled={!isDirty || saveSettings.isPending}
-          onClick={() => void handleSave()}
-          className="h-7 rounded-md bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-40"
-        >
-          {strings.settings.savePreferences}
-        </button>
-      </div>
+      <h2 className="text-sm font-semibold text-fg">{strings.settings.boardAndKeyboardHeading}</h2>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-secondary">
-            {strings.views.doneCutoffDaysLabel}
-          </span>
-          <input
-            type="number"
-            min={0}
-            max={3650}
-            value={doneDays}
-            onChange={(event) => setDoneDays(Number(event.target.value))}
-            className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-          />
-          <span className="text-[11px] text-fg-muted">
-            {strings.settings.doneCutoffDaysHint}
-          </span>
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-secondary">
-            {strings.views.doneCutoffLimitLabel}
-          </span>
-          <input
-            type="number"
-            min={1}
-            max={500}
-            value={doneLimit}
-            onChange={(event) => setDoneLimit(Number(event.target.value))}
-            className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-          />
-          <span className="text-[11px] text-fg-muted">
-            {strings.settings.doneCutoffLimitHint}
-          </span>
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-secondary">
-            {strings.settings.cardTitleLinesLabel}
-          </span>
-          <input
-            type="number"
-            min={MIN_CARD_TITLE_LINES}
-            max={MAX_CARD_TITLE_LINES}
-            value={cardTitleLines}
-            onChange={(event) => setCardTitleLines(Number(event.target.value))}
-            className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-          />
-          <span className="text-[11px] text-fg-muted">
-            {strings.settings.cardTitleLinesHint}
-          </span>
-        </label>
+        <SettingNumberField
+          label={strings.views.doneCutoffDaysLabel}
+          hint={strings.settings.doneCutoffDaysHint}
+          value={settings.done_board_days}
+          min={0}
+          max={3650}
+          onCommit={(next) => void savePreference({ done_board_days: next })}
+        />
+        <SettingNumberField
+          label={strings.views.doneCutoffLimitLabel}
+          hint={strings.settings.doneCutoffLimitHint}
+          value={settings.done_board_limit}
+          min={1}
+          max={500}
+          onCommit={(next) => void savePreference({ done_board_limit: next })}
+        />
+        <SettingNumberField
+          label={strings.settings.cardTitleLinesLabel}
+          hint={strings.settings.cardTitleLinesHint}
+          value={clampCardTitleLines(settings.card_title_lines)}
+          min={MIN_CARD_TITLE_LINES}
+          max={MAX_CARD_TITLE_LINES}
+          onCommit={(next) => void savePreference({ card_title_lines: next })}
+        />
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
@@ -702,7 +701,9 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
                 aria-label={strings.settings.newTaskShortcutLabel}
                 value={newTaskShortcut}
                 onChange={(event) =>
-                  setNewTaskShortcut(event.target.value as NewTaskShortcutId)
+                  void savePreference({
+                    new_task_shortcut: event.target.value as NewTaskShortcutId,
+                  })
                 }
                 className="h-6 rounded border border-line bg-input px-1.5 font-mono text-[11px] text-fg"
               >
@@ -1162,10 +1163,7 @@ export function SettingsView({
       </section>
 
       {settings ? (
-        <BoardAndKeyboardCard
-          key={`${settings.done_board_days}:${settings.done_board_limit}:${settings.card_title_lines}:${settings.new_task_shortcut}`}
-          settings={settings}
-        />
+        <BoardAndKeyboardCard settings={settings} />
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
