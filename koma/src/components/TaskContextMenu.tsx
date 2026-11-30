@@ -1,0 +1,120 @@
+import { CheckCircle2, Copy, MoveRight, Tag } from "lucide-react"
+import { formatApiError } from "../api"
+import type { ProjectConfig } from "../bindings/ProjectConfig"
+import type { TaskRecord } from "../bindings/TaskRecord"
+import { useUpdateTask } from "../queries"
+import { strings } from "../strings"
+import { findStatusIdByGroup } from "../taskUtils"
+import { useToast } from "../toast"
+import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
+
+export interface TaskMenuTarget {
+  record: TaskRecord
+  x: number
+  y: number
+}
+
+interface TaskContextMenuProps {
+  target: TaskMenuTarget
+  projectConfig: ProjectConfig
+  onClose: () => void
+}
+
+/** Right-click menu for a task card: Mark as Done, Move to a status, Assign a type, Copy its ID. */
+export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextMenuProps) {
+  const { record } = target
+  const updateTask = useUpdateTask()
+  const { pushToast } = useToast()
+
+  const update = (input: { status?: string; type?: string }) => {
+    updateTask
+      .mutateAsync({ idOrAlias: record.task.id, projectUid: record.project_uid, input })
+      .catch((error: unknown) => {
+        pushToast({
+          tone: "error",
+          title: strings.taskMenu.updateFailedTitle,
+          message: formatApiError(error),
+        })
+      })
+  }
+
+  const copyId = () => {
+    navigator.clipboard
+      .writeText(record.task.id)
+      .then(() =>
+        pushToast({
+          tone: "success",
+          title: strings.taskMenu.copiedIdTitle,
+          message: record.task.id,
+        }),
+      )
+      .catch((error: unknown) => {
+        pushToast({
+          tone: "error",
+          title: strings.taskMenu.copyFailedTitle,
+          message: formatApiError(error),
+        })
+      })
+  }
+
+  const doneStatusId = findStatusIdByGroup(projectConfig, "done")
+  const sortedStatuses = [...projectConfig.statuses].sort((a, b) => a.order - b.order)
+  const currentStatus = record.task.status.toLowerCase()
+  const currentType = record.task.type.toLowerCase()
+
+  const groups: ContextMenuGroup[] = [
+    {
+      id: "status",
+      items: [
+        {
+          id: "mark-done",
+          label: strings.taskMenu.markDone,
+          icon: <CheckCircle2 className="size-3.5" aria-hidden="true" />,
+          disabled: !doneStatusId || record.status_group === "done",
+          onSelect: () => {
+            if (doneStatusId) {
+              update({ status: doneStatusId })
+            }
+          },
+        },
+        {
+          id: "move-to",
+          label: strings.taskMenu.moveTo,
+          icon: <MoveRight className="size-3.5" aria-hidden="true" />,
+          submenu: sortedStatuses.map((status) => ({
+            id: `status-${status.id}`,
+            label: status.label,
+            isCurrent: status.id.toLowerCase() === currentStatus,
+            disabled: status.id.toLowerCase() === currentStatus,
+            onSelect: () => update({ status: status.id }),
+          })),
+        },
+        {
+          id: "assign-type",
+          label: strings.taskMenu.assignType,
+          icon: <Tag className="size-3.5" aria-hidden="true" />,
+          submenu: projectConfig.types.map((taskType) => ({
+            id: `type-${taskType.id}`,
+            label: taskType.label,
+            isCurrent: taskType.id.toLowerCase() === currentType,
+            disabled: taskType.id.toLowerCase() === currentType,
+            onSelect: () => update({ type: taskType.id }),
+          })),
+        },
+      ],
+    },
+    {
+      id: "clipboard",
+      items: [
+        {
+          id: "copy-id",
+          label: strings.taskMenu.copyId,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: copyId,
+        },
+      ],
+    },
+  ]
+
+  return <ContextMenu x={target.x} y={target.y} groups={groups} onClose={onClose} />
+}

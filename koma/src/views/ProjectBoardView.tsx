@@ -38,6 +38,7 @@ import {
 } from "../boardMath"
 import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { TaskCard } from "../components/TaskCard"
+import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { type AnchorRect } from "../hoverPreview"
 import { queryKeys, useReorderTask } from "../queries"
 import { strings } from "../strings"
@@ -82,6 +83,7 @@ function SortableTaskItem({
   isBlocked,
   disabled,
   onSelect,
+  onOpenMenu,
   onHoverPreview,
   onHoverLeave,
 }: {
@@ -90,6 +92,7 @@ function SortableTaskItem({
   isBlocked: boolean
   disabled: boolean
   onSelect: (record: TaskRecord) => void
+  onOpenMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave: () => void
 }) {
@@ -124,6 +127,7 @@ function SortableTaskItem({
         isBlocked={isBlocked}
         isDragging={isDragging}
         onSelect={onSelect}
+        onOpenMenu={onOpenMenu}
         onHoverPreview={onHoverPreview}
         onHoverLeave={onHoverLeave}
       />
@@ -143,6 +147,7 @@ function BoardColumn({
   onOpenArchive,
   onSelectTask,
   onNewTask,
+  onOpenCardMenu,
   onHoverPreview,
   onHoverLeave,
 }: {
@@ -157,6 +162,7 @@ function BoardColumn({
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
   onNewTask: () => void
+  onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave: () => void
 }) {
@@ -214,6 +220,7 @@ function BoardColumn({
                 isBlocked={isTaskBlocked(card, allTasks)}
                 disabled={dragDisabled}
                 onSelect={onSelectTask}
+                onOpenMenu={onOpenCardMenu}
                 onHoverPreview={onHoverPreview}
                 onHoverLeave={onHoverLeave}
               />
@@ -252,6 +259,7 @@ export function ProjectBoardView({
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [dropStatusId, setDropStatusId] = useState<string | null>(null)
+  const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [hoverState, setHoverState] = useState<{
     record: TaskRecord
     anchor: AnchorRect
@@ -457,6 +465,7 @@ export function ProjectBoardView({
                   onOpenArchive={onOpenArchive}
                   onSelectTask={onSelectTask}
                   onNewTask={() => onNewTaskInStatus(column.id)}
+                  onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onHoverPreview={(rec, anchor) => {
                     if (!activeTaskId) {
                       setHoverState({ record: rec, anchor })
@@ -482,6 +491,14 @@ export function ProjectBoardView({
           </DragOverlay>
         </DndContext>
       )}
+
+      {cardMenu ? (
+        <TaskContextMenu
+          target={cardMenu}
+          projectConfig={project.config}
+          onClose={() => setCardMenu(null)}
+        />
+      ) : null}
 
       {hoverState && !activeTaskId ? (
         <HoverPreviewCard

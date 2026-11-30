@@ -20,6 +20,7 @@ interface TaskCardProps {
   onSelect?: (record: TaskRecord) => void
   onHoverPreview?: (record: TaskRecord, anchor: AnchorRect) => void
   onHoverLeave?: () => void
+  onOpenMenu?: (record: TaskRecord, point: { x: number; y: number }) => void
 }
 
 export function TaskCard({
@@ -31,6 +32,7 @@ export function TaskCard({
   onSelect,
   onHoverPreview,
   onHoverLeave,
+  onOpenMenu,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
@@ -101,6 +103,15 @@ export function TaskCard({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
+      onContextMenu={(event) => {
+        if (!onOpenMenu) {
+          return
+        }
+        event.preventDefault()
+        clearHoverTimer()
+        onHoverLeave?.()
+        onOpenMenu(record, { x: event.clientX, y: event.clientY })
+      }}
       className={`group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors ${
         isOverlay
           ? "border-line-strong bg-bg/95 shadow-xl"

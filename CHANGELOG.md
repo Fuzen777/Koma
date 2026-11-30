@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.18 - 2026-11-30
+
+### Added
+
+- KOMA-020. Right-click a card for Mark as Done, Move To, Assign Type, and Copy Task ID.
+
 ## 0.1.17 - 2026-11-30
 
 ### Added

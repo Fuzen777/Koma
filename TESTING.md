@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.18 | Card Right-Click Menu | Right-click a Board card near each window edge. Use Move To, Assign Type, Mark as Done, and Copy Task ID. Press Escape and click outside to close. | Passed in the browser preview. Windows app check pending. |
 | 0.1.17 | Comment Name | Set Your Comment Name, then comment on a task. The comment shows that name with the Human badge. | Passed in the browser preview. Windows app check pending. |
 | 0.1.16 | Dropdown Theme Switch | With Koma open, switch Windows between Dark and Light, then open several dropdowns. Their text and background match the new theme. | Live switch passed in the browser preview. Windows app check pending (WebView2 popups). |
 | 0.1.15 | Preferences Auto-Save | Change each Board and Keyboard preference, leave Settings, and return. Each value is kept. | Passed in the browser preview. Windows app check pending. |

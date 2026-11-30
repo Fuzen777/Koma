@@ -5,6 +5,7 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { TaskCard } from "../components/TaskCard"
+import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { type AnchorRect } from "../hoverPreview"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
@@ -33,6 +34,7 @@ export function ParkedView({
 }: ParkedViewProps) {
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
+  const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [hoverState, setHoverState] = useState<{
     record: TaskRecord
     anchor: AnchorRect
@@ -166,6 +168,7 @@ export function ParkedView({
                           projectConfig={project.config}
                           isBlocked={isTaskBlocked(item, tasks)}
                           onSelect={onSelectTask}
+                          onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
                           onHoverPreview={(rec, anchor) => setHoverState({ record: rec, anchor })}
                           onHoverLeave={() => setHoverState(null)}
                         />
@@ -221,6 +224,14 @@ export function ParkedView({
           anchor={hoverState.anchor}
           projectConfig={project.config}
           onClose={() => setHoverState(null)}
+        />
+      ) : null}
+
+      {cardMenu ? (
+        <TaskContextMenu
+          target={cardMenu}
+          projectConfig={project.config}
+          onClose={() => setCardMenu(null)}
         />
       ) : null}
     </div>

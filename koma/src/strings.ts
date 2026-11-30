@@ -117,6 +117,16 @@ export const strings = {
     noProjectsNotice: "Create or add a project before adding tasks.",
   },
 
+  taskMenu: {
+    markDone: "Mark as Done",
+    moveTo: "Move To",
+    assignType: "Assign Type",
+    copyId: "Copy Task ID",
+    copiedIdTitle: "Task ID Copied",
+    copyFailedTitle: "Could Not Copy Task ID",
+    updateFailedTitle: "Could Not Update Task",
+  },
+
   taskDrawer: {
     expandWidth: "Expand Drawer",
     collapseWidth: "Collapse Drawer",

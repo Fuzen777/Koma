@@ -5,14 +5,23 @@
   "title": "Cards RMB Menu",
   "description": "- Mark as Done\n- Move to [Status ] >\n- Assign to [Type] >\n\n- Copy task ID",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 12000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b3366e1b-75eb-4bc1-a347-d5ad25cb353c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.18. Right-clicking a card on the Board or in Parked opens a menu with Mark as Done, Move To ›, Assign Type ›, and Copy Task ID. The submenus list the project's statuses and types, with the current one marked and disabled. Changes apply at once; failures show a toast.\n\nThis adds a shared `ContextMenu` component, which @KOMA-011 will reuse. It opens at the pointer, stays inside the window, and flips submenus to the left at the right edge. It closes on Escape, picking an item, clicking elsewhere, scrolling, resizing, or the window losing focus. Arrow keys navigate it. Verified in the browser preview: Move To › Review moved TSUN-002 to Review and closed the menu.",
+      "created_at": "2026-11-30T16:11:59Z",
+      "updated_at": "2026-11-30T16:11:59Z"
+    }
+  ],
   "created_at": "2026-11-28T09:54:36Z",
-  "updated_at": "2026-11-28T11:55:43Z",
+  "updated_at": "2026-11-30T16:11:59Z",
   "closed_at": null
 }
