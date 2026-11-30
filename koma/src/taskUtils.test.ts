@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
+  clampCardTitleLines,
   createDefaultListFilter,
   filterAndSortListTasks,
   filterBoardDoneTasks,
@@ -122,5 +123,16 @@ describe("taskUtils", () => {
     const universe = [openBlocker, doneBlocker, parkedBlocker, blockedTask, unblockedTask]
     expect(isTaskBlocked(blockedTask, universe)).toBe(true)
     expect(isTaskBlocked(unblockedTask, universe)).toBe(false)
+  })
+})
+
+describe("clampCardTitleLines", () => {
+  it("keeps the Board card title limit between 1 and 10 lines", () => {
+    expect(clampCardTitleLines(4)).toBe(4)
+    expect(clampCardTitleLines(0)).toBe(1)
+    expect(clampCardTitleLines(25)).toBe(10)
+    expect(clampCardTitleLines(2.6)).toBe(3)
+    expect(clampCardTitleLines(undefined)).toBe(4)
+    expect(clampCardTitleLines(Number.NaN)).toBe(4)
   })
 })

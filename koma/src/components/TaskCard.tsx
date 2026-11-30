@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type CSSProperties } from "react"
 import { AlertTriangle, Ban, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import type { AnchorRect } from "../hoverPreview"
+import { useSettings } from "../queries"
 import { strings } from "../strings"
-import { formatLabelName, formatTypeLabel } from "../taskUtils"
+import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
 import { LabelChip } from "./LabelChip"
 import { PriorityBadge } from "./PriorityBadge"
 
@@ -31,6 +32,8 @@ export function TaskCard({
   onHoverPreview,
   onHoverLeave,
 }: TaskCardProps) {
+  const { data: settings } = useSettings()
+  const titleLines = clampCardTitleLines(settings?.card_title_lines)
   const timerRef = useRef<number | null>(null)
   const cardRef = useRef<HTMLDivElement | null>(null)
 
@@ -126,7 +129,10 @@ export function TaskCard({
         </div>
       </div>
 
-      <p className="line-clamp-2 text-[13px] leading-snug font-medium text-fg">
+      <p
+        style={{ "--card-title-lines": titleLines } as CSSProperties}
+        className="line-clamp-(--card-title-lines) text-[13px] leading-snug font-medium text-fg"
+      >
         {record.task.title}
       </p>
 

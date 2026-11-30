@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.14 - 2026-11-30
+
+### Added
+
+- KOMA-005. Board cards show up to 4 title lines by default. Change it under Settings → Card Title Lines (1–10).
+
 ## 0.1.13 - 2026-11-30
 
 ### Changed

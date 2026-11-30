@@ -5,6 +5,18 @@ import type { TaskPreview } from "./bindings/TaskPreview"
 import type { TaskRecord } from "./bindings/TaskRecord"
 
 export const QUICK_WIN_LABEL = "quick-win"
+
+export const MIN_CARD_TITLE_LINES = 1
+export const MAX_CARD_TITLE_LINES = 10
+export const DEFAULT_CARD_TITLE_LINES = 4
+
+/** Keeps the Board card title line limit within 1–10, falling back to the default. */
+export function clampCardTitleLines(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return DEFAULT_CARD_TITLE_LINES
+  }
+  return Math.min(MAX_CARD_TITLE_LINES, Math.max(MIN_CARD_TITLE_LINES, Math.round(value)))
+}
 const MS_PER_DAY = 86_400_000
 
 export type ListSortField = "priority" | "id" | "title" | "status" | "type" | "updated"

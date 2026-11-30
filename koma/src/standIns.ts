@@ -94,6 +94,7 @@ function initialSettings(): AppSettings {
     ],
     done_board_days: 14,
     done_board_limit: 15,
+    card_title_lines: 4,
     new_task_shortcut: "ctrl+shift+n",
   }
 }

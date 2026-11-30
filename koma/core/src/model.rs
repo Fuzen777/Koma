@@ -15,7 +15,13 @@ pub const MAX_PRIORITY: u8 = 10;
 pub const DEFAULT_PRIORITY: u8 = 5;
 pub const DEFAULT_DONE_BOARD_DAYS: u32 = 14;
 pub const DEFAULT_DONE_BOARD_LIMIT: u32 = 15;
+/// Lines of a task title shown on board cards before it is cut off.
+pub const DEFAULT_CARD_TITLE_LINES: u32 = 4;
 pub const DEFAULT_NEW_TASK_SHORTCUT: &str = "ctrl+shift+n";
+
+fn default_card_title_lines() -> u32 {
+    DEFAULT_CARD_TITLE_LINES
+}
 
 fn default_new_task_shortcut() -> String {
     DEFAULT_NEW_TASK_SHORTCUT.to_string()
@@ -580,6 +586,8 @@ pub struct AppSettings {
     pub done_board_limit: u32,
     #[serde(default = "default_new_task_shortcut")]
     pub new_task_shortcut: String,
+    #[serde(default = "default_card_title_lines")]
+    pub card_title_lines: u32,
 }
 
 impl Default for AppSettings {
@@ -592,6 +600,7 @@ impl Default for AppSettings {
             done_board_days: DEFAULT_DONE_BOARD_DAYS,
             done_board_limit: DEFAULT_DONE_BOARD_LIMIT,
             new_task_shortcut: default_new_task_shortcut(),
+            card_title_lines: DEFAULT_CARD_TITLE_LINES,
         }
     }
 }
@@ -823,12 +832,13 @@ mod tests {
     }
 
     #[test]
-    fn settings_without_backdrop_default_to_off() {
+    fn older_settings_fill_new_fields_with_defaults() {
         let settings: AppSettings = serde_json::from_str(
             r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":15}"#,
         )
         .expect("valid settings payload");
         assert_eq!(settings.backdrop, BackdropMode::Off);
+        assert_eq!(settings.card_title_lines, DEFAULT_CARD_TITLE_LINES);
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 }

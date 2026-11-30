@@ -35,7 +35,12 @@ import {
   type NewTaskShortcutId,
 } from "../shortcuts"
 import { strings } from "../strings"
-import { QUICK_WIN_LABEL } from "../taskUtils"
+import {
+  MAX_CARD_TITLE_LINES,
+  MIN_CARD_TITLE_LINES,
+  QUICK_WIN_LABEL,
+  clampCardTitleLines,
+} from "../taskUtils"
 import { useToast } from "../toast"
 
 interface SettingsViewProps {
@@ -560,6 +565,7 @@ function ProjectConfigEditor({
 function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
   const [doneDays, setDoneDays] = useState(settings.done_board_days)
   const [doneLimit, setDoneLimit] = useState(settings.done_board_limit)
+  const [cardTitleLines, setCardTitleLines] = useState(settings.card_title_lines)
   const [newTaskShortcut, setNewTaskShortcut] = useState<NewTaskShortcutId>(() =>
     normalizeNewTaskShortcut(settings.new_task_shortcut),
   )
@@ -570,6 +576,7 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
   const isDirty =
     doneDays !== settings.done_board_days ||
     doneLimit !== settings.done_board_limit ||
+    cardTitleLines !== settings.card_title_lines ||
     newTaskShortcut !== normalizeNewTaskShortcut(settings.new_task_shortcut)
 
   const handleSave = async () => {
@@ -578,6 +585,7 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
         ...settings,
         done_board_days: Math.max(0, Math.round(doneDays)),
         done_board_limit: Math.max(1, Math.round(doneLimit)),
+        card_title_lines: clampCardTitleLines(cardTitleLines),
         new_task_shortcut: newTaskShortcut,
       })
       pushToast({
@@ -641,6 +649,23 @@ function BoardAndKeyboardCard({ settings }: { settings: AppSettings }) {
           />
           <span className="text-[11px] text-fg-muted">
             {strings.settings.doneCutoffLimitHint}
+          </span>
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
+            {strings.settings.cardTitleLinesLabel}
+          </span>
+          <input
+            type="number"
+            min={MIN_CARD_TITLE_LINES}
+            max={MAX_CARD_TITLE_LINES}
+            value={cardTitleLines}
+            onChange={(event) => setCardTitleLines(Number(event.target.value))}
+            className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+          />
+          <span className="text-[11px] text-fg-muted">
+            {strings.settings.cardTitleLinesHint}
           </span>
         </label>
       </div>
@@ -1138,7 +1163,7 @@ export function SettingsView({
 
       {settings ? (
         <BoardAndKeyboardCard
-          key={`${settings.done_board_days}:${settings.done_board_limit}:${settings.new_task_shortcut}`}
+          key={`${settings.done_board_days}:${settings.done_board_limit}:${settings.card_title_lines}:${settings.new_task_shortcut}`}
           settings={settings}
         />
       ) : null}

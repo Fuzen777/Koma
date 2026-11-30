@@ -391,6 +391,8 @@ export const strings = {
     boardAndKeyboardHeading: "Board and Keyboard",
     doneCutoffDaysHint: "Hide Done cards older than this many days on the Board (0 disables day limit).",
     doneCutoffLimitHint: "Maximum Done cards shown on the Board before linking to Archive.",
+    cardTitleLinesLabel: "Card Title Lines",
+    cardTitleLinesHint: "Lines of a title shown on Board cards before it is cut off.",
     savePreferences: "Save Preferences",
     preferencesSavedTitle: "Preferences Saved",
     preferencesSaveFailedTitle: "Could Not Save Preferences",
