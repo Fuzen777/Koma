@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.8 - 2026-11-30
+
+### Changed
+
+- KOMA-044. Switching to a template with no description keeps your text without asking whether to replace it.
+
 ## 0.1.7 - 2026-11-30
 
 ### Changed

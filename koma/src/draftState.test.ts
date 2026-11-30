@@ -97,6 +97,26 @@ describe("draftState", () => {
     }
   })
 
+  it("keeps edited text without asking when the next template has an empty description", () => {
+    const initial = buildInitialNewTaskDraft(SAMPLE_PROJECT, SAMPLE_TEMPLATES)
+    const edited = { ...initial, description: "My custom crash notes" }
+    const emptyBodyTemplate: Template = { ...SAMPLE_TEMPLATES[1], id: "blank", body: "  " }
+
+    const decision = evaluateTemplateSwitch(edited, emptyBodyTemplate)
+    expect(decision.kind).toBe("apply")
+    if (decision.kind === "apply") {
+      expect(decision.nextDraft.description).toBe("My custom crash notes")
+      expect(decision.nextDraft.templateId).toBe("blank")
+      expect(decision.nextDraft.taskType).toBe("feature")
+    }
+
+    const noTemplate = evaluateTemplateSwitch(edited, null)
+    expect(noTemplate.kind).toBe("apply")
+    if (noTemplate.kind === "apply") {
+      expect(noTemplate.nextDraft.description).toBe("My custom crash notes")
+    }
+  })
+
   it("preserves user draft on focus-safe TaskDrawer conflict when external watcher updates description", () => {
     let state = createDrawerDescriptionState("Initial text")
     state = { ...state, isFocused: true, localText: "Human typing mid-sentence" }

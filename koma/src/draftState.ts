@@ -138,7 +138,15 @@ export function evaluateTemplateSwitch(
   targetTemplate: Template | null,
   forceReplace: boolean = false,
 ): TemplateSwitchDecision {
+  const targetBodyIsEmpty = (targetTemplate?.body ?? "").trim().length === 0
   if (!forceReplace && isNewTaskDescriptionDirty(draft)) {
+    if (targetBodyIsEmpty) {
+      // Nothing to offer in place of the user's text: keep it and apply the other defaults.
+      return {
+        kind: "apply",
+        nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, false),
+      }
+    }
     return {
       kind: "confirm",
       pendingTemplateId: targetTemplate?.id ?? null,
