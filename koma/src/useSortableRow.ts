@@ -1,10 +1,10 @@
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 
-/** Sortable wiring for one project row: spread `rowProps` on the row, `handleProps` on its grip. */
-export function useSortableProject(projectUid: string) {
+/** Sortable wiring for one row: spread `rowProps` on the row and `handleProps` on its grip. */
+export function useSortableRow(itemId: string) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: projectUid,
+    id: itemId,
   })
   return {
     isDragging,

@@ -19,7 +19,7 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { Template } from "../bindings/Template"
-import { SortableProjectList } from "../components/SortableProjects"
+import { SortableList } from "../components/SortableList"
 import {
   useAddWatchedRoot,
   useAppMeta,
@@ -44,7 +44,7 @@ import {
   clampCardTitleLines,
 } from "../taskUtils"
 import { useToast } from "../toast"
-import { useSortableProject } from "../useSortableProject"
+import { useSortableRow } from "../useSortableRow"
 
 interface SettingsViewProps {
   projects: ProjectSummary[]
@@ -66,7 +66,7 @@ function TrackedProjectRow({
   onUnregister: () => void
   onCancelUnregister: () => void
 }) {
-  const { rowProps, handleProps, isDragging } = useSortableProject(project.uid)
+  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   return (
     <div
       {...rowProps}
@@ -1201,8 +1201,8 @@ export function SettingsView({
           ) : null}
 
           <div className="mt-3 flex flex-col gap-1.5">
-            <SortableProjectList
-              projectUids={projects.map((proj) => proj.uid)}
+            <SortableList
+              itemIds={projects.map((proj) => proj.uid)}
               withKeyboard
               onReorder={onReorderProjects}
             >
@@ -1216,7 +1216,7 @@ export function SettingsView({
                   onCancelUnregister={() => setConfirmUnregisterUid(null)}
                 />
               ))}
-            </SortableProjectList>
+            </SortableList>
           </div>
           <p className="mt-2 text-[11px] text-fg-muted">{strings.settings.unregisterNote}</p>
         </div>

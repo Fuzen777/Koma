@@ -1,14 +1,25 @@
-import { useMemo, useState } from "react"
-import { Copy, FileText, Plus, RotateCcw, Star, Trash2, Zap } from "lucide-react"
+import { useMemo, useState, type ReactNode } from "react"
+import {
+  Copy,
+  FileText,
+  GripVertical,
+  Plus,
+  RotateCcw,
+  Star,
+  Trash2,
+  Zap,
+} from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
 import { MarkdownBody } from "../components/MarkdownBody"
+import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
 import { clampPriority } from "../draftState"
 import {
   useDeleteGlobalTemplate,
   useDeleteProjectTemplate,
+  useSaveSettings,
   useSettings,
   useUpdateProjectConfig,
   useUpsertGlobalTemplate,
@@ -16,7 +27,51 @@ import {
 } from "../queries"
 import { strings } from "../strings"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
+import { moveTemplate } from "../templateOrder"
 import { useToast } from "../toast"
+import { useSortableRow } from "../useSortableRow"
+
+function SortableTemplateButton({
+  template,
+  active,
+  trailing,
+  onSelect,
+}: {
+  template: Template
+  active: boolean
+  trailing: ReactNode
+  onSelect: () => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableRow(template.id)
+  return (
+    <div
+      {...rowProps}
+      className={`group flex items-center rounded-lg transition-colors ${
+        active ? "bg-active" : "hover:bg-input"
+      } ${isDragging ? "bg-input shadow-lg" : ""}`}
+    >
+      <button
+        type="button"
+        {...handleProps}
+        aria-label={`${strings.projectOrder.dragHandle}: ${template.name}`}
+        title={strings.projectOrder.dragHandle}
+        className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-lg text-fg-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
+      >
+        <GripVertical className="size-3" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={onSelect}
+        className={`flex min-w-0 flex-1 items-center justify-between gap-2 py-2 pr-2.5 text-left text-xs ${
+          active ? "font-medium text-fg" : "text-fg-secondary hover:text-fg"
+        }`}
+      >
+        <span className="truncate">{template.name}</span>
+        {trailing}
+      </button>
+    </div>
+  )
+}
 
 type SelectedTarget =
   | { scope: "global"; templateId: string | null; template: Template }
@@ -482,6 +537,7 @@ function TemplateEditorCard({
 export function TemplatesView({ projects }: TemplatesViewProps) {
   const { data: settings } = useSettings()
   const updateProjectConfig = useUpdateProjectConfig()
+  const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
 
   const [selectedProjectUid, setSelectedProjectUid] = useState<string>(
@@ -547,6 +603,34 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
     }
   }
 
+  const reportReorderFailure = (error: unknown) =>
+    pushToast({
+      tone: "error",
+      title: strings.projectOrder.templateReorderFailedTitle,
+      message: formatApiError(error),
+    })
+
+  const handleReorderGlobal = (activeId: string, overId: string) => {
+    const reordered = moveTemplate(globalTemplates, activeId, overId)
+    if (settings && reordered) {
+      saveSettings
+        .mutateAsync({ ...settings, global_templates: reordered })
+        .catch(reportReorderFailure)
+    }
+  }
+
+  const handleReorderProject = (activeId: string, overId: string) => {
+    const reordered = moveTemplate(projectTemplates, activeId, overId)
+    if (activeProject && reordered) {
+      updateProjectConfig
+        .mutateAsync({
+          projectUid: activeProject.uid,
+          config: { ...activeProject.config, templates: reordered },
+        })
+        .catch(reportReorderFailure)
+    }
+  }
+
   const handleToggleProjectDefault = async () => {
     if (!activeProject || !selection || selection.scope !== "project" || !selection.templateId) {
       return
@@ -609,27 +693,25 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                 {strings.templatesView.noTemplatesInGroup}
               </p>
             ) : (
-              globalTemplates.map((tmpl) => {
-                const active =
-                  selection?.scope === "global" && selection.templateId === tmpl.id
-                return (
-                  <button
+              <SortableList
+                itemIds={globalTemplates.map((tmpl) => tmpl.id)}
+                withKeyboard
+                onReorder={handleReorderGlobal}
+              >
+                {globalTemplates.map((tmpl) => (
+                  <SortableTemplateButton
                     key={tmpl.id}
-                    type="button"
-                    onClick={() =>
+                    template={tmpl}
+                    active={selection?.scope === "global" && selection.templateId === tmpl.id}
+                    onSelect={() =>
                       setSelection({ scope: "global", templateId: tmpl.id, template: tmpl })
                     }
-                    className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                      active
-                        ? "bg-active font-medium text-fg"
-                        : "text-fg-secondary hover:bg-input hover:text-fg"
-                    }`}
-                  >
-                    <span className="truncate">{tmpl.name}</span>
-                    <span className="font-mono text-[10px] text-fg-muted">{tmpl.id}</span>
-                  </button>
-                )
-              })
+                    trailing={
+                      <span className="font-mono text-[10px] text-fg-muted">{tmpl.id}</span>
+                    }
+                  />
+                ))}
+              </SortableList>
             )}
           </div>
 
@@ -668,17 +750,21 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                   {strings.templatesView.noTemplatesInGroup}
                 </p>
               ) : (
-                projectTemplates.map((tmpl) => {
-                  const active =
-                    selection?.scope === "project" &&
-                    selection.projectUid === activeProject.uid &&
-                    selection.templateId === tmpl.id
-                  const isDefault = activeProject.config.default_template === tmpl.id
-                  return (
-                    <button
+                <SortableList
+                  itemIds={projectTemplates.map((tmpl) => tmpl.id)}
+                  withKeyboard
+                  onReorder={handleReorderProject}
+                >
+                  {projectTemplates.map((tmpl) => (
+                    <SortableTemplateButton
                       key={tmpl.id}
-                      type="button"
-                      onClick={() =>
+                      template={tmpl}
+                      active={
+                        selection?.scope === "project" &&
+                        selection.projectUid === activeProject.uid &&
+                        selection.templateId === tmpl.id
+                      }
+                      onSelect={() =>
                         setSelection({
                           scope: "project",
                           projectUid: activeProject.uid,
@@ -686,21 +772,16 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                           template: tmpl,
                         })
                       }
-                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                        active
-                          ? "bg-active font-medium text-fg"
-                          : "text-fg-secondary hover:bg-input hover:text-fg"
-                      }`}
-                    >
-                      <span className="truncate">{tmpl.name}</span>
-                      {isDefault ? (
-                        <span className="rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
-                          {strings.templatesView.defaultBadge}
-                        </span>
-                      ) : null}
-                    </button>
-                  )
-                })
+                      trailing={
+                        activeProject.config.default_template === tmpl.id ? (
+                          <span className="rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                            {strings.templatesView.defaultBadge}
+                          </span>
+                        ) : null
+                      }
+                    />
+                  ))}
+                </SortableList>
               )}
             </div>
           ) : null}

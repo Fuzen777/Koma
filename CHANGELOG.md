@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.23 - 2026-11-30
+
+### Added
+
+- KOMA-042. Reorder global and project templates on the Templates page. New Task, its F-keys, and koma templates follow that order.
+
 ## 0.1.22 - 2026-11-30
 
 ### Added

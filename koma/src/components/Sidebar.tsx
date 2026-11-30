@@ -10,8 +10,8 @@ import {
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { isProjectActive, type Route } from "../navigation"
 import { strings } from "../strings"
-import { useSortableProject } from "../useSortableProject"
-import { SortableProjectList } from "./SortableProjects"
+import { useSortableRow } from "../useSortableRow"
+import { SortableList } from "./SortableList"
 
 interface SidebarProps {
   collapsed: boolean
@@ -39,7 +39,7 @@ function SidebarProjectButton({
   collapsed: boolean
   onSelect: () => void
 }) {
-  const { rowProps, handleProps, isDragging } = useSortableProject(project.uid)
+  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   return (
     <button
       {...rowProps}
@@ -210,8 +210,8 @@ export function Sidebar({
               <p className="px-2 py-2 text-xs text-fg-muted">{strings.sidebar.noProjects}</p>
             ) : null}
 
-            <SortableProjectList
-              projectUids={projects.map((project) => project.uid)}
+            <SortableList
+              itemIds={projects.map((project) => project.uid)}
               withKeyboard={false}
               onReorder={onReorderProjects}
             >
@@ -224,7 +224,7 @@ export function Sidebar({
                   onSelect={() => onSelectProject(project.uid)}
                 />
               ))}
-            </SortableProjectList>
+            </SortableList>
           </div>
         </div>
       </div>

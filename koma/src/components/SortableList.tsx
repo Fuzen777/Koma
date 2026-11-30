@@ -15,21 +15,21 @@ import {
 } from "@dnd-kit/sortable"
 import { restrictToVerticalAxis } from "../dragModifiers"
 
-interface SortableProjectListProps {
-  projectUids: string[]
+interface SortableListProps {
+  itemIds: string[]
   /** Keyboard dragging needs a dedicated handle; lists whose rows are plain buttons leave it off. */
   withKeyboard: boolean
   onReorder: (activeUid: string, overUid: string) => void
   children: ReactNode
 }
 
-/** Vertical drag-to-reorder list shared by the sidebar and Settings → Tracked Projects. */
-export function SortableProjectList({
-  projectUids,
+/** Vertical drag-to-reorder list shared by projects (sidebar, Settings) and templates. */
+export function SortableList({
+  itemIds,
   withKeyboard,
   onReorder,
   children,
-}: SortableProjectListProps) {
+}: SortableListProps) {
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   const keyboardSensor = useSensor(KeyboardSensor, {
     coordinateGetter: sortableKeyboardCoordinates,
@@ -49,7 +49,7 @@ export function SortableProjectList({
       modifiers={[restrictToVerticalAxis]}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext items={projectUids} strategy={verticalListSortingStrategy}>
+      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
         {children}
       </SortableContext>
     </DndContext>

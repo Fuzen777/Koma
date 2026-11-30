@@ -121,6 +121,7 @@ export const strings = {
 
   projectOrder: {
     dragHandle: "Drag to Reorder",
+    templateReorderFailedTitle: "Could Not Reorder Templates",
     reorderFailedTitle: "Could Not Reorder Projects",
   },
 

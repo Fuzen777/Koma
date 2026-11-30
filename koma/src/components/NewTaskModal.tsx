@@ -13,6 +13,7 @@ import {
 import { useCreateTask, useSettings } from "../queries"
 import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
+import { mergeTemplates } from "../templateOrder"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
@@ -36,16 +37,7 @@ function mergeProjectTemplates(
   globalTemplates: ReadonlyArray<Template>,
   project: ProjectSummary | undefined,
 ): Template[] {
-  const byId = new Map<string, Template>()
-  for (const tmpl of globalTemplates) {
-    byId.set(tmpl.id.toLowerCase(), tmpl)
-  }
-  if (project) {
-    for (const tmpl of project.config.templates) {
-      byId.set(tmpl.id.toLowerCase(), tmpl)
-    }
-  }
-  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return mergeTemplates(globalTemplates, project?.config.templates ?? [])
 }
 
 function withKeyHint(label: string, keyLabel: string | null): string {

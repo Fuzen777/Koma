@@ -370,21 +370,32 @@ impl Engine {
         })
     }
 
-    /// Lists global templates plus any project-specific overrides/additions.
+    /// Lists templates in the user's order: global templates first, with a project template of
+    /// the same ID taking the global one's place, then the project's own templates.
     pub fn list_templates(&self, project_uid: Option<&str>) -> KomaResult<Vec<Template>> {
         let settings = self.db.load_settings()?;
-        let mut by_id: HashMap<String, Template> = HashMap::new();
-        for tmpl in settings.global_templates {
-            by_id.insert(tmpl.id.to_ascii_lowercase(), tmpl);
-        }
-        if let Some(uid) = project_uid {
-            let proj = self.require_project(uid)?;
-            for tmpl in proj.config.templates {
-                by_id.insert(tmpl.id.to_ascii_lowercase(), tmpl);
-            }
-        }
-        let mut out: Vec<Template> = by_id.into_values().collect();
-        out.sort_by(|a, b| a.name.cmp(&b.name));
+        let project_templates = match project_uid {
+            Some(uid) => self.require_project(uid)?.config.templates,
+            None => Vec::new(),
+        };
+        let mut overrides: HashMap<String, Template> = project_templates
+            .iter()
+            .map(|tmpl| (tmpl.id.to_ascii_lowercase(), tmpl.clone()))
+            .collect();
+        let mut out: Vec<Template> = settings
+            .global_templates
+            .into_iter()
+            .map(|tmpl| {
+                overrides
+                    .remove(&tmpl.id.to_ascii_lowercase())
+                    .unwrap_or(tmpl)
+            })
+            .collect();
+        out.extend(
+            project_templates
+                .into_iter()
+                .filter(|tmpl| overrides.contains_key(&tmpl.id.to_ascii_lowercase())),
+        );
         Ok(out)
     }
 
@@ -1371,6 +1382,44 @@ mod tests {
             .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
             .unwrap();
         (engine, p1, p2)
+    }
+
+    #[test]
+    fn list_templates_follows_global_then_project_order() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        let template = |id: &str, name: &str| Template {
+            id: id.to_string(),
+            name: name.to_string(),
+            title_prefix: None,
+            default_type: None,
+            default_status: None,
+            default_priority: None,
+            default_labels: vec![],
+            body: String::new(),
+        };
+        engine
+            .upsert_global_template(template("zeta", "Zeta"))
+            .unwrap();
+        engine
+            .upsert_global_template(template("alpha", "Alpha"))
+            .unwrap();
+        engine
+            .upsert_project_template(&p1.uid, template("spike", "Spike"))
+            .unwrap();
+        engine
+            .upsert_project_template(&p1.uid, template("ZETA", "Zeta (Project)"))
+            .unwrap();
+
+        let names = |list: Vec<Template>| list.into_iter().map(|t| t.name).collect::<Vec<_>>();
+        assert_eq!(
+            names(engine.list_templates(None).unwrap()),
+            ["Zeta", "Alpha"]
+        );
+        assert_eq!(
+            names(engine.list_templates(Some(&p1.uid)).unwrap()),
+            ["Zeta (Project)", "Alpha", "Spike"]
+        );
     }
 
     #[test]
