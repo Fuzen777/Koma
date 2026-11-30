@@ -67,7 +67,6 @@ export const strings = {
   task: {
     blocked: "Blocked",
     quickWin: "Quick Win",
-    priorityPrefix: "P",
     priorityTooltipSuffix: "of 10",
     noDescription: "No description added yet.",
     divergenceTitle: "Unsynced Changes",

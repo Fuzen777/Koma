@@ -23,7 +23,6 @@ export function PriorityBadge({ priority }: PriorityBadgeProps) {
       title={`${strings.list.columns.priority} ${priority}/10`}
       className={`tabular-nums inline-flex h-5 items-center rounded border px-1.5 font-mono text-[11px] font-medium ${priorityClasses(priority)}`}
     >
-      {strings.task.priorityPrefix}
       {priority}
     </span>
   )

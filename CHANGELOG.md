@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.5 - 2026-11-30
+
+### Changed
+
+- KOMA-012. Priority badges show the number only, without the `P` prefix.
+
 ## 0.1.4 - 2026-11-28
 
 ### Changed
