@@ -1,3 +1,7 @@
+import type { DuplicatePair } from "./bindings/DuplicatePair"
+import type { SimilarTask } from "./bindings/SimilarTask"
+import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
+import { MIN_SIMILARITY, meaningfulWords, titleOverlap } from "./similarity"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
@@ -1075,6 +1079,71 @@ export function standInAddDeferralNote(
     author_type: input.author_type,
     body,
   })
+}
+
+function standInPairSettled(a: TaskRecord, b: TaskRecord): boolean {
+  const lists = (from: TaskRecord, to: TaskRecord) =>
+    [...(from.task.related ?? []), ...(from.task.not_duplicates ?? [])].some(
+      (id) => id.toLowerCase() === to.task.id.toLowerCase(),
+    )
+  return lists(a, b) || lists(b, a)
+}
+
+export function standInSimilarTasks(query: SimilarTasksQuery): SimilarTask[] {
+  const words = meaningfulWords(query.title)
+  if (words.length === 0) {
+    return []
+  }
+  const excluded = query.exclude_id ? findStandInTask(query.exclude_id, null) : null
+  return store.tasks
+    .filter((row) => !query.same_project_only || row.project_uid === query.project_uid)
+    .filter((row) => !excluded || (row !== excluded && !standInPairSettled(excluded, row)))
+    .map((row) => ({ row, score: titleOverlap(words, row.task.title) }))
+    .filter(({ score }) => score >= MIN_SIMILARITY)
+    .sort((a, b) => {
+      const rank = (row: TaskRecord) =>
+        (row.project_uid === query.project_uid ? 0 : 2) + (row.status_group === "done" ? 1 : 0)
+      return rank(a.row) - rank(b.row) || b.score - a.score
+    })
+    .slice(0, query.limit ?? 5)
+    .map(({ row, score }) => ({ task: toPreview(row), score: Math.round(score * 100) / 100 }))
+}
+
+export function standInFindDuplicates(projectUid: string): DuplicatePair[] {
+  const pairs: DuplicatePair[] = []
+  const seen = new Set<string>()
+  for (const row of store.tasks) {
+    if (row.project_uid !== projectUid || row.status_group === "done") {
+      continue
+    }
+    for (const found of standInSimilarTasks({
+      title: row.task.title,
+      project_uid: projectUid,
+      exclude_id: row.task.id,
+      same_project_only: true,
+    })) {
+      const key = [row.task.id, found.task.id].sort().join("|")
+      if (found.task.status_group !== "done" && !seen.has(key)) {
+        seen.add(key)
+        pairs.push({ first: toPreview(row), second: found.task, score: found.score })
+      }
+    }
+  }
+  return pairs.sort((a, b) => b.score - a.score)
+}
+
+export function standInDismissDuplicate(
+  idOrAlias: string,
+  otherId: string,
+  projectUid: string | null,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const other = findStandInTask(otherId, null)
+  if (!standInPairSettled(row, other)) {
+    row.task.not_duplicates = [...(row.task.not_duplicates ?? []), other.task.id]
+    row.task.updated_at = nowIso()
+  }
+  return structuredClone(row)
 }
 
 function standInSaveFiles(row: TaskRecord, files: TaskFile[]): TaskRecord {

@@ -96,6 +96,21 @@ export const strings = {
     updateFailed: "Failed to update task.",
   },
 
+  similarTasks: {
+    heading: "Similar Tasks",
+    whileTypingHint: "Similar open tasks. Check them before creating a duplicate.",
+    linkAsRelated: "Link as Related",
+    notDuplicate: "Not a Duplicate",
+    findDuplicates: "Find Duplicates",
+    auditTitle: "Suspected Duplicates",
+    auditIntro: "Open tasks in this project with very similar titles. Link a pair as Related or mark it Not a Duplicate; either way it is not suggested again.",
+    auditEmptyTitle: "No Suspected Duplicates",
+    auditEmptyBody: "No two open tasks in this project have closely matching titles.",
+    scanning: "Scanning…",
+    failedTitle: "Could Not Update Task",
+    matchSuffix: "% Alike",
+  },
+
   taskFiles: {
     heading: "Files",
     linkFile: "Link File…",

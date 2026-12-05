@@ -13,6 +13,7 @@ use koma_core::model::{
     ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput, SyncResolutionSummary, TaskDetail,
     TaskFilter, TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
+use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
 use tauri::State;
@@ -342,6 +343,38 @@ pub async fn delete_task(
             project_uid.as_deref(),
             delete_files.unwrap_or(false),
         )
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn similar_tasks(
+    state: State<'_, AppState>,
+    query: SimilarTasksQuery,
+) -> Result<Vec<SimilarTask>, CommandError> {
+    state.engine.similar_tasks(query).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn find_duplicates(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Vec<DuplicatePair>, CommandError> {
+    state
+        .engine
+        .find_duplicates(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn dismiss_duplicate(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    other_id: String,
+    project_uid: Option<String>,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .dismiss_duplicate(&id_or_alias, &other_id, project_uid.as_deref())
         .map_err(Into::into)
 }
 

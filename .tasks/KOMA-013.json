@@ -5,7 +5,7 @@
   "title": "\"Similar tasks\" suggestions (duplicates helper, etc.)",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 2,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nAll four surfaces are wanted. They share one similarity lookup in `koma-core`; build that first, then the surfaces in this order (each can ship alone):\n\n1. **New Task title**: while typing a title, a short list of matching open tasks appears under it.\n2. **MCP / CLI create**: creating a task returns likely duplicates in the response so an agent can stop or link instead.\n3. **Task drawer section**: Similar Tasks, with one-click Link as Related.\n4. **Duplicates audit**: an on-demand project-wide scan listing suspected duplicate pairs.\n\n**Assumed, not discussed**: matching reuses the existing FTS5 index (title weighted over description), same project first, open tasks before done ones; suggestions never block creation; a pair linked as Related or dismissed in the audit is not suggested again.\n\n> [!note]\n> Worth splitting into one subtask per surface when this is scheduled. Low priority (2).",
       "created_at": "2026-12-05T15:19:54Z",
       "updated_at": "2026-12-05T15:19:54Z"
+    },
+    {
+      "id": "29d0dff1-36fa-4d73-bb8e-1bab39f99346",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented all four surfaces on one core lookup (`koma-core::similar`): FTS5 candidates on title/description, kept when at least half of the query's meaningful title words match (prefix match), ranked same project first, open before done. 1) New Task lists similar open tasks under the title (debounced). 2) MCP `koma_create_task` returns `similar_tasks`; `koma create` prints `similar:` lines on stderr so the JSON envelope is unchanged. 3) Drawer Similar Tasks section with Link as Related. 4) Find Duplicates in the List view (plus `koma_find_duplicates`, `koma duplicates`) with Link as Related / Not a Duplicate. Not a Duplicate is stored on one task as `not_duplicates` (omitted when empty), like Related. Shipped as one task rather than four subtasks to avoid allocating new IDs while other batches run.",
+      "created_at": "2026-12-05T18:11:06Z",
+      "updated_at": "2026-12-05T18:11:06Z"
     }
   ],
   "created_at": "2026-11-28T03:59:21Z",
-  "updated_at": "2026-12-05T16:30:15Z",
+  "updated_at": "2026-12-05T18:11:06Z",
   "closed_at": null
 }

@@ -16,6 +16,7 @@ use koma_core::model::{
     StatusGroup, SubprojectDef, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
     TaskSyncResolution, Template, UpdateTaskInput,
 };
+use koma_core::similar::SimilarTasksQuery;
 use serde::Serialize;
 
 const DB_FILE_NAME: &str = "koma.db";
@@ -130,6 +131,9 @@ enum Command {
         #[arg(long)]
         delete_files: bool,
     },
+
+    /// List suspected duplicate pairs among the project's open tasks.
+    Duplicates,
 
     /// Link, create, unlink, or list files attached to a task.
     File {
@@ -937,6 +941,7 @@ fn build_prime_payload(
             "koma_add_comment",
             "koma_move_task",
             "koma_delete_task",
+            "koma_find_duplicates",
             "koma_attach_file",
             "koma_detach_file",
             "koma_sync_status",
@@ -1100,6 +1105,17 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 subproject: args.subproject,
             })?;
             print_structure_warnings(&engine, &record)?;
+            for similar in engine.similar_tasks(SimilarTasksQuery {
+                title: record.task.title.clone(),
+                project_uid: Some(record.project_uid.clone()),
+                exclude_id: Some(record.task.id.clone()),
+                ..Default::default()
+            })? {
+                eprintln!(
+                    "similar: {} [{}] {}",
+                    similar.task.id, similar.task.status, similar.task.title
+                );
+            }
             let human = format!(
                 "Created {} — {} ({}, P{})",
                 record.task.id, record.task.title, record.task.status, record.task.priority
@@ -1219,6 +1235,33 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             })?;
             let human = format_move_human(&result);
             RenderedOutput::from_data(result, human)
+        }
+        Command::Duplicates => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let pairs = engine.find_duplicates(&project.uid)?;
+            let human = if pairs.is_empty() {
+                "No suspected duplicates.".to_string()
+            } else {
+                pairs
+                    .iter()
+                    .map(|p| {
+                        format!(
+                            "{:.0}%  {} {}  <->  {} {}",
+                            p.score * 100.0,
+                            p.first.id,
+                            p.first.title,
+                            p.second.id,
+                            p.second.title
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(
+                        "
+",
+                    )
+            };
+            RenderedOutput::from_data(pairs, human)
         }
         Command::File { action } => {
             let (engine, cwd) = open_engine()?;

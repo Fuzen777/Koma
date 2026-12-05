@@ -579,6 +579,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subproject: Option<String>,
+    /// Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub not_duplicates: Vec<String>,
     /// Linked files; omitted from the file when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<TaskFile>>", optional)]
@@ -628,7 +632,7 @@ impl Task {
         for blocker in &self.blocked_by {
             parse_id(blocker)?;
         }
-        for related_id in &self.related {
+        for related_id in self.related.iter().chain(&self.not_duplicates) {
             parse_id(related_id)?;
         }
         Ok(())

@@ -11,6 +11,7 @@ use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
     MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateTaskInput,
 };
+use crate::similar::SimilarTasksQuery;
 use crate::template_structure;
 
 const DEFAULT_PROTOCOL_VERSION: &str = "2024-11-05";
@@ -580,7 +581,29 @@ fn dispatch_tool(
                 effort: args.effort,
                 subproject: args.subproject,
             })?;
-            with_structure_warnings(engine, &created)
+            let mut value = with_structure_warnings(engine, &created)?;
+            let similar = engine.similar_tasks(SimilarTasksQuery {
+                title: created.task.title.clone(),
+                project_uid: Some(created.project_uid.clone()),
+                exclude_id: Some(created.task.id.clone()),
+                ..Default::default()
+            })?;
+            if !similar.is_empty() {
+                value["similar_tasks"] = json!(
+                    similar
+                        .iter()
+                        .map(|s| json!({
+                            "id": s.task.id,
+                            "title": s.task.title,
+                            "project_name": s.task.project_name,
+                            "status": s.task.status,
+                            "status_group": s.task.status_group,
+                            "score": s.score,
+                        }))
+                        .collect::<Vec<_>>()
+                );
+            }
+            Ok(value)
         }
         "koma_update_task" => {
             let args: UpdateTaskArgs = parse_tool_args(arguments)?;
@@ -679,6 +702,17 @@ fn dispatch_tool(
                 "deleted": true,
                 "id": record.task.id
             }))
+        }
+        "koma_find_duplicates" => {
+            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let project = engine.resolve_project_for_cwd(
+                default_cwd,
+                args.project
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
+            )?;
+            Ok(serde_json::to_value(engine.find_duplicates(&project.uid)?)?)
         }
         "koma_attach_file" => {
             let args: AttachFileArgs = parse_tool_args(arguments)?;
@@ -811,7 +845,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_task",
-            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. Returns the task record {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {...}}; the task fields are under task.",
+            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. When open tasks look alike, the response carries similar_tasks [{id, title, project_name, status, status_group, score}]: check them and delete or link the new task instead of keeping a duplicate. Returns the task record {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {...}}; the task fields are under task.",
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
@@ -902,6 +936,17 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "delete_files": { "type": "boolean", "description": "Also delete the task's own .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_find_duplicates",
+            "description": "Scan one project's open tasks for suspected duplicate pairs (similar titles), most alike first. Returns [{first, second, score}] with task previews. Pairs linked as Related or marked Not a Duplicate are left out.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
                 },
                 "additionalProperties": false
             }
@@ -1032,6 +1077,7 @@ mod tests {
                 "koma_add_comment",
                 "koma_move_task",
                 "koma_delete_task",
+                "koma_find_duplicates",
                 "koma_attach_file",
                 "koma_detach_file",
                 "koma_sync_status",

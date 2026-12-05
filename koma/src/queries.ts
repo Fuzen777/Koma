@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -16,6 +17,9 @@ import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   addComment,
+  dismissDuplicate,
+  findDuplicates,
+  similarTasks,
   addDeferralNote,
   addWatchedRoot,
   createTask,
@@ -108,6 +112,35 @@ export function useTaskDetail(
     queryKey: queryKeys.taskDetail(idOrAlias ?? "", projectUid),
     queryFn: () => getTaskDetail(idOrAlias ?? "", projectUid),
     enabled: Boolean(idOrAlias),
+  })
+}
+
+/** Look-alike tasks for a title; keyed under "tasks" so task changes refresh it. */
+export function useSimilarTasks(query: SimilarTasksQuery, enabled = true) {
+  return useQuery({
+    queryKey: ["tasks", "similar", query] as const,
+    queryFn: () => similarTasks(query),
+    enabled: enabled && query.title.trim().length > 0,
+  })
+}
+
+export function useDuplicates(projectUid: string, enabled = true) {
+  return useQuery({
+    queryKey: ["tasks", "duplicates", projectUid] as const,
+    queryFn: () => findDuplicates(projectUid),
+    enabled,
+  })
+}
+
+export function useDismissDuplicate() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { idOrAlias: string; otherId: string; projectUid: string | null }) =>
+      dismissDuplicate(args.idOrAlias, args.otherId, args.projectUid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+    },
   })
 }
 

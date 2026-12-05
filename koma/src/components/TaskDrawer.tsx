@@ -50,6 +50,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
+import { SimilarTasksSection } from "./SimilarTasksSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
@@ -982,6 +983,11 @@ function DrawerBody({
           record={record}
           files={detail.files ?? []}
           projectPath={project?.path}
+        />
+
+        <SimilarTasksSection
+          record={record}
+          onLinkRelated={(taskId) => void saveField({ related: [...ownRelated, taskId] })}
         />
 
         <section className="flex flex-col gap-3 border-t border-line pt-4">

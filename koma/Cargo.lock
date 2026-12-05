@@ -2167,7 +2167,7 @@ dependencies = [
 
 [[package]]
 name = "koma-cli"
-version = "0.1.47"
+version = "0.1.48"
 dependencies = [
  "clap",
  "koma-core",
@@ -2178,7 +2178,7 @@ dependencies = [
 
 [[package]]
 name = "koma-core"
-version = "0.1.47"
+version = "0.1.48"
 dependencies = [
  "chrono",
  "dirs",
@@ -2196,7 +2196,7 @@ dependencies = [
 
 [[package]]
 name = "koma-desktop"
-version = "0.1.47"
+version = "0.1.48"
 dependencies = [
  "koma-core",
  "serde",

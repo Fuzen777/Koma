@@ -11,6 +11,7 @@ pub mod id;
 pub mod mcp_core;
 pub mod model;
 pub mod order;
+pub mod similar;
 pub mod sync;
 pub mod task_files;
 pub mod template_structure;

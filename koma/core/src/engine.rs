@@ -663,6 +663,7 @@ impl Engine {
             template: template_ref,
             subproject,
             files: Vec::new(),
+            not_duplicates: Vec::new(),
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -1433,6 +1434,11 @@ impl Engine {
             }
         }
         Ok(false)
+    }
+
+    /// Hover-card summary of a stored task.
+    pub(crate) fn preview_of(&self, row: &StoredTask) -> KomaResult<TaskPreview> {
+        self.build_preview(row)
     }
 
     fn build_preview(&self, row: &StoredTask) -> KomaResult<TaskPreview> {

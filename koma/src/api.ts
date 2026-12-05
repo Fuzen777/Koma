@@ -5,6 +5,9 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
+import type { DuplicatePair } from "./bindings/DuplicatePair"
+import type { SimilarTask } from "./bindings/SimilarTask"
+import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppMeta } from "./bindings/AppMeta"
@@ -30,6 +33,9 @@ import {
   standInAddComment,
   standInAddDeferralNote,
   standInAddTaskFile,
+  standInDismissDuplicate,
+  standInFindDuplicates,
+  standInSimilarTasks,
   standInRemoveTaskFile,
   standInRelinkTaskFile,
   standInAddWatchedRoot,
@@ -339,6 +345,31 @@ export async function deleteTask(
     return
   }
   await invoke<void>("delete_task", { idOrAlias, projectUid, deleteFiles })
+}
+
+export async function similarTasks(query: SimilarTasksQuery): Promise<SimilarTask[]> {
+  if (!isTauri()) {
+    return standInSimilarTasks(query)
+  }
+  return invoke<SimilarTask[]>("similar_tasks", { query })
+}
+
+export async function findDuplicates(projectUid: string): Promise<DuplicatePair[]> {
+  if (!isTauri()) {
+    return standInFindDuplicates(projectUid)
+  }
+  return invoke<DuplicatePair[]>("find_duplicates", { projectUid })
+}
+
+export async function dismissDuplicate(
+  idOrAlias: string,
+  otherId: string,
+  projectUid: string | null,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInDismissDuplicate(idOrAlias, otherId, projectUid)
+  }
+  return invoke<TaskRecord>("dismiss_duplicate", { idOrAlias, otherId, projectUid })
 }
 
 export async function addTaskFile(

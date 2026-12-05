@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.48 - 2026-12-05
+
+### Added
+
+- KOMA-013. Koma suggests similar tasks: while typing a title in New Task, in a Similar Tasks section of the drawer with Link as Related, and in the MCP create response so agents can avoid duplicates. Find Duplicates in the List view lists suspected duplicate pairs to link or dismiss.
+
 ## 0.1.47 - 2026-12-05
 
 ### Added

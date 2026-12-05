@@ -662,6 +662,20 @@ impl Database {
         Ok(results)
     }
 
+    /// Tasks matching an FTS5 expression, best match first (title weighted over description).
+    pub fn fts_candidates(&self, expression: &str, limit: u32) -> KomaResult<Vec<StoredTask>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(&format!(
+            "{TASK_SELECT}
+             JOIN tasks_fts f ON f.internal_uid = t.internal_uid
+             WHERE tasks_fts MATCH ?1
+             ORDER BY bm25(tasks_fts, 0.0, 0.0, 10.0, 2.0, 0.0, 0.0)
+             LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![expression, limit], map_task_row)?;
+        collect_rows(rows)
+    }
+
     /// Returns tasks in `project_uid` having status `status_id`, sorted ascending by `sort_order`.
     pub fn list_column_tasks(
         &self,

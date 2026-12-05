@@ -14,6 +14,7 @@ import { useCreateTask, useSettings } from "../queries"
 import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
 import { projectSubprojects } from "../subprojects"
+import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
@@ -388,6 +389,8 @@ export function NewTaskModal({
                   className="min-h-9 resize-none overflow-hidden rounded-lg border border-line bg-input px-3 py-[7px] text-sm leading-5 text-fg placeholder:text-fg-muted"
                 />
               </label>
+
+              <SimilarWhileTyping title={draft.title} projectUid={selectedProject?.uid} />
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">

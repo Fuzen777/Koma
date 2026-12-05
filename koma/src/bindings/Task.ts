@@ -26,6 +26,10 @@ template?: string,
  */
 subproject?: string, 
 /**
+ * Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
+ */
+not_duplicates?: Array<string>, 
+/**
  * Linked files; omitted from the file when empty.
  */
 files?: Array<TaskFile>, created_at: string, updated_at: string, closed_at: string | null, };

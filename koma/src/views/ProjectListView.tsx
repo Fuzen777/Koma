@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
+  CopyCheck,
   ListFilter,
   Search,
   X,
@@ -24,6 +25,7 @@ import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
+import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
 import {
@@ -84,6 +86,7 @@ export function ProjectListView({
   /** Status and Type header sorts: List only, temporary, and not remembered. */
   const [headerSort, setHeaderSort] = useState<ListSortState | null>(null)
 
+  const [auditOpen, setAuditOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
@@ -359,6 +362,15 @@ export function ProjectListView({
           </button>
         ) : null}
 
+        <button
+          type="button"
+          onClick={() => setAuditOpen(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+        >
+          <CopyCheck className="size-3.5" aria-hidden="true" />
+          <span>{strings.similarTasks.findDuplicates}</span>
+        </button>
+
         {hasActiveFilter ? (
           <button
             type="button"
@@ -542,6 +554,13 @@ export function ProjectListView({
         </div>
       )}
 
+      {auditOpen ? (
+        <DuplicatesAuditModal
+          project={project}
+          tasks={tasks}
+          onClose={() => setAuditOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
