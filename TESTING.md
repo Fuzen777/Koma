@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.43 | Sort By | On a board, pick Priority and flip the direction, turn on Ready First, then build Custom rules. Drag a card to another column. Open the List; it uses the same sort, and its headers change it. | Passed in the browser preview. Windows app check pending. |
 | 0.1.42 | Project Icons and Colors | Pick an icon by search and a palette color, then a custom hex, in both themes. Check the sidebar, tile, board header, Command Center and palette ID prefixes. Clear both. | Passed in the browser preview (dark). Windows app and light theme check pending. |
 | 0.1.41 | Deferral Prompt | Park a task by dragging it to a parked column, from the card menu, with Command Center Park, and from the drawer's status. Each time the prompt opens; Save Note adds a Deferred comment shown on the Parked view, Skip adds nothing. Moving between parked statuses does not prompt. | Passed in the browser preview (Command Center Park, Parked view). Windows app check pending; republish the CLI before agents pass why_deferred and trigger. |
 | 0.1.40 | Subprojects | Add two subprojects in project settings, set one on a task in New Task and in the drawer, then click it under the project in the sidebar. The board opens filtered to it, the List keeps the filter, and deleting a used subproject asks for an inline Confirm. | Sidebar list and filtered board passed in the browser preview. Windows app check pending; republish the CLI before agents use subprojects. |

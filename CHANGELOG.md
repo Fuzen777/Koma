@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.43 - 2026-12-05
+
+### Added
+
+- KOMA-032. Sort By on the Board and the List: Manual, Recent Activity, Priority, ID, Effort, Created Date, Title, or Custom rules applied in order, each with its own direction. Ready First puts unblocked tasks ahead. The choice is shared by both views and remembered per project. Under any sort but Manual, cards can still be dragged to another column, and Done keeps its usual order. List headers for ID, Title, Priority, Effort and Updated change the same Sort By.
+
 ## 0.1.42 - 2026-12-05
 
 ### Added

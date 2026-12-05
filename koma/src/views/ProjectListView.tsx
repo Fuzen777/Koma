@@ -12,6 +12,11 @@ import {
 import { formatApiError } from "../api"
 import type { Effort } from "../bindings/Effort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SortKey } from "../bindings/SortKey"
+import type { SortPrefs } from "../bindings/SortPrefs"
+import { useBoardViewPrefs } from "../boardViewPrefs"
+import { SortControl } from "../components/SortControl"
+import { defaultDescending, sortByManualOrder, sortTasks } from "../taskSort"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { EffortFilterSelect, EffortSelect } from "../components/EffortBadge"
 import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
@@ -35,6 +40,18 @@ import {
   type ListSortState,
 } from "../taskUtils"
 import { useToast } from "../toast"
+
+/** Headers that sort by a shared Sort By key; Status and Type sort the List alone. */
+const KEY_FOR_HEADER: Partial<Record<ListSortField, SortKey>> = {
+  id: "id",
+  title: "title",
+  priority: "priority",
+  effort: "effort",
+  updated: "activity",
+}
+const HEADER_FOR_KEY: Partial<Record<SortKey, ListSortField>> = Object.fromEntries(
+  Object.entries(KEY_FOR_HEADER).map(([field, key]) => [key, field]),
+)
 
 interface ProjectListViewProps {
   project: ProjectSummary
@@ -62,10 +79,10 @@ export function ProjectListView({
   onSubprojectFilterChange,
 }: ProjectListViewProps) {
   const [filters, setFilters] = useState<ListFilterState>(createDefaultListFilter)
-  const [sort, setSort] = useState<ListSortState>({
-    field: "priority",
-    direction: "desc",
-  })
+  const { prefs: viewPrefs, save: saveViewPrefs } = useBoardViewPrefs(project.uid)
+  const sharedSort = viewPrefs.sort
+  /** Status and Type header sorts: List only, temporary, and not remembered. */
+  const [headerSort, setHeaderSort] = useState<ListSortState | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
@@ -80,12 +97,41 @@ export function ProjectListView({
 
   const rows = useMemo(() => {
     const onlyUids = onlyTaskUids ? new Set(onlyTaskUids) : null
-    return filterAndSortListTasks(
-      onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks,
-      filters,
-      sort,
-    ).filter((rec) => matchesSubprojectFilter(rec.task.subproject, subprojectFilter))
-  }, [tasks, filters, sort, onlyTaskUids, subprojectFilter])
+    const source = (onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks).filter(
+      (rec) => matchesSubprojectFilter(rec.task.subproject, subprojectFilter),
+    )
+    if (headerSort) {
+      return filterAndSortListTasks(source, filters, headerSort)
+    }
+    const filtered = filterAndSortListTasks(source, filters, { field: "id", direction: "asc" })
+    const statusOrder = [...project.config.statuses]
+      .sort((a, b) => a.order - b.order)
+      .map((status) => status.id)
+    return sortTasks(sortByManualOrder(filtered, statusOrder), sharedSort, tasks)
+  }, [
+    tasks,
+    filters,
+    headerSort,
+    sharedSort,
+    onlyTaskUids,
+    project.config.statuses,
+    subprojectFilter,
+  ])
+
+  /** The header showing the current sort, and its direction. */
+  const activeHeader: ListSortState | null =
+    headerSort ??
+    (HEADER_FOR_KEY[sharedSort.key]
+      ? {
+          field: HEADER_FOR_KEY[sharedSort.key]!,
+          direction: sharedSort.descending ? "desc" : "asc",
+        }
+      : null)
+
+  const saveSharedSort = (next: SortPrefs) => {
+    setHeaderSort(null)
+    saveViewPrefs({ sort: next })
+  }
 
   const hasActiveFilter =
     filters.search.trim().length > 0 ||
@@ -99,14 +145,20 @@ export function ProjectListView({
     filters.includeDone
 
   const toggleSort = (field: ListSortField) => {
-    setSort((prev) => {
-      if (prev.field === field) {
-        return { field, direction: prev.direction === "asc" ? "desc" : "asc" }
-      }
-      return {
-        field,
-        direction: field === "priority" || field === "updated" ? "desc" : "asc",
-      }
+    const key = KEY_FOR_HEADER[field]
+    if (!key) {
+      setHeaderSort((prev) =>
+        prev?.field === field
+          ? { field, direction: prev.direction === "asc" ? "desc" : "asc" }
+          : { field, direction: "asc" },
+      )
+      return
+    }
+    const sameKey = !headerSort && sharedSort.key === key
+    saveSharedSort({
+      ...sharedSort,
+      key,
+      descending: sameKey ? !sharedSort.descending : defaultDescending(key),
     })
   }
 
@@ -136,7 +188,7 @@ export function ProjectListView({
   }
 
   const renderSortHeader = (field: ListSortField, label: string, alignRight = false) => {
-    const active = sort.field === field
+    const active = activeHeader?.field === field
     return (
       <th className={`px-3 py-2 text-xs font-medium text-fg-muted ${alignRight ? "text-right" : "text-left"}`}>
         <button
@@ -148,7 +200,7 @@ export function ProjectListView({
         >
           <span>{label}</span>
           {active ? (
-            sort.direction === "asc" ? (
+            activeHeader?.direction === "asc" ? (
               <ArrowUp className="size-3" aria-hidden="true" />
             ) : (
               <ArrowDown className="size-3" aria-hidden="true" />
@@ -162,6 +214,8 @@ export function ProjectListView({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <SortControl sort={sharedSort} onChange={saveSharedSort} />
+
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"

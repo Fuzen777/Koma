@@ -4,6 +4,7 @@ import { formatApiError } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { customLayoutOptions } from "../boardMath"
+import { withBoardViewPrefs } from "../boardViewPrefs"
 import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
 import { ProjectConfigEditor } from "../components/ProjectConfigEditor"
 import { ProjectIcon } from "../components/ProjectIcon"
@@ -44,26 +45,13 @@ export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProp
     )
   }
 
-  const viewPrefs = settings?.board_views?.[project.uid]
-  const ownLayout = viewPrefs?.custom_layout ?? null
+  const ownLayout = settings?.board_views?.[project.uid]?.custom_layout ?? null
   const layoutOptions = customLayoutOptions([project.config])
 
   /** `null` drops the project's own layout so it follows the global one again. */
   const saveOwnLayout = (layout: CustomBoardColumn[] | null) =>
     patchSettings.mutate(
-      {
-        board_views: {
-          ...(settings?.board_views ?? {}),
-          [project.uid]: {
-            group_by: null,
-            sub_grouped: [],
-            sub_group_order: {},
-            collapsed_sub_groups: [],
-            ...viewPrefs,
-            custom_layout: layout,
-          },
-        },
-      },
+      { board_views: withBoardViewPrefs(settings, project.uid, { custom_layout: layout }) },
       {
         onError: (error) =>
           pushToast({

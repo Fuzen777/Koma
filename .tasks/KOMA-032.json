@@ -5,7 +5,7 @@
   "title": "Sort By",
   "description": "Up/Down toggle button. Dropdown for :\n- Recent activity (created, comment…)\n- Priority\n- ID\n- Effort\n- Custom : the user can mix and match rules. So for instance Priority first, then effort, then activity.\n… Suggest more.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 10,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n### Control\n\n1. **One Sort By control shared by Board and List**: a dropdown plus an up/down direction toggle. The choice is remembered per project, app-side, like Group By.\n2. **Sort keys**: Manual (default), Recent Activity (created, commented, edited), Priority, ID, Effort (@KOMA-019), Created Date, Title, Custom.\n3. **Type is not a sort key**: it belongs to sub-grouping (@KOMA-053).\n4. **Ready First is its own dimension**: a separate toggle beside Sort By that puts unblocked tasks before blocked ones, on top of whichever sort is chosen (e.g. Created Date, ready first).\n\n### Manual Order\n\n5. **Manual is a sort option**: under any other sort, cards display sorted and the stored manual order is left untouched. Dragging within a column is off until the user switches back to Manual. Dragging between columns (status or type change) still works.\n\n### Custom\n\n6. **Ordered rule list**: a popover listing rules; each rule has a key and its own direction; rules are added, removed and reordered by drag. The top-level direction toggle is hidden while Custom is active.\n\n### List View\n\n7. **Header clicks** on a shared key change the shared Sort By. Type and Status remain List-only header sorts: temporary, not remembered, not available on the board.\n\n### Out of Scope\n\n8. **Per-column sort override** (column right-click menu, first entry \"Default\" follows the board sort) is a follow-up task blocked by this one.\n\n**Assumed, not discussed**: Ready First is unavailable under Manual; the Done column keeps its closed-date order regardless of Sort By; the Effort key appears once @KOMA-019 ships and does not block this task; ties fall back to manual order, then ID.",
       "created_at": "2026-12-05T15:26:55Z",
       "updated_at": "2026-12-05T15:26:55Z"
+    },
+    {
+      "id": "68aff42f-f22a-47b7-b891-e5fe4f2db805",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.43.\n\n1. **Control**: a shared `SortControl` on the Board and List toolbars: Sort By dropdown (Manual, Recent Activity, Priority, ID, Effort, Created Date, Title, Custom), a direction toggle (hidden under Manual and Custom), and a Ready First toggle (disabled under Manual). Remembered per project, app-side, in `BoardViewPrefs.sort` (`SortPrefs`).\n2. **Keys**: Recent Activity is the latest of created, edited and any comment. Effort uses @KOMA-019's sizes; unestimated tasks sort last in both directions. New keys start newest / highest first for activity, priority and created, A to Z otherwise. Ties fall back to manual order, then ID.\n3. **Custom**: a Rules popover with an ordered list of rules (key + its own direction), added, removed and reordered by grip handle; each key once.\n4. **Manual on the Board**: under any other sort, columns and sub-groups display sorted, the stored order is untouched, and cards no longer make room within a column. Dragging to another column (or sub-group) still changes status/type; the card then lands last in manual order. Done keeps its closed-date cutoff order.\n5. **List**: Manual there means status order, then each card's place in its column. Clicking ID, Title, Priority, Effort or Updated (mapped to Recent Activity) changes the shared Sort By; Status and Type remain temporary List-only header sorts.\n6. **Verified**: Check.cmd passes (new `taskSort.test.ts`); browser preview checked Priority both ways on the Board, a cross-column drag under a sort, Custom rules, and the List headers against the shared sort. Windows app check pending (TESTING.md).\n\n**Not done (out of scope per the design)**: the per-column sort override from the column right-click menu. No follow-up task was created; it still needs one.",
+      "created_at": "2026-12-05T18:10:00Z",
+      "updated_at": "2026-12-05T18:10:00Z"
     }
   ],
   "created_at": "2026-11-29T02:44:57Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T18:10:00Z",
   "closed_at": null
 }

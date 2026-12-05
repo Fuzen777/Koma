@@ -26,7 +26,6 @@ import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
 import { Archive, ChevronRight, Columns3, EyeOff, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
-import type { BoardViewPrefs } from "../bindings/BoardViewPrefs"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
@@ -55,24 +54,26 @@ import {
   type BoardGrouping,
   type SubGroupDef,
 } from "../boardMath"
+import { useBoardViewPrefs } from "../boardViewPrefs"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
 import { SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
+import { SortControl } from "../components/SortControl"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import {
   queryKeys,
   usePatchSettings,
   useReorderTask,
-  useSettings,
   useUpdateTask,
 } from "../queries"
 import { matchesEffortFilter, type EffortFilterValue } from "../effort"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
 import { useSuppressTaskHover } from "../taskHover"
+import { isManualSort, sortTasks } from "../taskSort"
 import {
   filterBoardDoneTasks,
   formatStatusLabel,
@@ -97,14 +98,6 @@ interface ProjectBoardViewProps {
   /** Subproject the board is filtered to (`none` = tasks without one); kept with the List view. */
   subprojectFilter?: string | null
   onSubprojectFilterChange?: (subprojectId: string | null) => void
-}
-
-const EMPTY_VIEW_PREFS: BoardViewPrefs = {
-  group_by: null,
-  custom_layout: null,
-  sub_grouped: [],
-  sub_group_order: {},
-  collapsed_sub_groups: [],
 }
 
 type DragKind = "card" | "sub-group"
@@ -259,6 +252,7 @@ function SubGroupSection({
   isDropTarget,
   onToggleCollapsed,
   renderCard,
+  manualOrder,
 }: {
   columnId: string
   subGroup: ColumnSubGroup
@@ -267,6 +261,8 @@ function SubGroupSection({
   isDropTarget: boolean
   onToggleCollapsed: () => void
   renderCard: (card: TaskRecord) => ReactNode
+  /** Cards make room for a dragged card only under Manual sort. */
+  manualOrder: boolean
 }) {
   const {
     attributes,
@@ -320,7 +316,7 @@ function SubGroupSection({
       </header>
       {collapsed ? null : (
         <div className="flex flex-col gap-2">
-          <CardList cards={subGroup.cards} sortable renderCard={renderCard} />
+          <CardList cards={subGroup.cards} sortable={manualOrder} renderCard={renderCard} />
           {subGroup.cards.length === 0 ? (
             <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-fg-muted">
               {strings.board.emptySubGroup}
@@ -337,6 +333,7 @@ function BoardColumn({
   projectConfig,
   cards,
   subGroups,
+  manualOrder,
   sectionsReorderable,
   collapsedSubGroups,
   showEmptySubGroups,
@@ -362,6 +359,8 @@ function BoardColumn({
   cards: TaskRecord[]
   /** Set when the board is sub-grouped: the column's cards split into headed sections. */
   subGroups: ColumnSubGroup[] | null
+  /** Under Manual sort cards can be reordered within a column. */
+  manualOrder: boolean
   /** Off on the Custom board, whose sub-group order comes from its layout. */
   sectionsReorderable: boolean
   collapsedSubGroups: ReadonlySet<string>
@@ -482,6 +481,7 @@ function BoardColumn({
                   }
                   onToggleCollapsed={() => onToggleSubGroup(subGroup.collapseKey)}
                   renderCard={renderCard}
+                  manualOrder={manualOrder}
                 />
               ))}
             </SortableContext>
@@ -491,7 +491,11 @@ function BoardColumn({
             {strings.board.emptyColumn}
           </div>
         ) : (
-          <CardList cards={cards} sortable={Boolean(column.statusGroup)} renderCard={renderCard} />
+          <CardList
+            cards={cards}
+            sortable={manualOrder && column.axis === "status"}
+            renderCard={renderCard}
+          />
         )}
 
         {column.statusGroup === "done" && hiddenDoneCount > 0 ? (
@@ -546,7 +550,7 @@ export function ProjectBoardView({
     x: number
     y: number
   } | null>(null)
-  const { data: settings } = useSettings()
+  const { settings, prefs: viewPrefs, save: saveViewPrefs } = useBoardViewPrefs(project.uid)
   const patchSettings = usePatchSettings()
   const updateTask = useUpdateTask()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -554,14 +558,14 @@ export function ProjectBoardView({
   const reorderTask = useReorderTask()
   const { pushToast } = useToast()
 
-  const allViewPrefs = settings?.board_views ?? {}
-  const viewPrefs = allViewPrefs[project.uid] ?? EMPTY_VIEW_PREFS
   const grouping: BoardGrouping =
     viewPrefs.group_by ??
     ((settings?.board_type_view_projects ?? []).includes(project.uid) ? "type" : "status")
   /** The axis status and type boards split their columns by; the Custom board mixes both. */
   const boardAxis: BoardAxis | null = grouping === "custom" ? null : grouping
   const subGrouped = boardAxis !== null && viewPrefs.sub_grouped.includes(boardAxis)
+  const sort = viewPrefs.sort
+  const manualOrder = isManualSort(sort)
   const projectCustomLayout = viewPrefs.custom_layout
   const globalCustomLayout = settings?.board_custom_layout
   const customLayout = useMemo(
@@ -572,20 +576,6 @@ export function ProjectBoardView({
     () => new Set(viewPrefs.collapsed_sub_groups),
     [viewPrefs.collapsed_sub_groups],
   )
-
-  const saveViewPrefs = (patch: Partial<BoardViewPrefs>) => {
-    patchSettings.mutate(
-      { board_views: { ...allViewPrefs, [project.uid]: { ...viewPrefs, ...patch } } },
-      {
-        onError: (error) =>
-          pushToast({
-            tone: "error",
-            title: strings.board.groupBySaveFailedTitle,
-            message: formatApiError(error),
-          }),
-      },
-    )
-  }
 
   const handleSubGroupingChange = (next: BoardAxis | "none") => {
     if (boardAxis === null) {
@@ -695,10 +685,11 @@ export function ProjectBoardView({
         collapseKey: collapseKeyOf(columnId, def.id),
       }))
     }
+    // Done keeps its closed-date cutoff order whatever the sort; other columns follow Sort By.
     const withDoneCutoff = (column: BoardColumnDef, columnTasks: TaskRecord[]) =>
       column.statusGroup === "done"
         ? filterBoardDoneTasks(columnTasks, doneBoardDays, doneBoardLimit)
-        : { visible: columnTasks, hiddenCount: 0 }
+        : { visible: sortTasks(columnTasks, sort, tasks), hiddenCount: 0 }
 
     if (grouping === "custom") {
       const custom = buildCustomBoard(customLayout, project.config, filteredTasks)
@@ -772,6 +763,8 @@ export function ProjectBoardView({
     subGroupDefs,
     doneBoardDays,
     doneBoardLimit,
+    sort,
+    tasks,
   ])
 
   /** Where each shown card sits, so a drop on a card lands in that card's column and sub-group. */
@@ -930,19 +923,23 @@ export function ProjectBoardView({
       return
     }
     const fields = resolveDropFields(record, column, target.subGroupId)
-    const overTask = tasks.find((t) => t.internal_uid === overId) ?? null
+    // Under a sort, a card keeps its manual place unless its status changes; it then lands last.
+    const statusChanged = fields.status.toLowerCase() !== record.task.status.toLowerCase()
+    const overTask = manualOrder ? (tasks.find((t) => t.internal_uid === overId) ?? null) : null
     const canonicalStatus =
       project.config.statuses.find(
         (status) => status.id.toLowerCase() === fields.status.toLowerCase(),
       )?.id ?? fields.status
     const reorderInto = (container: TaskRecord[]) =>
-      computeContainerReorder({
-        container: sortColumnTasks(container),
-        projectUid: project.uid,
-        activeTask: record,
-        overTask,
-        targetStatus: canonicalStatus,
-      })
+      !manualOrder && !statusChanged
+        ? null
+        : computeContainerReorder({
+            container: sortColumnTasks(container),
+            projectUid: project.uid,
+            activeTask: record,
+            overTask,
+            targetStatus: canonicalStatus,
+          })
     const inProject = tasks.filter((t) => t.project_uid === project.uid)
     const sameStatus = (t: TaskRecord) =>
       t.task.status.toLowerCase() === fields.status.toLowerCase()
@@ -971,7 +968,9 @@ export function ProjectBoardView({
 
   const boardNotice = isFiltered
     ? strings.board.dragDisabledNotice
-    : grouping === "type"
+    : !manualOrder
+      ? strings.sort.sortedBoardNotice
+      : grouping === "type"
       ? subGrouped
         ? strings.board.typeBoardSubGroupNotice
         : strings.board.typeBoardNotice
@@ -1013,6 +1012,8 @@ export function ProjectBoardView({
               onChange={handleSubGroupingChange}
             />
           ) : null}
+
+          <SortControl sort={sort} onChange={(next) => saveViewPrefs({ sort: next })} />
 
           <div className="relative">
             <Search
@@ -1117,6 +1118,7 @@ export function ProjectBoardView({
                   projectConfig={project.config}
                   cards={rendered.cards}
                   subGroups={rendered.subGroups}
+                  manualOrder={manualOrder}
                   sectionsReorderable={grouping !== "custom"}
                   collapsedSubGroups={collapsedSubGroups}
                   showEmptySubGroups={isDragging}

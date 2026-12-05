@@ -231,7 +231,7 @@ export function comparePriorityOrderCreated(a: TaskRecord, b: TaskRecord): numbe
   )
 }
 
-function parseTimestampMs(iso: string | null): number {
+export function parseTimestampMs(iso: string | null): number {
   if (!iso) {
     return 0
   }
@@ -315,7 +315,7 @@ export function matchesTaskTextQuery(record: TaskRecord, rawQuery: string): bool
   )
 }
 
-function compareTaskIds(aId: string, bId: string): number {
+export function compareTaskIds(aId: string, bId: string): number {
   const matchA = /^([A-Za-z0-9]+)-(\d+)$/.exec(aId)
   const matchB = /^([A-Za-z0-9]+)-(\d+)$/.exec(bId)
   if (matchA && matchB && matchA[1].toLowerCase() === matchB[1].toLowerCase()) {
