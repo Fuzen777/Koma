@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.26 - 2026-12-05
+
+### Added
+
+- KOMA-028. Clicking Projects in the sidebar opens a grid of project tiles with counts, last activity, Open Board, New Task and Configure. Configure opens the project's own settings page. Watched folders, pinning, initializing and unregistering projects moved there from Settings.
+
 ## 0.1.25 - 2026-12-05
 
 ### Added

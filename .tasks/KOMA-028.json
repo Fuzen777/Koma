@@ -5,7 +5,7 @@
   "title": "Clicking \"Project\" in the sidebar moves to a projects page.",
   "description": "Where they are displayed in a grid. Two tabs : active and Archive, default to Active. Here, projects can be archived or brought back to active and new projects can be added and configured. This replaces the category in settings. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Entry**: clicking \"Projects\" in the sidebar opens the Projects page, a grid of project tiles with two tabs, Active (default) and Archive.\n2. **Tile content**: name, prefix, counts per status group, folder path, last activity, and quick actions (Open Board, New Task, Configure, Archive).\n3. **Configuration**: Configure opens a full **Project Settings page** for that project, with a back link to the grid. Not a drawer or modal.\n4. **Everything project-related leaves Settings**: watched folders, Add Project Folder, Initialize New Project, Unregister and per-project configuration. Settings keeps app preferences, appearance and Agent Setup.\n\n**Related**: archiving rules in @KOMA-027, sidebar badges in @KOMA-036, tile icon and color in @KOMA-060, autosave of the project settings in @KOMA-063.\n\n**Assumed, not discussed**: clicking a tile opens its board; quick actions are icon buttons with tooltips; the drag-to-reorder of projects that lives in Settings today moves to the grid; Archive tiles offer Restore and Unregister; template editing stays in the Templates view, with only the default-template choice on the Project Settings page.",
       "created_at": "2026-12-05T15:43:39Z",
       "updated_at": "2026-12-05T15:43:39Z"
+    },
+    {
+      "id": "0b9d85e9-305b-4956-b8ff-9354a735cc99",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version).\n\n1. **Projects page**: the sidebar's Projects heading (an icon when collapsed) opens a grid of tiles: name, prefix, folder, Triage / Pending / Active / Review counts, last activity, and icon actions Open Board, New Task (opens New Task in that project), Configure. Clicking the name opens the board. Tiles reorder by grip handle (mouse or keyboard); `SortableList` gained a `grid` layout instead of a second implementation.\n2. **Moved out of Settings**: Rescan, Pin Project Folder, Initialize New `.tasks/`, Watched Folders (on the Projects page), per-project configuration and Unregister (on the Project Settings page, with a back link). Settings keeps Appearance, Preferences and Agent Setup.\n3. **Not yet here**: the Active / Archive tabs and Archive action come with KOMA-027; the editor still has Save / Discard until KOMA-063.\n4. **Verified**: `npm run check` passes; browser preview checked for the grid, Configure and the slimmed Settings page.",
+      "created_at": "2026-12-05T17:10:43Z",
+      "updated_at": "2026-12-05T17:10:43Z"
     }
   ],
   "created_at": "2026-11-29T01:37:14Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T17:10:43Z",
   "closed_at": null
 }

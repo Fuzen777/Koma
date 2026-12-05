@@ -10,6 +10,7 @@ import {
 } from "@dnd-kit/core"
 import {
   SortableContext,
+  rectSortingStrategy,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
@@ -19,14 +20,17 @@ interface SortableListProps {
   itemIds: string[]
   /** Keyboard dragging needs a dedicated handle; lists whose rows are plain buttons leave it off. */
   withKeyboard: boolean
+  /** `grid` lets items move in both directions (Projects page tiles). Defaults to a vertical list. */
+  layout?: "vertical" | "grid"
   onReorder: (activeUid: string, overUid: string) => void
   children: ReactNode
 }
 
-/** Vertical drag-to-reorder list shared by projects (sidebar, Settings) and templates. */
+/** Drag-to-reorder list shared by projects (sidebar, Projects page) and templates. */
 export function SortableList({
   itemIds,
   withKeyboard,
+  layout = "vertical",
   onReorder,
   children,
 }: SortableListProps) {
@@ -46,10 +50,10 @@ export function SortableList({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis]}
+      modifiers={layout === "vertical" ? [restrictToVerticalAxis] : []}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+      <SortableContext items={itemIds} strategy={layout === "vertical" ? verticalListSortingStrategy : rectSortingStrategy}>
         {children}
       </SortableContext>
     </DndContext>
