@@ -163,6 +163,7 @@ function initialProjects(): ProjectSummary[] {
       body: "## Signal Chain Impact\n- Check WASAPI exclusive mode.\n",
     },
   ])
+  kotoConfig.types.push({ id: "concern", label: "Concern" })
   kotoConfig.subprojects = [
     { id: "desktop", name: "Desktop App", folder: "app", description: "Tauri player." },
     { id: "android", name: "Android App", folder: "android" },

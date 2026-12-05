@@ -948,6 +948,13 @@ impl Engine {
             if !matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending) {
                 continue;
             }
+            if row
+                .task
+                .task_type
+                .eq_ignore_ascii_case(crate::model::CONCERN_TYPE_ID)
+            {
+                continue;
+            }
             if !self.has_unresolved_blocker(&row.task)? {
                 ready.push(row.into_record());
             }
@@ -2482,5 +2489,33 @@ mod tests {
             })
             .unwrap();
         assert_eq!(moved.task.subproject, None);
+    }
+
+    #[test]
+    fn ready_queue_leaves_concerns_out() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let koto = engine
+            .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
+            .unwrap();
+        let mut config = koto.config.clone();
+        config.types.push(TypeDef {
+            id: "concern".to_string(),
+            label: "Concern".to_string(),
+        });
+        engine.update_project_config(&koto.uid, config).unwrap();
+        for (title, task_type) in [("Work", "task"), ("Library path may vanish", "concern")] {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: koto.uid.clone(),
+                    title: title.to_string(),
+                    task_type: Some(task_type.to_string()),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+        let ready = engine.ready_tasks(Some(&koto.uid), None).unwrap();
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].task.title, "Work");
     }
 }

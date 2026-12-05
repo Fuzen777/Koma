@@ -858,7 +858,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_ready_tasks",
-            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Same summary shape as koma_list_tasks.",
+            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Concerns (type 'concern': observations to watch, not work) are left out; list them with koma_list_tasks type=concern. Same summary shape as koma_list_tasks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

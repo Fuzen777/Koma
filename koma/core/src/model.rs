@@ -33,6 +33,8 @@ fn default_new_task_shortcut() -> String {
 }
 
 pub const LABEL_QUICK_WIN: &str = "quick-win";
+/// Type ID of concerns: observations to watch, kept off the board and out of the ready queue.
+pub const CONCERN_TYPE_ID: &str = "concern";
 /// Filter value matching tasks that belong to no subproject.
 pub const SUBPROJECT_NONE: &str = "none";
 pub const LABEL_ONLY_IF_PROVEN_NECESSARY: &str = "only-if-proven-necessary";

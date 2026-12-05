@@ -5,7 +5,7 @@
   "title": "Add native support for project concerns",
   "description": "Kotodama’s TODO has a Concerns section with 19 open questions, observed limitations, and risks worth watching. For example, “What happens when a library path isn’t found anymore?” is worth tracking before anyone knows whether a change is needed. Give concerns a recognizable home in Koma where users can record the observation, revisit it, and link any follow-up work.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nA concern is a task of the default type **Concern** (added in @KOMA-057), not a new kind of record.\n\n1. **Concern template**: Observation, Why It Matters, Trigger to Act.\n2. **Concerns view**: a per-project view listing every concern, apart from the board.\n3. **Kept off the board**: concerns do not appear in board columns by default, so they never look like work to do.\n4. **Promotion**: a **Create Task From Concern** action makes a normal task related to the concern. The concern stays as the record of the observation and is closed. The concern's own type is never changed.\n\n**Assumed, not discussed**: both boards (Status and Type) leave the Concern type out, with a toggle to show it; a concern is either open or closed (Done), with no workflow in between; the Concerns view shows open concerns first with their Trigger line, and offers New Concern, Create Task From Concern and Close; concerns stay visible to `koma list` / MCP like any task, filterable by type; `koma ready` does not return them; this task depends on the Concern type and template from @KOMA-057.",
       "created_at": "2026-12-05T16:07:01Z",
       "updated_at": "2026-12-05T16:07:01Z"
+    },
+    {
+      "id": "6f32f33a-50c0-481e-b0f0-d6f70f529098",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented: Concerns tab per project (open first, Trigger to Act line, New Concern… form with the three sections, Create Task From Concern which creates a related task of type Task and closes the concern, Close). Boards hide concerns and the Concern type column unless the new Concerns toggle is on; `koma ready` / `koma_ready_tasks` skip type `concern`; List, `koma list` and MCP list still show them.\n\nDepends on KOMA-057 for the default Concern type and template, which is still in Design. Until then the view offers Add Concern Type for the project, and New Concern builds the Observation / Why It Matters / Trigger to Act sections itself. Open concerns are created in the Pending group so they stay out of Command Center's triage bucket.",
+      "created_at": "2026-12-05T18:30:01Z",
+      "updated_at": "2026-12-05T18:30:01Z"
     }
   ],
   "created_at": "2026-11-29T02:47:40Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T18:30:01Z",
   "closed_at": null
 }

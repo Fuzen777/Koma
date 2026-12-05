@@ -69,6 +69,7 @@ export const strings = {
   projectTabs: {
     board: "Board",
     list: "List",
+    concerns: "Concerns",
     parked: "Parked",
     archive: "Archive",
   },
@@ -94,6 +95,29 @@ export const strings = {
     divergenceTitle: "Unsynced Changes",
     detailDrawerPending: "Detail Drawer editing arrives in Phase 7.",
     updateFailed: "Failed to update task.",
+  },
+
+  concerns: {
+    typeLabel: "Concern",
+    searchPlaceholder: "Filter Concerns…",
+    newConcern: "New Concern…",
+    createConcern: "Create Concern",
+    titleLabel: "Concern",
+    titlePlaceholder: "What Could Go Wrong?",
+    createTask: "Create Task From Concern",
+    close: "Close",
+    closed: "Closed",
+    triggerPrefix: "Trigger",
+    fromConcernPrefix: "Follow-up of the concern",
+    taskCreatedTitle: "Task Created From Concern",
+    failedTitle: "Could Not Update Concern",
+    emptyTitle: "No Concerns Yet",
+    emptyBody: "Record observations, risks and open questions worth watching before anyone knows whether a change is needed.",
+    noTypeTitle: "No Concern Type",
+    noTypeBody: "Concerns are tasks of the Concern type, which this project does not have yet.",
+    addType: "Add Concern Type",
+    showOnBoard: "Concerns",
+    showOnBoardTitle: "Show Concerns on the Board",
   },
 
   changelog: {

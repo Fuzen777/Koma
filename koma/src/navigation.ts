@@ -1,4 +1,4 @@
-export type ProjectViewTab = "board" | "list" | "parked" | "archive"
+export type ProjectViewTab = "board" | "list" | "concerns" | "parked" | "archive"
 
 export type Route =
   | { kind: "command-center" }
@@ -12,6 +12,7 @@ export type Route =
 export const PROJECT_VIEW_TABS: ReadonlyArray<ProjectViewTab> = [
   "board",
   "list",
+  "concerns",
   "parked",
   "archive",
 ]

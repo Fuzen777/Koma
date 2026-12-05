@@ -58,6 +58,7 @@ import { ParkedView } from "./views/ParkedView"
 import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
 import { GlobalSettingsView } from "./views/GlobalSettingsView"
+import { ConcernsView } from "./views/ConcernsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
 import { SettingsView } from "./views/SettingsView"
@@ -69,6 +70,8 @@ function projectTabLabel(tab: ProjectViewTab): string {
       return strings.projectTabs.board
     case "list":
       return strings.projectTabs.list
+    case "concerns":
+      return strings.projectTabs.concerns
     case "parked":
       return strings.projectTabs.parked
     case "archive":
@@ -190,6 +193,8 @@ function ProjectWorkspace({
           onlyTaskUids={listOnlyUids}
           onClearOnlyTasks={() => setListOnly(null)}
         />
+      ) : activeTab === "concerns" ? (
+        <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
       ) : activeTab === "parked" ? (
         <ParkedView
           project={project}

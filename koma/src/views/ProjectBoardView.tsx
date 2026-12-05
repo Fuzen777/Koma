@@ -24,7 +24,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, ChevronRight, Columns3, EyeOff, Plus, Search, Tag, X, Zap } from "lucide-react"
+import { Archive, ChevronRight, Columns3, Eye, EyeOff, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -70,6 +70,7 @@ import {
   useUpdateTask,
 } from "../queries"
 import { matchesEffortFilter, type EffortFilterValue } from "../effort"
+import { isConcern, withoutConcernType } from "../concerns"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
 import { useSuppressTaskHover } from "../taskHover"
@@ -525,8 +526,8 @@ function BoardColumn({
 }
 
 export function ProjectBoardView({
-  project,
-  tasks,
+  project: fullProject,
+  tasks: allTasks,
   doneBoardDays,
   doneBoardLimit,
   searchFocusTrigger,
@@ -537,6 +538,18 @@ export function ProjectBoardView({
   subprojectFilter = null,
   onSubprojectFilterChange,
 }: ProjectBoardViewProps) {
+  // Concerns are observations, not work: the board leaves them (and their type column) out
+  // unless Show Concerns is on.
+  const [showConcerns, setShowConcerns] = useState(false)
+  const concernCount = useMemo(() => allTasks.filter(isConcern).length, [allTasks])
+  const project = useMemo(
+    () => (showConcerns ? fullProject : withoutConcernType(fullProject)),
+    [fullProject, showConcerns],
+  )
+  const tasks = useMemo(
+    () => (showConcerns ? allTasks : allTasks.filter((rec) => !isConcern(rec))),
+    [allTasks, showConcerns],
+  )
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [effortFilter, setEffortFilter] = useState<EffortFilterValue>(null)
@@ -1045,6 +1058,24 @@ export function ProjectBoardView({
           </button>
 
           <EffortFilterSelect value={effortFilter} onChange={setEffortFilter} />
+
+          {concernCount > 0 ? (
+            <button
+              type="button"
+              aria-pressed={showConcerns}
+              title={strings.concerns.showOnBoardTitle}
+              onClick={() => setShowConcerns((prev) => !prev)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                showConcerns
+                  ? "border-line-strong bg-active text-fg"
+                  : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+              }`}
+            >
+              <Eye className="size-3.5" aria-hidden="true" />
+              <span>{strings.concerns.showOnBoard}</span>
+              <span className="tabular-nums text-fg-muted">{concernCount}</span>
+            </button>
+          ) : null}
 
           <SubprojectFilterSelect
             config={project.config}

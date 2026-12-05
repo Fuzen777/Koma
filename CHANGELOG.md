@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.51 - 2026-12-05
+
+### Added
+
+- KOMA-033. Concerns: each project has a Concerns tab for observations, risks and open questions worth watching, with New Concern, Create Task From Concern and Close. Boards keep concerns out unless their Concerns toggle is on, and the ready queue never returns them.
+
 ## 0.1.50 - 2026-12-05
 
 ### Added
