@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.53 - 2026-12-05
+
+### Fixed
+
+- Updating a task no longer risks an error while the Similar Tasks, Find Duplicates or Changelog views are open: only cached task lists are searched when checking a task's previous status.
+
 ## 0.1.52 - 2026-12-05
 
 ### Fixed
