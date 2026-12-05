@@ -2,6 +2,7 @@
 
 pub mod agents_md;
 pub mod changelog;
+pub mod checks;
 pub mod config;
 pub mod db;
 pub mod engine;

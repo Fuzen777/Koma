@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "subprojects",
+  "title": "Subprojects",
+  "steps": "Add two subprojects in project settings, set one on a task in New Task and in the drawer, then click it under the project in the sidebar. The board opens filtered to it, the List keeps the filter, and deleting a used subproject asks for an inline Confirm.",
+  "expected": "",
+  "tasks": [
+    "KOMA-003"
+  ],
+  "runs": [
+    {
+      "id": "c641dd77-0611-47d8-a61c-3f2d659c0bc8",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.40): Sidebar list and filtered board passed in the browser preview. Windows app check pending; republish the CLI before agents use subprojects.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

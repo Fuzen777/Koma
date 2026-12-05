@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "backdrop-toggle",
+  "title": "Backdrop Toggle",
+  "steps": "Click the segments and use arrow keys in both themes. Restart with Acrylic selected.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "69b7346a-7577-42fe-959b-58080df4d926",
+      "result": "passed",
+      "evidence": "Imported from TESTING.md (0.1.4): Passed in the Windows app. Verified keyboard focus, wraparound, active highlight, native effects, and saved selection.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

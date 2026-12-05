@@ -18,6 +18,7 @@ import type { StatusGroup } from "../bindings/StatusGroup"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { LabelChip } from "../components/LabelChip"
+import { NeedsTestingBucket } from "../components/NeedsTestingBucket"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
@@ -417,6 +418,10 @@ export function CommandCenterView({
           {renderBucket("active", strings.views.activeHeading, buckets.active)}
           {renderBucket("triage", strings.views.needsTriageHeading, buckets.triage)}
         </div>
+      )}
+
+      {projects.length === 0 ? null : (
+        <NeedsTestingBucket tasks={tasks} onSelectTask={onSelectTask} />
       )}
 
     </div>

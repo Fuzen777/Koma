@@ -1,3 +1,8 @@
+import type { Check } from "./bindings/Check"
+import type { CheckSummary } from "./bindings/CheckSummary"
+import type { CreateCheckInput } from "./bindings/CreateCheckInput"
+import type { OutstandingCheck } from "./bindings/OutstandingCheck"
+import type { RecordRunInput } from "./bindings/RecordRunInput"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
@@ -1016,10 +1021,20 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
     }
   }
   const project = store.projects.find((p) => p.uid === record.project_uid)
+  const checks = standInCheckList(record.project_uid)
+    .filter((check) => check.tasks.some((id) => id.toLowerCase() === record.task.id.toLowerCase()))
+    .map((check) => ({
+      check_id: check.id,
+      title: check.title,
+      last_run: check.runs[check.runs.length - 1] ?? null,
+      outstanding:
+        record.status_group !== "done" && !humanPassedSince(check, record.task.review_since),
+    }))
   return {
     record: structuredClone(record),
     mentions,
     blockers,
+    checks,
     files: (record.task.files ?? []).map((file) => ({
       path: file.path,
       title: file.title ?? null,
@@ -1135,6 +1150,9 @@ export function standInUpdateTask(
   if (input.status !== null) {
     row.task.status = input.status
     const nextGroup = proj?.config.statuses.find((s) => s.id === input.status)?.group ?? "pending"
+    if (nextGroup === "review" && row.status_group !== "review") {
+      row.task.review_since = now
+    }
     row.status_group = nextGroup
     row.task.closed_at = nextGroup === "done" ? now : null
   }
@@ -1508,4 +1526,117 @@ export function standInResolveProjectSync(
     removed_db_count: 0,
     remaining_divergences: 0,
   }
+}
+
+// Manual checks (preview only): kept in memory per project, with the same outstanding rule as the core.
+const standInChecks: Record<string, Check[]> = {}
+
+function standInCheckList(projectUid: string): Check[] {
+  standInChecks[projectUid] ??= []
+  return standInChecks[projectUid]
+}
+
+function humanPassedSince(check: Check, since: string | undefined): boolean {
+  return check.runs.some(
+    (run) =>
+      run.author_type === "human" && run.result === "passed" && (!since || run.ran_at >= since),
+  )
+}
+
+export function standInListChecks(projectUid: string): CheckSummary[] {
+  return standInCheckList(projectUid).map((check) => ({
+    check: structuredClone(check),
+    last_run: check.runs[check.runs.length - 1] ?? null,
+    outstanding_for: check.tasks.filter((id) => {
+      const row = store.tasks.find(
+        (t) => t.project_uid === projectUid && t.task.id.toLowerCase() === id.toLowerCase(),
+      )
+      return row?.status_group === "review" && !humanPassedSince(check, row.task.review_since)
+    }),
+  }))
+}
+
+export function standInOutstandingChecks(): OutstandingCheck[] {
+  return store.projects.flatMap((project) =>
+    standInListChecks(project.uid)
+      .filter((summary) => summary.outstanding_for.length > 0)
+      .map((summary) => ({
+        project_uid: project.uid,
+        project_name: project.name,
+        check_id: summary.check.id,
+        title: summary.check.title,
+        task_ids: summary.outstanding_for,
+        last_run: summary.last_run,
+      })),
+  )
+}
+
+export function standInCreateCheck(projectUid: string, input: CreateCheckInput): Check {
+  const list = standInCheckList(projectUid)
+  const base =
+    input.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "check"
+  let id = base
+  for (let n = 2; list.some((c) => c.id === id); n += 1) {
+    id = `${base}-${n}`
+  }
+  const now = nowIso()
+  const check: Check = {
+    schema_version: 1,
+    id,
+    title: input.title.trim(),
+    steps: input.steps ?? "",
+    expected: input.expected ?? "",
+    tasks: input.tasks ?? [],
+    runs: [],
+    created_at: now,
+    updated_at: now,
+  }
+  list.push(check)
+  return structuredClone(check)
+}
+
+function standInFindCheck(projectUid: string, checkId: string): Check {
+  const check = standInCheckList(projectUid).find((c) => c.id === checkId)
+  if (!check) {
+    throw new Error(`Check '${checkId}' not found`)
+  }
+  return check
+}
+
+export function standInDeleteCheck(projectUid: string, checkId: string): void {
+  standInChecks[projectUid] = standInCheckList(projectUid).filter((c) => c.id !== checkId)
+}
+
+export function standInLinkCheck(
+  projectUid: string,
+  checkId: string,
+  taskId: string,
+  linked: boolean,
+): Check {
+  const check = standInFindCheck(projectUid, checkId)
+  check.tasks = check.tasks.filter((id) => id.toLowerCase() !== taskId.toLowerCase())
+  if (linked) {
+    check.tasks.push(taskId)
+  }
+  return structuredClone(check)
+}
+
+export function standInRecordCheckRun(
+  projectUid: string,
+  checkId: string,
+  input: RecordRunInput,
+): Check {
+  const check = standInFindCheck(projectUid, checkId)
+  check.runs.push({
+    id: crypto.randomUUID(),
+    result: input.result,
+    evidence: input.evidence,
+    author: input.author || (input.author_type === "human" ? "Human" : "Agent"),
+    author_type: input.author_type,
+    ran_at: nowIso(),
+  })
+  return structuredClone(check)
 }

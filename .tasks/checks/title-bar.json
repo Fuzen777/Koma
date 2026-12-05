@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "title-bar",
+  "title": "Title Bar",
+  "steps": "Click the theme switch twice, then right-click it. The window crossfades to Light, Dark, then back to following Windows, and the Mica tint follows. Click the search field; the command palette opens. Open a project and switch views from the title bar. With Windows animation effects off, the switch is instant.",
+  "expected": "",
+  "tasks": [
+    "KOMA-048"
+  ],
+  "runs": [
+    {
+      "id": "2ec61bde-0b13-4f3c-9802-6169a792a54b",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.44): Passed in the browser preview (switch, palette, views). Windows app check pending (native theme and Mica tint).",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

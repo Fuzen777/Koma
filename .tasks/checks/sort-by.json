@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "sort-by",
+  "title": "Sort By",
+  "steps": "On a board, pick Priority and flip the direction, turn on Ready First, then build Custom rules. Drag a card to another column. Open the List; it uses the same sort, and its headers change it.",
+  "expected": "",
+  "tasks": [
+    "KOMA-032"
+  ],
+  "runs": [
+    {
+      "id": "fafc3e40-0776-443c-a58b-08f71d8e911b",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.43): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

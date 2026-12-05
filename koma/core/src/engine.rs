@@ -766,6 +766,7 @@ impl Engine {
             not_duplicates: Vec::new(),
             created_version: crate::changelog::project_version(Path::new(&project.path), &config),
             done_version: created_done_version,
+            review_since: (status_group == StatusGroup::Review).then(|| now.clone()),
             changelog_entry: input
                 .changelog_entry
                 .map(|entry| entry.trim().to_string())
@@ -862,6 +863,7 @@ impl Engine {
         };
 
         let files = self.resolve_task_files(&record)?;
+        let checks = self.task_checks(&record)?;
         let record = if files
             .iter()
             .zip(&record.task.files)
@@ -877,6 +879,7 @@ impl Engine {
             mentions,
             blockers,
             subproject,
+            checks,
             files,
         })
     }
@@ -1001,6 +1004,7 @@ impl Engine {
             let (resolved_id, resolved_group) = resolve_status_def(&project.config, &status)?;
             task.status = resolved_id;
             status_group = resolved_group;
+            stamp_review_entry(&mut task, row.status_group, resolved_group, &now);
             match (
                 row.status_group == StatusGroup::Done,
                 resolved_group == StatusGroup::Done,
@@ -1098,6 +1102,7 @@ impl Engine {
             let mut task = row.task.clone();
             task.status = target_status.clone();
             task.order = new_order;
+            stamp_review_entry(&mut task, row.status_group, target_group, &now);
             match (
                 row.status_group == StatusGroup::Done,
                 target_group == StatusGroup::Done,
@@ -1133,6 +1138,12 @@ impl Engine {
 
             let mut moved_row = row.clone();
             moved_row.task.status = target_status.clone();
+            stamp_review_entry(
+                &mut moved_row.task,
+                moved_row.status_group,
+                target_group,
+                &now,
+            );
             match (
                 moved_row.status_group == StatusGroup::Done,
                 target_group == StatusGroup::Done,
@@ -1840,6 +1851,13 @@ pub fn deferral_comment_body(why_deferred: Option<&str>, trigger: Option<&str>) 
         body.push_str(&format!("\n- **Trigger:** {trigger}"));
     }
     Some(body)
+}
+
+/// Records when a task enters the Review group, so manual checks know which runs are recent enough.
+pub(crate) fn stamp_review_entry(task: &mut Task, from: StatusGroup, to: StatusGroup, now: &str) {
+    if to == StatusGroup::Review && from != StatusGroup::Review {
+        task.review_since = Some(now.to_string());
+    }
 }
 
 pub(crate) fn now_rfc3339() -> String {

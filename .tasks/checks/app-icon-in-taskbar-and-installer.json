@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "app-icon-in-taskbar-and-installer",
+  "title": "App Icon in Taskbar and Installer",
+  "steps": "Install or launch `Koma.exe` and `Koma_0.1.1_x64-setup.exe`; confirm the Minimal Crest Shogi icon renders crisply beside Terminal Control Center on the Windows 11 taskbar, Alt+Tab switcher, and desktop/Start Menu installer shortcut.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "495b20c2-1fde-480b-ad10-7575db43cec9",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.1): Pending",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

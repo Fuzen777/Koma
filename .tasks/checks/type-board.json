@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "type-board",
+  "title": "Type Board",
+  "steps": "Switch a project to Type, drag a card to another type, and use + on a type column. Switch projects and back; each keeps its own choice.",
+  "expected": "",
+  "tasks": [
+    "KOMA-021"
+  ],
+  "runs": [
+    {
+      "id": "af4593cc-9ac4-4178-9d46-c9271010204f",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.24): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

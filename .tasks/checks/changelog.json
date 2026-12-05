@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "changelog",
+  "title": "Changelog",
+  "steps": "In project settings, Detect the version file (or type one). Create a task, write a Changelog Entry in the drawer and mark it Done: the drawer shows the created and done versions. In List, Changelog… previews the section; Write to CHANGELOG.md inserts it above the newest version, and Since Last Publish is then empty.",
+  "expected": "",
+  "tasks": [
+    "KOMA-058"
+  ],
+  "runs": [
+    {
+      "id": "07931147-934b-467f-99b4-aba585e611de",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.49): Dialog and preview passed in the browser preview. Windows app check pending (Detect, write to CHANGELOG.md); republish the CLI before agents write entries.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

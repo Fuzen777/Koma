@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "priority-badge",
+  "title": "Priority Badge",
+  "steps": "Open a board and the list. Each priority badge shows only its number.",
+  "expected": "",
+  "tasks": [
+    "KOMA-012"
+  ],
+  "runs": [
+    {
+      "id": "e74f4ca9-5b77-476b-9ef5-66a14b32ac55",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.5): Pending. Checks passed; needs a visual check in the Windows app.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

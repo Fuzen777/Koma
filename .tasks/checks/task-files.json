@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "task-files",
+  "title": "Task Files",
+  "steps": "In the drawer, use New File… (pattern), then Link File… on an existing project file. Open and Reveal in Explorer each file. Move a linked file to another folder and reopen the task: it is relinked. Delete it: it shows Missing with Relink…. Delete a task with a created file: the confirm reads Delete Task and Its Files.",
+  "expected": "",
+  "tasks": [
+    "KOMA-030"
+  ],
+  "runs": [
+    {
+      "id": "905c3851-0300-470c-886a-e0f0cf3ce2b6",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.46): Drawer list, New File and Missing state passed in the browser preview. Windows app check pending (file dialog, Open, Reveal); republish the CLI before agents attach files.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "mica-shell-and-window-controls",
+  "title": "Mica Shell and Window Controls",
+  "steps": "Launch `Scripts\\Dev.cmd` on Windows 11; verify frameless window opens without white flash, Mica backdrop renders cleanly, Maximize/Restore + double-click toggle work, and BÉPO/QWERTY `Ctrl+K` / `Ctrl+Shift+N` shortcuts fire cleanly. (User confirmed Mica & window controls work; `Ctrl+N` Everything clash resolved via `Ctrl+Shift+N` default and Settings rebind options.)",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "f2604fba-bf9b-43fb-a88e-e479c73eaf92",
+      "result": "passed",
+      "evidence": "Imported from TESTING.md (0.1.0): Passed",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

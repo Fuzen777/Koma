@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "new-task-keys",
+  "title": "New Task Keys",
+  "steps": "In New Task, press F2, Ctrl+F3, then Ctrl+Enter. The template and type change, then the task is created.",
+  "expected": "",
+  "tasks": [
+    "KOMA-018"
+  ],
+  "runs": [
+    {
+      "id": "9a9b95e0-b130-4468-8e08-9b6e11e2bd1c",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.10): Passed in the browser preview. Windows app check pending (WebView2 function keys).",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

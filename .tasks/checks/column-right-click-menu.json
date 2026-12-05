@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "column-right-click-menu",
+  "title": "Column Right-Click Menu",
+  "steps": "Right-click an empty part of a column and choose New Task With Type, then a type. New Task opens with that type and status.",
+  "expected": "",
+  "tasks": [
+    "KOMA-011"
+  ],
+  "runs": [
+    {
+      "id": "b0d90b96-d13b-41cc-8212-44b03827f2c0",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.19): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

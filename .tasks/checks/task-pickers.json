@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "task-pickers",
+  "title": "Task Pickers",
+  "steps": "In New Task and the drawer, search Parent Task and Blocked By, pick with Enter or a click, and clear the parent.",
+  "expected": "",
+  "tasks": [
+    "KOMA-037"
+  ],
+  "runs": [
+    {
+      "id": "6d0b7058-3d38-424b-9e44-5e4170ba9b29",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.20): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "command-center-kanban-drag-and-drop-and-hover-previews",
+  "title": "Command Center, Kanban Drag-and-Drop, and Hover Previews",
+  "steps": "Run `npm run dev` or `Scripts\\Dev.cmd`; drag cards across and within Board columns, confirm `Done` cutoff shows `\"View N Older in Archive\"`, hover a Kanban card or List row near the right/bottom edge for 450 ms to verify `HoverPreviewCard` viewport clamping and Escape/scroll dismissal, and test inline triage controls in List, Parked, and Archive.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "9a5e9992-185f-4ac8-b67f-d036e80c9e2e",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.0): Pending",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

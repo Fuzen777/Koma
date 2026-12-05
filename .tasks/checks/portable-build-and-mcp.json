@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "portable-build-and-mcp",
+  "title": "Portable Build and MCP",
+  "steps": "Publish the desktop app and CLI together. Check the installed CLI version and all three client registrations.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "d4d533a3-f371-4cbe-baec-c0babd0a78dc",
+      "result": "passed",
+      "evidence": "Imported from TESTING.md (0.1.4): Passed. The desktop app launched, the installed CLI reported 0.1.4, Claude Code connected, and Codex and Antigravity listed the installed server as enabled.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

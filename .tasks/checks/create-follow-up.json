@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "create-follow-up",
+  "title": "Create Follow-Up",
+  "steps": "Set a Follow-Up Template in Settings and another in a project's settings. Right-click a done task on the Board and in the Archive, then choose Create Follow-Up…. New Task opens in that project with the done task as Parent Task and the project's follow-up template.",
+  "expected": "",
+  "tasks": [
+    "KOMA-059"
+  ],
+  "runs": [
+    {
+      "id": "79a9f091-10ea-45c6-9656-2c4703a84efd",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.38): Passed in the browser preview (Archive). Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

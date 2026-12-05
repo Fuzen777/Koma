@@ -8,6 +8,12 @@ import type { InheritanceDifference } from "./bindings/InheritanceDifference"
 import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
+import type { Check } from "./bindings/Check"
+import type { CheckSummary } from "./bindings/CheckSummary"
+import type { CreateCheckInput } from "./bindings/CreateCheckInput"
+import type { ImportChecksResult } from "./bindings/ImportChecksResult"
+import type { OutstandingCheck } from "./bindings/OutstandingCheck"
+import type { RecordRunInput } from "./bindings/RecordRunInput"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
@@ -40,6 +46,12 @@ import {
   standInAddDeferralNote,
   standInAddTaskFile,
   standInChangelogPreview,
+  standInCreateCheck,
+  standInDeleteCheck,
+  standInLinkCheck,
+  standInListChecks,
+  standInOutstandingChecks,
+  standInRecordCheckRun,
   standInDismissDuplicate,
   standInFindDuplicates,
   standInSimilarTasks,
@@ -380,6 +392,65 @@ export async function deleteTask(
     return
   }
   await invoke<void>("delete_task", { idOrAlias, projectUid, deleteFiles })
+}
+
+export async function listChecks(projectUid: string): Promise<CheckSummary[]> {
+  if (!isTauri()) {
+    return standInListChecks(projectUid)
+  }
+  return invoke<CheckSummary[]>("list_checks", { projectUid })
+}
+
+export async function outstandingChecks(): Promise<OutstandingCheck[]> {
+  if (!isTauri()) {
+    return standInOutstandingChecks()
+  }
+  return invoke<OutstandingCheck[]>("outstanding_checks")
+}
+
+export async function createCheck(projectUid: string, input: CreateCheckInput): Promise<Check> {
+  if (!isTauri()) {
+    return standInCreateCheck(projectUid, input)
+  }
+  return invoke<Check>("create_check", { projectUid, input })
+}
+
+export async function deleteCheck(projectUid: string, checkId: string): Promise<void> {
+  if (!isTauri()) {
+    standInDeleteCheck(projectUid, checkId)
+    return
+  }
+  await invoke<void>("delete_check", { projectUid, checkId })
+}
+
+export async function linkCheck(
+  projectUid: string,
+  checkId: string,
+  taskId: string,
+  linked: boolean,
+): Promise<Check> {
+  if (!isTauri()) {
+    return standInLinkCheck(projectUid, checkId, taskId, linked)
+  }
+  return invoke<Check>("link_check", { projectUid, checkId, taskId, linked })
+}
+
+export async function recordCheckRun(
+  projectUid: string,
+  checkId: string,
+  input: RecordRunInput,
+): Promise<Check> {
+  if (!isTauri()) {
+    return standInRecordCheckRun(projectUid, checkId, input)
+  }
+  return invoke<Check>("record_check_run", { projectUid, checkId, input })
+}
+
+export async function importTestingMd(projectUid: string): Promise<ImportChecksResult> {
+  if (!isTauri()) {
+    return { created: [], skipped: [] }
+  }
+  return invoke<ImportChecksResult>("import_testing_md", { projectUid })
 }
 
 export async function projectVersion(projectUid: string): Promise<string | null> {

@@ -52,6 +52,7 @@ import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
 import { ChangelogEntryField } from "./ChangelogEntryField"
 import { SimilarTasksSection } from "./SimilarTasksSection"
+import { TaskChecksSection } from "./TaskChecksSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
@@ -985,6 +986,8 @@ function DrawerBody({
           task={task}
           onSave={(entry) => void saveField({ changelog_entry: entry })}
         />
+
+        <TaskChecksSection record={record} checks={detail.checks ?? []} />
 
         <TaskFilesSection
           record={record}

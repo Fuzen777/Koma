@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "new-task-title",
+  "title": "New Task Title",
+  "steps": "Type a long title in New Task. It wraps onto more lines, and Enter creates the task.",
+  "expected": "",
+  "tasks": [
+    "KOMA-031"
+  ],
+  "runs": [
+    {
+      "id": "ff0ef366-e4e1-4d3d-a0ff-af20469b2421",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.9): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

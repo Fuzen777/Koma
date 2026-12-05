@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.54 - 2026-12-05
+
+### Added
+
+- KOMA-035. Manual checks: each project keeps a library of repeatable checks that need a person or the real app, stored in .tasks/checks/. Run them from the Checks tab or the task drawer; tasks in Review with a check not yet passed by a person show Needs Testing on their card and in the Command Center, and marking them Done asks first. Agents can add checks and record evidence through MCP and the CLI. Koma's TESTING.md has been imported and retired.
+
 ## 0.1.53 - 2026-12-05
 
 ### Fixed

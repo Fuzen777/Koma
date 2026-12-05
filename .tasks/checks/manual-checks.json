@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "manual-checks",
+  "title": "Manual Checks",
+  "steps": "Open a project's Checks tab, add a check, then link it to a task in Review from the drawer. Board card and Command Center show Needs Testing. Set the task to Done: the Checks Not Passed Yet question lists it; Cancel keeps Review. Record a Passed run: the marker and bucket clear.",
+  "expected": "",
+  "tasks": [
+    "KOMA-035"
+  ],
+  "runs": [
+    {
+      "id": "942e1f7f-226d-44e0-95cf-62fb441baa16",
+      "result": "partial",
+      "evidence": "Passed in the browser preview (library, link, Needs Testing bucket, Done question and Cancel). Windows app check pending.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

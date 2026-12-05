@@ -7,6 +7,7 @@ use std::process;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use koma_core::changelog::ChangelogRange;
+use koma_core::checks::{CheckResult, CreateCheckInput, RecordRunInput};
 use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
@@ -136,6 +137,12 @@ enum Command {
     /// List suspected duplicate pairs among the project's open tasks.
     Duplicates,
 
+    /// Manage the project's manual checks library (`.tasks/checks/`).
+    Check {
+        #[command(subcommand)]
+        action: CheckAction,
+    },
+
     /// Show the changelog for tasks done since the last publish (or a given version or date).
     Changelog {
         /// Only tasks done in a later version.
@@ -208,6 +215,45 @@ enum ProjectsAction {
     Watch { path: PathBuf },
     /// Unregister a project from SQLite (keeps on-disk `.tasks/` files intact).
     Remove { selector: String },
+}
+
+#[derive(Debug, Subcommand)]
+enum CheckAction {
+    /// List checks with their last run and the tasks still waiting on them.
+    List,
+    /// Add a check.
+    Add {
+        /// Short Title Case name.
+        title: String,
+        /// What to do.
+        #[arg(long)]
+        steps: Option<String>,
+        /// What should happen.
+        #[arg(long)]
+        expected: Option<String>,
+        /// Task IDs that need this check (repeatable or comma-separated).
+        #[arg(long = "task", value_delimiter = ',')]
+        tasks: Vec<String>,
+    },
+    /// Link a task to a check.
+    Link { check: String, task: String },
+    /// Unlink a task from a check.
+    Unlink { check: String, task: String },
+    /// Record a run (agent runs from the CLI are evidence only; humans verify in the app).
+    Run {
+        check: String,
+        /// passed, failed, or partial.
+        #[arg(long)]
+        result: String,
+        /// What was run and what it showed.
+        #[arg(long, default_value = "")]
+        evidence: String,
+        /// Your name.
+        #[arg(long)]
+        author: Option<String>,
+    },
+    /// Import the project's TESTING.md table as checks (one time).
+    Import,
 }
 
 #[derive(Debug, Subcommand)]
@@ -738,6 +784,14 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(entry) = &task.changelog_entry {
         lines.push(format!("Changelog Entry: {entry}"));
     }
+    for check in &detail.checks {
+        let state = if check.outstanding {
+            "needs testing"
+        } else {
+            "verified"
+        };
+        lines.push(format!("Check: {} ({state})", check.title));
+    }
     for file in &detail.files {
         let missing = if file.exists { "" } else { " (missing)" };
         lines.push(format!("File: {}{missing}", file.absolute_path));
@@ -975,6 +1029,10 @@ fn build_prime_payload(
             "koma_add_comment",
             "koma_move_task",
             "koma_delete_task",
+            "koma_list_checks",
+            "koma_create_check",
+            "koma_link_check",
+            "koma_record_check_run",
             "koma_changelog",
             "koma_find_duplicates",
             "koma_attach_file",
@@ -1307,6 +1365,103 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 preview.markdown.clone()
             };
             RenderedOutput::from_data(preview, human)
+        }
+        Command::Check { action } => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?.uid;
+            match action {
+                CheckAction::List => {
+                    let checks = engine.list_checks(&project)?;
+                    let human = if checks.is_empty() {
+                        "No checks yet.".to_string()
+                    } else {
+                        checks
+                            .iter()
+                            .map(|c| {
+                                let last = c
+                                    .last_run
+                                    .as_ref()
+                                    .map(|r| format!("{:?} by {}", r.result, r.author))
+                                    .unwrap_or_else(|| "never run".to_string());
+                                let waiting = if c.outstanding_for.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("  needs testing: {}", c.outstanding_for.join(", "))
+                                };
+                                format!("{}  {} ({last}){waiting}", c.check.id, c.check.title)
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    RenderedOutput::from_data(checks, human)
+                }
+                CheckAction::Add {
+                    title,
+                    steps,
+                    expected,
+                    tasks,
+                } => {
+                    let check = engine.create_check(
+                        &project,
+                        CreateCheckInput {
+                            title,
+                            steps,
+                            expected,
+                            tasks: Some(clean_list(tasks)),
+                        },
+                    )?;
+                    let human = format!("Added check {} — {}", check.id, check.title);
+                    RenderedOutput::from_data(check, human)
+                }
+                CheckAction::Link { check, task } => {
+                    let check = engine.link_check(&project, &check, &task, true)?;
+                    let human = format!("Linked {task} to {}", check.id);
+                    RenderedOutput::from_data(check, human)
+                }
+                CheckAction::Unlink { check, task } => {
+                    let check = engine.link_check(&project, &check, &task, false)?;
+                    let human = format!("Unlinked {task} from {}", check.id);
+                    RenderedOutput::from_data(check, human)
+                }
+                CheckAction::Run {
+                    check,
+                    result,
+                    evidence,
+                    author,
+                } => {
+                    let result = match result.trim().to_ascii_lowercase().as_str() {
+                        "passed" => CheckResult::Passed,
+                        "failed" => CheckResult::Failed,
+                        "partial" => CheckResult::Partial,
+                        other => {
+                            return Err(KomaError::Validation(format!(
+                                "Result must be passed, failed or partial, got '{other}'"
+                            )));
+                        }
+                    };
+                    let check = engine.record_check_run(
+                        &project,
+                        &check,
+                        RecordRunInput {
+                            result,
+                            evidence,
+                            author: author.unwrap_or_default(),
+                            author_type: AuthorType::Agent,
+                        },
+                    )?;
+                    let human = format!("Recorded a run of {}", check.id);
+                    RenderedOutput::from_data(check, human)
+                }
+                CheckAction::Import => {
+                    let imported = engine.import_testing_md(&project)?;
+                    let human = format!(
+                        "Imported {} checks ({} skipped).",
+                        imported.created.len(),
+                        imported.skipped.len()
+                    );
+                    RenderedOutput::from_data(imported, human)
+                }
+            }
         }
         Command::Duplicates => {
             let (engine, cwd) = open_engine()?;

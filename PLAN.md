@@ -37,7 +37,6 @@ Apps\Koma\
 ├── FEATURES.md                    # User-facing feature inventory updated as features ship
 ├── PLAN.md                        # This implementation plan
 ├── PROJECT.md                     # Locked-in product spec and decisions
-├── TESTING.md                     # Manual GUI checks that automated suites cannot verify alone
 ├── Scripts\
 │   ├── Build.cmd                  # Builds release app + per-user NSIS installer
 │   ├── Check.cmd                  # Runs fmt, clippy (-D warnings), cargo test, npm run check, and Prune-Build.ps1

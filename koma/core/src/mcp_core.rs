@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::changelog::ChangelogRange;
+use crate::checks::{CheckResult, CreateCheckInput, RecordRunInput};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
@@ -415,6 +416,55 @@ struct DeleteTaskArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct CreateCheckArgs {
+    title: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    steps: Option<String>,
+    #[serde(default)]
+    expected: Option<String>,
+    #[serde(default)]
+    tasks: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LinkCheckArgs {
+    check: String,
+    task: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    unlink: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct RecordRunArgs {
+    check: String,
+    result: CheckResult,
+    #[serde(default)]
+    evidence: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    author: Option<String>,
+}
+
+/// Resolves a project for project-scoped tools: the named one, or the CWD project.
+fn resolve_cwd_project(
+    engine: &Engine,
+    default_cwd: &Path,
+    project_arg: Option<&str>,
+) -> KomaResult<String> {
+    Ok(engine
+        .resolve_project_for_cwd(
+            default_cwd,
+            project_arg.map(str::trim).filter(|s| !s.is_empty()),
+        )?
+        .uid)
+}
+
+#[derive(Debug, Deserialize)]
 struct ChangelogArgs {
     #[serde(default)]
     project: Option<String>,
@@ -627,6 +677,13 @@ fn dispatch_tool(
             let args: UpdateTaskArgs = parse_tool_args(arguments)?;
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let before = engine.get_task(&args.id, project_uid.as_deref())?;
+            let pending_checks: Vec<String> = engine
+                .task_checks(&before)?
+                .into_iter()
+                .filter(|c| c.outstanding)
+                .map(|c| c.title)
+                .collect();
             let updated = engine.update_task(
                 &args.id,
                 project_uid.as_deref(),
@@ -664,7 +721,14 @@ fn dispatch_tool(
             } else {
                 updated
             };
-            with_structure_warnings(engine, &updated)
+            let mut value = with_structure_warnings(engine, &updated)?;
+            if updated.status_group == StatusGroup::Done
+                && before.status_group != StatusGroup::Done
+                && !pending_checks.is_empty()
+            {
+                value["outstanding_checks"] = json!(pending_checks);
+            }
+            Ok(value)
         }
         "koma_add_comment" => {
             let args: AddCommentArgs = parse_tool_args(arguments)?;
@@ -721,6 +785,46 @@ fn dispatch_tool(
                 "deleted": true,
                 "id": record.task.id
             }))
+        }
+        "koma_list_checks" => {
+            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            Ok(serde_json::to_value(engine.list_checks(&project)?)?)
+        }
+        "koma_create_check" => {
+            let args: CreateCheckArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let check = engine.create_check(
+                &project,
+                CreateCheckInput {
+                    title: args.title,
+                    steps: args.steps,
+                    expected: args.expected,
+                    tasks: args.tasks,
+                },
+            )?;
+            Ok(serde_json::to_value(check)?)
+        }
+        "koma_link_check" => {
+            let args: LinkCheckArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let check = engine.link_check(&project, &args.check, &args.task, !args.unlink)?;
+            Ok(serde_json::to_value(check)?)
+        }
+        "koma_record_check_run" => {
+            let args: RecordRunArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let check = engine.record_check_run(
+                &project,
+                &args.check,
+                RecordRunInput {
+                    result: args.result,
+                    evidence: args.evidence,
+                    author: args.author.unwrap_or_default(),
+                    author_type: AuthorType::Agent,
+                },
+            )?;
+            Ok(serde_json::to_value(check)?)
         }
         "koma_changelog" => {
             let args: ChangelogArgs = parse_tool_args(arguments)?;
@@ -909,7 +1013,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_task",
-            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task.",
+            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task. Moving a task to Done while a linked manual check has no human Passed run adds outstanding_checks to the response (it is not blocked).",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -977,6 +1081,64 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "delete_files": { "type": "boolean", "description": "Also delete the task's own .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_list_checks",
+            "description": "List the project's manual checks (things a person verifies in the real app), each with {check: {id, title, steps, expected, tasks, runs}, last_run, outstanding_for}. outstanding_for lists linked tasks in Review still waiting for a human Passed run.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_create_check",
+            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done. Use it for anything only a person or a real environment can verify. Returns the check.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "title": { "type": "string", "description": "Short Title Case name, e.g. Browser Drop From Firefox." },
+                    "steps": { "type": "string", "description": "What to do, in Markdown." },
+                    "expected": { "type": "string", "description": "What should happen." },
+                    "tasks": { "type": "array", "items": { "type": "string" }, "description": "Task IDs that need this check." },
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_link_check",
+            "description": "Link a task to a check (or unlink with unlink: true). Returns the check.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["check", "task"],
+                "properties": {
+                    "check": { "type": "string", "description": "Check ID." },
+                    "task": { "type": "string", "description": "Task ID in the same project." },
+                    "unlink": { "type": "boolean" },
+                    "project": { "type": "string", "description": "Optional project scope." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_record_check_run",
+            "description": "Record automated evidence for a check (e.g. a synthetic test passed). Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns the check.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["check", "result"],
+                "properties": {
+                    "check": { "type": "string", "description": "Check ID." },
+                    "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
+                    "evidence": { "type": "string", "description": "What was run and what it showed." },
+                    "author": { "type": "string", "description": "Your name, e.g. Claude." },
+                    "project": { "type": "string", "description": "Optional project scope." }
                 },
                 "additionalProperties": false
             }
@@ -1132,6 +1294,10 @@ mod tests {
                 "koma_add_comment",
                 "koma_move_task",
                 "koma_delete_task",
+                "koma_list_checks",
+                "koma_create_check",
+                "koma_link_check",
+                "koma_record_check_run",
                 "koma_changelog",
                 "koma_find_duplicates",
                 "koma_attach_file",

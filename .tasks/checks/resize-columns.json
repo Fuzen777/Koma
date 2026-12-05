@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "resize-columns",
+  "title": "Resize Columns",
+  "steps": "Drag the edge between two board columns, then double-click it. The column widens while the others share the rest, then returns to auto. Switch projects and back; the width is kept.",
+  "expected": "",
+  "tasks": [
+    "KOMA-038"
+  ],
+  "runs": [
+    {
+      "id": "cd734980-18e5-429c-9321-35abea27effb",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.28): Passed in the browser preview (drag, arrow keys, Enter reset, kept per project). Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

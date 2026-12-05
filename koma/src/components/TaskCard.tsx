@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react"
-import { AlertTriangle, Ban, MessageSquare } from "lucide-react"
+import { AlertTriangle, Ban, FlaskConical, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { useSettings } from "../queries"
+import { useChecks, useSettings } from "../queries"
 import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
 import { EffortBadge } from "./EffortBadge"
@@ -34,6 +34,10 @@ export function TaskCard({
   contextLabel,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
+  const { data: checks } = useChecks(record.project_uid)
+  const needsTesting = (checks ?? []).some((summary) =>
+    summary.outstanding_for.some((id) => id.toLowerCase() === record.task.id.toLowerCase()),
+  )
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
   const hasFooter =
     record.task.labels.length > 0 ||
@@ -87,6 +91,12 @@ export function TaskCard({
           {record.sync_state !== "synced" ? (
             <span title={strings.task.divergenceTitle} className="text-warning">
               <AlertTriangle className="size-3.5" aria-hidden="true" />
+            </span>
+          ) : null}
+          {needsTesting ? (
+            <span title={strings.checks.cardMarker} className="text-warning">
+              <FlaskConical className="size-3.5" aria-hidden="true" />
+              <span className="sr-only">{strings.checks.cardMarker}</span>
             </span>
           ) : null}
           <EffortBadge effort={record.task.effort} />

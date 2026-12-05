@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "windows-app-theme",
+  "title": "Windows App Theme",
+  "steps": "Switch Windows between Light and Dark with the same board open. Check text and surfaces with the drawer open and closed, including its dimming overlay.",
+  "expected": "",
+  "tasks": [
+    "KOMA-017"
+  ],
+  "runs": [
+    {
+      "id": "e4e2ab76-d2c3-4711-9aa9-20aed336c26a",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.2): Edge passed for both palettes and live switching. Native Mica appearance pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

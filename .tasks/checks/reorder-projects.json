@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "reorder-projects",
+  "title": "Reorder Projects",
+  "steps": "Drag a project in the sidebar, then reorder one in Settings with the keyboard. Restart Koma; the order is kept everywhere.",
+  "expected": "",
+  "tasks": [
+    "KOMA-026"
+  ],
+  "runs": [
+    {
+      "id": "0f4bdfa7-132c-495b-b9d5-d05927509814",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.22): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

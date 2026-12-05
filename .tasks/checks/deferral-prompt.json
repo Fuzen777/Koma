@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "deferral-prompt",
+  "title": "Deferral Prompt",
+  "steps": "Park a task by dragging it to a parked column, from the card menu, with Command Center Park, and from the drawer's status. Each time the prompt opens; Save Note adds a Deferred comment shown on the Parked view, Skip adds nothing. Moving between parked statuses does not prompt.",
+  "expected": "",
+  "tasks": [
+    "KOMA-034"
+  ],
+  "runs": [
+    {
+      "id": "b5ce58d7-f10d-4cdf-8820-30bc66e9ac2a",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.41): Passed in the browser preview (Command Center Park, Parked view). Windows app check pending; republish the CLI before agents pass why_deferred and trigger.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

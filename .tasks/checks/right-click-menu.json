@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "right-click-menu",
+  "title": "Right-Click Menu",
+  "steps": "Right-click the board, sidebar, and a card: no menu. Right-click a text field and selected text: the native menu appears.",
+  "expected": "",
+  "tasks": [
+    "KOMA-001"
+  ],
+  "runs": [
+    {
+      "id": "79931ab2-67bd-446e-9066-99578fef0189",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.7): Pending. Checks passed; needs a visual check in the Windows app.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

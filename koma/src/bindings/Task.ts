@@ -38,6 +38,10 @@ created_version?: string,
  */
 done_version?: string, 
 /**
+ * When the task last entered the Review group; manual checks must pass after it.
+ */
+review_since?: string, 
+/**
  * Line for the changelog, written by agents when moving to Review; empty leaves the task out.
  */
 changelog_entry?: string, 

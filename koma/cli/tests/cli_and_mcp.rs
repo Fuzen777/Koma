@@ -342,7 +342,7 @@ fn mcp_stdio_round_trip() {
     assert_eq!(responses[1]["id"], 2);
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        15
+        19
     );
 
     let ready_text = responses[3]["result"]["content"][0]["text"]

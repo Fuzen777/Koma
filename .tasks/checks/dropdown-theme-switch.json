@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "dropdown-theme-switch",
+  "title": "Dropdown Theme Switch",
+  "steps": "With Koma open, switch Windows between Dark and Light, then open several dropdowns. Their text and background match the new theme.",
+  "expected": "",
+  "tasks": [
+    "KOMA-047"
+  ],
+  "runs": [
+    {
+      "id": "44deb7bd-2876-4751-8f04-3c09b66374b6",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.16): Live switch passed in the browser preview. Windows app check pending (WebView2 popups).",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

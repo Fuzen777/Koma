@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "new-task-modal-detail-drawer-id-links-comments-and-templates",
+  "title": "New Task Modal, Detail Drawer, `@ID` Links, Comments, and Templates",
+  "steps": "Open `New Task`, switch templates cleanly vs with edited description (confirm guard), test `@` autocomplete across projects, open `TaskDrawer` to verify expand toggle, auto-save on blur, `@ID-###` chip hover/navigation, adding a Linear comment, **Move to Project…** with mention rewrite, external `.json` conflict banner (`Load External` / `Overwrite with Mine`), and creating/duplicating/setting default templates in `Templates`.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "e69fece0-21d3-4885-b78e-ac74d7a56246",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.0): Pending",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

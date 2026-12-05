@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "reorder-statuses-types-and-labels",
+  "title": "Reorder Statuses, Types and Labels",
+  "steps": "Drag a status, a type and a label to new places, one of them with the keyboard. Open the Type board, a card's Assign Type menu and New Task's Ctrl+F keys; they follow the new order.",
+  "expected": "",
+  "tasks": [
+    "KOMA-062"
+  ],
+  "runs": [
+    {
+      "id": "60837760-a240-4c39-9c07-6fe05f6b9408",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.37): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

@@ -58,6 +58,8 @@ import { ParkedView } from "./views/ParkedView"
 import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
 import { GlobalSettingsView } from "./views/GlobalSettingsView"
+import { DoneGateHost } from "./components/DoneGateHost"
+import { ChecksView } from "./views/ChecksView"
 import { ConcernsView } from "./views/ConcernsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
@@ -72,6 +74,8 @@ function projectTabLabel(tab: ProjectViewTab): string {
       return strings.projectTabs.list
     case "concerns":
       return strings.projectTabs.concerns
+    case "checks":
+      return strings.projectTabs.checks
     case "parked":
       return strings.projectTabs.parked
     case "archive":
@@ -193,6 +197,8 @@ function ProjectWorkspace({
           onlyTaskUids={listOnlyUids}
           onClearOnlyTasks={() => setListOnly(null)}
         />
+      ) : activeTab === "checks" ? (
+        <ChecksView project={project} tasks={tasks} onSelectTask={onSelectTask} />
       ) : activeTab === "concerns" ? (
         <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
       ) : activeTab === "parked" ? (
@@ -508,6 +514,7 @@ function KomaShell() {
 
   return (
     <TaskHoverProvider tasks={allTasks} projects={projects}>
+      <DoneGateHost />
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <div className="flex h-full flex-col">
         <WindowTitleBar

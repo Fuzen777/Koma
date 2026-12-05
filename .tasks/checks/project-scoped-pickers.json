@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "project-scoped-pickers",
+  "title": "Project-Scoped Pickers",
+  "steps": "In New Task and the drawer, open Parent Task, Blocked By and Related. Only the task's project is listed; All Projects lists every project and resets when the picker closes. Switch New Task's project; picked links stay.",
+  "expected": "",
+  "tasks": [
+    "KOMA-046"
+  ],
+  "runs": [
+    {
+      "id": "c31c4de3-b89a-4b19-bb80-ed825b5fd784",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.36): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

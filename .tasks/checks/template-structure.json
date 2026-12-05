@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "template-structure",
+  "title": "Template Structure",
+  "steps": "Turn on Enforce Structure and Allow Empty Headers for a template with headings. Create a task from it, filling one box. Only that section is saved; editing the task brings the empty boxes back. Create a task through MCP with an unknown heading: the response lists a warning and the drawer shows Off Template.",
+  "expected": "",
+  "tasks": [
+    "KOMA-052"
+  ],
+  "runs": [
+    {
+      "id": "3e1962d0-275d-47f0-829f-e7a465a9b2eb",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.35): Passed in the browser preview. Windows app and MCP checks pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

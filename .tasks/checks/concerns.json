@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "concerns",
+  "title": "Concerns",
+  "steps": "Open a project's Concerns tab (Add Concern Type if asked), create a concern with a Trigger to Act, then Create Task From Concern. The new task opens, related to the concern, and the concern shows Closed. The board hides concerns until its Concerns toggle is on.",
+  "expected": "",
+  "tasks": [
+    "KOMA-033"
+  ],
+  "runs": [
+    {
+      "id": "27018607-891a-494c-a7bb-7bf99050e82d",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.51): Passed in the browser preview. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

@@ -631,6 +631,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub done_version: Option<String>,
+    /// When the task last entered the Review group; manual checks must pass after it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub review_since: Option<String>,
     /// Line for the changelog, written by agents when moving to Review; empty leaves the task out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -1176,6 +1180,10 @@ pub struct TaskDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subproject: Option<SubprojectDef>,
+    /// Manual checks linked to the task and whether each still needs a human Passed run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::checks::TaskCheckStatus>>", optional)]
+    pub checks: Vec<crate::checks::TaskCheckStatus>,
     /// Linked files with absolute paths, so an agent can read them directly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<ResolvedTaskFile>>", optional)]

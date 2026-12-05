@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "project-icons-and-colors",
+  "title": "Project Icons and Colors",
+  "steps": "Pick an icon by search and a palette color, then a custom hex, in both themes. Check the sidebar, tile, board header, Command Center and palette ID prefixes. Clear both.",
+  "expected": "",
+  "tasks": [
+    "KOMA-060"
+  ],
+  "runs": [
+    {
+      "id": "139d5213-f212-403d-b336-56ffea2968e4",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.42): Passed in the browser preview (dark). Windows app and light theme check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

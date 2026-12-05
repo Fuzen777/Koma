@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import type { ReviewChoice } from "./bindings/ReviewChoice"
@@ -20,6 +21,9 @@ import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   addComment,
   changelogPreview,
+  getTask,
+  listChecks,
+  outstandingChecks,
   dismissDuplicate,
   projectVersion,
   publishChangelog,
@@ -62,6 +66,7 @@ import {
   upsertProjectTemplate,
 } from "./api"
 import { announceTaskParked } from "./deferral"
+import { askDoneGate } from "./doneGate"
 
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
@@ -147,6 +152,34 @@ export function usePublishChangelog() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+/** A project's checks; keyed under "tasks" so task status changes refresh what is outstanding. */
+export function useChecks(projectUid: string, enabled = true) {
+  return useQuery({
+    queryKey: ["tasks", "checks", projectUid] as const,
+    queryFn: () => listChecks(projectUid),
+    enabled,
+  })
+}
+
+export function useOutstandingChecks() {
+  return useQuery({
+    queryKey: ["tasks", "outstandingChecks"] as const,
+    queryFn: () => outstandingChecks(),
+  })
+}
+
+/** Runs a check change and refreshes checks, tasks and the open drawer. */
+export function useCheckMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { run: () => Promise<unknown> }) => args.run(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
     },
   })
 }
@@ -253,14 +286,59 @@ function wasCachedParked(
   return findCachedTask(queryClient, idOrAlias, projectUid)?.status_group === "parked"
 }
 
+/**
+ * Whether a move to `statusId` may go ahead: moving into Done while linked manual checks are
+ * outstanding asks first (and never blocks). Other moves pass at once.
+ */
+async function passesDoneGate(
+  queryClient: ReturnType<typeof useQueryClient>,
+  idOrAlias: string,
+  projectUid: string | null | undefined,
+  statusId: string,
+): Promise<boolean> {
+  const cached = findCachedTask(queryClient, idOrAlias, projectUid)
+  const uid = projectUid ?? cached?.project_uid
+  const projects = queryClient.getQueryData<ProjectSummary[]>(queryKeys.projects) ?? []
+  const project = projects.find((p) => p.uid === uid)
+  const group = project?.config.statuses.find(
+    (status) => status.id.toLowerCase() === statusId.toLowerCase(),
+  )?.group
+  if (group !== "done") {
+    return true
+  }
+  // The stored task decides, not the cache: a board drag has already moved it optimistically.
+  const detail = await getTaskDetail(idOrAlias, uid ?? null)
+  if (detail.record.status_group === "done") {
+    return true
+  }
+  const outstanding = (detail.checks ?? []).filter((check) => check.outstanding)
+  if (outstanding.length === 0) {
+    return true
+  }
+  return askDoneGate({
+    taskId: detail.record.task.id,
+    taskTitle: detail.record.task.title,
+    checks: outstanding.map((check) => check.title),
+  })
+}
+
 export function useUpdateTask() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: {
+    mutationFn: async (args: {
       idOrAlias: string
       projectUid?: string | null
       input: Partial<UpdateTaskInput>
-    }) => updateTask(args.idOrAlias, args.projectUid ?? null, args.input),
+    }) => {
+      if (
+        args.input.status &&
+        !(await passesDoneGate(queryClient, args.idOrAlias, args.projectUid, args.input.status))
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+        return getTask(args.idOrAlias, args.projectUid ?? null)
+      }
+      return updateTask(args.idOrAlias, args.projectUid ?? null, args.input)
+    },
     onMutate: (args) => ({
       wasParked: wasCachedParked(queryClient, args.idOrAlias, args.projectUid),
     }),
@@ -279,7 +357,15 @@ export function useUpdateTask() {
 export function useReorderTask() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: ReorderTaskInput) => reorderTask(input),
+    mutationFn: async (input: ReorderTaskInput) => {
+      if (
+        !(await passesDoneGate(queryClient, input.task_id, input.project_uid, input.target_status))
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+        return []
+      }
+      return reorderTask(input)
+    },
     onMutate: (input) => ({
       wasParked: wasCachedParked(queryClient, input.task_id, input.project_uid),
     }),

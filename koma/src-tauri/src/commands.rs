@@ -7,6 +7,10 @@ use std::sync::{Arc, Mutex};
 use koma_core::AppMeta;
 use koma_core::agents_md::AgentsMdPreview;
 use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
+use koma_core::checks::{
+    Check, CheckSummary, CreateCheckInput, ImportChecksResult, OutstandingCheck, RecordRunInput,
+    UpdateCheckInput,
+};
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
@@ -375,6 +379,96 @@ pub async fn delete_task(
             project_uid.as_deref(),
             delete_files.unwrap_or(false),
         )
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn list_checks(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Vec<CheckSummary>, CommandError> {
+    state.engine.list_checks(&project_uid).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn outstanding_checks(
+    state: State<'_, AppState>,
+) -> Result<Vec<OutstandingCheck>, CommandError> {
+    state.engine.outstanding_checks().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn create_check(
+    state: State<'_, AppState>,
+    project_uid: String,
+    input: CreateCheckInput,
+) -> Result<Check, CommandError> {
+    state
+        .engine
+        .create_check(&project_uid, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_check(
+    state: State<'_, AppState>,
+    project_uid: String,
+    check_id: String,
+    input: UpdateCheckInput,
+) -> Result<Check, CommandError> {
+    state
+        .engine
+        .update_check(&project_uid, &check_id, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_check(
+    state: State<'_, AppState>,
+    project_uid: String,
+    check_id: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .delete_check(&project_uid, &check_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn link_check(
+    state: State<'_, AppState>,
+    project_uid: String,
+    check_id: String,
+    task_id: String,
+    linked: bool,
+) -> Result<Check, CommandError> {
+    state
+        .engine
+        .link_check(&project_uid, &check_id, &task_id, linked)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn record_check_run(
+    state: State<'_, AppState>,
+    project_uid: String,
+    check_id: String,
+    input: RecordRunInput,
+) -> Result<Check, CommandError> {
+    state
+        .engine
+        .record_check_run(&project_uid, &check_id, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn import_testing_md(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<ImportChecksResult, CommandError> {
+    state
+        .engine
+        .import_testing_md(&project_uid)
         .map_err(Into::into)
 }
 

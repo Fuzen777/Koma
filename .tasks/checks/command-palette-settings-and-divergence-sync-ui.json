@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "command-palette-settings-and-divergence-sync-ui",
+  "title": "Command Palette, Settings, and Divergence Sync UI",
+  "steps": "Press `Ctrl+K` to search tasks (including moved aliases), jump between projects/views, and trigger `New Task`; in `Settings`, add/rescan a watched folder, pin/initialize a `.tasks/` project, reorder project statuses & toggle `Show on Board`, adjust `Done` cutoff, rebind the `New Task` shortcut (`Ctrl+Shift+N` / `Ctrl+M` / `Alt+N` / `Ctrl+N`), and copy the MCP / `AGENTS.md` snippets; edit a task `.json` externally to trigger `DivergenceBanner` and test per-task **Keep App** / **Keep Repo** plus confirmed bulk **Push App to Repo** / **Pull Repo to App** in `DivergenceModal`.",
+  "expected": "",
+  "tasks": [],
+  "runs": [
+    {
+      "id": "44c94994-a146-49c7-acaa-10f8156e953b",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.0): Pending",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}

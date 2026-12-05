@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "effort",
+  "title": "Effort",
+  "steps": "Set Effort in the drawer, then check the card badge, the List column (sort both ways; Not Estimated stays last) and the Effort filter on Board and List.",
+  "expected": "",
+  "tasks": [
+    "KOMA-019"
+  ],
+  "runs": [
+    {
+      "id": "17a4e90a-ccbf-453c-b13e-671a1d9c466b",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.33): Passed in the browser preview (badge, column, filter). Windows app check pending; republish the CLI before agents set effort.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

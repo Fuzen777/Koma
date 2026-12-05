@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "archive-projects",
+  "title": "Archive Projects",
+  "steps": "Right-click a project in the sidebar and archive it, then Undo. Archive it again from its tile, check the Command Center and search, then restore it from the Archive tab. Run `koma projects list` and `koma ready --all`.",
+  "expected": "",
+  "tasks": [
+    "KOMA-027"
+  ],
+  "runs": [
+    {
+      "id": "34fb3abe-ce5f-410a-b958-ef5644957bbb",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.32): App flow passed in the browser preview. Windows app and CLI check pending; republish the CLI.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:30Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:30Z",
+  "updated_at": "2026-12-05T18:51:30Z"
+}

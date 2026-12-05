@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "board-column-width",
+  "title": "Board Column Width",
+  "steps": "Resize the window wide and narrow. Columns fill the width equally, then scroll once they reach 288 px.",
+  "expected": "",
+  "tasks": [
+    "KOMA-007"
+  ],
+  "runs": [
+    {
+      "id": "a83d4b10-dbbc-488c-baeb-bc5684e62a0b",
+      "result": "partial",
+      "evidence": "Imported from TESTING.md (0.1.13): Passed in the browser preview at 2200 and 1400 px. Windows app check pending.",
+      "author": "TESTING.md",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T18:51:31Z"
+    }
+  ],
+  "created_at": "2026-12-05T18:51:31Z",
+  "updated_at": "2026-12-05T18:51:31Z"
+}
