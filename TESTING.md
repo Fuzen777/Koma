@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.31 | Sub-Group By | On the Type board, pick Sub-Group By Status. Drag a card into another column's section, then onto a column header, then within a section. Drag a section header above another and collapse one. Repeat on the Status board with Type. | Passed in the browser preview. Windows app check pending. |
 | 0.1.30 | Discard Untouched Description | Turn on Discard Untouched Description for a template with a description, then create a task from it without touching the description, and another after editing it. The first has no description; the second keeps the edit. | Passed in the browser preview. Windows app check pending. |
 | 0.1.29 | Priority Colors | In New Task, the drawer and a template, hover priority steps, then click one. The hovered range previews in ramp colors and the click fills it with a short wave. Check both themes, and with Windows animation effects off. | Passed in the browser preview (dark). Windows app check pending. |
 | 0.1.28 | Resize Columns | Drag the edge between two board columns, then double-click it. The column widens while the others share the rest, then returns to auto. Switch projects and back; the width is kept. | Passed in the browser preview (drag, arrow keys, Enter reset, kept per project). Windows app check pending. |

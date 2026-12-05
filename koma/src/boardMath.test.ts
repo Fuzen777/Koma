@@ -11,7 +11,15 @@ import {
   computeBoardReorderPayload,
   groupOpenTasksByType,
   resolveDropStatus,
+  defaultSubGroups,
+  moveSubGroup,
+  orderSubGroups,
+  parseSubGroupDropId,
+  resolveBoardDropTarget,
+  resolveDropFields,
   resolveDropType,
+  splitIntoSubGroups,
+  subGroupDropId,
   withColumnWidth,
 } from "./boardMath"
 
@@ -211,5 +219,68 @@ describe("column widths", () => {
     const reset = withColumnWidth(saved, "proj-a", "status:review", null)
     expect(reset["proj-a"]).toBeUndefined()
     expect(saved["proj-a"]).toEqual({ "status:review": 500 })
+  })
+})
+
+describe("sub-groups", () => {
+  const typed = (id: string, status: string, type: string) => {
+    const record = task(id, status, status === "current" ? "active" : "pending", 1000)
+    return { ...record, task: { ...record.task, type } }
+  }
+
+  it("defaults to open statuses most advanced first on the Type board, types on the Status board", () => {
+    expect(defaultSubGroups("type", PROJECT_CONFIG, []).map((def) => def.id)).toEqual([
+      "current",
+      "pending",
+      "triage",
+    ])
+    const tasks = [typed("KOTO-001", "pending", "Bug")]
+    expect(defaultSubGroups("status", PROJECT_CONFIG, tasks).map((def) => def.id)).toEqual([
+      "task",
+      "Bug",
+    ])
+  })
+
+  it("orders saved sub-groups first and moves one onto another's place", () => {
+    const defs = defaultSubGroups("type", PROJECT_CONFIG, [])
+    expect(orderSubGroups(defs, ["triage"]).map((def) => def.id)).toEqual([
+      "triage",
+      "current",
+      "pending",
+    ])
+    expect(moveSubGroup(["current", "pending", "triage"], "triage", "current")).toEqual([
+      "triage",
+      "current",
+      "pending",
+    ])
+  })
+
+  it("splits cards and resolves drops on sub-groups, cards, and column headers", () => {
+    const bug = typed("KOTO-001", "pending", "bug")
+    const feature = typed("KOTO-002", "current", "task")
+    const split = splitIntoSubGroups(
+      [bug, feature],
+      defaultSubGroups("type", PROJECT_CONFIG, []),
+      "status",
+    )
+    expect(split.get("pending")).toEqual([bug])
+    expect(split.get("current")).toEqual([feature])
+
+    const dropId = subGroupDropId("bug", "current")
+    expect(parseSubGroupDropId(dropId)).toEqual({ columnId: "bug", subGroupId: "current" })
+
+    const tasks = [bug, feature]
+    const intoSubGroup = resolveBoardDropTarget(tasks, dropId, "type", true)
+    expect(resolveDropFields(feature, intoSubGroup!, "type")).toEqual({
+      status: "current",
+      type: "bug",
+    })
+    const onCard = resolveBoardDropTarget(tasks, bug.internal_uid, "type", true)
+    expect(resolveDropFields(feature, onCard!, "type")).toEqual({ status: "pending", type: "bug" })
+    const onHeader = resolveBoardDropTarget(tasks, columnDropId("bug"), "type", true)
+    expect(resolveDropFields(feature, onHeader!, "type")).toEqual({
+      status: "current",
+      type: "bug",
+    })
   })
 })

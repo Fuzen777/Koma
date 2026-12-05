@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.31 - 2026-12-05
+
+### Added
+
+- KOMA-053. Sub-Group By splits each board column into headed, collapsible sections: the Type board by status, or the Status board by type. Dropping a card into a section sets both its status and type; dropping it on a column header changes only that column's status or type. Cards can be ordered within a section, and dragging a section header reorders the sections in every column. The choice, section order and collapsed sections are remembered per project.
+
 ## 0.1.30 - 2026-12-05
 
 ### Added

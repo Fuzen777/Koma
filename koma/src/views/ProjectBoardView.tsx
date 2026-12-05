@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  closestCenter,
   closestCorners,
   pointerWithin,
   useDroppable,
@@ -23,8 +24,9 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, Columns3, Plus, Search, Tag, X, Zap } from "lucide-react"
+import { Archive, ChevronRight, Columns3, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
+import type { BoardViewPrefs } from "../bindings/BoardViewPrefs"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
@@ -34,13 +36,23 @@ import {
   columnDropId,
   columnWidthKey,
   computeBoardReorderPayload,
+  computeContainerReorder,
+  defaultSubGroups,
   groupOpenTasksByType,
+  moveSubGroup,
+  orderSubGroups,
+  otherGrouping,
   parseColumnDropId,
-  resolveDropStatus,
-  resolveDropType,
+  parseSubGroupDropId,
+  resolveBoardDropTarget,
+  resolveDropFields,
   sortColumnTasks,
+  splitIntoSubGroups,
+  subGroupDropId,
   withColumnWidth,
+  type BoardDropTarget,
   type BoardGrouping,
+  type SubGroupDef,
 } from "../boardMath"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
@@ -77,18 +89,47 @@ interface ProjectBoardViewProps {
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
 }
 
+const EMPTY_VIEW_PREFS: BoardViewPrefs = {
+  sub_grouped: [],
+  sub_group_order: {},
+  collapsed_sub_groups: [],
+}
+
+type DragKind = "card" | "sub-group"
+
+function dragKindOf(data: { current?: Record<string, unknown> } | null | undefined): DragKind {
+  return data?.current?.kind === "sub-group" ? "sub-group" : "card"
+}
+
 /**
- * Prefers what is under the pointer, cards before columns, so a card dragged into the
- * neighbouring column targets that column instead of the closest corner left behind in its own.
- * Falls back to the closest corners when the pointer is outside every droppable (e.g. a header).
+ * A dragged card prefers what is under the pointer: cards, then sub-groups, then columns, so a
+ * card dragged into the neighbouring column targets that column instead of the closest corner
+ * left behind in its own. Falls back to the closest corners when the pointer is outside every
+ * droppable. A dragged sub-group only targets the other sub-groups of its own column.
  */
 const boardCollisionDetection: CollisionDetection = (args) => {
+  if (dragKindOf(args.active.data) === "sub-group") {
+    const columnId = args.active.data.current?.columnId
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (container) => parseSubGroupDropId(String(container.id))?.columnId === columnId,
+      ),
+    })
+  }
   const pointerHits = pointerWithin(args)
   if (pointerHits.length === 0) {
     return closestCorners(args)
   }
-  const cardHits = pointerHits.filter((hit) => parseColumnDropId(String(hit.id)) === null)
-  return cardHits.length > 0 ? cardHits : pointerHits
+  const cardHits = pointerHits.filter((hit) => {
+    const id = String(hit.id)
+    return parseColumnDropId(id) === null && parseSubGroupDropId(id) === null
+  })
+  if (cardHits.length > 0) {
+    return cardHits
+  }
+  const subGroupHits = pointerHits.filter((hit) => parseSubGroupDropId(String(hit.id)) !== null)
+  return subGroupHits.length > 0 ? subGroupHits : pointerHits
 }
 
 /** A board column: a status on the Status board, a type on the Type board. */
@@ -97,6 +138,13 @@ interface BoardColumnDef {
   label: string
   /** Set for status columns only; type columns have no group. */
   statusGroup?: StatusGroup
+}
+
+/** A sub-group as shown inside one column. */
+interface ColumnSubGroup {
+  def: SubGroupDef
+  cards: TaskRecord[]
+  collapseKey: string
 }
 
 /** Type columns have no manual order, so cards stay put while another card is dragged. */
@@ -129,6 +177,7 @@ function SortableTaskItem({
   } = useSortable({
     id: record.internal_uid,
     disabled,
+    data: { kind: "card" },
   })
 
   const style = {
@@ -157,10 +206,115 @@ function SortableTaskItem({
   )
 }
 
+/** Renders a list of sortable cards; shared by plain columns and sub-groups. */
+function CardList({
+  cards,
+  sortable,
+  renderCard,
+}: {
+  cards: TaskRecord[]
+  sortable: boolean
+  renderCard: (card: TaskRecord) => ReactNode
+}) {
+  return (
+    <SortableContext
+      items={cards.map((c) => c.internal_uid)}
+      strategy={sortable ? verticalListSortingStrategy : keepCardsInPlace}
+    >
+      {cards.map(renderCard)}
+    </SortableContext>
+  )
+}
+
+function SubGroupSection({
+  columnId,
+  subGroup,
+  collapsed,
+  dragDisabled,
+  isDropTarget,
+  onToggleCollapsed,
+  renderCard,
+}: {
+  columnId: string
+  subGroup: ColumnSubGroup
+  collapsed: boolean
+  dragDisabled: boolean
+  isDropTarget: boolean
+  onToggleCollapsed: () => void
+  renderCard: (card: TaskRecord) => ReactNode
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: subGroupDropId(columnId, subGroup.def.id),
+    data: { kind: "sub-group", columnId },
+    disabled: { draggable: dragDisabled, droppable: false },
+  })
+  const toggleLabel = `${collapsed ? strings.board.expandSubGroup : strings.board.collapseSubGroup} ${subGroup.def.label}`
+
+  return (
+    <section
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`flex shrink-0 flex-col gap-2 rounded-lg transition-colors ${
+        isDropTarget ? "bg-accent-soft/40 outline outline-accent-border" : ""
+      } ${isDragging ? "opacity-50" : ""}`}
+    >
+      <header className="flex h-7 items-center gap-1 text-xs">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={onToggleCollapsed}
+          className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+        >
+          <ChevronRight
+            className={`size-3.5 transition-transform ${collapsed ? "" : "rotate-90"}`}
+            aria-hidden="true"
+          />
+        </button>
+        <div
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          title={dragDisabled ? undefined : strings.board.reorderSubGroup}
+          className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1 py-1 ${
+            dragDisabled ? "" : "cursor-grab touch-none"
+          }`}
+        >
+          <span className="truncate font-medium text-fg-secondary">{subGroup.def.label}</span>
+          <span className="tabular-nums text-[11px] text-fg-muted">{subGroup.cards.length}</span>
+        </div>
+      </header>
+      {collapsed ? null : (
+        <div className="flex flex-col gap-2">
+          <CardList cards={subGroup.cards} sortable renderCard={renderCard} />
+          {subGroup.cards.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-fg-muted">
+              {strings.board.emptySubGroup}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function BoardColumn({
   column,
   projectConfig,
   cards,
+  subGroups,
+  collapsedSubGroups,
+  showEmptySubGroups,
+  dropTarget,
   totalCount,
   hiddenDoneCount,
   allTasks,
@@ -171,6 +325,7 @@ function BoardColumn({
   onNewTask,
   onOpenColumnMenu,
   onOpenCardMenu,
+  onToggleSubGroup,
   minWidth,
   isLastColumn,
   onPreviewWidth,
@@ -179,6 +334,11 @@ function BoardColumn({
   column: BoardColumnDef
   projectConfig: ProjectConfig
   cards: TaskRecord[]
+  /** Set when the board is sub-grouped: the column's cards split into headed sections. */
+  subGroups: ColumnSubGroup[] | null
+  collapsedSubGroups: ReadonlySet<string>
+  showEmptySubGroups: boolean
+  dropTarget: BoardDropTarget | null
   totalCount: number
   hiddenDoneCount: number
   allTasks: TaskRecord[]
@@ -189,6 +349,7 @@ function BoardColumn({
   onNewTask: () => void
   onOpenColumnMenu: (point: { x: number; y: number }) => void
   onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
+  onToggleSubGroup: (collapseKey: string) => void
   /** Minimum width in px; 0 is auto. */
   minWidth: number
   isLastColumn: boolean
@@ -197,9 +358,32 @@ function BoardColumn({
 }) {
   const sectionRef = useRef<HTMLElement | null>(null)
   const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
+  // Without sub-groups the whole card list is the column's drop target; with them only the
+  // header is, since dropping there changes the column's dimension alone.
   const { setNodeRef } = useDroppable({
     id: columnDropId(column.id),
   })
+
+  const renderCard = (card: TaskRecord) => (
+    <SortableTaskItem
+      key={card.internal_uid}
+      record={card}
+      projectConfig={projectConfig}
+      isBlocked={isTaskBlocked(card, allTasks)}
+      disabled={dragDisabled}
+      onSelect={onSelectTask}
+      onOpenMenu={onOpenCardMenu}
+      contextLabel={
+        column.statusGroup || subGroups
+          ? undefined
+          : formatStatusLabel(projectConfig, card.task.status)
+      }
+    />
+  )
+
+  const visibleSubGroups = subGroups?.filter(
+    (subGroup) => showEmptySubGroups || subGroup.cards.length > 0,
+  )
 
   return (
     <section
@@ -219,7 +403,10 @@ function BoardColumn({
           : "border-line bg-card/60"
       }`}
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
+      <header
+        ref={subGroups ? setNodeRef : undefined}
+        className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5"
+      >
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-[13px] font-semibold text-fg">{column.label}</h2>
         </div>
@@ -240,34 +427,44 @@ function BoardColumn({
       </header>
 
       <div
-        ref={setNodeRef}
+        ref={subGroups ? undefined : setNodeRef}
         className="koma-scroll flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
       >
-        <SortableContext
-          items={cards.map((c) => c.internal_uid)}
-          strategy={column.statusGroup ? verticalListSortingStrategy : keepCardsInPlace}
-        >
-          {cards.length === 0 ? (
+        {visibleSubGroups ? (
+          visibleSubGroups.length === 0 ? (
             <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
               {strings.board.emptyColumn}
             </div>
           ) : (
-            cards.map((card) => (
-              <SortableTaskItem
-                key={card.internal_uid}
-                record={card}
-                projectConfig={projectConfig}
-                isBlocked={isTaskBlocked(card, allTasks)}
-                disabled={dragDisabled}
-                onSelect={onSelectTask}
-                onOpenMenu={onOpenCardMenu}
-                contextLabel={
-                  column.statusGroup ? undefined : formatStatusLabel(projectConfig, card.task.status)
-                }
-              />
-            ))
-          )}
-        </SortableContext>
+            <SortableContext
+              items={visibleSubGroups.map((subGroup) => subGroupDropId(column.id, subGroup.def.id))}
+              strategy={verticalListSortingStrategy}
+            >
+              {visibleSubGroups.map((subGroup) => (
+                <SubGroupSection
+                  key={subGroup.def.id}
+                  columnId={column.id}
+                  subGroup={subGroup}
+                  collapsed={collapsedSubGroups.has(subGroup.collapseKey)}
+                  dragDisabled={dragDisabled}
+                  isDropTarget={
+                    dropTarget !== null &&
+                    dropTarget.columnId.toLowerCase() === column.id.toLowerCase() &&
+                    dropTarget.subGroupId?.toLowerCase() === subGroup.def.id.toLowerCase()
+                  }
+                  onToggleCollapsed={() => onToggleSubGroup(subGroup.collapseKey)}
+                  renderCard={renderCard}
+                />
+              ))}
+            </SortableContext>
+          )
+        ) : cards.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
+            {strings.board.emptyColumn}
+          </div>
+        ) : (
+          <CardList cards={cards} sortable={Boolean(column.statusGroup)} renderCard={renderCard} />
+        )}
 
         {column.statusGroup === "done" && hiddenDoneCount > 0 ? (
           <button
@@ -308,8 +505,9 @@ export function ProjectBoardView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
-  useSuppressTaskHover("board-drag", activeTaskId !== null)
-  const [dropColumnId, setDropColumnId] = useState<string | null>(null)
+  const [activeSubGroup, setActiveSubGroup] = useState<{ id: string; label: string } | null>(null)
+  useSuppressTaskHover("board-drag", activeTaskId !== null || activeSubGroup !== null)
+  const [dropTarget, setDropTarget] = useState<BoardDropTarget | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [columnMenu, setColumnMenu] = useState<{
     column: BoardColumnDef
@@ -319,22 +517,56 @@ export function ProjectBoardView({
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
   const updateTask = useUpdateTask()
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const queryClient = useQueryClient()
+  const reorderTask = useReorderTask()
+  const { pushToast } = useToast()
+
   const typeViewProjects = settings?.board_type_view_projects ?? []
   const grouping: BoardGrouping = typeViewProjects.includes(project.uid) ? "type" : "status"
+  const subGrouping = otherGrouping(grouping)
+  const allViewPrefs = settings?.board_views ?? {}
+  const viewPrefs = allViewPrefs[project.uid] ?? EMPTY_VIEW_PREFS
+  const subGrouped = viewPrefs.sub_grouped.includes(grouping)
+  const collapsedSubGroups = useMemo(
+    () => new Set(viewPrefs.collapsed_sub_groups),
+    [viewPrefs.collapsed_sub_groups],
+  )
+
+  const reportViewSaveError = (error: unknown) =>
+    pushToast({
+      tone: "error",
+      title: strings.board.groupBySaveFailedTitle,
+      message: formatApiError(error),
+    })
 
   const handleGroupingChange = (next: BoardGrouping) => {
     const others = typeViewProjects.filter((uid) => uid !== project.uid)
     patchSettings.mutate(
       { board_type_view_projects: next === "type" ? [...others, project.uid] : others },
-      {
-        onError: (error) =>
-          pushToast({
-            tone: "error",
-            title: strings.board.groupBySaveFailedTitle,
-            message: formatApiError(error),
-          }),
-      },
+      { onError: reportViewSaveError },
     )
+  }
+
+  const saveViewPrefs = (patch: Partial<BoardViewPrefs>) => {
+    patchSettings.mutate(
+      { board_views: { ...allViewPrefs, [project.uid]: { ...viewPrefs, ...patch } } },
+      { onError: reportViewSaveError },
+    )
+  }
+
+  const handleSubGroupingChange = (next: BoardGrouping | "none") => {
+    const others = viewPrefs.sub_grouped.filter((entry) => entry !== grouping)
+    saveViewPrefs({ sub_grouped: next === "none" ? others : [...others, grouping] })
+  }
+
+  const toggleSubGroupCollapsed = (collapseKey: string) => {
+    const collapsed = viewPrefs.collapsed_sub_groups
+    saveViewPrefs({
+      collapsed_sub_groups: collapsed.includes(collapseKey)
+        ? collapsed.filter((key) => key !== collapseKey)
+        : [...collapsed, collapseKey],
+    })
   }
 
   /** The column being resized and its width, shown until the saved width comes back. */
@@ -359,11 +591,6 @@ export function ProjectBoardView({
       },
     )
   }
-
-  const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const queryClient = useQueryClient()
-  const reorderTask = useReorderTask()
-  const { pushToast } = useToast()
 
   useEffect(() => {
     if (searchFocusTrigger > 0) {
@@ -394,6 +621,15 @@ export function ProjectBoardView({
             statusGroup: status.group,
           })),
     [grouping, project.config.types, statusColumns],
+  )
+
+  const subGroupDefs = useMemo(
+    () =>
+      orderSubGroups(
+        defaultSubGroups(grouping, project.config, tasks),
+        viewPrefs.sub_group_order[grouping],
+      ),
+    [grouping, project.config, tasks, viewPrefs.sub_group_order],
   )
 
   const openNewTaskInColumn = (column: BoardColumnDef) => {
@@ -427,103 +663,178 @@ export function ProjectBoardView({
   )
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (dragKindOf(event.active.data) === "sub-group") {
+      const parsed = parseSubGroupDropId(String(event.active.id))
+      const def = subGroupDefs.find(
+        (entry) => entry.id.toLowerCase() === parsed?.subGroupId.toLowerCase(),
+      )
+      setActiveSubGroup(def ? { id: def.id, label: def.label } : null)
+      return
+    }
     setActiveTaskId(String(event.active.id))
   }
 
   const handleDragOver = (event: DragOverEvent) => {
-    const overId = event.over ? String(event.over.id) : null
-    setDropColumnId(
-      grouping === "type" ? resolveDropType(tasks, overId) : resolveDropStatus(tasks, overId),
+    if (dragKindOf(event.active.data) === "sub-group") {
+      return
+    }
+    setDropTarget(
+      resolveBoardDropTarget(tasks, event.over ? String(event.over.id) : null, grouping, subGrouped),
     )
   }
 
-  const handleDragCancel = () => {
+  const clearDrag = () => {
     setActiveTaskId(null)
-    setDropColumnId(null)
+    setActiveSubGroup(null)
+    setDropTarget(null)
   }
 
-  const changeTypeByDrop = async (activeId: string, overId: string) => {
-    const record = tasks.find((t) => t.internal_uid === activeId)
-    const targetType = resolveDropType(tasks, overId)
-    if (!record || !targetType || targetType.toLowerCase() === record.task.type.toLowerCase()) {
+  /**
+   * Moves a card: sets its type when it changes, then places it with the reorder payload, which
+   * also carries a status change. Applied optimistically and rolled back on failure.
+   */
+  const moveCard = async (
+    record: TaskRecord,
+    nextType: string,
+    reorder: ReturnType<typeof computeBoardReorderPayload>,
+    failedTitle: string,
+  ) => {
+    const typeChanged = nextType.toLowerCase() !== record.task.type.toLowerCase()
+    if (!typeChanged && !reorder) {
       return
     }
     const cacheKey = queryKeys.tasks({ project_uid: project.uid, include_archived: true })
     const previousTasks = queryClient.getQueryData<TaskRecord[]>(cacheKey)
-    queryClient.setQueryData<TaskRecord[]>(cacheKey, (current) =>
-      current?.map((row) =>
-        row.internal_uid === activeId ? { ...row, task: { ...row.task, type: targetType } } : row,
-      ),
-    )
+    const optimisticNow = new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
+    queryClient.setQueryData<TaskRecord[]>(cacheKey, (current) => {
+      if (!current) {
+        return current
+      }
+      const retyped = typeChanged
+        ? current.map((row) =>
+            row.internal_uid === record.internal_uid
+              ? { ...row, task: { ...row.task, type: nextType } }
+              : row,
+          )
+        : current
+      return reorder
+        ? applyOptimisticBoardReorder(
+            retyped,
+            reorder.input,
+            reorder.optimisticOrder,
+            project.config,
+            optimisticNow,
+          )
+        : retyped
+    })
     try {
-      await updateTask.mutateAsync({
-        idOrAlias: record.task.id,
-        projectUid: project.uid,
-        input: { type: targetType },
-      })
+      if (typeChanged) {
+        await updateTask.mutateAsync({
+          idOrAlias: record.task.id,
+          projectUid: project.uid,
+          input: { type: nextType },
+        })
+      }
+      if (reorder) {
+        await reorderTask.mutateAsync(reorder.input)
+      }
     } catch (error) {
       if (previousTasks !== undefined) {
         queryClient.setQueryData(cacheKey, previousTasks)
       }
-      pushToast({
-        tone: "error",
-        title: strings.board.changeTypeFailedTitle,
-        message: formatApiError(error),
-      })
+      pushToast({ tone: "error", title: failedTitle, message: formatApiError(error) })
     }
+  }
+
+  const reorderSubGroups = (activeId: string, overId: string) => {
+    const active = parseSubGroupDropId(activeId)
+    const over = parseSubGroupDropId(overId)
+    if (!active || !over || active.subGroupId === over.subGroupId) {
+      return
+    }
+    saveViewPrefs({
+      sub_group_order: {
+        ...viewPrefs.sub_group_order,
+        [grouping]: moveSubGroup(
+          subGroupDefs.map((def) => def.id),
+          active.subGroupId,
+          over.subGroupId,
+        ),
+      },
+    })
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const activeId = String(event.active.id)
-    setActiveTaskId(null)
-    setDropColumnId(null)
+    const kind = dragKindOf(event.active.data)
+    clearDrag()
     if (!event.over || isFiltered) {
       return
     }
-    if (grouping === "type") {
-      await changeTypeByDrop(activeId, String(event.over.id))
+    const overId = String(event.over.id)
+    if (kind === "sub-group") {
+      reorderSubGroups(activeId, overId)
       return
     }
-
-    const computed = computeBoardReorderPayload({
-      tasks,
-      projectUid: project.uid,
-      activeInternalUid: activeId,
-      overId: String(event.over.id),
-    })
-    if (!computed) {
+    const record = tasks.find((t) => t.internal_uid === activeId)
+    const target = resolveBoardDropTarget(tasks, overId, grouping, subGrouped)
+    if (!record || !target) {
       return
     }
+    const fields = resolveDropFields(record, target, grouping)
 
-    const cacheKey = queryKeys.tasks({ project_uid: project.uid, include_archived: true })
-    const previousTasks = queryClient.getQueryData<TaskRecord[]>(cacheKey)
-    const optimisticNow = new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
-
-    queryClient.setQueryData<TaskRecord[]>(cacheKey, (current) =>
-      current
-        ? applyOptimisticBoardReorder(
-            current,
-            computed.input,
-            computed.optimisticOrder,
-            project.config,
-            optimisticNow,
-          )
-        : current,
-    )
-
-    try {
-      await reorderTask.mutateAsync(computed.input)
-    } catch (error) {
-      if (previousTasks !== undefined) {
-        queryClient.setQueryData(cacheKey, previousTasks)
-      }
-      pushToast({
-        tone: "error",
-        title: strings.board.moveFailedTitle,
-        message: formatApiError(error),
+    if (target.subGroupId !== null) {
+      // Into a sub-group: both dimensions may change, and the card lands among that sub-group's cards.
+      const container = sortColumnTasks(
+        tasks.filter(
+          (t) =>
+            t.project_uid === project.uid &&
+            t.task.status.toLowerCase() === fields.status.toLowerCase() &&
+            t.task.type.toLowerCase() === fields.type.toLowerCase(),
+        ),
+      )
+      const reorder = computeContainerReorder({
+        container,
+        projectUid: project.uid,
+        activeTask: record,
+        overTask: tasks.find((t) => t.internal_uid === overId) ?? null,
+        targetStatus:
+          project.config.statuses.find(
+            (status) => status.id.toLowerCase() === fields.status.toLowerCase(),
+          )?.id ?? fields.status,
       })
+      await moveCard(record, fields.type, reorder, strings.board.moveFailedTitle)
+      return
     }
+
+    if (grouping === "type") {
+      await moveCard(record, fields.type, null, strings.board.changeTypeFailedTitle)
+      return
+    }
+    await moveCard(
+      record,
+      record.task.type,
+      computeBoardReorderPayload({
+        tasks,
+        projectUid: project.uid,
+        activeInternalUid: activeId,
+        overId: subGrouped ? columnDropId(target.columnId) : overId,
+      }),
+      strings.board.moveFailedTitle,
+    )
   }
+
+  const boardNotice = isFiltered
+    ? strings.board.dragDisabledNotice
+    : grouping === "type"
+      ? subGrouped
+        ? strings.board.typeBoardSubGroupNotice
+        : strings.board.typeBoardNotice
+      : subGrouped
+        ? strings.board.statusBoardSubGroupNotice
+        : null
+
+  const isDragging = activeTaskId !== null || activeSubGroup !== null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
@@ -538,6 +849,21 @@ export function ProjectBoardView({
             ]}
             value={grouping}
             onChange={handleGroupingChange}
+          />
+
+          <SegmentedControl<BoardGrouping | "none">
+            label={strings.board.subGroupBy}
+            className="text-xs text-fg-muted"
+            options={[
+              { value: "none", label: strings.board.subGroupByNone },
+              {
+                value: subGrouping,
+                label:
+                  subGrouping === "type" ? strings.board.groupByType : strings.board.groupByStatus,
+              },
+            ]}
+            value={subGrouped ? subGrouping : "none"}
+            onChange={handleSubGroupingChange}
           />
 
           <div className="relative">
@@ -584,11 +910,7 @@ export function ProjectBoardView({
           ) : null}
         </div>
 
-        {isFiltered ? (
-          <p className="text-xs text-fg-muted">{strings.board.dragDisabledNotice}</p>
-        ) : grouping === "type" ? (
-          <p className="text-xs text-fg-muted">{strings.board.typeBoardNotice}</p>
-        ) : null}
+        {boardNotice ? <p className="text-xs text-fg-muted">{boardNotice}</p> : null}
       </div>
 
       {columns.length === 0 ? (
@@ -603,7 +925,7 @@ export function ProjectBoardView({
           collisionDetection={boardCollisionDetection}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
-          onDragCancel={handleDragCancel}
+          onDragCancel={clearDrag}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
           <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
@@ -621,6 +943,16 @@ export function ProjectBoardView({
                 column.statusGroup === "done"
                   ? filterBoardDoneTasks(rawColumnTasks, doneBoardDays, doneBoardLimit)
                   : { visible: rawColumnTasks, hiddenCount: 0 }
+              const split = subGrouped
+                ? splitIntoSubGroups(donePartition.visible, subGroupDefs, subGrouping)
+                : null
+              const subGroups = split
+                ? subGroupDefs.map((def) => ({
+                    def,
+                    cards: split.get(def.id.toLowerCase()) ?? [],
+                    collapseKey: `${grouping}:${column.id.toLowerCase()}:${def.id.toLowerCase()}`,
+                  }))
+                : null
 
               return (
                 <BoardColumn
@@ -628,19 +960,24 @@ export function ProjectBoardView({
                   column={column}
                   projectConfig={project.config}
                   cards={donePartition.visible}
+                  subGroups={subGroups}
+                  collapsedSubGroups={collapsedSubGroups}
+                  showEmptySubGroups={isDragging}
+                  dropTarget={dropTarget}
                   totalCount={rawColumnTasks.length}
                   hiddenDoneCount={donePartition.hiddenCount}
                   allTasks={tasks}
                   dragDisabled={isFiltered}
                   isDropTarget={
                     activeTaskId !== null &&
-                    dropColumnId?.toLowerCase() === column.id.toLowerCase()
+                    dropTarget?.columnId.toLowerCase() === column.id.toLowerCase()
                   }
                   onOpenArchive={onOpenArchive}
                   onSelectTask={onSelectTask}
                   onNewTask={() => openNewTaskInColumn(column)}
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
+                  onToggleSubGroup={toggleSubGroupCollapsed}
                   minWidth={columnMinWidth(widthKey)}
                   isLastColumn={columnIndex === columns.length - 1}
                   onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
@@ -659,6 +996,10 @@ export function ProjectBoardView({
                   isBlocked={isTaskBlocked(activeTask, tasks)}
                   isOverlay
                 />
+              </div>
+            ) : activeSubGroup ? (
+              <div className="flex h-7 cursor-grabbing items-center rounded-md border border-line bg-popup px-2.5 text-xs font-medium text-fg shadow-lg">
+                {activeSubGroup.label}
               </div>
             ) : null}
           </DragOverlay>

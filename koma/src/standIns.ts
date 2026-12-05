@@ -99,6 +99,7 @@ function initialSettings(): AppSettings {
     project_order: [],
     board_type_view_projects: [],
     board_column_widths: {},
+    board_views: {},
     new_task_shortcut: "ctrl+shift+n",
   }
 }

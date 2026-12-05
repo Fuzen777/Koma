@@ -605,6 +605,31 @@ pub enum BackdropMode {
     Off,
 }
 
+/// What a board's columns, or the sub-groups inside them, are split by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BoardGrouping {
+    Status,
+    Type,
+}
+
+/// One project's personal board view choices, remembered on this PC.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BoardViewPrefs {
+    /// Groupings whose columns are split into sub-groups (the Status board by type, the Type board by status).
+    #[serde(default)]
+    pub sub_grouped: Vec<BoardGrouping>,
+    /// Sub-group order per column grouping (`"status"` or `"type"`), by status or type ID.
+    /// Sub-groups missing from the list follow in their default order.
+    #[serde(default)]
+    pub sub_group_order: BTreeMap<String, Vec<String>>,
+    /// Collapsed sub-groups, as `"<grouping>:<column id>:<sub-group id>"`.
+    #[serde(default)]
+    pub collapsed_sub_groups: Vec<String>,
+}
+
 /// Global application settings stored in SQLite (`app_settings`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -633,6 +658,9 @@ pub struct AppSettings {
     /// A missing column is auto width. A personal view choice tuned to this PC's monitor.
     #[serde(default)]
     pub board_column_widths: BTreeMap<String, BTreeMap<String, u32>>,
+    /// Per-project board view choices (sub-groups and their order), keyed by project UID.
+    #[serde(default)]
+    pub board_views: BTreeMap<String, BoardViewPrefs>,
 }
 
 impl Default for AppSettings {
@@ -650,6 +678,7 @@ impl Default for AppSettings {
             project_order: Vec::new(),
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
+            board_views: BTreeMap::new(),
         }
     }
 }
@@ -893,6 +922,7 @@ mod tests {
         assert!(settings.project_order.is_empty());
         assert!(settings.board_type_view_projects.is_empty());
         assert!(settings.board_column_widths.is_empty());
+        assert!(settings.board_views.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 

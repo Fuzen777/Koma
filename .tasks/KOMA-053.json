@@ -5,7 +5,7 @@
   "title": "Sub-groups for Type view kanban",
   "description": "So we get a Type then Status breakdown ; reorderable per project, by default :\n1. Review\n2. Current\n3. Pending\n4. Triage",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **General control**: a **Sub-Group By** control beside Group By. The Type board can sub-group by Status, the Status board by Type, or None. This is the base that Custom (@KOMA-054) builds on.\n2. **Layout**: each column is split into headed, collapsible sections, one per sub-group, each with a count.\n3. **Order on the Type board**: Review, Current, Pending, Triage by default, reorderable per project.\n4. **Dragging**:\n   - 4-1. Dropping a card into a sub-group sets that status, and the type too if it is another column. Cards can be ordered within a sub-group.\n   - 4-2. Dropping a card on a **column header** changes only the type and keeps the card's status (today's behavior).\n\n**Current state**: the Type board already sorts cards by status rank and excludes Done and off-board statuses (`boardMath.ts:187-219`); dragging only changes the type.\n\n**Assumed, not discussed**: the Status board mirrors rule 4 (sub-group drop sets type, column header drop sets status only) and orders its sub-groups by the project's type order (@KOMA-062); the Sub-Group By choice, section order and collapsed state are remembered app-side per project, like Group By; empty sections are hidden and appear as drop targets while a card is dragged; sections are reordered by dragging a section header, which applies to every column.",
       "created_at": "2026-12-05T15:41:29Z",
       "updated_at": "2026-12-05T15:41:29Z"
+    },
+    {
+      "id": "fc3bb18c-f1ee-4a59-a927-8497b9e1e265",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.31.\n\n1. **Control**: a Sub-Group By segmented control (None, plus Status on the Type board or Type on the Status board) beside Group By. Each grouping remembers its own choice per project.\n2. **Sections**: each column is split into headed sections with a count and a collapse chevron. Empty sections are hidden, and appear as drop targets while dragging. On the Status board, tasks with a type missing from the configuration get their own section rather than disappearing.\n3. **Order**: Type board sections default to the open board statuses most advanced first (Review, Current, Pending, Triage); Status board sections follow the project's type order. Dragging a section header reorders it for every column.\n4. **Dragging**: into a section (or onto a card) sets the column's dimension and the section's; onto a column header changes only the column's dimension and keeps the other (on the Status board the card lands at the end of that status). Cards are ordered within a section with the usual fractional order.\n5. **Storage**: `AppSettings.board_views[project uid]` (`BoardViewPrefs`: `sub_grouped`, `sub_group_order` per grouping, `collapsed_sub_groups` per column and section). `BoardGrouping` is now a shared Rust enum.\n6. **Verified**: Check.cmd passes; browser preview checked both boards, drops into a section, onto a card, onto a header, ordering within a section, collapsing and section reordering. Windows app check pending (TESTING.md).",
+      "created_at": "2026-12-05T17:35:00Z",
+      "updated_at": "2026-12-05T17:35:00Z"
     }
   ],
   "created_at": "2026-12-04T10:00:40Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T17:35:00Z",
   "closed_at": null
 }

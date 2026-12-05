@@ -1,9 +1,13 @@
+import type { BoardGrouping } from "./bindings/BoardGrouping"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 
+export type { BoardGrouping }
+
 export const COLUMN_DROP_PREFIX = "col:"
+export const SUB_GROUP_DROP_PREFIX = "sub:"
 const ORDER_STEP = 1000
 
 export function columnDropId(statusId: string): string {
@@ -50,33 +54,48 @@ export function computeBoardReorderPayload(params: {
   if (activeInternalUid === overId) {
     return null
   }
-
-  const activeTask = tasks.find((t) => t.internal_uid === activeInternalUid)
-  if (!activeTask) {
-    return null
-  }
-
   const columnTarget = parseColumnDropId(overId)
   const overTask = columnTarget
     ? undefined
     : tasks.find((t) => t.internal_uid === overId)
-
   const targetStatus = columnTarget ?? overTask?.task.status
   if (!targetStatus) {
     return null
   }
-
-  const fullTargetColumn = sortColumnTasks(
-    tasks.filter(
-      (t) => t.project_uid === projectUid && t.task.status === targetStatus,
+  const activeTask = tasks.find((t) => t.internal_uid === activeInternalUid)
+  if (!activeTask) {
+    return null
+  }
+  return computeContainerReorder({
+    container: sortColumnTasks(
+      tasks.filter((t) => t.project_uid === projectUid && t.task.status === targetStatus),
     ),
-  )
-  const oldIndex = fullTargetColumn.findIndex(
-    (t) => t.internal_uid === activeInternalUid,
-  )
-  const targetWithoutActive = fullTargetColumn.filter(
-    (t) => t.internal_uid !== activeInternalUid,
-  )
+    projectUid,
+    activeTask,
+    overTask: overTask ?? null,
+    targetStatus,
+  })
+}
+
+/**
+ * Reorder payload for dropping a card into a container of cards sharing one status: a status
+ * column, or a sub-group. Lands before or after the hovered card, or at the end without one.
+ */
+export function computeContainerReorder(params: {
+  /** The container's cards in display order; may include the dragged card. */
+  container: ReadonlyArray<TaskRecord>
+  projectUid: string
+  activeTask: TaskRecord
+  overTask: TaskRecord | null
+  targetStatus: string
+}): { input: ReorderTaskInput; optimisticOrder: number } | null {
+  const { container, projectUid, activeTask, overTask, targetStatus } = params
+  const activeInternalUid = activeTask.internal_uid
+  if (overTask?.internal_uid === activeInternalUid) {
+    return null
+  }
+  const oldIndex = container.findIndex((t) => t.internal_uid === activeInternalUid)
+  const targetWithoutActive = container.filter((t) => t.internal_uid !== activeInternalUid)
 
   let insertIndex = targetWithoutActive.length
   if (overTask) {
@@ -85,7 +104,7 @@ export function computeBoardReorderPayload(params: {
     )
     if (idxInRemaining !== -1) {
       if (oldIndex !== -1) {
-        const originalOverIndex = fullTargetColumn.findIndex(
+        const originalOverIndex = container.findIndex(
           (t) => t.internal_uid === overTask.internal_uid,
         )
         insertIndex = originalOverIndex > oldIndex ? idxInRemaining + 1 : idxInRemaining
@@ -163,7 +182,6 @@ export function applyOptimisticBoardReorder(
   })
 }
 
-export type BoardGrouping = "status" | "type"
 
 /** The narrowest a board column can be, so its cards never break. */
 export const BOARD_COLUMN_FLOOR = 288
@@ -250,4 +268,157 @@ export function groupOpenTasksByType(
     )
   }
   return groups
+}
+
+/** The other dimension: a Status board sub-groups by type, a Type board by status. */
+export function otherGrouping(grouping: BoardGrouping): BoardGrouping {
+  return grouping === "status" ? "type" : "status"
+}
+
+/** The task's status or type, whichever the grouping splits by. */
+export function taskGroupValue(record: TaskRecord, grouping: BoardGrouping): string {
+  return grouping === "status" ? record.task.status : record.task.type
+}
+
+export function subGroupDropId(columnId: string, subGroupId: string): string {
+  return `${SUB_GROUP_DROP_PREFIX}${encodeURIComponent(columnId)}:${encodeURIComponent(subGroupId)}`
+}
+
+export function parseSubGroupDropId(
+  id: string,
+): { columnId: string; subGroupId: string } | null {
+  if (!id.startsWith(SUB_GROUP_DROP_PREFIX)) {
+    return null
+  }
+  const [columnPart, subGroupPart] = id.slice(SUB_GROUP_DROP_PREFIX.length).split(":")
+  if (!columnPart || !subGroupPart) {
+    return null
+  }
+  return { columnId: decodeURIComponent(columnPart), subGroupId: decodeURIComponent(subGroupPart) }
+}
+
+export interface SubGroupDef {
+  id: string
+  label: string
+}
+
+/**
+ * Sub-groups in their default order. The Type board splits by open board statuses, most
+ * advanced first (Review, Current, Pending, Triage); the Status board splits by the project's
+ * types in their configured order, then any other type a task carries.
+ */
+export function defaultSubGroups(
+  columnGrouping: BoardGrouping,
+  config: ProjectConfig,
+  tasks: ReadonlyArray<TaskRecord>,
+): SubGroupDef[] {
+  if (columnGrouping === "type") {
+    return [...config.statuses]
+      .filter((status) => status.visible_on_board && status.group !== "done")
+      .sort((a, b) => b.order - a.order)
+      .map((status) => ({ id: status.id, label: status.label }))
+  }
+  const defs = config.types.map((taskType) => ({ id: taskType.id, label: taskType.label }))
+  const known = new Set(defs.map((def) => def.id.toLowerCase()))
+  for (const record of tasks) {
+    const typeKey = record.task.type.toLowerCase()
+    if (!known.has(typeKey)) {
+      known.add(typeKey)
+      defs.push({ id: record.task.type, label: record.task.type })
+    }
+  }
+  return defs
+}
+
+/** Applies a saved order: saved sub-groups first, in that order, then the rest in default order. */
+export function orderSubGroups(
+  defs: ReadonlyArray<SubGroupDef>,
+  savedOrder: ReadonlyArray<string> | undefined,
+): SubGroupDef[] {
+  const rank = new Map((savedOrder ?? []).map((id, index) => [id.toLowerCase(), index]))
+  return defs
+    .map((def, index) => ({ def, index, saved: rank.get(def.id.toLowerCase()) }))
+    .sort(
+      (a, b) =>
+        (a.saved ?? Number.MAX_SAFE_INTEGER) - (b.saved ?? Number.MAX_SAFE_INTEGER) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.def)
+}
+
+/** Moves one sub-group onto another's place; returns the full new order of IDs. */
+export function moveSubGroup(
+  orderedIds: ReadonlyArray<string>,
+  activeId: string,
+  overId: string,
+): string[] {
+  const from = orderedIds.findIndex((id) => id.toLowerCase() === activeId.toLowerCase())
+  const to = orderedIds.findIndex((id) => id.toLowerCase() === overId.toLowerCase())
+  if (from === -1 || to === -1 || from === to) {
+    return [...orderedIds]
+  }
+  const next = [...orderedIds]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next
+}
+
+/** Splits a column's cards into its sub-groups, keeping their order. */
+export function splitIntoSubGroups(
+  columnTasks: ReadonlyArray<TaskRecord>,
+  subGroups: ReadonlyArray<SubGroupDef>,
+  subGrouping: BoardGrouping,
+): Map<string, TaskRecord[]> {
+  const split = new Map<string, TaskRecord[]>(subGroups.map((def) => [def.id.toLowerCase(), []]))
+  for (const record of columnTasks) {
+    split.get(taskGroupValue(record, subGrouping).toLowerCase())?.push(record)
+  }
+  return split
+}
+
+/** Where a card drop lands: a column, and the sub-group inside it unless dropped on the header. */
+export interface BoardDropTarget {
+  columnId: string
+  subGroupId: string | null
+}
+
+export function resolveBoardDropTarget(
+  tasks: ReadonlyArray<TaskRecord>,
+  overId: string | null,
+  columnGrouping: BoardGrouping,
+  subGrouped: boolean,
+): BoardDropTarget | null {
+  if (!overId) {
+    return null
+  }
+  const columnId = parseColumnDropId(overId)
+  if (columnId) {
+    return { columnId, subGroupId: null }
+  }
+  const subGroup = parseSubGroupDropId(overId)
+  if (subGroup) {
+    return subGroup
+  }
+  const overTask = tasks.find((t) => t.internal_uid === overId)
+  if (!overTask) {
+    return null
+  }
+  return {
+    columnId: taskGroupValue(overTask, columnGrouping),
+    subGroupId: subGrouped ? taskGroupValue(overTask, otherGrouping(columnGrouping)) : null,
+  }
+}
+
+/** The status and type a card takes when dropped: the column sets one, the sub-group the other. */
+export function resolveDropFields(
+  record: TaskRecord,
+  target: BoardDropTarget,
+  columnGrouping: BoardGrouping,
+): { status: string; type: string } {
+  const fields = { status: record.task.status, type: record.task.type }
+  fields[columnGrouping] = target.columnId
+  if (target.subGroupId !== null) {
+    fields[otherGrouping(columnGrouping)] = target.subGroupId
+  }
+  return fields
 }
