@@ -94,7 +94,12 @@ export function NewTaskModal({
 
   const [draft, setDraft] = useState<NewTaskDraft>(() =>
     keepOverrides({
-      ...buildInitialNewTaskDraft(initialProject, initialTemplates, initialTemplateId),
+      ...buildInitialNewTaskDraft(
+        initialProject,
+        initialTemplates,
+        initialTemplateId,
+        settings?.default_template ?? null,
+      ),
       parent: initialParent ?? "",
     }),
   )
@@ -143,7 +148,11 @@ export function NewTaskModal({
       nextProj,
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
-    setDraft(keepOverrides(buildInitialNewTaskDraft(nextProj, nextTemplates)))
+    setDraft(
+      keepOverrides(
+        buildInitialNewTaskDraft(nextProj, nextTemplates, null, settings?.default_template ?? null),
+      ),
+    )
   }
 
   const handleTemplateSelect = (nextTemplateId: string) => {

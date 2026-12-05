@@ -181,7 +181,7 @@ export function ProjectConfigEditor({
             onChange={(event) => patch({ default_template: event.target.value || null })}
             className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
           >
-            <option value="">{strings.settings.noDefaultTemplate}</option>
+            <option value="">{strings.settings.defaultTemplateUsesGlobal}</option>
             {mergedTemplates.map((tmpl) => (
               <option key={tmpl.id} value={tmpl.id}>
                 {tmpl.name}

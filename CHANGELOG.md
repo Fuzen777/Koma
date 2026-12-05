@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.56 - 2026-12-05
+
+### Added
+
+- KOMA-055. Set a default template and a default board view (Group By, sub-groups, Sort By) once on the Global Configuration page. Projects without their own default template, and projects whose board view was never changed, use them; a project's own choice always wins.
+
 ## 0.1.55 - 2026-12-05
 
 ### Added

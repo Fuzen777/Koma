@@ -71,6 +71,17 @@ const SAMPLE_PROJECT: ProjectSummary = {
 }
 
 describe("draftState", () => {
+  it("falls back to the global default template only when the project has none", () => {
+    const noDefault = {
+      ...SAMPLE_PROJECT,
+      config: { ...SAMPLE_PROJECT.config, default_template: null },
+    }
+    const globalDraft = buildInitialNewTaskDraft(noDefault, SAMPLE_TEMPLATES, null, "feature-spec")
+    expect(globalDraft.templateId).toBe("feature-spec")
+    const ownDraft = buildInitialNewTaskDraft(SAMPLE_PROJECT, SAMPLE_TEMPLATES, null, "feature-spec")
+    expect(ownDraft.templateId).toBe("bug-report")
+  })
+
   it("exposes 1-10 stepped priority values and clamps out-of-range numbers", () => {
     expect(PRIORITY_STEPS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(clampPriority(0)).toBe(1)

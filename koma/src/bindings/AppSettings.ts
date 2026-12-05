@@ -62,4 +62,13 @@ global_taxonomy: GlobalTaxonomy,
  * Fingerprints of earlier global configurations on this PC, so a project last refreshed
  * from one of them is refreshed again instead of being sent to review.
  */
-global_fingerprint_history: Array<string>, };
+global_fingerprint_history: Array<string>, 
+/**
+ * Template New Task starts from in a project that has no default template of its own.
+ */
+default_template?: string, 
+/**
+ * Board view (Group By, sub-groups, Sort By) for projects whose view was never changed.
+ * A project that has its own view keeps it when this changes.
+ */
+default_board_view?: BoardViewPrefs, };

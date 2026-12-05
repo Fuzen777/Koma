@@ -39,6 +39,8 @@ export function buildInitialNewTaskDraft(
   templates: ReadonlyArray<Template>,
   /** Template to start from instead of the project default, e.g. the Follow-Up template. */
   preferredTemplateId: string | null = null,
+  /** Global default template, for projects without a default of their own. */
+  globalDefaultTemplateId: string | null = null,
 ): NewTaskDraft {
   if (!project) {
     return {
@@ -63,7 +65,9 @@ export function buildInitialNewTaskDraft(
       ? templates.find((t) => t.id.toLowerCase() === templateId.toLowerCase()) ?? null
       : null
   const defaultTemplate =
-    findById(preferredTemplateId) ?? findById(project.config.default_template)
+    findById(preferredTemplateId) ??
+    findById(project.config.default_template) ??
+    findById(globalDefaultTemplateId)
 
   const defaultType =
     defaultTemplate?.default_type &&

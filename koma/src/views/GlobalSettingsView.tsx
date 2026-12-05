@@ -4,6 +4,7 @@ import { formatApiError } from "../api"
 import type { GlobalTaxonomy } from "../bindings/GlobalTaxonomy"
 import type { TaxonomyKind } from "../bindings/TaxonomyKind"
 import { CustomBoardCard } from "../components/CustomBoardCard"
+import { ProjectDefaultsCard } from "../components/ProjectDefaultsCard"
 import { TaxonomyEditor, type TaxonomyEditorActions } from "../components/TaxonomyEditor"
 import { useBuiltinTaxonomy, useSaveSettings, useSettings, useTasks } from "../queries"
 import { strings } from "../strings"
@@ -119,6 +120,8 @@ export function GlobalSettingsView({ onBack }: { onBack: () => void }) {
         <h2 className="text-sm font-semibold text-fg">{strings.globalSettings.taxonomyHeading}</h2>
         {settings ? <TaxonomyEditor rows={rows} hidden={hidden} actions={actions} /> : null}
       </section>
+
+      {settings ? <ProjectDefaultsCard settings={settings} /> : null}
 
       {settings ? <CustomBoardCard settings={settings} /> : null}
     </div>

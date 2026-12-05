@@ -1050,7 +1050,8 @@ function standInTemplateDescription(
   proj: ProjectSummary,
   input: CreateTaskInput,
 ): { description: string; templateId: string | undefined } {
-  const templateId = input.template_id ?? proj.config.default_template
+  const templateId =
+    input.template_id ?? proj.config.default_template ?? store.settings.default_template ?? null
   const template = templateId
     ? [...proj.config.templates, ...store.settings.global_templates].find(
         (candidate) => candidate.id.toLowerCase() === templateId.toLowerCase(),

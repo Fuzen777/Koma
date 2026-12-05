@@ -657,10 +657,12 @@ impl Engine {
         let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
         let mut config = read_project_config(&tasks_dir).unwrap_or_else(|_| project.config.clone());
 
+        let global_default = self.db.load_settings()?.default_template;
         let template_id = input
             .template_id
             .as_deref()
-            .or(config.default_template.as_deref());
+            .or(config.default_template.as_deref())
+            .or(global_default.as_deref());
         let template = self.resolve_template(&config, template_id)?;
 
         let mut title = input.title.trim().to_string();
@@ -1920,6 +1922,37 @@ mod tests {
                 .find(|s| s.uid == p1.uid)
                 .is_some_and(|s| s.inheritance == InheritanceState::InSync)
         );
+    }
+
+    #[test]
+    fn the_global_default_template_applies_only_without_a_project_default() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        engine
+            .upsert_global_template(Template {
+                id: "spike".to_string(),
+                name: "Spike".to_string(),
+                title_prefix: Some("[Spike] ".to_string()),
+                default_type: None,
+                default_status: None,
+                default_priority: None,
+                default_labels: vec![],
+                body: String::new(),
+                ..Default::default()
+            })
+            .unwrap();
+        let mut settings = engine.get_settings().unwrap();
+        settings.default_template = Some("spike".to_string());
+        engine.save_settings(&settings).unwrap();
+
+        let created = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Try it".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(created.task.title, "[Spike] Try it");
     }
 
     #[test]

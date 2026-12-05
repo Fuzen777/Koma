@@ -1108,6 +1108,15 @@ pub struct AppSettings {
     /// from one of them is refreshed again instead of being sent to review.
     #[serde(default)]
     pub global_fingerprint_history: Vec<String>,
+    /// Template New Task starts from in a project that has no default template of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub default_template: Option<String>,
+    /// Board view (Group By, sub-groups, Sort By) for projects whose view was never changed.
+    /// A project that has its own view keeps it when this changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub default_board_view: Option<BoardViewPrefs>,
 }
 
 impl Default for AppSettings {
@@ -1133,6 +1142,8 @@ impl Default for AppSettings {
             sidebar_badge_groups: default_sidebar_badge_groups(),
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
+            default_template: None,
+            default_board_view: None,
         }
     }
 }

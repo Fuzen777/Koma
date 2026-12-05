@@ -5,7 +5,7 @@
   "title": "Check what can be applied only per project, and check if it makes sense to add a \"global\" version.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 7,
   "labels": [
     "quick-win",
@@ -22,9 +22,17 @@
       "body": "## Audit Result (2026-12-05)\n\nThe audit itself is done. What remains to implement is section 1-2 and 1-3.\n\n### 1. Both Levels (Global Default, Project Override)\n\n- 1-1. Types, statuses, labels, templates: handled by @KOMA-061 / @KOMA-016 / @KOMA-009.\n- 1-2. **Default Template**: per project only today; gains a global default.\n- 1-3. **Default Board View** (Group By, Sub-Group By, Sort By): remembered per project today; gains a global default used by projects never touched.\n- 1-4. Follow-Up template: already specified at both levels in @KOMA-059.\n\n### 2. Global Only (No Project Override)\n\nDone column cutoff, Card Title Lines, sidebar badge groups (@KOMA-036), theme and backdrop, shortcuts (@KOMA-023), comment author name.\n\n### 3. Project Only\n\nName, prefix, icon and color (@KOMA-060), column widths (@KOMA-038), archived state (@KOMA-027).\n\n**Assumed, not discussed**: the global defaults in 1-2 and 1-3 are edited in the Global editor (@KOMA-061), so they need it to exist; a project that has its own value keeps it when the global default changes.",
       "created_at": "2026-12-05T16:13:22Z",
       "updated_at": "2026-12-05T16:13:22Z"
+    },
+    {
+      "id": "36325a8b-5694-498e-b7d5-851cb5b07d95",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented sections 1-2 and 1-3 (see CHANGELOG for the version).\n\n1. **1-2 Default Template**: `AppSettings.default_template`, picked from global templates in the Global Configuration page's new \"Defaults for Projects\" card. New Task and `create_task` (CLI/MCP too) use it when the project has no default of its own; the project's select now reads \"Global Default\" for that case.\n2. **1-3 Default Board View**: `AppSettings.default_board_view` (Group By, sub-groups, Sort By) in the same card, reusing the board's own Group By segments and `SortControl`. A project whose view was never changed follows it; the first change to a project's view copies the defaults into its own prefs, so later global changes leave it alone. Projects that still carry the older per-project Type board choice keep it.\n3. **Verified**: Check.cmd passes; Rust test for the global default template, Vitest for the board view fallback and the draft template fallback; browser preview: Group By Type set globally showed on an untouched project. Manual check `global-project-defaults` recorded (TESTING.md is retired).",
+      "created_at": "2026-12-05T19:01:40Z",
+      "updated_at": "2026-12-05T19:01:40Z"
     }
   ],
   "created_at": "2026-12-04T10:03:59Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T19:01:40Z",
   "closed_at": null
 }

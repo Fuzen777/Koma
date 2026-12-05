@@ -746,6 +746,12 @@ export const strings = {
       board_only: "On Board differs",
     },
   },
+  projectDefaults: {
+    heading: "Defaults for Projects",
+    hint: "Used by projects that have not chosen their own. A project that has its own choice keeps it when these change.",
+    boardViewLabel: "Board View",
+    subGroups: "Split Columns into Sub-Groups",
+  },
   globalSettings: {
     tileTitle: "Global",
     tileBody: "Statuses, types and labels every project inherits, and the default Custom board.",
@@ -813,6 +819,7 @@ export const strings = {
     projectPrefixLabel: "ID Prefix",
     defaultTemplateLabel: "Default Template",
     noDefaultTemplate: "None",
+    defaultTemplateUsesGlobal: "Global Default",
     statusesHeading: "Statuses and Board Columns",
     statusLabelHeader: "Status Name",
     statusGroupHeader: "Semantic Group",

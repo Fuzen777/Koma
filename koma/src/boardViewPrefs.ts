@@ -28,9 +28,21 @@ export function boardViewPrefsOf(
   projectUid: string,
 ): BoardViewPrefs {
   const saved = settings?.board_views?.[projectUid]
-  return saved
-    ? { ...EMPTY_BOARD_VIEW_PREFS, ...saved, sort: saved.sort ?? DEFAULT_SORT_PREFS }
-    : EMPTY_BOARD_VIEW_PREFS
+  if (saved) {
+    return { ...EMPTY_BOARD_VIEW_PREFS, ...saved, sort: saved.sort ?? DEFAULT_SORT_PREFS }
+  }
+  // A project whose view was never changed follows the global default (KOMA-055), unless it
+  // still has the older per-project Type board choice.
+  const fallback = settings?.default_board_view
+  if (fallback && !(settings?.board_type_view_projects ?? []).includes(projectUid)) {
+    return {
+      ...EMPTY_BOARD_VIEW_PREFS,
+      group_by: fallback.group_by,
+      sub_grouped: fallback.sub_grouped,
+      sort: fallback.sort ?? DEFAULT_SORT_PREFS,
+    }
+  }
+  return EMPTY_BOARD_VIEW_PREFS
 }
 
 /** Returns every project's view choices with one project's patched. */
