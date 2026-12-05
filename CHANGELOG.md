@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.37 - 2026-12-05
+
+### Changed
+
+- KOMA-062. Statuses, types and labels on a Project Settings page reorder by grip handle with the mouse or keyboard, replacing the status arrows. The order is used on the board, in menus, F-key shortcuts, filters and pickers.
+
 ## 0.1.36 - 2026-12-05
 
 ### Added

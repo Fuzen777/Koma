@@ -174,8 +174,8 @@ function ActiveProjectTile({
           <button
             type="button"
             {...handleProps}
-            aria-label={`${strings.projectsPage.dragHandle}: ${project.name}`}
-            title={strings.projectsPage.dragHandle}
+            aria-label={`${strings.projectOrder.dragHandle}: ${project.name}`}
+            title={strings.projectOrder.dragHandle}
             className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
           >
             <GripVertical className="size-3.5" aria-hidden="true" />

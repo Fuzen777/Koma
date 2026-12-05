@@ -5,7 +5,7 @@
   "title": "Reorder task types in settingsd",
   "description": "",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "**Note from the @KOMA-016 talk (2026-12-05)**: once the global baseline (@KOMA-061) exists, reordering is \"insert only\" at project level. In the Global editor every item can be dragged; on a Project Settings page only the project's own additions can be dragged, among inherited items whose order is fixed. If this task ships before @KOMA-061, it reorders freely as described above, and the restriction arrives with @KOMA-016.",
       "created_at": "2026-12-05T16:50:00Z",
       "updated_at": "2026-12-05T16:50:00Z"
+    },
+    {
+      "id": "3de4b342-4926-4622-865b-9b68b6c58489",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version), reordering freely as planned for before KOMA-061; the insert-only rule arrives with KOMA-016.\n\n1. Statuses, types and labels on the Project Settings page each reorder by grip handle (mouse, or keyboard: Space, arrows, Space) through the shared `SortableList` / `useSortableRow`. The status up/down arrows are gone. Each move saves at once (KOMA-063).\n2. Types and labels became vertical rows like statuses: dragging wrapping chips sideways did not register drops reliably, and rows match the projects/templates lists the spec points to.\n3. Order lives in `project.json` array order (status `order` is renumbered on save). Every consumer already reads that order: Type board columns, Assign Type / New Task With Type menus, `Ctrl+F1`–`Ctrl+F12`, filters and pickers.\n4. `moveTemplate` now delegates to a new generic `moveItemById` (`listOrder.ts`, with tests).\n5. **Verified**: tsc, ESLint and Vitest pass; browser preview: drag a status and a type, order kept after reload of the page state.",
+      "created_at": "2026-12-05T17:38:41Z",
+      "updated_at": "2026-12-05T17:38:41Z"
     }
   ],
   "created_at": "2026-12-05T00:38:17Z",
-  "updated_at": "2026-12-05T16:50:00Z",
+  "updated_at": "2026-12-05T17:38:41Z",
   "closed_at": null
 }

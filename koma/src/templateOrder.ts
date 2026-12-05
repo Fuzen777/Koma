@@ -1,4 +1,5 @@
 import type { Template } from "./bindings/Template"
+import { moveItemById } from "./listOrder"
 
 /**
  * Templates offered for a project, in the user's order: global templates first (a project
@@ -26,13 +27,5 @@ export function moveTemplate(
   activeId: string,
   overId: string,
 ): Template[] | null {
-  const from = templates.findIndex((tmpl) => tmpl.id === activeId)
-  const to = templates.findIndex((tmpl) => tmpl.id === overId)
-  if (from === -1 || to === -1 || from === to) {
-    return null
-  }
-  const next = [...templates]
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  return next
+  return moveItemById(templates, activeId, overId)
 }

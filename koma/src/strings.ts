@@ -410,7 +410,6 @@ export const strings = {
     watchedFoldersHint: "Koma finds every project with a .tasks/ folder inside these folders.",
     emptyTitle: "No Projects Yet",
     emptyBody: "Add a watched folder, pin a project folder, or initialize a new .tasks/ folder.",
-    dragHandle: "Drag to Reorder",
     openBoard: "Open Board",
     newTask: "New Task",
     configure: "Configure",
@@ -480,8 +479,6 @@ export const strings = {
     taskSingular: "Task",
     taskPlural: "Tasks",
     itemDeletedTitle: "Deleted",
-    moveUp: "Move Up",
-    moveDown: "Move Down",
     projectConfigSaveFailedTitle: "Could Not Save Project Config",
 
     appearance: "Appearance",

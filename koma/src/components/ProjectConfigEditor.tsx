@@ -1,15 +1,19 @@
-import { useState } from "react"
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { GripVertical, Plus, Trash2 } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { StatusDef } from "../bindings/StatusDef"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { Template } from "../bindings/Template"
 import { useTasks, useUpdateProjectConfig } from "../queries"
 import { strings } from "../strings"
+import { moveItemById } from "../listOrder"
 import { QUICK_WIN_LABEL } from "../taskUtils"
 import { useToast } from "../toast"
+import { useSortableRow } from "../useSortableRow"
 import { CommitTextInput } from "./CommitTextInput"
+import { SortableList } from "./SortableList"
 
 const STATUS_GROUPS: ReadonlyArray<StatusGroup> = [
   "triage",
@@ -84,6 +88,35 @@ function DeleteItemButton({
   )
 }
 
+/** A reorderable row or chip: its grip moves it, by mouse or keyboard. */
+function SortableItem({
+  itemId,
+  label,
+  className,
+  children,
+}: {
+  itemId: string
+  label: string
+  className: string
+  children: ReactNode
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableRow(itemId)
+  return (
+    <div {...rowProps} className={`${className} ${isDragging ? "shadow-lg" : ""}`}>
+      <button
+        type="button"
+        {...handleProps}
+        aria-label={`${strings.projectOrder.dragHandle}: ${label}`}
+        title={strings.projectOrder.dragHandle}
+        className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+      >
+        <GripVertical className="size-3.5" aria-hidden="true" />
+      </button>
+      {children}
+    </div>
+  )
+}
+
 /**
  * Edits one project's name, prefix, default template, statuses, types and labels. Every change
  * saves at once; text fields save when they lose focus or on Enter.
@@ -139,15 +172,15 @@ export function ProjectConfigEditor({
     label: (id: string) => tasks.filter((t) => t.task.labels.some((l) => sameId(l, id))).length,
   }
 
-  const moveStatus = (index: number, delta: -1 | 1) => {
-    const nextIdx = index + delta
-    if (nextIdx < 0 || nextIdx >= config.statuses.length) {
-      return
+  const reorder = <Key extends "statuses" | "types" | "labels">(
+    key: Key,
+    activeId: string,
+    overId: string,
+  ) => {
+    const next = moveItemById<{ id: string }>(config[key], activeId, overId)
+    if (next) {
+      patch({ [key]: next } as Partial<ProjectConfig>)
     }
-    const nextStatuses = [...config.statuses]
-    const [moved] = nextStatuses.splice(index, 1)
-    nextStatuses.splice(nextIdx, 0, moved)
-    patch({ statuses: nextStatuses })
   }
 
   const handleAddStatus = () => {
@@ -245,10 +278,17 @@ export function ProjectConfigEditor({
           {strings.settings.statusesHeading}
         </h3>
         <div className="flex flex-col gap-1.5">
-          {config.statuses.map((st, idx) => (
-            <div
+          <SortableList
+            itemIds={config.statuses.map((st) => st.id)}
+            withKeyboard
+            onReorder={(activeId, overId) => reorder("statuses", activeId, overId)}
+          >
+          {config.statuses.map((st: StatusDef, idx) => (
+            <SortableItem
               key={st.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2"
+              itemId={st.id}
+              label={st.label}
+              className="relative flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface py-2 pr-2.5 pl-1"
             >
               <span className="w-28 truncate font-mono text-[11px] text-fg-muted">{st.id}</span>
               <CommitTextInput
@@ -297,26 +337,6 @@ export function ProjectConfigEditor({
               </label>
 
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  aria-label={strings.settings.moveUp}
-                  title={strings.settings.moveUp}
-                  onClick={() => moveStatus(idx, -1)}
-                  className="flex size-6 items-center justify-center rounded border border-line bg-input text-fg-muted hover:text-fg disabled:opacity-40"
-                >
-                  <ArrowUp className="size-3" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === config.statuses.length - 1}
-                  aria-label={strings.settings.moveDown}
-                  title={strings.settings.moveDown}
-                  onClick={() => moveStatus(idx, 1)}
-                  className="flex size-6 items-center justify-center rounded border border-line bg-input text-fg-muted hover:text-fg disabled:opacity-40"
-                >
-                  <ArrowDown className="size-3" aria-hidden="true" />
-                </button>
                 <DeleteItemButton
                   itemLabel={st.label}
                   usageCount={usage.status(st.id)}
@@ -329,8 +349,9 @@ export function ProjectConfigEditor({
                   }
                 />
               </div>
-            </div>
+            </SortableItem>
           ))}
+          </SortableList>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -370,13 +391,20 @@ export function ProjectConfigEditor({
           <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
             {strings.settings.typesHeading}
           </h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-col gap-1.5">
+            <SortableList
+              itemIds={config.types.map((item) => item.id)}
+              withKeyboard
+              onReorder={(activeId, overId) => reorder("types", activeId, overId)}
+            >
             {config.types.map((item, idx) => (
-              <span
+              <SortableItem
                 key={item.id}
-                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input pr-0.5 pl-2.5 text-xs text-fg"
+                itemId={item.id}
+                label={item.label}
+                className="relative flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface pr-1 pl-1 text-xs text-fg"
               >
-                <span>{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 <DeleteItemButton
                   itemLabel={item.label}
                   usageCount={usage.type(item.id)}
@@ -388,8 +416,9 @@ export function ProjectConfigEditor({
                     )
                   }
                 />
-              </span>
+              </SortableItem>
             ))}
+            </SortableList>
           </div>
           <div className="flex items-center gap-1.5">
             <input
@@ -416,13 +445,20 @@ export function ProjectConfigEditor({
           <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
             {strings.settings.labelsHeading}
           </h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-col gap-1.5">
+            <SortableList
+              itemIds={config.labels.map((label) => label.id)}
+              withKeyboard
+              onReorder={(activeId, overId) => reorder("labels", activeId, overId)}
+            >
             {config.labels.map((label, idx) => (
-              <span
+              <SortableItem
                 key={label.id}
-                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input pr-0.5 pl-2.5 text-xs text-fg"
+                itemId={label.id}
+                label={label.label}
+                className="relative flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface pr-1 pl-1 text-xs text-fg"
               >
-                <span>{label.label}</span>
+                <span className="min-w-0 flex-1 truncate">{label.label}</span>
                 {!sameId(label.id, QUICK_WIN_LABEL) ? (
                   <DeleteItemButton
                     itemLabel={label.label}
@@ -437,8 +473,9 @@ export function ProjectConfigEditor({
                 ) : (
                   <span className="w-1.5" />
                 )}
-              </span>
+              </SortableItem>
             ))}
+            </SortableList>
           </div>
           <div className="flex items-center gap-1.5">
             <input
