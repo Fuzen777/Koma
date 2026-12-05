@@ -1,3 +1,5 @@
+import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
+import type { TaskFile } from "./bindings/TaskFile"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
@@ -204,6 +206,10 @@ function initialTasks(): TaskRecord[] {
         aliases: [],
         title: "Verify WASAPI exclusive buffer handoff across track changes",
         subproject: "desktop",
+        files: [
+          { path: "docs/wasapi-notes.md", title: "WASAPI Notes" },
+          { path: ".tasks/files/KOTO-001/missing-capture.md" },
+        ],
         description:
           "Switching from FLAC 96kHz to 44.1kHz still needs final listening check. Coordinate UI indicator with @TSUN-002 status badge pattern.",
         type: "bug",
@@ -821,10 +827,18 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
       blockers.push(toPreview(target))
     }
   }
+  const project = store.projects.find((p) => p.uid === record.project_uid)
   return {
     record: structuredClone(record),
     mentions,
     blockers,
+    files: (record.task.files ?? []).map((file) => ({
+      path: file.path,
+      title: file.title ?? null,
+      absolute_path: `${project?.path ?? ""}\\${file.path.replaceAll("/", "\\")}`,
+      // The preview has no disk; a file named "missing" stands in for a moved one.
+      exists: !file.path.toLowerCase().includes("missing"),
+    })),
   }
 }
 
@@ -1035,6 +1049,62 @@ export function standInAddDeferralNote(
     author_type: input.author_type,
     body,
   })
+}
+
+function standInSaveFiles(row: TaskRecord, files: TaskFile[]): TaskRecord {
+  row.task.files = files
+  row.task.updated_at = nowIso()
+  return structuredClone(row)
+}
+
+export function standInAddTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: AddTaskFileInput,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const files = [...(row.task.files ?? [])]
+  let path = input.path?.trim().replaceAll("\\", "/") ?? ""
+  if (input.new_file) {
+    const name = input.new_file.trim()
+    path = `.tasks/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
+  }
+  if (!path) {
+    throw new Error("Pass exactly one of path or new_file")
+  }
+  if (!files.some((file) => file.path.toLowerCase() === path.toLowerCase())) {
+    files.push({ path, title: input.title ?? undefined })
+  }
+  return standInSaveFiles(row, files)
+}
+
+export function standInRemoveTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  return standInSaveFiles(
+    row,
+    (row.task.files ?? []).filter((file) => file.path.toLowerCase() !== path.toLowerCase()),
+  )
+}
+
+export function standInRelinkTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  oldPath: string,
+  newPath: string,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  return standInSaveFiles(
+    row,
+    (row.task.files ?? []).map((file) =>
+      file.path.toLowerCase() === oldPath.toLowerCase()
+        ? { ...file, path: newPath.replaceAll("\\", "/") }
+        : file,
+    ),
+  )
 }
 
 export function standInDeleteTask(idOrAlias: string, projectUid: string | null): void {

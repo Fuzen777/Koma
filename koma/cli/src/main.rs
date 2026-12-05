@@ -11,10 +11,10 @@ use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort, MoveTaskInput,
-    MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup,
-    SubprojectDef, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution,
-    Template, UpdateTaskInput,
+    AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
+    MoveTaskInput, MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
+    StatusGroup, SubprojectDef, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
+    TaskSyncResolution, Template, UpdateTaskInput,
 };
 use serde::Serialize;
 
@@ -125,6 +125,16 @@ enum Command {
     Delete {
         /// Task ID or historical alias.
         id: String,
+
+        /// Also delete the task's own `.tasks/files/<ID>/` folder.
+        #[arg(long)]
+        delete_files: bool,
+    },
+
+    /// Link, create, unlink, or list files attached to a task.
+    File {
+        #[command(subcommand)]
+        action: FileAction,
     },
 
     /// Report three-way repo/SQLite sync divergences without modifying files.
@@ -180,6 +190,42 @@ enum ProjectsAction {
     Watch { path: PathBuf },
     /// Unregister a project from SQLite (keeps on-disk `.tasks/` files intact).
     Remove { selector: String },
+}
+
+#[derive(Debug, Subcommand)]
+enum FileAction {
+    /// Link an existing project file to a task.
+    Add {
+        /// Task ID or historical alias.
+        id: String,
+        /// File path, relative to the project folder or absolute inside it.
+        path: String,
+        /// Optional display title.
+        #[arg(long)]
+        title: Option<String>,
+    },
+    /// Create a new file in `.tasks/files/<ID>/` and link it (`.md` is added without an extension).
+    New {
+        /// Task ID or historical alias.
+        id: String,
+        /// New file name.
+        name: String,
+        /// Optional display title.
+        #[arg(long)]
+        title: Option<String>,
+    },
+    /// Unlink a file from a task (the file stays on disk).
+    Remove {
+        /// Task ID or historical alias.
+        id: String,
+        /// The linked path as `koma file list` shows it.
+        path: String,
+    },
+    /// List a task's files with their absolute paths.
+    List {
+        /// Task ID or historical alias.
+        id: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -654,6 +700,10 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(effort) = task.effort {
         lines.push(format!("Effort: {}", effort.label()));
     }
+    for file in &detail.files {
+        let missing = if file.exists { "" } else { " (missing)" };
+        lines.push(format!("File: {}{missing}", file.absolute_path));
+    }
     if let Some(sub) = &detail.subproject {
         let mut line = format!("Subproject: {} ({})", sub.name, sub.id);
         if let Some(folder) = &sub.folder {
@@ -887,6 +937,8 @@ fn build_prime_payload(
             "koma_add_comment",
             "koma_move_task",
             "koma_delete_task",
+            "koma_attach_file",
+            "koma_detach_file",
             "koma_sync_status",
             "koma_list_templates",
         ],
@@ -1168,10 +1220,72 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let human = format_move_human(&result);
             RenderedOutput::from_data(result, human)
         }
-        Command::Delete { id } => {
+        Command::File { action } => {
+            let (engine, cwd) = open_engine()?;
+            let record = match action {
+                FileAction::Add { id, path, title } => {
+                    let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+                    engine.add_task_file(
+                        &existing.task.id,
+                        Some(&existing.project_uid),
+                        AddTaskFileInput {
+                            path: Some(path),
+                            title,
+                            ..Default::default()
+                        },
+                    )?
+                }
+                FileAction::New { id, name, title } => {
+                    let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+                    engine.add_task_file(
+                        &existing.task.id,
+                        Some(&existing.project_uid),
+                        AddTaskFileInput {
+                            new_file: Some(name),
+                            title,
+                            ..Default::default()
+                        },
+                    )?
+                }
+                FileAction::Remove { id, path } => {
+                    let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
+                    engine.remove_task_file(
+                        &existing.task.id,
+                        Some(&existing.project_uid),
+                        &path,
+                    )?
+                }
+                FileAction::List { id } => resolve_task_record(&engine, &cwd, project_flag, &id)?,
+            };
+            let files = engine.resolve_task_files(&record)?;
+            let human = if files.is_empty() {
+                format!("{} has no linked files.", record.task.id)
+            } else {
+                files
+                    .iter()
+                    .map(|f| {
+                        let missing = if f.exists { "" } else { " (missing)" };
+                        match &f.title {
+                            Some(title) => format!("{title}: {}{missing}", f.absolute_path),
+                            None => format!("{}{missing}", f.absolute_path),
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(
+                        "
+",
+                    )
+            };
+            RenderedOutput::from_data(files, human)
+        }
+        Command::Delete { id, delete_files } => {
             let (engine, cwd) = open_engine()?;
             let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
-            engine.delete_task(&existing.task.id, Some(&existing.project_uid))?;
+            engine.delete_task_with_files(
+                &existing.task.id,
+                Some(&existing.project_uid),
+                delete_files,
+            )?;
             let human = format!("Deleted {}", existing.task.id);
             RenderedOutput::from_data(
                 DeleteTaskResult {

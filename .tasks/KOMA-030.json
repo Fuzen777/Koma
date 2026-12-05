@@ -5,7 +5,7 @@
   "title": "Link or attach files to a task",
   "description": "Allow a user or agent to link or attach a file to a task and let a later session discover and open it from that task.\n\nExample: For @KOMA-029, an agent could write the MCP call breakdown and design options in a separate Markdown file, then attach or link it. The task description could stay short while the next session would still have the full analysis.\n\nDecide whether Koma should reference an existing project file, store an attached copy, or support both. Consider how desktop users and MCP clients would add and retrieve the file, and what should happen if a linked file moves.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nWorkflow from the earlier comment stands: link an existing file or create a new one from the task, then open it from the task. A task can hold several files.\n\n1. **Linking an existing file stores a reference only**: the path relative to the project folder. The file stays where it is and remains the single copy. No copy mode.\n2. **New files** are created in `.tasks/files/<ID>/` (e.g. `.tasks/files/KOMA-030/pattern.md`), keeping the `.tasks` root to JSON only. The folder is created with the first file.\n3. **Opening**: the Windows default app for the file type, plus Reveal in Explorer. No built-in editor.\n4. **Moved or deleted file**: Koma searches the project for a file with the same name and relinks silently when exactly one matches; otherwise the link is shown as missing.\n\n**Current state**: no file notion in the model. `.tasks/` is flat and `list_task_files` already ignores subfolders (`files.rs:119-143`), so a `files/` subfolder does not disturb task scanning.\n\n**Assumed, not discussed**: the task JSON gains a list of files (relative path plus optional title); MCP and CLI can add, remove and list them, and `koma_get_task` returns the paths so an agent reads the files itself; a missing link offers Relink… and Remove; when a task moves to another project its `files/<ID>/` folder moves and is renamed with it, while references to files elsewhere in the old project are flagged since they no longer resolve; any file type is accepted, and a new file defaults to `.md`; deleting a task asks before deleting its `files/<ID>/` folder.",
       "created_at": "2026-12-05T15:52:56Z",
       "updated_at": "2026-12-05T15:52:56Z"
+    },
+    {
+      "id": "0cb6efba-25ff-4868-a725-7d49b12f73a0",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented: `files: [{path, title?}]` on the task JSON (paths relative to the project folder, omitted when empty); new files go in `.tasks/files/<ID>/`. Core links (must exist inside the project), creates, unlinks and relinks; `koma_get_task` / `koma show` return absolute paths and silently relink a missing file when exactly one same-named file exists (skipping .git, node_modules, target, dist). Moving a task moves its folder and rewrites those paths, warning about files linked elsewhere. MCP: `koma_attach_file`, `koma_detach_file`, `delete_files` on `koma_delete_task`; CLI: `koma file add|new|remove|list`, `koma delete --delete-files`. Desktop: drawer Files section (Link File… via the file dialog, New File…, Open, Reveal in Explorer, Missing + Relink…, Unlink); deleting a task with created files confirms \"Delete Task and Its Files\" and removes the folder. Open/Reveal only accept files linked to the task.",
+      "created_at": "2026-12-05T17:59:08Z",
+      "updated_at": "2026-12-05T17:59:08Z"
     }
   ],
   "created_at": "2026-11-29T01:45:57Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T17:59:08Z",
   "closed_at": null
 }

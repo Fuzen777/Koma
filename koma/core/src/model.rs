@@ -502,6 +502,43 @@ pub fn parse_effort_filter(values: &[String]) -> KomaResult<Vec<Option<Effort>>>
         .collect()
 }
 
+/// File linked to a task: a path relative to the project folder, with an optional display title.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskFile {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub title: Option<String>,
+}
+
+/// A task's linked file with its absolute location, for opening it or handing it to an agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ResolvedTaskFile {
+    pub path: String,
+    pub title: Option<String>,
+    pub absolute_path: String,
+    pub exists: bool,
+}
+
+/// Links an existing file (`path`) or creates a new one in `.tasks/files/<ID>/` (`new_file`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AddTaskFileInput {
+    /// Existing file, relative to the project folder or absolute inside it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub path: Option<String>,
+    /// Name of a new file created in the task's own folder; `.md` is added when it has no extension.
+    #[serde(default)]
+    #[ts(optional)]
+    pub new_file: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub title: Option<String>,
+}
+
 /// Task record serialized to `<project>/.tasks/<ID>.json`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -542,6 +579,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subproject: Option<String>,
+    /// Linked files; omitted from the file when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<TaskFile>>", optional)]
+    pub files: Vec<TaskFile>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
@@ -1059,6 +1100,10 @@ pub struct TaskDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subproject: Option<SubprojectDef>,
+    /// Linked files with absolute paths, so an agent can read them directly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ResolvedTaskFile>>", optional)]
+    pub files: Vec<ResolvedTaskFile>,
 }
 
 /// Project-wide divergence report combining branch info, task states, and external JSON parse errors.

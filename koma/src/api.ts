@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
+import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppMeta } from "./bindings/AppMeta"
@@ -27,6 +28,9 @@ import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   standInAddComment,
   standInAddDeferralNote,
+  standInAddTaskFile,
+  standInRemoveTaskFile,
+  standInRelinkTaskFile,
   standInAddWatchedRoot,
   standInAppMeta,
   standInCreateTask,
@@ -311,12 +315,82 @@ export async function addDeferralNote(
 export async function deleteTask(
   idOrAlias: string,
   projectUid: string | null = null,
+  deleteFiles = false,
 ): Promise<void> {
   if (!isTauri()) {
     standInDeleteTask(idOrAlias, projectUid)
     return
   }
-  await invoke<void>("delete_task", { idOrAlias, projectUid })
+  await invoke<void>("delete_task", { idOrAlias, projectUid, deleteFiles })
+}
+
+export async function addTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: AddTaskFileInput,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInAddTaskFile(idOrAlias, projectUid, input)
+  }
+  return invoke<TaskRecord>("add_task_file", { idOrAlias, projectUid, input })
+}
+
+export async function removeTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInRemoveTaskFile(idOrAlias, projectUid, path)
+  }
+  return invoke<TaskRecord>("remove_task_file", { idOrAlias, projectUid, path })
+}
+
+export async function relinkTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  oldPath: string,
+  newPath: string,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInRelinkTaskFile(idOrAlias, projectUid, oldPath, newPath)
+  }
+  return invoke<TaskRecord>("relink_task_file", { idOrAlias, projectUid, oldPath, newPath })
+}
+
+/** Opens a task's linked file with its default app (the browser preview only logs it). */
+export async function openTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): Promise<void> {
+  if (!isTauri()) {
+    console.info(`Open ${path}`)
+    return
+  }
+  await invoke<void>("open_task_file", { idOrAlias, projectUid, path })
+}
+
+/** Shows a task's linked file selected in File Explorer (the browser preview only logs it). */
+export async function revealTaskFile(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): Promise<void> {
+  if (!isTauri()) {
+    console.info(`Reveal ${path}`)
+    return
+  }
+  await invoke<void>("reveal_task_file", { idOrAlias, projectUid, path })
+}
+
+/** Asks for one file, starting in `defaultPath`; the browser preview asks for a typed path. */
+export async function pickFile(title: string, defaultPath?: string): Promise<string | null> {
+  if (!isTauri()) {
+    return window.prompt(title)?.trim() || null
+  }
+  const selected = await openDialog({ directory: false, multiple: false, title, defaultPath })
+  return typeof selected === "string" ? selected : null
 }
 
 export async function moveTask(input: MoveTaskInput): Promise<MoveTaskResult> {

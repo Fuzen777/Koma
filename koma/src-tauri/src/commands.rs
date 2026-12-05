@@ -7,10 +7,10 @@ use koma_core::AppMeta;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::model::{
-    AddCommentInput, AppSettings, BackdropMode, CreateTaskInput, DeferralNoteInput, MoveTaskInput,
-    MoveTaskResult, ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
-    ReorderTaskInput, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
-    TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
+    AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
+    DeferralNoteInput, MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary,
+    ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput, SyncResolutionSummary, TaskDetail,
+    TaskFilter, TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
@@ -310,11 +310,105 @@ pub async fn delete_task(
     state: State<'_, AppState>,
     id_or_alias: String,
     project_uid: Option<String>,
+    delete_files: Option<bool>,
 ) -> Result<(), CommandError> {
     state
         .engine
-        .delete_task(&id_or_alias, project_uid.as_deref())
+        .delete_task_with_files(
+            &id_or_alias,
+            project_uid.as_deref(),
+            delete_files.unwrap_or(false),
+        )
         .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn add_task_file(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    input: AddTaskFileInput,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .add_task_file(&id_or_alias, project_uid.as_deref(), input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn remove_task_file(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    path: String,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .remove_task_file(&id_or_alias, project_uid.as_deref(), &path)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn relink_task_file(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    old_path: String,
+    new_path: String,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .relink_task_file(&id_or_alias, project_uid.as_deref(), &old_path, &new_path)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn task_has_files_folder(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<bool, CommandError> {
+    state
+        .engine
+        .task_has_files_folder(&id_or_alias, project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+fn opener_error(error: impl std::fmt::Display) -> CommandError {
+    CommandError {
+        code: "OPEN_FAILED".to_string(),
+        message: error.to_string(),
+    }
+}
+
+/// Opens one of a task's linked files with its default Windows app. Only linked files can be opened.
+#[tauri::command]
+pub async fn open_task_file(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    path: String,
+) -> Result<(), CommandError> {
+    let absolute =
+        state
+            .engine
+            .task_file_absolute_path(&id_or_alias, project_uid.as_deref(), &path)?;
+    tauri_plugin_opener::open_path(absolute, None::<&str>).map_err(opener_error)
+}
+
+/// Shows one of a task's linked files selected in File Explorer.
+#[tauri::command]
+pub async fn reveal_task_file(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    path: String,
+) -> Result<(), CommandError> {
+    let absolute =
+        state
+            .engine
+            .task_file_absolute_path(&id_or_alias, project_uid.as_deref(), &path)?;
+    tauri_plugin_opener::reveal_item_in_dir(absolute).map_err(opener_error)
 }
 
 #[tauri::command]

@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort, MoveTaskInput,
-    StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateTaskInput,
+    AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
+    MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateTaskInput,
 };
 use crate::template_structure;
 
@@ -404,6 +404,29 @@ struct DeleteTaskArgs {
     id: String,
     #[serde(default)]
     project: Option<String>,
+    #[serde(default)]
+    delete_files: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct AttachFileArgs {
+    id: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    new_file: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DetachFileArgs {
+    id: String,
+    path: String,
+    #[serde(default)]
+    project: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -647,11 +670,39 @@ fn dispatch_tool(
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let record = engine.get_task(&args.id, project_uid.as_deref())?;
-            engine.delete_task(&record.task.id, Some(&record.project_uid))?;
+            engine.delete_task_with_files(
+                &record.task.id,
+                Some(&record.project_uid),
+                args.delete_files,
+            )?;
             Ok(json!({
                 "deleted": true,
                 "id": record.task.id
             }))
+        }
+        "koma_attach_file" => {
+            let args: AttachFileArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let record = engine.add_task_file(
+                &args.id,
+                project_uid.as_deref(),
+                AddTaskFileInput {
+                    path: args.path,
+                    new_file: args.new_file,
+                    title: args.title,
+                },
+            )?;
+            let files = engine.resolve_task_files(&record)?;
+            Ok(json!({ "id": record.task.id, "files": files }))
+        }
+        "koma_detach_file" => {
+            let args: DetachFileArgs = parse_tool_args(arguments)?;
+            let project_uid =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            let record = engine.remove_task_file(&args.id, project_uid.as_deref(), &args.path)?;
+            let files = engine.resolve_task_files(&record)?;
+            Ok(json!({ "id": record.task.id, "files": files }))
         }
         "koma_sync_status" => {
             let args: OptionalProjectArgs = parse_tool_args(arguments)?;
@@ -747,7 +798,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, files?: [{path, title, absolute_path, exists}]}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -849,6 +900,37 @@ pub fn tool_definitions() -> Vec<Value> {
                 "required": ["id"],
                 "properties": {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "project": { "type": "string", "description": "Optional project scope." },
+                    "delete_files": { "type": "boolean", "description": "Also delete the task's own .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_attach_file",
+            "description": "Link a file to a task so later sessions find it: pass path for an existing project file, or new_file to create one in .tasks/files/<ID>/ (.md is added without an extension) and then write your analysis into the returned absolute_path. Returns {id, files: [{path, title, absolute_path, exists}]}; koma_get_task lists the same files.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "project": { "type": "string", "description": "Optional project scope." },
+                    "path": { "type": "string", "description": "Existing file, relative to the project folder or absolute inside it." },
+                    "new_file": { "type": "string", "description": "Name of a new file to create in the task's folder, e.g. analysis.md." },
+                    "title": { "type": "string", "description": "Optional display title." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_detach_file",
+            "description": "Unlink a file from a task. The file stays on disk. Returns {id, files}.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id", "path"],
+                "properties": {
+                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "path": { "type": "string", "description": "The linked path as koma_get_task lists it." },
                     "project": { "type": "string", "description": "Optional project scope." }
                 },
                 "additionalProperties": false
@@ -950,6 +1032,8 @@ mod tests {
                 "koma_add_comment",
                 "koma_move_task",
                 "koma_delete_task",
+                "koma_attach_file",
+                "koma_detach_file",
                 "koma_sync_status",
                 "koma_list_templates",
             ]

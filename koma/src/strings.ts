@@ -96,6 +96,24 @@ export const strings = {
     updateFailed: "Failed to update task.",
   },
 
+  taskFiles: {
+    heading: "Files",
+    linkFile: "Link File…",
+    newFile: "New File…",
+    newFileNameLabel: "New File Name",
+    newFilePlaceholder: "pattern.md",
+    newFileHint: "Created in the task's own folder. Enter creates it; .md is added without an extension.",
+    empty: "No linked files yet.",
+    open: "Open",
+    reveal: "Reveal in Explorer",
+    remove: "Unlink File",
+    missing: "Missing",
+    relink: "Relink…",
+    linkDialogTitle: "Link a File to This Task",
+    relinkDialogTitle: "Find the Moved File",
+    failedTitle: "Could Not Update Files",
+  },
+
   subprojects: {
     label: "Subproject",
     heading: "Subprojects",
@@ -212,6 +230,7 @@ export const strings = {
     noOtherProjects: "No other projects registered.",
     deleteTask: "Delete Task",
     confirmDelete: "Confirm Delete",
+    confirmDeleteWithFiles: "Delete Task and Its Files",
     deletedToastTitle: "Task Deleted",
     deleteFailedTitle: "Failed to Delete Task",
     loadingTask: "Loading Task Details…",

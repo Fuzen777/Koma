@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.46 - 2026-12-05
+
+### Added
+
+- KOMA-030. Link files to a task or create new ones from it. The drawer's Files section links an existing project file or creates one in the task's own folder, then opens it or reveals it in Explorer. Moved files are relinked when they can be found, otherwise shown as missing with Relink. Agents attach and list files through MCP and the CLI.
+
 ## 0.1.45 - 2026-12-05
 
 ### Added

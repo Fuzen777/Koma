@@ -50,6 +50,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
+import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
@@ -396,6 +397,14 @@ function DrawerBody({
     }
   }
 
+  // Created files live in the task's own folder; deleting the task asks before removing them.
+  const hasOwnFiles = (task.files ?? []).some((file) =>
+    file.path.toLowerCase().startsWith(`.tasks/files/${task.id.toLowerCase()}/`),
+  )
+  const confirmDeleteLabel = hasOwnFiles
+    ? strings.taskDrawer.confirmDeleteWithFiles
+    : strings.taskDrawer.confirmDelete
+
   const handleDelete = async () => {
     if (!confirmDelete) {
       setConfirmDelete(true)
@@ -405,6 +414,7 @@ function DrawerBody({
       await deleteTask.mutateAsync({
         idOrAlias: task.id,
         projectUid: record.project_uid,
+        deleteFiles: hasOwnFiles,
       })
       pushToast({
         tone: "info",
@@ -502,12 +512,8 @@ function DrawerBody({
             type="button"
             onClick={() => void handleDelete()}
             onBlur={() => setConfirmDelete(false)}
-            aria-label={
-              confirmDelete ? strings.taskDrawer.confirmDelete : strings.taskDrawer.deleteTask
-            }
-            title={
-              confirmDelete ? strings.taskDrawer.confirmDelete : strings.taskDrawer.deleteTask
-            }
+            aria-label={confirmDelete ? confirmDeleteLabel : strings.taskDrawer.deleteTask}
+            title={confirmDelete ? confirmDeleteLabel : strings.taskDrawer.deleteTask}
             className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition-colors ${
               confirmDelete
                 ? "border-danger-border bg-danger-fill text-on-danger hover:bg-danger-fill-hover"
@@ -515,7 +521,7 @@ function DrawerBody({
             }`}
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
-            {confirmDelete ? <span>{strings.taskDrawer.confirmDelete}</span> : null}
+            {confirmDelete ? <span>{confirmDeleteLabel}</span> : null}
           </button>
 
           <button
@@ -971,6 +977,12 @@ function DrawerBody({
             </div>
           ) : null}
         </section>
+
+        <TaskFilesSection
+          record={record}
+          files={detail.files ?? []}
+          projectPath={project?.path}
+        />
 
         <section className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center gap-2">

@@ -649,6 +649,7 @@ impl Engine {
             effort: input.effort,
             template: template_ref,
             subproject,
+            files: Vec::new(),
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -740,11 +741,23 @@ impl Engine {
             None => None,
         };
 
+        let files = self.resolve_task_files(&record)?;
+        let record = if files
+            .iter()
+            .zip(&record.task.files)
+            .any(|(resolved, stored)| resolved.path != stored.path)
+        {
+            self.get_task(&record.task.id, Some(&record.project_uid))?
+        } else {
+            record
+        };
+
         Ok(TaskDetail {
             record,
             mentions,
             blockers,
             subproject,
+            files,
         })
     }
 
@@ -1137,12 +1150,19 @@ impl Engine {
         moved.id = new_id.clone();
         // Subprojects belong to one project, so a moved task leaves its subproject behind.
         moved.subproject = None;
+        let file_warnings = crate::task_files::move_task_files(
+            &mut moved.files,
+            Path::new(&source_project.path),
+            Path::new(&target_project.path),
+            &old_id,
+            &new_id,
+        )?;
 
         let (mapped_status, mapped_group) =
             map_status_for_target(&target_config, &row.task.status, row.status_group);
         moved.status = mapped_status;
 
-        let mut warnings = Vec::new();
+        let mut warnings = file_warnings;
         if target_config.has_type(&row.task.task_type) {
             moved.task_type = resolve_type_id(&target_config, &row.task.task_type)?;
         } else {

@@ -238,12 +238,24 @@ export function useAddComment() {
 export function useDeleteTask() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: { idOrAlias: string; projectUid?: string | null }) =>
-      deleteTask(args.idOrAlias, args.projectUid ?? null),
+    mutationFn: (args: { idOrAlias: string; projectUid?: string | null; deleteFiles?: boolean }) =>
+      deleteTask(args.idOrAlias, args.projectUid ?? null, args.deleteFiles ?? false),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+/** Links, creates, unlinks or relinks a task's files; every change refreshes the task and its detail. */
+export function useTaskFileMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { run: () => Promise<TaskRecord> }) => args.run(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
     },
   })
 }
