@@ -16,4 +16,12 @@ follow_up_template?: string, types: Array<TypeDef>, statuses: Array<StatusDef>, 
 /**
  * Parts of the project a task can belong to; omitted from the file when empty.
  */
-subprojects?: Array<SubprojectDef>, };
+subprojects?: Array<SubprojectDef>, 
+/**
+ * Lucide icon name (PascalCase, e.g. `BookOpen`) shown for the project; omitted when unset.
+ */
+icon?: string, 
+/**
+ * Project color: a palette key (e.g. `blue`) or a `#rrggbb` hex; omitted when unset.
+ */
+color?: string, };

@@ -160,6 +160,27 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<SubprojectDef>>")]
     pub subprojects: Vec<SubprojectDef>,
+    /// Lucide icon name (PascalCase, e.g. `BookOpen`) shown for the project; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon: Option<String>,
+    /// Project color: a palette key (e.g. `blue`) or a `#rrggbb` hex; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub color: Option<String>,
+}
+
+/// Named hues of the shared app palette a project color may use (besides a `#rrggbb` hex).
+pub const PALETTE_COLORS: [&str; 12] = [
+    "red", "orange", "amber", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo",
+    "violet", "pink",
+];
+
+fn is_valid_project_color(color: &str) -> bool {
+    PALETTE_COLORS.contains(&color)
+        || (color.len() == 7
+            && color.starts_with('#')
+            && color[1..].chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 impl ProjectConfig {
@@ -179,6 +200,8 @@ impl ProjectConfig {
             labels: default_labels(),
             templates: Vec::new(),
             subprojects: Vec::new(),
+            icon: None,
+            color: None,
         };
         config.validate()?;
         Ok(config)
@@ -198,6 +221,23 @@ impl ProjectConfig {
             ));
         }
         validate_prefix(&self.prefix)?;
+        if let Some(icon) = &self.icon
+            && (icon.is_empty()
+                || icon.len() > 64
+                || !icon.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err(KomaError::Validation(format!(
+                "Project icon must be a Lucide icon name, got '{icon}'"
+            )));
+        }
+        if let Some(color) = &self.color
+            && !is_valid_project_color(color)
+        {
+            return Err(KomaError::Validation(format!(
+                "Project color must be a palette name ({}) or #rrggbb, got '{color}'",
+                PALETTE_COLORS.join(", ")
+            )));
+        }
         if self.next_id == 0 {
             return Err(KomaError::Validation(
                 "Project next_id must be at least 1".to_string(),
@@ -1060,6 +1100,26 @@ mod tests {
             2
         );
         assert!(config.labels.iter().any(|l| l.id == LABEL_QUICK_WIN));
+    }
+
+    #[test]
+    fn project_identity_accepts_palette_or_hex_and_stays_out_of_the_file_when_unset() {
+        let mut config = ProjectConfig::default_for("Kotodama", "KOTO").unwrap();
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(!json.contains("\"icon\"") && !json.contains("\"color\""));
+
+        config.icon = Some("BookOpen".to_string());
+        for ok in ["blue", "#1A2b3c"] {
+            config.color = Some(ok.to_string());
+            assert!(config.validate().is_ok(), "{ok}");
+        }
+        for bad in ["navy", "#12345", "1a2b3c", "#12345g"] {
+            config.color = Some(bad.to_string());
+            assert!(config.validate().is_err(), "{bad}");
+        }
+        config.color = None;
+        config.icon = Some("Book Open".to_string());
+        assert!(config.validate().is_err());
     }
 
     #[test]

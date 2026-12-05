@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.42 - 2026-12-05
+
+### Added
+
+- KOMA-060. Give a project a Lucide icon and a color (12 palette hues or a custom hex) on its Project Settings page. They are stored in the project's .tasks/project.json and mark the project in the sidebar, on its tile and board header, and in tinted ID prefixes where tasks from several projects mix.
+
 ## 0.1.41 - 2026-12-05
 
 ### Added

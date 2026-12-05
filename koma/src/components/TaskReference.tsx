@@ -26,6 +26,8 @@ import {
   type TaskHoverContextValue,
   type TaskHoverTarget,
 } from "../taskHover"
+import { getProjectColor, splitTaskId } from "../projectColor"
+import { useProjects } from "../queries"
 import { toTaskPreview } from "../taskUtils"
 import { HoverPreviewCard } from "./HoverPreviewCard"
 
@@ -233,16 +235,39 @@ interface TaskIdProps {
   record?: TaskRecord
   className?: string
   showPreview?: boolean
+  /** Tints the project prefix in the project's color, where tasks from several projects mix. */
+  tintPrefix?: boolean
 }
 
 /**
  * Prints a task ID. Inside a `TaskReference` it is plain text; on its own it is a reference
  * with the hover card. This is the only place task IDs are rendered.
  */
-export function TaskId({ id, projectUid, record, className, showPreview = true }: TaskIdProps) {
+export function TaskId({
+  id,
+  projectUid,
+  record,
+  className,
+  showPreview = true,
+  tintPrefix = false,
+}: TaskIdProps) {
   const insideReference = useContext(TaskReferenceScopeContext)
+  const { data: projects } = useProjects()
+  const ownerUid = record?.project_uid ?? projectUid
+  const tint = tintPrefix
+    ? getProjectColor(projects?.find((project) => project.uid === ownerUid)?.config)
+    : null
+  const { prefix, rest } = splitTaskId(id)
+  const content = tint ? (
+    <>
+      <span style={{ color: tint }}>{prefix}</span>
+      {rest}
+    </>
+  ) : (
+    id
+  )
   if (insideReference) {
-    return <span className={className}>{id}</span>
+    return <span className={className}>{content}</span>
   }
   return (
     <TaskReference
@@ -252,7 +277,7 @@ export function TaskId({ id, projectUid, record, className, showPreview = true }
       showPreview={showPreview}
       className={className}
     >
-      {id}
+      {content}
     </TaskReference>
   )
 }

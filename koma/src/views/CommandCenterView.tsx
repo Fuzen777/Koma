@@ -157,6 +157,8 @@ export function CommandCenterView({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <TaskId
                       id={item.task.id}
+                      projectUid={item.project_uid}
+                      tintPrefix
                       className="font-mono text-[11px] font-medium text-fg-secondary"
                     />
                     <button

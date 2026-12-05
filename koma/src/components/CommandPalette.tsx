@@ -282,6 +282,8 @@ export function CommandPalette({
                           <span className="flex min-w-0 items-center gap-2">
                             <TaskId
                               id={item.record.task.id}
+                              projectUid={item.record.project_uid}
+                              tintPrefix
                               className="shrink-0 font-mono text-[11px] font-medium text-accent"
                             />
                             <span className="truncate font-medium text-fg">

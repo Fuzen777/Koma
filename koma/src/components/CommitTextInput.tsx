@@ -5,8 +5,10 @@ interface CommitTextInputProps
   value: string
   /** Called with the trimmed text when the field loses focus or Enter is pressed, if it changed. */
   onCommit: (value: string) => void
-  /** Rejects a value (e.g. an empty name); the field then returns to `value`. */
+  /** Rejects an empty value (e.g. a name); the field then returns to `value`. */
   allowEmpty?: boolean
+  /** Rejects other values the same way, e.g. a malformed color. */
+  isValid?: (value: string) => boolean
 }
 
 /** Text field that saves on blur or Enter instead of on every keystroke. Escape reverts. */
@@ -14,6 +16,7 @@ export function CommitTextInput({
   value,
   onCommit,
   allowEmpty = true,
+  isValid,
   onKeyDown,
   ...rest
 }: CommitTextInputProps) {
@@ -26,7 +29,7 @@ export function CommitTextInput({
 
   const commit = () => {
     const next = draft.trim()
-    if (!allowEmpty && !next) {
+    if ((!allowEmpty && !next) || (next && isValid && !isValid(next))) {
       setDraft(value)
       return
     }

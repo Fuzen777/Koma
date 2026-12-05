@@ -30,6 +30,14 @@ type: Agent Instructions
 
 ---
 
+## Project Identity
+
+- Each project may pick a Lucide icon and a color: a named hue from the shared palette (`--color-hue-*` in `koma/src/index.css`, tuned per theme) or a custom `#rrggbb`, used as given. Both live in `.tasks/project.json`.
+- The color tints only the project's own marks: its icon (sidebar, tile, page headers), a thin top accent on its tile and board header, and its ID prefix where tasks from several projects mix (Command Center, command palette, cross-project Related links).
+- A project color never replaces the signature color, status colors or selection states. Without a color, the icon follows the neutral chrome.
+
+---
+
 ## Task References
 
 - Every task reference uses the shared task-reference component and shows the hover card. This covers ID chips, title rows, cards, picker rows and mentions.

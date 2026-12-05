@@ -67,6 +67,21 @@
   --color-priority-8: light-dark(#c4540d, #f98a2a);
   --color-priority-9: light-dark(#c13d1c, #f4633a);
   --color-priority-10: light-dark(#b3261e, #ef4444);
+
+  /* Shared named palette (project colors today; type and label colors with KOMA-002).
+     Text and icon shades that read on Page and Surface in each theme. */
+  --color-hue-red: light-dark(#c2262b, #ff6b6e);
+  --color-hue-orange: light-dark(#c2540a, #fb923c);
+  --color-hue-amber: light-dark(#a86200, #fbbf24);
+  --color-hue-yellow: light-dark(#8a6d00, #facc15);
+  --color-hue-lime: light-dark(#4d7c0f, #a3e635);
+  --color-hue-green: light-dark(#15803d, #4ade80);
+  --color-hue-teal: light-dark(#0f766e, #2dd4bf);
+  --color-hue-cyan: light-dark(#0e7490, #22d3ee);
+  --color-hue-blue: light-dark(#1d5fd6, #60a5fa);
+  --color-hue-indigo: light-dark(#4338ca, #818cf8);
+  --color-hue-violet: light-dark(#6d28d9, #a78bfa);
+  --color-hue-pink: light-dark(#be185d, #f472b6);
 }
 
 :root {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type CSSProperties, type ReactNode } from "react"
 import {
   Archive,
   ArchiveRestore,
@@ -12,8 +12,10 @@ import {
 } from "lucide-react"
 import { formatApiError, pickDirectory } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import { ProjectIcon } from "../components/ProjectIcon"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
+import { getProjectColor } from "../projectColor"
 import { getProjectGroupCounts } from "../projectStats"
 import {
   useAddWatchedRoot,
@@ -74,6 +76,7 @@ function ProjectTileCard({
   const heading = (
     <>
       <span className="flex max-w-full items-center gap-2">
+        <ProjectIcon config={project.config} />
         <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
         <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
           {project.prefix}
@@ -145,6 +148,12 @@ function ProjectTileCard({
   )
 }
 
+/** A thin top accent in the project's color, when it has one. */
+function projectAccentStyle(project: ProjectSummary): CSSProperties | undefined {
+  const color = getProjectColor(project.config)
+  return color ? { boxShadow: `inset 0 3px 0 ${color}` } : undefined
+}
+
 const tileClass =
   "group relative flex flex-col gap-3 rounded-xl border border-line bg-card p-4 transition-colors hover:border-line-strong"
 
@@ -165,7 +174,11 @@ function ActiveProjectTile({
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   return (
-    <div {...rowProps} className={`${tileClass} ${isDragging ? "shadow-lg" : ""}`}>
+    <div
+      {...rowProps}
+      style={{ ...rowProps.style, ...projectAccentStyle(project) }}
+      className={`${tileClass} ${isDragging ? "shadow-lg" : ""}`}
+    >
       <ProjectTileCard
         project={project}
         lastActivity={lastActivity}
@@ -240,7 +253,7 @@ function ArchivedProjectTile({
   }
 
   return (
-    <div className={tileClass}>
+    <div style={projectAccentStyle(project)} className={tileClass}>
       <ProjectTileCard
         project={project}
         lastActivity={lastActivity}

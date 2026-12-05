@@ -5,7 +5,7 @@
   "title": "Change project icons + color.",
   "description": "Need to decide : \n- Icons library : Material ? Lucide ? Fluent ? Other ?\n- Colors : what do they affect beyond the icon’s color ?",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Icons**: a searchable picker over Lucide, Koma's locked icon set. No emoji, no custom images, no second library.\n2. **Colors**: a curated palette of around a dozen named hues, defined as tokens tuned for dark and light themes, plus a custom hex for those who want one.\n3. **What the color affects**:\n   - 3-1. The project's icon in the sidebar.\n   - 3-2. The project tile on the Projects page (@KOMA-028): icon and a subtle accent.\n   - 3-3. Task ID chips: the prefix is tinted wherever tasks from several projects mix (Command Center, palette, cross-project links).\n   - 3-4. A thin accent on the open project's board header.\n4. **Storage**: icon and color live in `.tasks/project.json`, so the identity follows the repo to any PC and is visible to agents.\n\n**Current state**: no icon or color field exists anywhere; the sidebar always shows `FolderGit2`.\n\n**Assumed, not discussed**: the default stays `FolderGit2` in neutral; the curated palette is the one shared with type and label colors (@KOMA-002) so the app has a single palette; a custom hex is used as given and may read poorly in one theme, which is the user's call; the picker sits on the Project Settings page; project color never replaces the signature or status colors.",
       "created_at": "2026-12-05T15:45:59Z",
       "updated_at": "2026-12-05T15:45:59Z"
+    },
+    {
+      "id": "42954dfb-1eab-4e99-8a31-da30abf4c6e7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version).\n\n1. **Storage**: `ProjectConfig.icon` (Lucide PascalCase name) and `color` (palette key or `#rrggbb`) in `.tasks/project.json`, validated in core, omitted from the file when unset so existing repos don't change.\n2. **Palette**: 12 named hues as `--color-hue-*` tokens with light/dark values (`index.css`), meant to be the single palette KOMA-002 reuses for type and label colors. Custom hex is used as given.\n3. **Picker** (Project Settings page, top): searchable grid over all Lucide icons (`projectIcons.ts`, prefix matches first, 120 shown) with Use Default Icon; color swatches incl. No Color; custom hex field that rejects malformed values.\n4. **Where color shows**: sidebar icon, tile icon + 3 px top accent, project and settings page header icons, 2 px accent on the board header, and tinted ID prefixes (`TaskId tintPrefix`) in the Command Center, command palette and cross-project Related links. Never replaces signature or status colors (rule added to DESIGN.md).\n5. Fixed a race on the settings page: quick successive edits now build on the latest saved config.\n6. **Note**: importing Lucide's full icon map adds the whole icon set to the bundle (needed for search and stored names).\n7. **Verified**: Check suite passes (fmt, clippy, cargo test, tsc, ESLint, Vitest); browser preview: teal + BookOpen on Tsundoku, tinted TSUN- prefixes in the Command Center.",
+      "created_at": "2026-12-05T17:50:18Z",
+      "updated_at": "2026-12-05T17:50:18Z"
     }
   ],
   "created_at": "2026-12-05T00:33:05Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T17:50:18Z",
   "closed_at": null
 }

@@ -819,7 +819,13 @@ function DrawerBody({
                       onClick={() => onOpenTask(link.id, link.record?.project_uid ?? null)}
                       className="font-mono font-medium text-fg hover:underline"
                     >
-                      <TaskId id={link.id} />
+                      <TaskId
+                        id={link.id}
+                        projectUid={link.record?.project_uid}
+                        tintPrefix={Boolean(
+                          link.record && link.record.project_uid !== record.project_uid,
+                        )}
+                      />
                     </button>
                     {link.record ? (
                       <span className="max-w-44 truncate">{link.record.task.title}</span>

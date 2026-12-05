@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
-  FolderGit2,
   LayoutDashboard,
   LayoutGrid,
   RefreshCw,
@@ -18,6 +17,7 @@ import { isProjectActive, isProjectsSectionActive, type Route } from "../navigat
 import { strings } from "../strings"
 import { useSortableRow } from "../useSortableRow"
 import { ContextMenu } from "./ContextMenu"
+import { ProjectIcon } from "./ProjectIcon"
 import { SortableList } from "./SortableList"
 
 interface SidebarProps {
@@ -90,10 +90,7 @@ function SidebarProjectButton({
             />
           ) : null}
           <span className="flex min-w-0 items-center gap-2">
-            <FolderGit2
-              className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
-              aria-hidden="true"
-            />
+            <ProjectIcon config={project.config} muted={!active} />
             {!collapsed ? <span className="truncate">{project.name}</span> : null}
           </span>
 

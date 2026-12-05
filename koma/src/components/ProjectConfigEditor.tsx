@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { GripVertical, Plus, Trash2 } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
@@ -13,6 +13,7 @@ import { QUICK_WIN_LABEL } from "../taskUtils"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { CommitTextInput } from "./CommitTextInput"
+import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { SortableList } from "./SortableList"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 
@@ -141,8 +142,15 @@ export function ProjectConfigEditor({
 
   const mergedTemplates = [...globalTemplates, ...config.templates]
 
+  // Edits made in quick succession build on the latest one, not on a config still being saved.
+  const latestRef = useRef(config)
+  useEffect(() => {
+    latestRef.current = config
+  }, [config])
+
   const saveConfig = async (next: ProjectConfig, undo?: { title: string; message: string }) => {
-    const previous = config
+    const previous = latestRef.current
+    latestRef.current = next
     try {
       await updateConfig.mutateAsync({
         projectUid: project.uid,
@@ -157,6 +165,7 @@ export function ProjectConfigEditor({
         })
       }
     } catch (error) {
+      latestRef.current = previous
       pushToast({
         tone: "error",
         title: strings.settings.projectConfigSaveFailedTitle,
@@ -165,7 +174,8 @@ export function ProjectConfigEditor({
     }
   }
 
-  const patch = (changes: Partial<ProjectConfig>) => void saveConfig({ ...config, ...changes })
+  const patch = (changes: Partial<ProjectConfig>) =>
+    void saveConfig({ ...latestRef.current, ...changes })
 
   const usage = {
     status: (id: string) => tasks.filter((t) => sameId(t.task.status, id)).length,
@@ -231,6 +241,8 @@ export function ProjectConfigEditor({
 
   return (
     <div className="flex flex-col gap-5">
+      <ProjectIdentityEditor config={config} onChange={patch} />
+
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">

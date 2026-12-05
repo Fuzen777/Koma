@@ -11,6 +11,7 @@ import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { Sidebar } from "./components/Sidebar"
 import { TaskDrawer } from "./components/TaskDrawer"
+import { ProjectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
 import { ToastProvider } from "./components/ToastStack"
 import { WindowTitleBar } from "./components/WindowTitleBar"
@@ -36,6 +37,7 @@ import {
   useTasks,
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
+import { getProjectColor } from "./projectColor"
 import { moveProjectUid, orderProjects } from "./projectOrder"
 import {
   formatShortcutLabel,
@@ -107,10 +109,18 @@ function ProjectWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-col gap-3 border-b border-line px-6 pt-5 pb-4">
+      <div
+        style={
+          getProjectColor(project.config)
+            ? { boxShadow: `inset 0 2px 0 ${getProjectColor(project.config)}` }
+            : undefined
+        }
+        className="flex shrink-0 flex-col gap-3 border-b border-line px-6 pt-5 pb-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
+              <ProjectIcon config={project.config} className="size-5" />
               <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
               <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
                 {project.prefix}
