@@ -114,14 +114,6 @@ export function NewTaskModal({
   const selectedTemplate =
     availableTemplates.find((template) => template.id === draft.templateId) ?? null
 
-  const projectTasks = useMemo(
-    () =>
-      selectedProject
-        ? allTasks.filter((t) => t.project_uid === selectedProject.uid)
-        : [],
-    [allTasks, selectedProject],
-  )
-
   const blockerCandidates = useMemo(
     () => allTasks.filter((rec) => !draft.blockedBy.includes(rec.task.id)),
     [allTasks, draft.blockedBy],
@@ -486,7 +478,8 @@ export function NewTaskModal({
                   </span>
                   <TaskPicker
                     value={draft.parent || null}
-                    candidates={projectTasks}
+                    candidates={allTasks}
+                    scopeProjectUid={selectedProject?.uid ?? null}
                     placeholder={strings.newTaskModal.noParent}
                     ariaLabel={strings.newTaskModal.parentLabel}
                     onPick={(taskId) => setDraft((prev) => ({ ...prev, parent: taskId }))}
@@ -501,6 +494,7 @@ export function NewTaskModal({
                   <TaskPicker
                     value={null}
                     candidates={blockerCandidates}
+                    scopeProjectUid={selectedProject?.uid ?? null}
                     placeholder={strings.newTaskModal.addBlockerPlaceholder}
                     ariaLabel={strings.newTaskModal.blockedByLabel}
                     onPick={(taskId) =>
@@ -548,6 +542,7 @@ export function NewTaskModal({
                 <TaskPicker
                   value={null}
                   candidates={relatedCandidates}
+                  scopeProjectUid={selectedProject?.uid ?? null}
                   placeholder={strings.newTaskModal.addRelatedPlaceholder}
                   ariaLabel={strings.newTaskModal.relatedLabel}
                   onPick={(taskId) =>

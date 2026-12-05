@@ -135,6 +135,7 @@ export const strings = {
 
   taskPicker: {
     clear: "Clear",
+    allProjects: "All Projects",
   },
 
   taskMenu: {

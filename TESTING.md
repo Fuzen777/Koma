@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.36 | Project-Scoped Pickers | In New Task and the drawer, open Parent Task, Blocked By and Related. Only the task's project is listed; All Projects lists every project and resets when the picker closes. Switch New Task's project; picked links stay. | Passed in the browser preview. Windows app check pending. |
 | 0.1.35 | Template Structure | Turn on Enforce Structure and Allow Empty Headers for a template with headings. Create a task from it, filling one box. Only that section is saved; editing the task brings the empty boxes back. Create a task through MCP with an unknown heading: the response lists a warning and the drawer shows Off Template. | Passed in the browser preview. Windows app and MCP checks pending. |
 | 0.1.34 | Autosave Project Settings | On a Project Settings page, rename a status, change a group, add a type and press Escape in a text field. Delete an unused label and Undo it, then delete a used type and confirm. | Passed in the browser preview. Windows app check pending. |
 | 0.1.33 | Effort | Set Effort in the drawer, then check the card badge, the List column (sort both ways; Not Estimated stays last) and the Effort filter on Board and List. | Passed in the browser preview (badge, column, filter). Windows app check pending; republish the CLI before agents set effort. |

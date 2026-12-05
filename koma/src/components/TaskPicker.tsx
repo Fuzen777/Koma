@@ -17,6 +17,8 @@ interface TaskPickerProps {
   onPick: (taskId: string) => void
   /** Offers a clear button when a value is set (Parent Task). */
   onClear?: () => void
+  /** Limits matches to this project until the user turns on All Projects in the dropdown. */
+  scopeProjectUid?: string | null
   className?: string
 }
 
@@ -31,17 +33,26 @@ export function TaskPicker({
   ariaLabel,
   onPick,
   onClear,
+  scopeProjectUid = null,
   className = "",
 }: TaskPickerProps) {
   const [query, setQuery] = useState("")
   const [isOpen, setIsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+  // Off each time the picker opens: cross-project links are the exception.
+  const [showAllProjects, setShowAllProjects] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  const matches = useMemo(
-    () => (isOpen ? filterMentionCandidates(candidates, query, MAX_PICKER_CANDIDATES) : []),
-    [candidates, isOpen, query],
-  )
+  const isScoped = scopeProjectUid !== null && !showAllProjects
+  const matches = useMemo(() => {
+    if (!isOpen) {
+      return []
+    }
+    const pool = isScoped
+      ? candidates.filter((rec) => rec.project_uid === scopeProjectUid)
+      : candidates
+    return filterMentionCandidates(pool, query, MAX_PICKER_CANDIDATES)
+  }, [candidates, isOpen, isScoped, query, scopeProjectUid])
   const selected = value
     ? candidates.find((rec) => rec.task.id.toLowerCase() === value.toLowerCase())
     : undefined
@@ -52,6 +63,7 @@ export function TaskPicker({
     setIsOpen(false)
     setQuery("")
     setHighlightedIndex(0)
+    setShowAllProjects(false)
   }
 
   const pick = (record: TaskRecord) => {
@@ -131,6 +143,27 @@ export function TaskPicker({
           aria-label={ariaLabel}
           className="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line-strong bg-bg/95 p-1 shadow-xl backdrop-blur-md"
         >
+          {scopeProjectUid !== null ? (
+            <div className="flex justify-end px-1 pt-0.5 pb-1">
+              <button
+                type="button"
+                aria-pressed={showAllProjects}
+                // Keeps focus in the field so the dropdown stays open.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setShowAllProjects((previous) => !previous)
+                  setHighlightedIndex(0)
+                }}
+                className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
+                  showAllProjects
+                    ? "border-fg-secondary bg-active text-fg"
+                    : "border-line bg-input text-fg-muted hover:bg-input-hover hover:text-fg"
+                }`}
+              >
+                {strings.taskPicker.allProjects}
+              </button>
+            </div>
+          ) : null}
           {matches.length === 0 ? (
             <p className="px-2.5 py-2 text-xs text-fg-muted">{strings.markdown.mentionNoMatches}</p>
           ) : (

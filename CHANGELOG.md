@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.36 - 2026-12-05
+
+### Added
+
+- KOMA-046. Parent Task, Blocked By and Related pickers now list the task's own project first. An All Projects toggle in the dropdown widens the search for a cross-project link. Existing links are kept when a task changes project.
+
 ## 0.1.35 - 2026-12-05
 
 ### Added

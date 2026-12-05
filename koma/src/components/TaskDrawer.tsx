@@ -145,13 +145,9 @@ function DrawerBody({
     () => projects.filter((p) => p.uid !== record.project_uid),
     [projects, record.project_uid],
   )
-  const projectTasks = useMemo(
-    () =>
-      allTasks.filter(
-        (candidate) =>
-          candidate.project_uid === record.project_uid && candidate.task.id !== task.id,
-      ),
-    [allTasks, record.project_uid, task.id],
+  const parentCandidates = useMemo(
+    () => allTasks.filter((candidate) => candidate.task.id !== task.id),
+    [allTasks, task.id],
   )
 
   useEffect(() => {
@@ -704,7 +700,8 @@ function DrawerBody({
             </span>
             <TaskPicker
               value={task.parent}
-              candidates={projectTasks}
+              candidates={parentCandidates}
+              scopeProjectUid={record.project_uid}
               placeholder={strings.newTaskModal.noParent}
               ariaLabel={strings.taskDrawer.parentLabel}
               onPick={(taskId) => void saveField({ parent: taskId })}
@@ -722,6 +719,7 @@ function DrawerBody({
                 (candidate) =>
                   candidate.task.id !== task.id && !task.blocked_by.includes(candidate.task.id),
               )}
+              scopeProjectUid={record.project_uid}
               placeholder={strings.taskDrawer.addBlockerPlaceholder}
               ariaLabel={strings.taskDrawer.blockersHeading}
               onPick={(taskId) => {
@@ -782,6 +780,7 @@ function DrawerBody({
             <TaskPicker
               value={null}
               candidates={relatedCandidates}
+              scopeProjectUid={record.project_uid}
               placeholder={strings.taskDrawer.addRelatedPlaceholder}
               ariaLabel={strings.taskDrawer.relatedHeading}
               onPick={(taskId) => void saveField({ related: [...ownRelated, taskId] })}
