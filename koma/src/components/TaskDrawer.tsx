@@ -50,6 +50,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
+import { ChangelogEntryField } from "./ChangelogEntryField"
 import { SimilarTasksSection } from "./SimilarTasksSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
@@ -207,6 +208,7 @@ function DrawerBody({
     priority?: number
     effort?: Effort | null
     subproject?: string | null
+    changelog_entry?: string | null
     labels?: string[]
     parent?: string | null
     blocked_by?: string[]
@@ -978,6 +980,11 @@ function DrawerBody({
             </div>
           ) : null}
         </section>
+
+        <ChangelogEntryField
+          task={task}
+          onSave={(entry) => void saveField({ changelog_entry: entry })}
+        />
 
         <TaskFilesSection
           record={record}

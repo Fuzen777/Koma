@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::changelog::ChangelogRange;
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
@@ -331,6 +332,8 @@ struct CreateTaskArgs {
     effort: Option<Effort>,
     #[serde(default)]
     subproject: Option<String>,
+    #[serde(default)]
+    changelog_entry: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -358,6 +361,8 @@ struct UpdateTaskArgs {
     effort: Option<Option<Effort>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     subproject: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    changelog_entry: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
@@ -407,6 +412,18 @@ struct DeleteTaskArgs {
     project: Option<String>,
     #[serde(default)]
     delete_files: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct ChangelogArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    since_version: Option<String>,
+    #[serde(default)]
+    since_date: Option<String>,
+    #[serde(default)]
+    write: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -580,6 +597,7 @@ fn dispatch_tool(
                 related: args.related,
                 effort: args.effort,
                 subproject: args.subproject,
+                changelog_entry: args.changelog_entry,
             })?;
             let mut value = with_structure_warnings(engine, &created)?;
             let similar = engine.similar_tasks(SimilarTasksQuery {
@@ -626,6 +644,7 @@ fn dispatch_tool(
                     remove_labels: args.remove_labels,
                     effort: args.effort,
                     subproject: args.subproject,
+                    changelog_entry: args.changelog_entry,
                 },
             )?;
             let has_deferral = [&args.why_deferred, &args.trigger]
@@ -702,6 +721,26 @@ fn dispatch_tool(
                 "deleted": true,
                 "id": record.task.id
             }))
+        }
+        "koma_changelog" => {
+            let args: ChangelogArgs = parse_tool_args(arguments)?;
+            let project = engine.resolve_project_for_cwd(
+                default_cwd,
+                args.project
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty()),
+            )?;
+            let range = ChangelogRange {
+                since_version: args.since_version,
+                since_date: args.since_date,
+            };
+            let preview = if args.write {
+                engine.publish_changelog(&project.uid, range)?
+            } else {
+                engine.changelog_preview(&project.uid, range)?
+            };
+            Ok(serde_json::to_value(preview)?)
         }
         "koma_find_duplicates" => {
             let args: OptionalProjectArgs = parse_tool_args(arguments)?;
@@ -862,7 +901,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
                     "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
-                    "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." }
+                    "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." },
+                    "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." }
                 },
                 "additionalProperties": false
             }
@@ -889,6 +929,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." },
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
+                    "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to a parked status such as Later): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." }
                 },
@@ -936,6 +977,20 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "delete_files": { "type": "boolean", "description": "Also delete the task's own .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_changelog",
+            "description": "Changelog entries of tasks completed in a range, grouped by version and type, as Markdown ready for CHANGELOG.md. By default the range is everything done since the last publish. Returns {current_version, since, items: [{id, task_type, entry, done_version, closed_at}], markdown}. Tasks without a changelog_entry are left out. write: true also inserts the section into the project's CHANGELOG.md and records the publish; ask the user first.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
+                    "since_version": { "type": "string", "description": "Only tasks done in a later version." },
+                    "since_date": { "type": "string", "description": "Only tasks done on or after this date (YYYY-MM-DD)." },
+                    "write": { "type": "boolean", "description": "Insert the section into CHANGELOG.md and record the publish." }
                 },
                 "additionalProperties": false
             }
@@ -1077,6 +1132,7 @@ mod tests {
                 "koma_add_comment",
                 "koma_move_task",
                 "koma_delete_task",
+                "koma_changelog",
                 "koma_find_duplicates",
                 "koma_attach_file",
                 "koma_detach_file",

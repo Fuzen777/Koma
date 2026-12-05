@@ -8,4 +8,4 @@ export type CreateTaskInput = { project_uid: string, title: string, description:
 /**
  * Subproject ID or name; omitted uses the template's default.
  */
-subproject?: string, };
+subproject?: string, changelog_entry?: string, };

@@ -5,7 +5,7 @@
   "title": "\"Changelog Helper\"",
   "description": "Not sure how to name that feature, but I’ve been thinking : \n- Koma can tell you what changed. \n- Every change has a Type. \n- It is missing a date and version fields for : created, last modified, moved to done.\nOnce we have all that, it is very easy to generate a changelog from these. We could even add a \"changelog entry\" field that the Agents or Users can modify. The agents would write it when moving a task to review, and the user would review it before moving it to done. \n\nThen, when publishing a changelog, we could just do something like \"pull all changelog entries from vX.Y.Z to today\" or \"pull all tasks completed since date/version and write a changelog from them\". \n\nThis completely removes the need to manually maintain a changes list.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 9,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n### Data\n\n1. **Version awareness**: each project names its version file (`package.json`, `Cargo.toml`, or any file plus a pattern; auto-detected where possible). Koma reads it and stamps the version on a task when it is created and when it is moved to Done.\n2. **Changelog Entry**: a new task field. Agents write it when moving a task to Review; the user checks or edits it before Done.\n3. **Empty means excluded**: a task without an entry does not appear in the changelog (chores, internal work). No warning, no fallback to the title.\n\n### Publishing\n\n4. **Range**: Koma remembers each publish (version and date) and defaults to everything completed since the last one. The range can be changed to any version or date.\n5. **Outputs**, all three:\n   - 5-1. A preview dialog showing the Markdown, with Copy.\n   - 5-2. Writing the new section into the project's `CHANGELOG.md` after the preview is confirmed.\n   - 5-3. A CLI command and MCP tool returning the entries for a range, so an agent can publish without the app.\n\n**Current state**: tasks have `created_at`, `updated_at`, `closed_at` and no version field (`model.rs:338-365`). The drawer shows no task dates.\n\n**Assumed, not discussed**: three new task fields (created version, done version, changelog entry) in the task JSON; the drawer shows created / updated / done dates with their versions; entries are grouped by type under a version heading (Features, Improvements, Fixes, then the rest), newest version first, following the format of the project's existing `CHANGELOG.md`; a task reopened and finished again takes the later done version; the version file setting lives in project settings and stays unset (feature inactive) until configured; \"last modified\" keeps a date only, since a version adds little there; the feature is named Changelog in the UI.\n\n> [!note]\n> Suggested split: version file and stamping; the Changelog Entry field in drawer, CLI and MCP; then publishing.",
       "created_at": "2026-12-05T16:18:15Z",
       "updated_at": "2026-12-05T16:18:15Z"
+    },
+    {
+      "id": "5fcdc70f-1d04-4bf5-b0db-fb8e35259b4f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented all three parts in one release. 1) Version file: `version_source {path, pattern?}` in project.json, Detect (package.json / Cargo.toml / pyproject.toml at root or one level down), stamping `created_version` on create and `done_version` on every move to Done (update, board drag, move to another project; cleared on reopen). 2) `changelog_entry` on tasks: drawer field (with created/updated/done dates and versions), CLI `--changelog-entry` / `--clear-changelog-entry`, MCP create/update; `koma prime` rule 4 now asks agents to set it when moving to Review. 3) Publishing: List view Changelog… dialog (Since Last Publish / Since Version / Since Date, Markdown preview, Copy, Write to CHANGELOG.md), `koma changelog [--since-version|--since-date] [--write]`, MCP `koma_changelog` (write: true asks the agent to check with the user). Publishes are recorded in project.json (`changelog_publishes`) and the next default range starts after the last one. Sections go above the newest version heading; entries name their task (`- KOMA-012. …`) when the existing CHANGELOG.md does.\n\nJudgement calls: entries are grouped by done version (newest first, the current version gets today's date) and then by type; Koma's own CHANGELOG uses Added/Fixed rather than Features/Fixes, so its first publish will differ in headings from earlier hand-written sections.",
+      "created_at": "2026-12-05T18:22:24Z",
+      "updated_at": "2026-12-05T18:22:24Z"
     }
   ],
   "created_at": "2026-12-04T10:57:24Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T18:22:24Z",
   "closed_at": null
 }

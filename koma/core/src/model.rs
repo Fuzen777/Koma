@@ -113,6 +113,27 @@ pub struct SubprojectDef {
     pub description: Option<String>,
 }
 
+/// Where a project's version lives: a file relative to the project folder and an optional regex
+/// whose first capture group is the version (known files need none).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct VersionSource {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pattern: Option<String>,
+}
+
+/// One changelog publish: the version written (if known) and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ChangelogPublish {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub version: Option<String>,
+    pub published_at: String,
+}
+
 /// Reusable task template (global or project-specific).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -172,6 +193,14 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub color: Option<String>,
+    /// Version file read to stamp tasks; the Changelog feature stays inactive while unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub version_source: Option<VersionSource>,
+    /// Past changelog publishes, oldest first; the next one defaults to everything done since the last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<ChangelogPublish>>")]
+    pub changelog_publishes: Vec<ChangelogPublish>,
 }
 
 /// Named hues of the shared app palette a project color may use (besides a `#rrggbb` hex).
@@ -206,6 +235,8 @@ impl ProjectConfig {
             subprojects: Vec::new(),
             icon: None,
             color: None,
+            version_source: None,
+            changelog_publishes: Vec::new(),
         };
         config.validate()?;
         Ok(config)
@@ -583,6 +614,18 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
     pub not_duplicates: Vec<String>,
+    /// Project version when the task was created (when a version file is configured).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub created_version: Option<String>,
+    /// Project version when the task last moved to Done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub done_version: Option<String>,
+    /// Line for the changelog, written by agents when moving to Review; empty leaves the task out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub changelog_entry: Option<String>,
     /// Linked files; omitted from the file when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<TaskFile>>", optional)]
@@ -735,6 +778,9 @@ pub struct CreateTaskInput {
     #[serde(default)]
     #[ts(optional)]
     pub subproject: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub changelog_entry: Option<String>,
 }
 
 /// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
@@ -774,6 +820,9 @@ pub struct UpdateTaskInput {
     /// Subproject ID or name; `null` clears it, omitted keeps it.
     #[ts(optional)]
     pub subproject: Option<Option<String>>,
+    /// Changelog line; `null` or empty clears it, omitted keeps it.
+    #[ts(optional)]
+    pub changelog_entry: Option<Option<String>>,
 }
 
 #[derive(Deserialize)]
@@ -798,6 +847,8 @@ struct RawUpdateTaskInput {
     effort: Option<Option<Effort>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     subproject: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    changelog_entry: Option<Option<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -820,6 +871,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             remove_labels: raw.remove_labels,
             effort: raw.effort,
             subproject: raw.subproject,
+            changelog_entry: raw.changelog_entry,
         })
     }
 }

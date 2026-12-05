@@ -15,6 +15,7 @@ import { useSortableRow } from "../useSortableRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { SortableList } from "./SortableList"
+import { ChangelogSettings } from "./ChangelogSettings"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 
 const STATUS_GROUPS: ReadonlyArray<StatusGroup> = [
@@ -531,6 +532,11 @@ export function ProjectConfigEditor({
           </div>
         </div>
       </div>
+
+      <ChangelogSettings
+        project={project}
+        onSave={(versionSource) => patch({ version_source: versionSource })}
+      />
 
       <SubprojectsEditor
         config={config}

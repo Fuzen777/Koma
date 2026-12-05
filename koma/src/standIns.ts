@@ -1,3 +1,5 @@
+import type { ChangelogPreview } from "./bindings/ChangelogPreview"
+import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
@@ -356,6 +358,9 @@ function initialTasks(): TaskRecord[] {
         id: "KOTO-006",
         aliases: [],
         title: "Cache decoded album art thumbnails in local data directory",
+        changelog_entry: "Album art loads instantly after the first view.",
+        created_version: "0.4.0",
+        done_version: "0.4.1",
         description: "Eliminates repeated FLAC cover extraction on scroll.",
         type: "improvement",
         status: "done",
@@ -1011,6 +1016,9 @@ export function standInUpdateTask(
   if (input.subproject !== undefined) {
     row.task.subproject = input.subproject ?? undefined
   }
+  if (input.changelog_entry !== undefined) {
+    row.task.changelog_entry = input.changelog_entry?.trim() || undefined
+  }
   row.task.updated_at = now
   recalculateProjectCounts()
   return structuredClone(row)
@@ -1079,6 +1087,44 @@ export function standInAddDeferralNote(
     author_type: input.author_type,
     body,
   })
+}
+
+/** Preview-only changelog: done tasks with an entry, grouped like the core does. */
+export function standInChangelogPreview(projectUid: string, range: ChangelogRange): ChangelogPreview {
+  const items = store.tasks
+    .filter((row) => row.project_uid === projectUid && row.status_group === "done")
+    .filter((row) => (row.task.changelog_entry ?? "").trim().length > 0)
+    .filter((row) => !range.since_date || (row.task.closed_at ?? "") >= range.since_date)
+    .map((row) => ({
+      id: row.task.id,
+      task_type: row.task.type,
+      entry: row.task.changelog_entry ?? "",
+      done_version: row.task.done_version ?? null,
+      closed_at: row.task.closed_at,
+    }))
+  const heading: Record<string, string> = { feature: "Features", improvement: "Improvements", bug: "Fixes" }
+  const types = [...new Set(items.map((item) => item.task_type))]
+  const markdown =
+    items.length === 0
+      ? ""
+      : `## 0.4.2 - ${nowIso().slice(0, 10)}\n\n` +
+        types
+          .map(
+            (type) =>
+              `### ${heading[type] ?? type}\n\n` +
+              items
+                .filter((item) => item.task_type === type)
+                .map((item) => `- ${item.entry}`)
+                .join("\n") +
+              "\n",
+          )
+          .join("\n")
+  return {
+    current_version: "0.4.2",
+    since: range.since_version ?? range.since_date ?? null,
+    items,
+    markdown,
+  }
 }
 
 function standInPairSettled(a: TaskRecord, b: TaskRecord): boolean {

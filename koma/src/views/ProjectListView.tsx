@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Ban,
   CopyCheck,
+  ScrollText,
   ListFilter,
   Search,
   X,
@@ -25,6 +26,7 @@ import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
+import { ChangelogModal } from "./ChangelogModal"
 import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
@@ -87,6 +89,7 @@ export function ProjectListView({
   const [headerSort, setHeaderSort] = useState<ListSortState | null>(null)
 
   const [auditOpen, setAuditOpen] = useState(false)
+  const [changelogOpen, setChangelogOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
@@ -364,6 +367,15 @@ export function ProjectListView({
 
         <button
           type="button"
+          onClick={() => setChangelogOpen(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+        >
+          <ScrollText className="size-3.5" aria-hidden="true" />
+          <span>{strings.changelog.open}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setAuditOpen(true)}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
@@ -554,6 +566,9 @@ export function ProjectListView({
         </div>
       )}
 
+      {changelogOpen ? (
+        <ChangelogModal project={project} onClose={() => setChangelogOpen(false)} />
+      ) : null}
       {auditOpen ? (
         <DuplicatesAuditModal
           project={project}

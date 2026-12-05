@@ -30,6 +30,18 @@ subproject?: string,
  */
 not_duplicates?: Array<string>, 
 /**
+ * Project version when the task was created (when a version file is configured).
+ */
+created_version?: string, 
+/**
+ * Project version when the task last moved to Done.
+ */
+done_version?: string, 
+/**
+ * Line for the changelog, written by agents when moving to Review; empty leaves the task out.
+ */
+changelog_entry?: string, 
+/**
  * Linked files; omitted from the file when empty.
  */
 files?: Array<TaskFile>, created_at: string, updated_at: string, closed_at: string | null, };

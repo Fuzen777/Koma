@@ -20,4 +20,8 @@ effort?: Effort | null,
 /**
  * Subproject ID or name; `null` clears it, omitted keeps it.
  */
-subproject?: string | null, };
+subproject?: string | null, 
+/**
+ * Changelog line; `null` or empty clears it, omitted keeps it.
+ */
+changelog_entry?: string | null, };

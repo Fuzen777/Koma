@@ -4,6 +4,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
+import type { ChangelogPreview } from "./bindings/ChangelogPreview"
+import type { ChangelogRange } from "./bindings/ChangelogRange"
+import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
@@ -33,6 +36,7 @@ import {
   standInAddComment,
   standInAddDeferralNote,
   standInAddTaskFile,
+  standInChangelogPreview,
   standInDismissDuplicate,
   standInFindDuplicates,
   standInSimilarTasks,
@@ -299,6 +303,7 @@ export async function updateTask(
     remove_labels: partial.remove_labels,
     effort: partial.effort,
     subproject: partial.subproject,
+    changelog_entry: partial.changelog_entry,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)
@@ -345,6 +350,41 @@ export async function deleteTask(
     return
   }
   await invoke<void>("delete_task", { idOrAlias, projectUid, deleteFiles })
+}
+
+export async function projectVersion(projectUid: string): Promise<string | null> {
+  if (!isTauri()) {
+    return "0.4.2"
+  }
+  return invoke<string | null>("project_version", { projectUid })
+}
+
+export async function detectVersionSource(projectUid: string): Promise<DetectedVersion | null> {
+  if (!isTauri()) {
+    return { source: { path: "package.json" }, version: "0.4.2" }
+  }
+  return invoke<DetectedVersion | null>("detect_version_source", { projectUid })
+}
+
+export async function changelogPreview(
+  projectUid: string,
+  range: ChangelogRange,
+): Promise<ChangelogPreview> {
+  if (!isTauri()) {
+    return standInChangelogPreview(projectUid, range)
+  }
+  return invoke<ChangelogPreview>("changelog_preview", { projectUid, range })
+}
+
+/** Writes the section into the project's CHANGELOG.md and records the publish. */
+export async function publishChangelog(
+  projectUid: string,
+  range: ChangelogRange,
+): Promise<ChangelogPreview> {
+  if (!isTauri()) {
+    return standInChangelogPreview(projectUid, range)
+  }
+  return invoke<ChangelogPreview>("publish_changelog", { projectUid, range })
 }
 
 export async function similarTasks(query: SimilarTasksQuery): Promise<SimilarTask[]> {

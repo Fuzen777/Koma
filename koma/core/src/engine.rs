@@ -643,6 +643,9 @@ impl Engine {
         let order = append_order(max_order);
         let now = now_rfc3339();
         let closed_at = (status_group == StatusGroup::Done).then(|| now.clone());
+        let created_done_version = (status_group == StatusGroup::Done)
+            .then(|| crate::changelog::project_version(Path::new(&project.path), &config))
+            .flatten();
 
         let task = Task {
             schema_version: crate::model::CURRENT_SCHEMA_VERSION,
@@ -664,6 +667,12 @@ impl Engine {
             subproject,
             files: Vec::new(),
             not_duplicates: Vec::new(),
+            created_version: crate::changelog::project_version(Path::new(&project.path), &config),
+            done_version: created_done_version,
+            changelog_entry: input
+                .changelog_entry
+                .map(|entry| entry.trim().to_string())
+                .filter(|entry| !entry.is_empty()),
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -892,10 +901,24 @@ impl Engine {
                 row.status_group == StatusGroup::Done,
                 resolved_group == StatusGroup::Done,
             ) {
-                (false, true) => task.closed_at = Some(now.clone()),
-                (true, false) => task.closed_at = None,
+                (false, true) => {
+                    task.closed_at = Some(now.clone());
+                    task.done_version = crate::changelog::project_version(
+                        Path::new(&project.path),
+                        &project.config,
+                    );
+                }
+                (true, false) => {
+                    task.closed_at = None;
+                    task.done_version = None;
+                }
                 _ => {}
             }
+        }
+        if let Some(entry) = input.changelog_entry {
+            task.changelog_entry = entry
+                .map(|e| e.trim().to_string())
+                .filter(|e| !e.is_empty());
         }
         if let Some(priority) = input.priority {
             validate_priority(priority)?;
@@ -975,8 +998,17 @@ impl Engine {
                 row.status_group == StatusGroup::Done,
                 target_group == StatusGroup::Done,
             ) {
-                (false, true) => task.closed_at = Some(now.clone()),
-                (true, false) => task.closed_at = None,
+                (false, true) => {
+                    task.closed_at = Some(now.clone());
+                    task.done_version = crate::changelog::project_version(
+                        Path::new(&project.path),
+                        &project.config,
+                    );
+                }
+                (true, false) => {
+                    task.closed_at = None;
+                    task.done_version = None;
+                }
                 _ => {}
             }
             task.updated_at = now;
@@ -1001,8 +1033,17 @@ impl Engine {
                 moved_row.status_group == StatusGroup::Done,
                 target_group == StatusGroup::Done,
             ) {
-                (false, true) => moved_row.task.closed_at = Some(now.clone()),
-                (true, false) => moved_row.task.closed_at = None,
+                (false, true) => {
+                    moved_row.task.closed_at = Some(now.clone());
+                    moved_row.task.done_version = crate::changelog::project_version(
+                        Path::new(&project.path),
+                        &project.config,
+                    );
+                }
+                (true, false) => {
+                    moved_row.task.closed_at = None;
+                    moved_row.task.done_version = None;
+                }
                 _ => {}
             }
             moved_row.status_group = target_group;
@@ -1204,8 +1245,11 @@ impl Engine {
         moved.updated_at = now.clone();
         if mapped_group == StatusGroup::Done && moved.closed_at.is_none() {
             moved.closed_at = Some(now.clone());
+            moved.done_version =
+                crate::changelog::project_version(Path::new(&target_project.path), &target_config);
         } else if mapped_group != StatusGroup::Done {
             moved.closed_at = None;
+            moved.done_version = None;
         }
         moved.validate()?;
 

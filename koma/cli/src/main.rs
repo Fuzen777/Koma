@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use koma_core::changelog::ChangelogRange;
 use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
@@ -134,6 +135,19 @@ enum Command {
 
     /// List suspected duplicate pairs among the project's open tasks.
     Duplicates,
+
+    /// Show the changelog for tasks done since the last publish (or a given version or date).
+    Changelog {
+        /// Only tasks done in a later version.
+        #[arg(long)]
+        since_version: Option<String>,
+        /// Only tasks done on or after this date (YYYY-MM-DD).
+        #[arg(long, conflicts_with = "since_version")]
+        since_date: Option<String>,
+        /// Insert the section into the project's CHANGELOG.md and record the publish.
+        #[arg(long)]
+        write: bool,
+    },
 
     /// Link, create, unlink, or list files attached to a task.
     File {
@@ -319,6 +333,10 @@ struct CreateArgs {
     /// Subproject ID or name (defaults to the template's).
     #[arg(long)]
     subproject: Option<String>,
+
+    /// One user-facing changelog line.
+    #[arg(long)]
+    changelog_entry: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -361,6 +379,12 @@ struct UpdateArgs {
     /// Leave the task without a subproject.
     #[arg(long, conflicts_with = "subproject")]
     clear_subproject: bool,
+    /// One user-facing changelog line (write it when moving to review).
+    #[arg(long)]
+    changelog_entry: Option<String>,
+    /// Remove the changelog line, leaving the task out of the changelog.
+    #[arg(long, conflicts_with = "changelog_entry")]
+    clear_changelog_entry: bool,
     /// When parking: why the task is deferred (saved as a Deferred comment).
     #[arg(long)]
     why_deferred: Option<String>,
@@ -704,6 +728,16 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(effort) = task.effort {
         lines.push(format!("Effort: {}", effort.label()));
     }
+    if task.created_version.is_some() || task.done_version.is_some() {
+        lines.push(format!(
+            "Versions: created {} | done {}",
+            task.created_version.as_deref().unwrap_or("-"),
+            task.done_version.as_deref().unwrap_or("-")
+        ));
+    }
+    if let Some(entry) = &task.changelog_entry {
+        lines.push(format!("Changelog Entry: {entry}"));
+    }
     for file in &detail.files {
         let missing = if file.exists { "" } else { " (missing)" };
         lines.push(format!("File: {}{missing}", file.absolute_path));
@@ -920,7 +954,7 @@ fn build_prime_payload(
     text.push_str("1. Start by checking `koma ready --json` or `koma_ready_tasks` for unblocked work sorted by priority.\n");
     text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use `koma update` / `koma comment` or MCP tools.\n");
     text.push_str("3. Record progress in Linear-style comments (`koma comment <ID> \"...\" --author-type agent`) instead of mutating task descriptions.\n");
-    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked.\n");
+    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set its user-facing `changelog_entry` (leave it empty for chores).\n");
 
     let payload = PrimePayload {
         active_project: active_entry,
@@ -941,6 +975,7 @@ fn build_prime_payload(
             "koma_add_comment",
             "koma_move_task",
             "koma_delete_task",
+            "koma_changelog",
             "koma_find_duplicates",
             "koma_attach_file",
             "koma_detach_file",
@@ -1103,6 +1138,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 related: args.related.map(clean_list),
                 effort: args.effort.as_deref().map(Effort::parse).transpose()?,
                 subproject: args.subproject,
+                changelog_entry: args.changelog_entry,
             })?;
             print_structure_warnings(&engine, &record)?;
             for similar in engine.similar_tasks(SimilarTasksQuery {
@@ -1161,6 +1197,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         Some(None)
                     } else {
                         args.subproject.map(Some)
+                    },
+                    changelog_entry: if args.clear_changelog_entry {
+                        Some(None)
+                    } else {
+                        args.changelog_entry.map(Some)
                     },
                     ..Default::default()
                 },
@@ -1235,6 +1276,37 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             })?;
             let human = format_move_human(&result);
             RenderedOutput::from_data(result, human)
+        }
+        Command::Changelog {
+            since_version,
+            since_date,
+            write,
+        } => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let range = ChangelogRange {
+                since_version,
+                since_date,
+            };
+            let preview = if write {
+                engine.publish_changelog(&project.uid, range)?
+            } else {
+                engine.changelog_preview(&project.uid, range)?
+            };
+            let human = if preview.items.is_empty() {
+                "No completed tasks with a changelog entry in this range.".to_string()
+            } else if write {
+                format!(
+                    "Wrote {} entries to CHANGELOG.md.
+
+{}",
+                    preview.items.len(),
+                    preview.markdown
+                )
+            } else {
+                preview.markdown.clone()
+            };
+            RenderedOutput::from_data(preview, human)
         }
         Command::Duplicates => {
             let (engine, cwd) = open_engine()?;

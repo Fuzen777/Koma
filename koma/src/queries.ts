@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
@@ -17,7 +18,10 @@ import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   addComment,
+  changelogPreview,
   dismissDuplicate,
+  projectVersion,
+  publishChangelog,
   findDuplicates,
   similarTasks,
   addDeferralNote,
@@ -112,6 +116,34 @@ export function useTaskDetail(
     queryKey: queryKeys.taskDetail(idOrAlias ?? "", projectUid),
     queryFn: () => getTaskDetail(idOrAlias ?? "", projectUid),
     enabled: Boolean(idOrAlias),
+  })
+}
+
+/** The project's current version; keyed under "projects" so settings changes refresh it. */
+export function useProjectVersion(projectUid: string, enabled = true) {
+  return useQuery({
+    queryKey: ["projects", "version", projectUid] as const,
+    queryFn: () => projectVersion(projectUid),
+    enabled,
+  })
+}
+
+export function useChangelogPreview(projectUid: string, range: ChangelogRange) {
+  return useQuery({
+    queryKey: ["tasks", "changelog", projectUid, range] as const,
+    queryFn: () => changelogPreview(projectUid, range),
+  })
+}
+
+export function usePublishChangelog() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; range: ChangelogRange }) =>
+      publishChangelog(args.projectUid, args.range),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
   })
 }
 

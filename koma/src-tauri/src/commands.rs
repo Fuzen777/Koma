@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use koma_core::AppMeta;
 use koma_core::agents_md::AgentsMdPreview;
+use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::model::{
@@ -343,6 +344,52 @@ pub async fn delete_task(
             project_uid.as_deref(),
             delete_files.unwrap_or(false),
         )
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn project_version(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Option<String>, CommandError> {
+    state
+        .engine
+        .project_version(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn detect_version_source(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Option<DetectedVersion>, CommandError> {
+    state
+        .engine
+        .detect_version_source(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn changelog_preview(
+    state: State<'_, AppState>,
+    project_uid: String,
+    range: ChangelogRange,
+) -> Result<ChangelogPreview, CommandError> {
+    state
+        .engine
+        .changelog_preview(&project_uid, range)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn publish_changelog(
+    state: State<'_, AppState>,
+    project_uid: String,
+    range: ChangelogRange,
+) -> Result<ChangelogPreview, CommandError> {
+    state
+        .engine
+        .publish_changelog(&project_uid, range)
         .map_err(Into::into)
 }
 

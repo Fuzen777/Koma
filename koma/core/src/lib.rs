@@ -1,6 +1,7 @@
 //! UI-free domain core for Koma.
 
 pub mod agents_md;
+pub mod changelog;
 pub mod config;
 pub mod db;
 pub mod engine;

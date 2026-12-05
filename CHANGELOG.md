@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.49 - 2026-12-05
+
+### Added
+
+- KOMA-058. Changelog Helper. Projects can name a version file, and tasks record the version they were created and finished in. Each task can carry a Changelog Entry, written by agents when they move it to Review. Changelog… in the List view builds the section for everything done since the last publish (or a version or date), with Copy and Write to CHANGELOG.md; the CLI and MCP can do the same.
+
 ## 0.1.48 - 2026-12-05
 
 ### Added
