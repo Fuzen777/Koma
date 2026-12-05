@@ -53,6 +53,21 @@
   --color-backdrop: rgb(0 0 0 / 0.6);
 }
 
+@theme static {
+  /* Priority ramp, cold to hot (1 Blue → Amber → 10 Red). The one priority color; green is avoided since it means Success.
+     Static so the tokens are emitted even though only inline styles reference them. */
+  --color-priority-1: light-dark(#1d5fd6, #4f8ff7);
+  --color-priority-2: light-dark(#3a6fd0, #6a9ff5);
+  --color-priority-3: light-dark(#5d82c4, #8cb2ee);
+  --color-priority-4: light-dark(#7d8aa6, #b1c0d8);
+  --color-priority-5: light-dark(#a48a52, #d6c49a);
+  --color-priority-6: light-dark(#b9800f, #f0bf5a);
+  --color-priority-7: light-dark(#c26a06, #fbaa2c);
+  --color-priority-8: light-dark(#c4540d, #f98a2a);
+  --color-priority-9: light-dark(#c13d1c, #f4633a);
+  --color-priority-10: light-dark(#b3261e, #ef4444);
+}
+
 :root {
   color-scheme: light dark;
   font-family: var(--font-sans);
@@ -270,4 +285,83 @@ select optgroup {
 .koma-mention-chip:hover {
   border-color: var(--color-accent);
   color: var(--color-accent-hover);
+}
+
+/* Priority Slider steps: each filled step takes its own ramp color (set as --step-color). */
+.koma-priority-step {
+  --step-color: var(--color-fg-muted);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.koma-priority-step[data-filled="true"] {
+  border-color: color-mix(in srgb, var(--step-color) 55%, transparent);
+  background-color: color-mix(in srgb, var(--step-color) 26%, transparent);
+  color: var(--color-fg);
+}
+
+.koma-priority-step[data-preview="true"] {
+  border-color: color-mix(in srgb, var(--step-color) 45%, transparent);
+  background-color: color-mix(in srgb, var(--step-color) 14%, transparent);
+  color: var(--color-fg);
+}
+
+.koma-priority-step[data-selected="true"] {
+  border-color: var(--step-color);
+  background-color: color-mix(in srgb, var(--step-color) 48%, transparent);
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+/* Two identical keyframes so alternating the name restarts the animation on every click. */
+@keyframes koma-priority-fill-a {
+  0% { transform: scaleY(0.82); filter: brightness(1.35); }
+  100% { transform: scaleY(1); filter: brightness(1); }
+}
+
+@keyframes koma-priority-fill-b {
+  0% { transform: scaleY(0.82); filter: brightness(1.35); }
+  100% { transform: scaleY(1); filter: brightness(1); }
+}
+
+@keyframes koma-priority-pop-a {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes koma-priority-pop-b {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+.koma-priority-step[data-pulse="a"][data-filled="true"] {
+  animation: koma-priority-fill-a 220ms ease-out both;
+  animation-delay: calc(var(--step-index) * 18ms);
+}
+
+.koma-priority-step[data-pulse="b"][data-filled="true"] {
+  animation: koma-priority-fill-b 220ms ease-out both;
+  animation-delay: calc(var(--step-index) * 18ms);
+}
+
+.koma-priority-step[data-pulse="a"][data-selected="true"] {
+  animation: koma-priority-pop-a 240ms ease-out both;
+  animation-delay: calc(var(--step-index) * 18ms);
+}
+
+.koma-priority-step[data-pulse="b"][data-selected="true"] {
+  animation: koma-priority-pop-b 240ms ease-out both;
+  animation-delay: calc(var(--step-index) * 18ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koma-priority-step {
+    transition: none;
+    animation: none !important;
+  }
 }

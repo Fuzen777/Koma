@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.29 - 2026-12-05
+
+### Added
+
+- KOMA-050. The priority scale is colored from cold blue at 1 to hot red at 10 through amber. Hovering a step previews it, and clicking fills the steps up to it with a short wave. The motion is skipped when Windows animation effects are off.
+
 ## 0.1.28 - 2026-12-05
 
 ### Added

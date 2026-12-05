@@ -25,6 +25,7 @@ type: Agent Instructions
 
 - Every color in the UI comes from the `@theme` block in `koma/src/index.css` using `light-dark(...)`. Never write raw hex or `rgb(...)` values inside React components.
 - Placeholder signature tokens (`--color-accent`, `--color-accent-hover`, `--color-accent-fill`, `--color-accent-fill-hover`) are intentionally isolated in `koma/src/index.css` so finalizing Koma's signature hue only edits four lines.
+- Priority has one color ramp, `--color-priority-1` (cold blue) to `--color-priority-10` (hot red) through amber, declared in a `@theme static` block. Anything that colors a priority uses these tokens; green stays out of the ramp because it means Success.
 - Mica and Acrylic keep the root page transparent. Off and unavailable effects use `--color-bg` (`#202020` in dark mode).
 
 ---
