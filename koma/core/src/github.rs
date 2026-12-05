@@ -937,4 +937,145 @@ mod tests {
             .unwrap();
         assert_eq!(gh.comments.lock().unwrap().len(), 1);
     }
+
+    /// Live test against a throwaway repository through the real `gh`. Never runs by default:
+    /// `KOMA_LIVE_GH_REPO=owner/name cargo test -p koma-core live_github -- --ignored`.
+    #[test]
+    #[ignore]
+    fn live_github_round_trip() {
+        let Ok(repo) = std::env::var("KOMA_LIVE_GH_REPO") else {
+            return;
+        };
+        let gh_cli = |args: &[&str]| {
+            SystemGh
+                .run(
+                    &args.iter().map(|a| a.to_string()).collect::<Vec<_>>(),
+                    None,
+                )
+                .unwrap()
+        };
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let project = engine
+            .init_project(&temp.path().join("Live"), "Live", "LIVE")
+            .unwrap();
+        let mut config = project.config.clone();
+        config.github = Some(GithubSettings {
+            repo: repo.clone(),
+            auto: false,
+        });
+        engine.update_project_config(&project.uid, config).unwrap();
+        let uid = project.uid;
+
+        let first = engine.github_sync(&SystemGh, &uid).unwrap();
+        eprintln!("first sync: {first:?}");
+        let tasks: Vec<TaskRecord> = engine
+            .list_tasks(crate::model::TaskFilter {
+                project_uid: Some(uid.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        let by_number = |n: u64| {
+            engine
+                .list_tasks(crate::model::TaskFilter {
+                    project_uid: Some(uid.clone()),
+                    include_archived: Some(true),
+                    ..Default::default()
+                })
+                .unwrap()
+                .into_iter()
+                .find(|t| t.task.github.as_ref().is_some_and(|l| l.number == n))
+                .unwrap()
+        };
+        assert_eq!(tasks.len(), first.imported.len());
+        let crash = by_number(1);
+        assert_eq!(crash.task.task_type, "bug");
+
+        gh_cli(&[
+            "issue",
+            "edit",
+            "1",
+            "-R",
+            &repo,
+            "--title",
+            "Crash when resuming",
+        ]);
+        let second = engine.github_sync(&SystemGh, &uid).unwrap();
+        eprintln!("rename sync: {second:?}");
+        assert!(second.imported.is_empty());
+        assert_eq!(by_number(1).task.title, "Crash when resuming");
+
+        let local = engine
+            .create_task(CreateTaskInput {
+                project_uid: uid.clone(),
+                title: "Published from Koma".to_string(),
+                description: Some("Live test".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let published = engine
+            .github_publish(&SystemGh, &local.task.id, None)
+            .unwrap();
+        let number = published.task.github.as_ref().unwrap().number;
+        eprintln!("published as #{number}");
+
+        engine
+            .update_task(
+                &crash.task.id,
+                None,
+                UpdateTaskInput {
+                    status: Some("done".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        gh_cli(&["issue", "close", "2", "-R", &repo]);
+        gh_cli(&[
+            "issue",
+            "comment",
+            &number.to_string(),
+            "-R",
+            &repo,
+            "--body",
+            "Comment from GitHub",
+        ]);
+        let third = engine.github_sync(&SystemGh, &uid).unwrap();
+        eprintln!("close sync: {third:?}");
+        assert_eq!(by_number(2).status_group, StatusGroup::Done);
+        let issue1 = gh_cli(&["issue", "view", "1", "-R", &repo, "--json", "state"]);
+        assert!(issue1.contains("CLOSED"), "{issue1}");
+        assert!(
+            by_number(number)
+                .task
+                .github_comments
+                .iter()
+                .any(|c| c.body == "Comment from GitHub")
+        );
+
+        let commented = engine
+            .add_comment(
+                &local.task.id,
+                None,
+                AddCommentInput {
+                    author: "Claude".to_string(),
+                    author_type: AuthorType::Agent,
+                    body: "Comment from Koma".to_string(),
+                },
+            )
+            .unwrap();
+        let comment_id = commented.task.comments.last().unwrap().id.clone();
+        engine
+            .github_post_comment(&SystemGh, &local.task.id, None, &comment_id)
+            .unwrap();
+        let comments = gh_cli(&[
+            "issue",
+            "view",
+            &number.to_string(),
+            "-R",
+            &repo,
+            "--json",
+            "comments",
+        ]);
+        assert!(comments.contains("Comment from Koma"), "{comments}");
+    }
 }

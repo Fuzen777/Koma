@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.57 - 2026-12-05
+
+### Changed
+
+- KOMA-041. GitHub Issues Sync passed a live round trip against a private throwaway repository through the real gh; the test stays in the code, ignored by default.
+
 ## 0.1.56 - 2026-12-05
 
 ### Added

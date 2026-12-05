@@ -15,8 +15,16 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-05T19:00:47Z"
+    },
+    {
+      "id": "52c78731-36b0-4979-b530-83b27775e22c",
+      "result": "passed",
+      "evidence": "Live round trip against the private throwaway repository Fuzen777/koma-sync-test through the real gh (ignored test live_github_round_trip): two open issues imported once with the bug type, a GitHub rename applied without re-import, a task published as #3, Done in Koma closed #1, closing #2 on GitHub moved its task to Done, a GitHub comment mirrored, a Koma comment posted. The desktop UI against real GitHub is still for a person to check.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T19:04:30Z"
     }
   ],
   "created_at": "2026-12-05T19:00:47Z",
-  "updated_at": "2026-12-05T19:00:47Z"
+  "updated_at": "2026-12-05T19:04:30Z"
 }
