@@ -217,24 +217,40 @@ export function useCreateTask() {
 }
 
 /** Whether the cached copy of a task is parked, so a move can tell when the user just parked it. */
-function wasCachedParked(
+/**
+ * A task from any cached task list. Other queries share the "tasks" prefix (similar tasks,
+ * duplicates, checks, changelog) so task changes refresh them; only arrays of task records count.
+ */
+function findCachedTask(
   queryClient: ReturnType<typeof useQueryClient>,
   idOrAlias: string,
   projectUid: string | null | undefined,
-): boolean {
+): TaskRecord | undefined {
   const wanted = idOrAlias.toLowerCase()
-  for (const [, records] of queryClient.getQueriesData<TaskRecord[]>({ queryKey: ["tasks"] })) {
-    const match = records?.find(
+  for (const [, data] of queryClient.getQueriesData<unknown>({ queryKey: ["tasks"] })) {
+    if (!Array.isArray(data)) {
+      continue
+    }
+    const match = (data as TaskRecord[]).find(
       (rec) =>
+        typeof rec?.internal_uid === "string" &&
         (!projectUid || rec.project_uid === projectUid) &&
         (rec.task.id.toLowerCase() === wanted ||
           rec.task.aliases.some((alias) => alias.toLowerCase() === wanted)),
     )
     if (match) {
-      return match.status_group === "parked"
+      return match
     }
   }
-  return false
+  return undefined
+}
+
+function wasCachedParked(
+  queryClient: ReturnType<typeof useQueryClient>,
+  idOrAlias: string,
+  projectUid: string | null | undefined,
+): boolean {
+  return findCachedTask(queryClient, idOrAlias, projectUid)?.status_group === "parked"
 }
 
 export function useUpdateTask() {
