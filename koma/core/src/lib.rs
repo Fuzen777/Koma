@@ -9,6 +9,7 @@ pub mod error;
 pub mod files;
 pub mod git;
 pub mod id;
+pub mod inheritance;
 pub mod mcp_core;
 pub mod model;
 pub mod order;

@@ -3,6 +3,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
+import type { ReviewChoice } from "./bindings/ReviewChoice"
+import type { InheritanceDifference } from "./bindings/InheritanceDifference"
+import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
@@ -59,6 +62,9 @@ import {
   standInRemoveProject,
   standInSetProjectArchived,
   standInPreviewAgentsMd,
+  standInBuiltinTaxonomy,
+  standInInheritanceReview,
+  standInApplyInheritanceReview,
   standInWriteAgentsMd,
   standInReorderTask,
   standInResolveProjectSync,
@@ -181,6 +187,30 @@ export async function removeProject(projectUid: string): Promise<boolean> {
     return standInRemoveProject(projectUid)
   }
   return invoke<boolean>("remove_project", { projectUid })
+}
+
+export async function builtinTaxonomy(): Promise<GlobalTaxonomy> {
+  if (!isTauri()) {
+    return standInBuiltinTaxonomy()
+  }
+  return invoke<GlobalTaxonomy>("builtin_taxonomy")
+}
+
+export async function inheritanceReview(projectUid: string): Promise<InheritanceDifference[]> {
+  if (!isTauri()) {
+    return standInInheritanceReview(projectUid)
+  }
+  return invoke<InheritanceDifference[]>("inheritance_review", { projectUid })
+}
+
+export async function applyInheritanceReview(
+  projectUid: string,
+  choices: Record<string, ReviewChoice>,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInApplyInheritanceReview(projectUid, choices)
+  }
+  return invoke<ProjectSummary>("apply_inheritance_review", { projectUid, choices })
 }
 
 export async function previewAgentsMd(projectUid: string): Promise<AgentsMdPreview> {

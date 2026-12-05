@@ -8,6 +8,7 @@ use ts_rs::TS;
 
 use crate::error::{KomaError, KomaResult};
 use crate::id::{parse_id, validate_prefix};
+use crate::inheritance::{GlobalTaxonomy, InheritanceState, ProjectOverrides};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 pub const MIN_PRIORITY: u8 = 1;
@@ -201,6 +202,11 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<ChangelogPublish>>")]
     pub changelog_publishes: Vec<ChangelogPublish>,
+    /// How this project follows the global configuration (KOMA-061). Absent until the project is
+    /// reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub overrides: Option<ProjectOverrides>,
 }
 
 /// Named hues of the shared app palette a project color may use (besides a `#rrggbb` hex).
@@ -237,6 +243,7 @@ impl ProjectConfig {
             color: None,
             version_source: None,
             changelog_publishes: Vec::new(),
+            overrides: None,
         };
         config.validate()?;
         Ok(config)
@@ -1071,6 +1078,13 @@ pub struct AppSettings {
     /// Status groups that get a count badge beside every project in the sidebar (Review by default).
     #[serde(default = "default_sidebar_badge_groups")]
     pub sidebar_badge_groups: Vec<StatusGroup>,
+    /// Statuses, types and labels every project inherits (KOMA-061).
+    #[serde(default)]
+    pub global_taxonomy: GlobalTaxonomy,
+    /// Fingerprints of earlier global configurations on this PC, so a project last refreshed
+    /// from one of them is refreshed again instead of being sent to review.
+    #[serde(default)]
+    pub global_fingerprint_history: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -1094,6 +1108,8 @@ impl Default for AppSettings {
             follow_up_template: None,
             board_custom_layout: Vec::new(),
             sidebar_badge_groups: default_sidebar_badge_groups(),
+            global_taxonomy: GlobalTaxonomy::default(),
+            global_fingerprint_history: Vec::new(),
         }
     }
 }
@@ -1130,6 +1146,8 @@ pub struct ProjectSummary {
     pub divergence_count: u32,
     /// Latest `updated_at` among the project's tasks, if it has any.
     pub last_activity: Option<String>,
+    /// How the project follows the global configuration on this PC.
+    pub inheritance: InheritanceState,
 }
 
 /// Full task record paired with mirror/project metadata.

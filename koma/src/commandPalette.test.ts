@@ -12,6 +12,7 @@ const PROJECT: ProjectSummary = {
   is_pinned: false,
   is_archived: false,
   last_activity: null,
+  inheritance: "legacy",
   last_branch: "main",
   open_count: 1,
   review_count: 0,

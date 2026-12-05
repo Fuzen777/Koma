@@ -19,6 +19,7 @@ title: AGENTS
 - All user-facing UI text lives in `koma/src/strings.ts`. Labels use Title Case (minor words `a, an, the, and, or, of, to, in, on, for, with, as, at, by, from` lowercase unless first or last); descriptions, empty states, and status messages use sentence case.
 - All colors are tokens in `koma/src/index.css` using `light-dark(...)` and the effective window backdrop. Follow [DESIGN.md](./DESIGN.md) and the shared [DESIGN.md](../../DESIGN.md) before visual work.
 - `koma/src/api.ts` is the only frontend module allowed to call `@tauri-apps/api` (`invoke`, `listen`, or window APIs), backed by `koma/src/standIns.ts` for browser preview (`npm run dev`).
+- Every new setting states whether it is global only, project only, or both (global default with a project override). Statuses, types and labels follow the inheritance model in `koma/core/src/inheritance.rs`: the global configuration lives in `AppSettings`, a following project stores only its `overrides`, and its `statuses` / `types` / `labels` in `project.json` are a generated snapshot. Resolve them only through `resolve_taxonomy` and never edit the snapshot directly.
 - Never suppress Clippy, ESLint, or TypeScript warnings (`#[allow(...)]`, `eslint-disable`, `@ts-ignore`). Fix the underlying cause.
 - Never print logs or debug banners to stdout when running `koma mcp`; stdout carries JSON-RPC 2.0 frames only and all diagnostics must go to stderr.
 - Keep all source code inside `koma/`; meta documentation and `Scripts/` live at the project root.

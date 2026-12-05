@@ -7,10 +7,7 @@ import { CommitTextInput } from "../components/CommitTextInput"
 import { CopyableCodeBlock } from "../components/CopyableCodeBlock"
 import { MCP_CONFIG_SNIPPET } from "../agentSetup"
 import type { OnboardingStep } from "../onboarding"
-import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
-import { customLayoutOptions } from "../boardMath"
-import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
-import { useAppMeta, usePatchSettings, useProjects, useSaveSettings, useSettings } from "../queries"
+import { useAppMeta, useSaveSettings, useSettings } from "../queries"
 import {
   NEW_TASK_SHORTCUT_OPTIONS,
   normalizeNewTaskShortcut,
@@ -267,42 +264,6 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
   )
 }
 
-/** The global Custom board layout, offering every tracked project's statuses and types. */
-function CustomBoardCard({ settings }: { settings: AppSettings }) {
-  const { data: projects = [] } = useProjects()
-  const patchSettings = usePatchSettings()
-  const { pushToast } = useToast()
-  const options = customLayoutOptions(projects.map((project) => project.config))
-
-  const saveLayout = (layout: CustomBoardColumn[]) =>
-    patchSettings.mutate(
-      { board_custom_layout: layout },
-      {
-        onError: (error) =>
-          pushToast({
-            tone: "error",
-            title: strings.customLayout.saveFailedTitle,
-            message: formatApiError(error),
-          }),
-      },
-    )
-
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
-      <div>
-        <h2 className="text-sm font-semibold text-fg">{strings.customLayout.heading}</h2>
-        <p className="mt-1 text-xs text-fg-secondary">{strings.customLayout.globalHint}</p>
-      </div>
-      <CustomLayoutEditor
-        layout={settings.board_custom_layout ?? []}
-        statuses={options.statuses}
-        types={options.types}
-        onChange={saveLayout}
-      />
-    </section>
-  )
-}
-
 /** App-wide preferences. Everything about individual projects lives on the Projects page. */
 export function SettingsView({
   onOpenOnboarding,
@@ -348,7 +309,6 @@ export function SettingsView({
         <PreferencesCard settings={settings} />
       ) : null}
 
-      {settings ? <CustomBoardCard settings={settings} /> : null}
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
         <div>

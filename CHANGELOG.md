@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.50 - 2026-12-05
+
+### Added
+
+- KOMA-061, KOMA-016, KOMA-009. Global configuration: every project can follow one set of statuses, types and labels, edited from a Global tile on the Projects page with Built-In, Global and Project tiers. A project switches after a review of its differences, then adds its own items, hides inherited ones and picks On Board per status. Its project.json keeps a generated snapshot next to its overrides, refreshed on every global change; a snapshot from another PC asks for review. The Custom board layout moved to the Global page.
+
 ## 0.1.49 - 2026-12-05
 
 ### Added

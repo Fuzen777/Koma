@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   FolderOpen,
+  Globe,
   GripVertical,
   Kanban,
   Plus,
@@ -36,6 +37,7 @@ interface ProjectsViewProps {
   onConfigure: (projectUid: string) => void
   onReorderProjects: (activeUid: string, overUid: string) => void
   onSetArchived: (project: ProjectSummary, archived: boolean) => void
+  onOpenGlobal: () => void
 }
 
 type ProjectsTab = "active" | "archive"
@@ -291,6 +293,7 @@ export function ProjectsView({
   onConfigure,
   onReorderProjects,
   onSetArchived,
+  onOpenGlobal,
 }: ProjectsViewProps) {
   const [tab, setTab] = useState<ProjectsTab>("active")
   const activeProjects = projects.filter((proj) => !proj.is_archived)
@@ -366,6 +369,22 @@ export function ProjectsView({
           </div>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+            <button
+              type="button"
+              onClick={onOpenGlobal}
+              className="group flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-4 text-left transition-colors hover:border-accent"
+            >
+              <span className="flex items-center gap-2">
+                <Globe className="size-4 text-fg-muted group-hover:text-fg" aria-hidden="true" />
+                <span className="text-sm font-semibold text-fg">
+                  {strings.globalSettings.tileTitle}
+                </span>
+              </span>
+              <span className="text-xs text-fg-secondary">{strings.globalSettings.tileBody}</span>
+              <span className="mt-auto text-xs font-medium text-fg-muted group-hover:text-fg">
+                {strings.globalSettings.open}
+              </span>
+            </button>
             <SortableList
               itemIds={activeProjects.map((proj) => proj.uid)}
               withKeyboard

@@ -57,6 +57,7 @@ import { DivergenceModal } from "./views/DivergenceModal"
 import { ParkedView } from "./views/ParkedView"
 import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
+import { GlobalSettingsView } from "./views/GlobalSettingsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
 import { SettingsView } from "./views/SettingsView"
@@ -447,7 +448,9 @@ function KomaShell() {
           ? strings.views.settingsTitle
           : route.kind === "projects"
             ? strings.projectsPage.title
-            : route.kind === "project-settings"
+            : route.kind === "global-settings"
+              ? strings.globalSettings.title
+              : route.kind === "project-settings"
               ? `${settingsProject?.name ?? strings.projectsPage.title} · ${strings.projectsPage.configure}`
               : selectedProject
             ? `${selectedProject.name} · ${projectTabLabel(route.tab)}`
@@ -577,6 +580,11 @@ function KomaShell() {
                 onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
                 onReorderProjects={handleReorderProjects}
                 onSetArchived={handleArchiveProject}
+                onOpenGlobal={() => setNav((prev) => selectTopLevelRoute(prev, "global-settings"))}
+              />
+            ) : route.kind === "global-settings" ? (
+              <GlobalSettingsView
+                onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
               />
             ) : route.kind === "project-settings" ? (
               <ProjectSettingsView

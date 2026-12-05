@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
+import type { ReviewChoice } from "./bindings/ReviewChoice"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -43,6 +44,9 @@ import {
   removeProject,
   setProjectArchived,
   previewAgentsMd,
+  builtinTaxonomy,
+  inheritanceReview,
+  applyInheritanceReview,
   writeAgentsMd,
   reorderTask,
   resolveProjectSync,
@@ -392,6 +396,35 @@ export function useRemoveProject() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    },
+  })
+}
+
+export function useBuiltinTaxonomy() {
+  return useQuery({
+    queryKey: ["builtinTaxonomy"],
+    queryFn: builtinTaxonomy,
+    staleTime: Infinity,
+  })
+}
+
+export function useInheritanceReview(projectUid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["inheritanceReview", projectUid],
+    queryFn: () => inheritanceReview(projectUid),
+    enabled,
+  })
+}
+
+export function useApplyInheritanceReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; choices: Record<string, ReviewChoice> }) =>
+      applyInheritanceReview(args.projectUid, args.choices),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["inheritanceReview"] })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
     },
   })

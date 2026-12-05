@@ -5,7 +5,7 @@
   "title": "Project Configuration ⇒ Follow global",
   "description": "This is basically your \"don’t deviate from the template mode\", which is probably best for most projects.\n\nThe global configuration is always the baseline for every project. Each project stores only its own additions on top of that baseline. Project edits leave the shared configuration intact, and later global changes flow through to every project. This reduces configuration drift, with the trade-off that Koma is more opinionated about what projects can customize.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -31,9 +31,17 @@
       "body": "## Design Decisions, Part 2 (2026-12-05)\n\nThis settles the open point and the assumptions of the previous comment. Nothing is left to confirm.\n\n5. **Order: insert only**. Inherited types, statuses and labels keep their global order in every project. A project can place its own additions anywhere among them (e.g. a QA status between In Progress and Review), but cannot move inherited items relative to each other. Board columns and the `Ctrl+F1`–`Ctrl+F12` type keys therefore stay consistent across projects.\n6. **Hiding an inherited type or label still in use**: an inline Confirm shows how many tasks use it. Those tasks keep the value and still display it; it is simply no longer offered for new use in this project.\n7. **Hiding an inherited status still in use**: same rule as 6. The tasks stay in the hidden status and are reachable only from the List; they are not moved, and hiding is not blocked.\n8. **On Board is a per-project choice**: global sets the default for each status; a project may show or hide an inherited status as a board column. This is a view choice, separate from hiding the status entirely, and not a change to the status itself.\n\n**Assumed, not discussed**: a hidden item can be shown again at any time and its tasks reappear where they were; tasks in a hidden status still show in search, the List, CLI and MCP; the project stores the position of each addition relative to the inherited list, so a later global reorder keeps additions next to the same neighbor; the On Board choice is stored in the project (it travels with the repo, like the hidden list).",
       "created_at": "2026-12-05T16:49:59Z",
       "updated_at": "2026-12-05T16:49:59Z"
+    },
+    {
+      "id": "2943b774-e687-4064-8d88-207d38db8b0c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented with KOMA-061 (same release). On a following project's settings page, the shared `TaxonomyEditor` shows each item with its tier (Built-In, Global, Project):\n\n1. Inherited items: not renamable, group fixed, Hide in This Project (inline Confirm with the task count when used; tasks keep the value), On Board stays a per-project choice (`overrides.board`). Hidden items are listed under the list with Show Again.\n2. The project's own items: rename, group, On Board, delete (Undo / Confirm), and drag. Insert-only order: only own items move; each is stored as \"after <item>\", so a later global reorder keeps it next to the same neighbor.\n3. Templates are unchanged (still overridable by ID).\n4. Legacy (unreviewed) projects keep the full free editor plus the review card.",
+      "created_at": "2026-12-05T18:26:54Z",
+      "updated_at": "2026-12-05T18:26:54Z"
     }
   ],
   "created_at": "2026-11-28T04:10:51Z",
-  "updated_at": "2026-12-05T16:50:01Z",
+  "updated_at": "2026-12-05T18:26:54Z",
   "closed_at": null
 }

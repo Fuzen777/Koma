@@ -1,6 +1,6 @@
 //! Unified domain engine driving project discovery, CRUD, templates, ready queries, and moves.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -17,6 +17,10 @@ use crate::files::{
 };
 use crate::git::read_current_branch;
 use crate::id::{extract_mentions, format_id, normalize_lookup_key, parse_id, rewrite_mentions};
+use crate::inheritance::{
+    InheritanceDifference, InheritanceState, ReviewChoice, apply_review, inheritance_state,
+    regenerate_snapshot, review_differences,
+};
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
     MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup,
@@ -26,6 +30,9 @@ use crate::model::{
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
 use crate::watcher::SelfWriteGuard;
+
+/// How many earlier global-configuration fingerprints this PC remembers.
+const MAX_GLOBAL_FINGERPRINT_HISTORY: usize = 50;
 
 const WATCHED_SCAN_MAX_DEPTH: usize = 4;
 
@@ -75,13 +82,101 @@ impl Engine {
     }
 
     /// Saves global app settings into SQLite.
+    /// A changed global configuration is passed on to every project that follows it.
     pub fn save_settings(&self, settings: &AppSettings) -> KomaResult<()> {
         for template in &settings.global_templates {
             if let Some(priority) = template.default_priority {
                 validate_priority(priority)?;
             }
         }
-        self.db.save_settings(settings)
+        let previous = self.db.load_settings()?;
+        if previous.global_taxonomy == settings.global_taxonomy {
+            return self.db.save_settings(settings);
+        }
+        settings.global_taxonomy.validate()?;
+        let mut next = settings.clone();
+        let old_fingerprint = previous.global_taxonomy.fingerprint();
+        next.global_fingerprint_history
+            .retain(|fp| fp != &old_fingerprint);
+        next.global_fingerprint_history.insert(0, old_fingerprint);
+        next.global_fingerprint_history
+            .truncate(MAX_GLOBAL_FINGERPRINT_HISTORY);
+        self.db.save_settings(&next)?;
+        self.refresh_following_projects()
+    }
+
+    /// Rewrites the snapshot of every following project whose folder is reachable. A project whose
+    /// folder is unavailable keeps a known older fingerprint and is refreshed when next opened.
+    fn refresh_following_projects(&self) -> KomaResult<()> {
+        let settings = self.db.load_settings()?;
+        for stored in self.db.list_projects()? {
+            let state = inheritance_state(
+                &stored.config,
+                &settings.global_taxonomy,
+                &settings.global_fingerprint_history,
+            );
+            if state != InheritanceState::InSync
+                || !Path::new(&stored.path).join(TASKS_DIR_NAME).is_dir()
+            {
+                continue;
+            }
+            let mut config = stored.config.clone();
+            regenerate_snapshot(&mut config, &settings.global_taxonomy);
+            if config != stored.config {
+                self.update_project_config(&stored.uid, config)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A following project last refreshed from an earlier global configuration of this PC gets a
+    /// fresh snapshot when it is read again.
+    fn refresh_stale_snapshot(
+        &self,
+        tasks_dir: &Path,
+        mut config: ProjectConfig,
+    ) -> KomaResult<ProjectConfig> {
+        let settings = self.db.load_settings()?;
+        let Some(overrides) = &config.overrides else {
+            return Ok(config);
+        };
+        let current = settings.global_taxonomy.fingerprint();
+        if overrides.global_fingerprint == current
+            || !settings
+                .global_fingerprint_history
+                .contains(&overrides.global_fingerprint)
+        {
+            return Ok(config);
+        }
+        regenerate_snapshot(&mut config, &settings.global_taxonomy);
+        config.validate()?;
+        self.self_writes
+            .record_write(&project_config_path(tasks_dir));
+        write_project_config(tasks_dir, &config)?;
+        Ok(config)
+    }
+
+    /// How the project's current lists differ from the global configuration, for its review.
+    pub fn inheritance_review(&self, project_uid: &str) -> KomaResult<Vec<InheritanceDifference>> {
+        let project = self.require_project(project_uid)?;
+        let settings = self.db.load_settings()?;
+        Ok(review_differences(
+            &project.config,
+            &settings.global_taxonomy,
+        ))
+    }
+
+    /// Makes the project follow the global configuration, keeping or dropping each difference as
+    /// chosen, and writes the result to its `project.json`.
+    pub fn apply_inheritance_review(
+        &self,
+        project_uid: &str,
+        choices: &BTreeMap<String, ReviewChoice>,
+    ) -> KomaResult<ProjectSummary> {
+        let project = self.require_project(project_uid)?;
+        let settings = self.db.load_settings()?;
+        let config = apply_review(&project.config, &settings.global_taxonomy, choices);
+        self.update_project_config(project_uid, config)
     }
 
     /// Initializes `.tasks/project.json` in `root_path` and registers the project in SQLite.
@@ -143,7 +238,8 @@ impl Engine {
 
         {
             let _guard = self.lock_io()?;
-            let config = read_project_config(&tasks_dir)?;
+            let config =
+                self.refresh_stale_snapshot(&tasks_dir, read_project_config(&tasks_dir)?)?;
             let branch = read_current_branch(&canonical_root);
             let now = now_rfc3339();
 
@@ -330,6 +426,7 @@ impl Engine {
         mut new_config: ProjectConfig,
     ) -> KomaResult<ProjectSummary> {
         let _guard = self.lock_io()?;
+        regenerate_snapshot(&mut new_config, &self.db.load_settings()?.global_taxonomy);
         new_config.validate()?;
 
         let mut stored = self.require_project(project_uid)?;
@@ -1515,6 +1612,7 @@ impl Engine {
         &self,
         project: &StoredProject,
     ) -> KomaResult<ProjectSummary> {
+        let settings = self.db.load_settings()?;
         let rows = self.db.list_project_tasks(&project.uid)?;
         let tombstones = self.db.list_tombstones(&project.uid)?;
         let mut open_count = 0_u32;
@@ -1574,12 +1672,15 @@ impl Engine {
             prefix: project.prefix.clone(),
             next_id: project.next_id,
             is_pinned: project.is_pinned,
-            is_archived: self
-                .db
-                .load_settings()?
+            is_archived: settings
                 .archived_projects
                 .iter()
                 .any(|uid| uid.eq_ignore_ascii_case(&project.uid)),
+            inheritance: inheritance_state(
+                &project.config,
+                &settings.global_taxonomy,
+                &settings.global_fingerprint_history,
+            ),
             last_branch: project.last_branch.clone(),
             config: project.config.clone(),
             open_count,
@@ -1754,6 +1855,43 @@ mod tests {
             .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
             .unwrap();
         (engine, p1, p2)
+    }
+
+    #[test]
+    fn a_global_change_reaches_following_projects_and_skips_unreviewed_ones() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, p2) = make_two_projects(&temp);
+        let reviewed = engine
+            .apply_inheritance_review(&p1.uid, &BTreeMap::new())
+            .unwrap();
+        assert_eq!(reviewed.inheritance, InheritanceState::InSync);
+        assert!(
+            engine
+                .list_projects_summary()
+                .unwrap()
+                .iter()
+                .any(|s| s.uid == p2.uid && s.inheritance == InheritanceState::Legacy)
+        );
+
+        let mut settings = engine.get_settings().unwrap();
+        settings.global_taxonomy.types.push(TypeDef {
+            id: "chore".to_string(),
+            label: "Chore".to_string(),
+        });
+        engine.save_settings(&settings).unwrap();
+
+        let on_disk = read_project_config(&Path::new(&p1.path).join(TASKS_DIR_NAME)).unwrap();
+        assert!(on_disk.types.iter().any(|t| t.id == "chore"));
+        assert!(on_disk.overrides.is_some());
+        let untouched = read_project_config(&Path::new(&p2.path).join(TASKS_DIR_NAME)).unwrap();
+        assert!(!untouched.types.iter().any(|t| t.id == "chore"));
+        let summaries = engine.list_projects_summary().unwrap();
+        assert!(
+            summaries
+                .iter()
+                .find(|s| s.uid == p1.uid)
+                .is_some_and(|s| s.inheritance == InheritanceState::InSync)
+        );
     }
 
     #[test]

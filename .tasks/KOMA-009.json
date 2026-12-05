@@ -5,7 +5,7 @@
   "title": "Global Labels / Types",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -23,9 +23,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nBuilt on the inheritance model from @KOMA-061 (blocked by it). This task is the global side: making types, labels and statuses editable once for every project.\n\n1. **Global types, labels and statuses** are edited in the Global editor, reached from the Global tile on the Projects page (@KOMA-028). It is the same editor component as the Project Settings page.\n2. **Every project inherits them** and may add its own or hide inherited ones (@KOMA-016).\n3. **Three tiers of items** result, which the editor must make visible: built-in (shipped by Koma, see @KOMA-057), global custom (added by the user for all projects), project custom (added in one project).\n\n**Assumed, not discussed**: built-in items can be hidden globally but not deleted or renamed; colors follow @KOMA-002 (built-in fixed, custom ones assignable at the level where they were created); reordering follows @KOMA-062.",
       "created_at": "2026-12-05T16:13:22Z",
       "updated_at": "2026-12-05T16:13:22Z"
+    },
+    {
+      "id": "65f87a02-fef9-4a88-b9d6-3c0d2ab5b6a7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented with KOMA-061 (same release).\n\n1. A **Global** tile at the start of the Projects grid opens the Global Configuration page: the same `TaxonomyEditor` as a project page, for statuses, types and labels every project inherits.\n2. Three tiers are visible: Built-In (shipped; can be hidden globally and shown again, not renamed or deleted), Global (the user's own; full edit), and Project (shown on project pages). All global items can be reordered.\n3. Each change saves at once (Undo for deletes and hides) and reaches every following project.\n4. Batch B's temporary Settings → Custom Board card moved here (`CustomBoardCard`), as the coordinator asked.\n5. Colors (KOMA-002) are not part of this yet.",
+      "created_at": "2026-12-05T18:26:55Z",
+      "updated_at": "2026-12-05T18:26:55Z"
     }
   ],
   "created_at": "2026-11-28T03:18:18Z",
-  "updated_at": "2026-12-05T16:30:15Z",
+  "updated_at": "2026-12-05T18:26:55Z",
   "closed_at": null
 }

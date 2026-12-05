@@ -1,5 +1,6 @@
 //! Tauri v2 `#[tauri::command]` handlers exposing `koma-core` safely to the React UI.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -8,6 +9,7 @@ use koma_core::agents_md::AgentsMdPreview;
 use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
+use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
 use koma_core::model::{
     AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
     DeferralNoteInput, MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary,
@@ -173,6 +175,35 @@ pub async fn remove_project(
     state
         .engine
         .remove_project(&project_uid)
+        .map_err(Into::into)
+}
+
+/// Koma's shipped statuses, types and labels, to tell built-in items from the user's own.
+#[tauri::command]
+pub fn builtin_taxonomy() -> GlobalTaxonomy {
+    GlobalTaxonomy::default()
+}
+
+#[tauri::command]
+pub async fn inheritance_review(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Vec<InheritanceDifference>, CommandError> {
+    state
+        .engine
+        .inheritance_review(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn apply_inheritance_review(
+    state: State<'_, AppState>,
+    project_uid: String,
+    choices: BTreeMap<String, ReviewChoice>,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .apply_inheritance_review(&project_uid, &choices)
         .map_err(Into::into)
 }
 

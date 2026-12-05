@@ -2,6 +2,7 @@
 import type { BackdropMode } from "./BackdropMode";
 import type { BoardViewPrefs } from "./BoardViewPrefs";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
+import type { GlobalTaxonomy } from "./GlobalTaxonomy";
 import type { StatusGroup } from "./StatusGroup";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
@@ -52,4 +53,13 @@ board_custom_layout: Array<CustomBoardColumn>,
 /**
  * Status groups that get a count badge beside every project in the sidebar (Review by default).
  */
-sidebar_badge_groups: Array<StatusGroup>, };
+sidebar_badge_groups: Array<StatusGroup>, 
+/**
+ * Statuses, types and labels every project inherits (KOMA-061).
+ */
+global_taxonomy: GlobalTaxonomy, 
+/**
+ * Fingerprints of earlier global configurations on this PC, so a project last refreshed
+ * from one of them is refreshed again instead of being sent to review.
+ */
+global_fingerprint_history: Array<string>, };

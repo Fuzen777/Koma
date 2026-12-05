@@ -4,6 +4,13 @@ import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import { MIN_SIMILARITY, meaningfulWords, titleOverlap } from "./similarity"
+import type { TypeDef } from "./bindings/TypeDef"
+import type { TaxonomyKind } from "./bindings/TaxonomyKind"
+import type { ReviewChoice } from "./bindings/ReviewChoice"
+import type { ProjectOverrides } from "./bindings/ProjectOverrides"
+import type { LabelDef } from "./bindings/LabelDef"
+import type { InheritanceDifference } from "./bindings/InheritanceDifference"
+import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
@@ -62,18 +69,35 @@ function makeProjectConfig(
     prefix,
     next_id: nextId,
     default_template: templates[0]?.id ?? null,
-    types: [
-      { id: "bug", label: "Bug" },
-      { id: "feature", label: "Feature" },
-      { id: "improvement", label: "Improvement" },
-      { id: "task", label: "Task" },
-    ],
+    types: defaultTypes(),
     statuses: defaultStatuses(),
-    labels: [
-      { id: "quick-win", label: "Quick Win" },
-      { id: "only-if-proven-necessary", label: "Only If Proven Necessary" },
-    ],
+    labels: defaultLabels(),
     templates,
+  }
+}
+
+function defaultTypes(): TypeDef[] {
+  return [
+    { id: "bug", label: "Bug" },
+    { id: "feature", label: "Feature" },
+    { id: "improvement", label: "Improvement" },
+    { id: "task", label: "Task" },
+  ]
+}
+
+function defaultLabels(): LabelDef[] {
+  return [
+    { id: "quick-win", label: "Quick Win" },
+    { id: "only-if-proven-necessary", label: "Only If Proven Necessary" },
+  ]
+}
+
+export function standInBuiltinTaxonomy(): GlobalTaxonomy {
+  return {
+    statuses: defaultStatuses(),
+    types: defaultTypes(),
+    labels: defaultLabels(),
+    hidden_builtins: [],
   }
 }
 
@@ -115,6 +139,8 @@ function initialSettings(): AppSettings {
     archived_projects: [],
     board_custom_layout: [],
     sidebar_badge_groups: ["review"],
+    global_taxonomy: standInBuiltinTaxonomy(),
+    global_fingerprint_history: [],
     new_task_shortcut: "ctrl+shift+n",
   }
 }
@@ -152,6 +178,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 4,
       is_pinned: false,
       is_archived: false,
+    inheritance: "legacy",
       last_branch: "main",
       config: tsunConfig,
       open_count: 2,
@@ -169,6 +196,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 8,
       is_pinned: false,
       is_archived: false,
+    inheritance: "legacy",
       last_branch: "feat/gapless-eq",
       config: kotoConfig,
       open_count: 3,
@@ -186,6 +214,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 3,
       is_pinned: true,
       is_archived: false,
+    inheritance: "legacy",
       last_branch: "main",
       config: emodConfig,
       open_count: 2,
@@ -633,6 +662,7 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     next_id: 1,
     is_pinned: false,
     is_archived: false,
+    inheritance: "legacy",
     last_branch: "main",
     config: makeProjectConfig(name, cleanPrefix, 1),
     open_count: 0,
@@ -728,10 +758,132 @@ export function standInUpdateProjectConfig(
     throw new Error(`Project '${projectUid}' not found`)
   }
   proj.config = structuredClone(config)
+  if (proj.config.overrides) {
+    resolveStandInTaxonomy(proj.config)
+    proj.inheritance = "in_sync"
+  }
   proj.name = config.name
   proj.prefix = config.prefix
   recalculateProjectCounts()
   return structuredClone(proj)
+}
+
+/** Browser-preview stand-in for the core's resolution (koma-core `inheritance.rs`). */
+function resolveStandInTaxonomy(config: ProjectConfig): void {
+  const global = store.settings.global_taxonomy
+  const o = config.overrides
+  if (!o) {
+    return
+  }
+  const hiddenBuiltin = (kind: string, id: string) =>
+    global.hidden_builtins.includes(`${kind}:${id.toLowerCase()}`)
+  const merge = <T extends { id: string }>(
+    kind: string,
+    inherited: T[],
+    hidden: string[] = [],
+    added: T[] = [],
+  ): T[] => {
+    const result = inherited
+      .filter((item) => !hiddenBuiltin(kind, item.id) && !hidden.includes(item.id))
+      .map((item) => added.find((a) => a.id === item.id) ?? item)
+    for (const item of added) {
+      if (result.some((r) => r.id === item.id)) {
+        continue
+      }
+      const anchor = o.after?.[`${kind}:${item.id}`]
+      const index = anchor === undefined ? result.length : anchor === "" ? 0 : result.findIndex((r) => r.id === anchor) + 1
+      result.splice(index <= 0 && anchor !== "" ? result.length : index, 0, item)
+    }
+    return result
+  }
+  config.statuses = merge("status", structuredClone(global.statuses), o.hidden_statuses, o.added_statuses).map(
+    (s, order) => ({
+      ...s,
+      order,
+      visible_on_board:
+        o.board?.[s.id] !== undefined && !o.added_statuses?.some((a) => a.id === s.id)
+          ? Boolean(o.board[s.id])
+          : s.visible_on_board,
+    }),
+  )
+  config.types = merge("type", structuredClone(global.types), o.hidden_types, o.added_types)
+  config.labels = merge("label", structuredClone(global.labels), o.hidden_labels, o.added_labels)
+}
+
+export function standInInheritanceReview(projectUid: string): InheritanceDifference[] {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    return []
+  }
+  const global = store.settings.global_taxonomy
+  const out: InheritanceDifference[] = []
+  const diff = <T extends { id: string; label: string }>(kind: TaxonomyKind, mine: T[], theirs: T[]) => {
+    for (const item of mine) {
+      const match = theirs.find((g) => g.id === item.id)
+      if (!match || match.label !== item.label) {
+        out.push({
+          kind,
+          id: item.id,
+          difference: match ? "changed" : "only_in_project",
+          project_label: item.label,
+          global_label: match?.label ?? null,
+          key: `${kind}:${item.id}`,
+        })
+      }
+    }
+    for (const g of theirs) {
+      if (!mine.some((item) => item.id === g.id)) {
+        out.push({
+          kind,
+          id: g.id,
+          difference: "missing_in_project",
+          project_label: null,
+          global_label: g.label,
+          key: `${kind}:${g.id}`,
+        })
+      }
+    }
+  }
+  diff("status", proj.config.statuses, global.statuses)
+  diff("type", proj.config.types, global.types)
+  diff("label", proj.config.labels, global.labels)
+  return out
+}
+
+export function standInApplyInheritanceReview(
+  projectUid: string,
+  choices: Record<string, ReviewChoice>,
+): ProjectSummary {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  const overrides: ProjectOverrides = { generated: "", global_fingerprint: "stand-in" }
+  for (const d of standInInheritanceReview(projectUid)) {
+    if ((choices[d.key] ?? "keep_in_project") !== "keep_in_project") {
+      continue
+    }
+    if (d.difference === "missing_in_project") {
+      const key = d.kind === "status" ? "hidden_statuses" : d.kind === "type" ? "hidden_types" : "hidden_labels"
+      overrides[key] = [...(overrides[key] ?? []), d.id]
+    } else if (d.kind === "status") {
+      const def = proj.config.statuses.find((s) => s.id === d.id)
+      if (def) {
+        overrides.added_statuses = [...(overrides.added_statuses ?? []), def]
+      }
+    } else if (d.kind === "type") {
+      const def = proj.config.types.find((t) => t.id === d.id)
+      if (def) {
+        overrides.added_types = [...(overrides.added_types ?? []), def]
+      }
+    } else {
+      const def = proj.config.labels.find((l) => l.id === d.id)
+      if (def) {
+        overrides.added_labels = [...(overrides.added_labels ?? []), def]
+      }
+    }
+  }
+  return standInUpdateProjectConfig(projectUid, { ...proj.config, overrides })
 }
 
 function isStandInProjectArchived(projectUid: string): boolean {
