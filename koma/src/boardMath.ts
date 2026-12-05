@@ -1,4 +1,5 @@
 import type { BoardGrouping } from "./bindings/BoardGrouping"
+import type { CustomBoardColumn } from "./bindings/CustomBoardColumn"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { StatusGroup } from "./bindings/StatusGroup"
@@ -270,14 +271,17 @@ export function groupOpenTasksByType(
   return groups
 }
 
+/** A dimension a column or a sub-group splits by: status or type. */
+export type BoardAxis = Exclude<BoardGrouping, "custom">
+
 /** The other dimension: a Status board sub-groups by type, a Type board by status. */
-export function otherGrouping(grouping: BoardGrouping): BoardGrouping {
-  return grouping === "status" ? "type" : "status"
+export function otherAxis(axis: BoardAxis): BoardAxis {
+  return axis === "status" ? "type" : "status"
 }
 
-/** The task's status or type, whichever the grouping splits by. */
-export function taskGroupValue(record: TaskRecord, grouping: BoardGrouping): string {
-  return grouping === "status" ? record.task.status : record.task.type
+/** The task's status or type, whichever the axis splits by. */
+export function taskAxisValue(record: TaskRecord, axis: BoardAxis): string {
+  return axis === "status" ? record.task.status : record.task.type
 }
 
 export function subGroupDropId(columnId: string, subGroupId: string): string {
@@ -302,21 +306,26 @@ export interface SubGroupDef {
   label: string
 }
 
+/** Open board statuses, most advanced first (Review, Current, Pending, Triage). */
+function openStatusesMostAdvancedFirst(config: ProjectConfig): SubGroupDef[] {
+  return [...config.statuses]
+    .filter((status) => status.visible_on_board && status.group !== "done")
+    .sort((a, b) => b.order - a.order)
+    .map((status) => ({ id: status.id, label: status.label }))
+}
+
 /**
  * Sub-groups in their default order. The Type board splits by open board statuses, most
- * advanced first (Review, Current, Pending, Triage); the Status board splits by the project's
- * types in their configured order, then any other type a task carries.
+ * advanced first; the Status board splits by the project's types in their configured order,
+ * then any other type a task carries.
  */
 export function defaultSubGroups(
-  columnGrouping: BoardGrouping,
+  columnAxis: BoardAxis,
   config: ProjectConfig,
   tasks: ReadonlyArray<TaskRecord>,
 ): SubGroupDef[] {
-  if (columnGrouping === "type") {
-    return [...config.statuses]
-      .filter((status) => status.visible_on_board && status.group !== "done")
-      .sort((a, b) => b.order - a.order)
-      .map((status) => ({ id: status.id, label: status.label }))
+  if (columnAxis === "type") {
+    return openStatusesMostAdvancedFirst(config)
   }
   const defs = config.types.map((taskType) => ({ id: taskType.id, label: taskType.label }))
   const known = new Set(defs.map((def) => def.id.toLowerCase()))
@@ -346,7 +355,7 @@ export function orderSubGroups(
     .map((entry) => entry.def)
 }
 
-/** Moves one sub-group onto another's place; returns the full new order of IDs. */
+/** Moves one item onto another's place; returns the full new order of IDs. */
 export function moveSubGroup(
   orderedIds: ReadonlyArray<string>,
   activeId: string,
@@ -367,11 +376,11 @@ export function moveSubGroup(
 export function splitIntoSubGroups(
   columnTasks: ReadonlyArray<TaskRecord>,
   subGroups: ReadonlyArray<SubGroupDef>,
-  subGrouping: BoardGrouping,
+  subAxis: BoardAxis,
 ): Map<string, TaskRecord[]> {
   const split = new Map<string, TaskRecord[]>(subGroups.map((def) => [def.id.toLowerCase(), []]))
   for (const record of columnTasks) {
-    split.get(taskGroupValue(record, subGrouping).toLowerCase())?.push(record)
+    split.get(taskAxisValue(record, subAxis).toLowerCase())?.push(record)
   }
   return split
 }
@@ -382,11 +391,13 @@ export interface BoardDropTarget {
   subGroupId: string | null
 }
 
+/**
+ * Resolves the hovered droppable: a column header or list, a sub-group, or a card, which lands
+ * where that card is shown (`placement`, by internal UID).
+ */
 export function resolveBoardDropTarget(
-  tasks: ReadonlyArray<TaskRecord>,
   overId: string | null,
-  columnGrouping: BoardGrouping,
-  subGrouped: boolean,
+  placement: ReadonlyMap<string, BoardDropTarget>,
 ): BoardDropTarget | null {
   if (!overId) {
     return null
@@ -395,30 +406,134 @@ export function resolveBoardDropTarget(
   if (columnId) {
     return { columnId, subGroupId: null }
   }
-  const subGroup = parseSubGroupDropId(overId)
-  if (subGroup) {
-    return subGroup
-  }
-  const overTask = tasks.find((t) => t.internal_uid === overId)
-  if (!overTask) {
-    return null
-  }
-  return {
-    columnId: taskGroupValue(overTask, columnGrouping),
-    subGroupId: subGrouped ? taskGroupValue(overTask, otherGrouping(columnGrouping)) : null,
-  }
+  return parseSubGroupDropId(overId) ?? placement.get(overId) ?? null
 }
 
-/** The status and type a card takes when dropped: the column sets one, the sub-group the other. */
+/**
+ * The status and type a card takes when dropped: the column sets its own dimension, and a
+ * sub-group sets the other. Dropped on a header, the other dimension is kept.
+ */
 export function resolveDropFields(
   record: TaskRecord,
-  target: BoardDropTarget,
-  columnGrouping: BoardGrouping,
+  column: { axis: BoardAxis; valueId: string },
+  subGroupId: string | null,
 ): { status: string; type: string } {
   const fields = { status: record.task.status, type: record.task.type }
-  fields[columnGrouping] = target.columnId
-  if (target.subGroupId !== null) {
-    fields[otherGrouping(columnGrouping)] = target.subGroupId
+  fields[column.axis] = column.valueId
+  if (subGroupId !== null) {
+    fields[otherAxis(column.axis)] = subGroupId
   }
   return fields
+}
+
+/** A column of the Custom board with the cards it claims. */
+export interface CustomColumnContent {
+  axis: BoardAxis
+  valueId: string
+  label: string
+  tasks: TaskRecord[]
+  /** Type columns with chosen statuses: the statuses shown as sub-groups, in layout order. */
+  subGroups: SubGroupDef[] | null
+}
+
+/**
+ * Lays out the Custom board. Status columns claim their tasks first; type columns then show the
+ * remaining tasks of their type whose status they list (every open board status when they list
+ * none). Columns whose status or type is no longer configured drop out. Open board tasks no
+ * column shows are returned as `hiddenTasks`.
+ */
+export function buildCustomBoard(
+  layout: ReadonlyArray<CustomBoardColumn>,
+  config: ProjectConfig,
+  tasks: ReadonlyArray<TaskRecord>,
+): { columns: CustomColumnContent[]; hiddenTasks: TaskRecord[] } {
+  const statusById = new Map(config.statuses.map((status) => [status.id.toLowerCase(), status]))
+  const typeById = new Map(config.types.map((taskType) => [taskType.id.toLowerCase(), taskType]))
+  const openStatuses = openStatusesMostAdvancedFirst(config)
+  const seen = new Set<string>()
+  const entries = layout.filter((entry) => {
+    const key = `${entry.kind}:${entry.id.toLowerCase()}`
+    const exists =
+      entry.kind === "status" ? statusById.has(entry.id.toLowerCase()) : typeById.has(entry.id.toLowerCase())
+    if (!exists || seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
+
+  const claimedStatuses = new Set(
+    entries.filter((entry) => entry.kind === "status").map((entry) => entry.id.toLowerCase()),
+  )
+  const shown = new Set<string>()
+  const columns = entries.map((entry): CustomColumnContent => {
+    if (entry.kind === "status") {
+      const status = statusById.get(entry.id.toLowerCase())!
+      const columnTasks = sortColumnTasks(
+        tasks.filter((t) => t.task.status.toLowerCase() === status.id.toLowerCase()),
+      )
+      columnTasks.forEach((t) => shown.add(t.internal_uid))
+      return { axis: "status", valueId: status.id, label: status.label, tasks: columnTasks, subGroups: null }
+    }
+    const taskType = typeById.get(entry.id.toLowerCase())!
+    const listed = entry.statuses
+      .map((id) => statusById.get(id.toLowerCase()))
+      .filter((status) => status !== undefined)
+      .filter((status) => !claimedStatuses.has(status.id.toLowerCase()))
+      .map((status) => ({ id: status.id, label: status.label }))
+    const allowed = entry.statuses.length > 0 ? listed : openStatuses
+    const rank = new Map(allowed.map((def, index) => [def.id.toLowerCase(), index]))
+    const columnTasks = tasks
+      .filter(
+        (t) =>
+          t.task.type.toLowerCase() === taskType.id.toLowerCase() &&
+          !claimedStatuses.has(t.task.status.toLowerCase()) &&
+          rank.has(t.task.status.toLowerCase()),
+      )
+      .sort(
+        (a, b) =>
+          (rank.get(a.task.status.toLowerCase()) ?? 0) - (rank.get(b.task.status.toLowerCase()) ?? 0) ||
+          a.task.order - b.task.order ||
+          a.task.created_at.localeCompare(b.task.created_at),
+      )
+    columnTasks.forEach((t) => shown.add(t.internal_uid))
+    return {
+      axis: "type",
+      valueId: taskType.id,
+      label: taskType.label,
+      tasks: columnTasks,
+      subGroups: entry.statuses.length > 0 ? listed : null,
+    }
+  })
+
+  const openStatusIds = new Set(openStatuses.map((def) => def.id.toLowerCase()))
+  const hiddenTasks = tasks.filter(
+    (t) => !shown.has(t.internal_uid) && openStatusIds.has(t.task.status.toLowerCase()),
+  )
+  return { columns, hiddenTasks }
+}
+
+/**
+ * The statuses and types a Custom layout can use, merged by ID across the given project
+ * configurations in first-seen order. Statuses come most advanced first, as sub-groups do.
+ */
+export function customLayoutOptions(configs: ReadonlyArray<ProjectConfig>): {
+  statuses: SubGroupDef[]
+  types: SubGroupDef[]
+} {
+  const statuses = new Map<string, SubGroupDef>()
+  const types = new Map<string, SubGroupDef>()
+  for (const config of configs) {
+    for (const status of [...config.statuses].sort((a, b) => b.order - a.order)) {
+      if (!statuses.has(status.id.toLowerCase())) {
+        statuses.set(status.id.toLowerCase(), { id: status.id, label: status.label })
+      }
+    }
+    for (const taskType of config.types) {
+      if (!types.has(taskType.id.toLowerCase())) {
+        types.set(taskType.id.toLowerCase(), { id: taskType.id, label: taskType.label })
+      }
+    }
+  }
+  return { statuses: [...statuses.values()], types: [...types.values()] }
 }

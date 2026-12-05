@@ -39,6 +39,9 @@ interface ProjectListViewProps {
   tasks: TaskRecord[]
   searchFocusTrigger: number
   onSelectTask: (record: TaskRecord) => void
+  /** Limits the list to these tasks (the open work the Custom board leaves out) until cleared. */
+  onlyTaskUids?: ReadonlyArray<string> | null
+  onClearOnlyTasks?: () => void
 }
 
 const PRIORITY_VALUES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const
@@ -48,6 +51,8 @@ export function ProjectListView({
   tasks,
   searchFocusTrigger,
   onSelectTask,
+  onlyTaskUids = null,
+  onClearOnlyTasks,
 }: ProjectListViewProps) {
   const [filters, setFilters] = useState<ListFilterState>(createDefaultListFilter)
   const [sort, setSort] = useState<ListSortState>({
@@ -66,10 +71,14 @@ export function ProjectListView({
     }
   }, [searchFocusTrigger])
 
-  const rows = useMemo(
-    () => filterAndSortListTasks(tasks, filters, sort),
-    [tasks, filters, sort],
-  )
+  const rows = useMemo(() => {
+    const onlyUids = onlyTaskUids ? new Set(onlyTaskUids) : null
+    return filterAndSortListTasks(
+      onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks,
+      filters,
+      sort,
+    )
+  }, [tasks, filters, sort, onlyTaskUids])
 
   const hasActiveFilter =
     filters.search.trim().length > 0 ||
@@ -265,6 +274,22 @@ export function ProjectListView({
         >
           {strings.list.includeDone}
         </button>
+
+        {onlyTaskUids ? (
+          <button
+            type="button"
+            onClick={onClearOnlyTasks}
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-active px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            <span className="tabular-nums">
+              {onlyTaskUids.length}{" "}
+              {onlyTaskUids.length === 1
+                ? strings.board.taskNotShownSuffix
+                : strings.board.tasksNotShownSuffix}
+            </span>
+          </button>
+        ) : null}
 
         {hasActiveFilter ? (
           <button

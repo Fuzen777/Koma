@@ -94,6 +94,9 @@ function ProjectWorkspace({
     confirmDirection: ProjectSyncDirection | null
     session: number
   }>({ open: false, confirmDirection: null, session: 0 })
+  /** Tasks the Custom board leaves out, shown alone in the List until cleared. */
+  const [listOnly, setListOnly] = useState<{ projectUid: string; uids: string[] } | null>(null)
+  const listOnlyUids = listOnly?.projectUid === project.uid ? listOnly.uids : null
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -171,6 +174,10 @@ function ProjectWorkspace({
           onOpenArchive={() => onSelectTab("archive")}
           onSelectTask={onSelectTask}
           onNewTaskInStatus={onNewTaskInStatus}
+          onShowHiddenTasks={(uids) => {
+            setListOnly({ projectUid: project.uid, uids })
+            onSelectTab("list")
+          }}
         />
       ) : activeTab === "list" ? (
         <ProjectListView
@@ -178,6 +185,8 @@ function ProjectWorkspace({
           tasks={tasks}
           searchFocusTrigger={searchFocusTrigger}
           onSelectTask={onSelectTask}
+          onlyTaskUids={listOnlyUids}
+          onClearOnlyTasks={() => setListOnly(null)}
         />
       ) : activeTab === "parked" ? (
         <ParkedView

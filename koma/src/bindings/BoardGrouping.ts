@@ -3,4 +3,4 @@
 /**
  * What a board's columns, or the sub-groups inside them, are split by.
  */
-export type BoardGrouping = "status" | "type";
+export type BoardGrouping = "status" | "type" | "custom";

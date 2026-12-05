@@ -11,6 +11,7 @@ import {
   computeBoardReorderPayload,
   groupOpenTasksByType,
   resolveDropStatus,
+  buildCustomBoard,
   defaultSubGroups,
   moveSubGroup,
   orderSubGroups,
@@ -269,18 +270,64 @@ describe("sub-groups", () => {
     const dropId = subGroupDropId("bug", "current")
     expect(parseSubGroupDropId(dropId)).toEqual({ columnId: "bug", subGroupId: "current" })
 
-    const tasks = [bug, feature]
-    const intoSubGroup = resolveBoardDropTarget(tasks, dropId, "type", true)
-    expect(resolveDropFields(feature, intoSubGroup!, "type")).toEqual({
+    const placement = new Map([[bug.internal_uid, { columnId: "bug", subGroupId: "pending" }]])
+    const bugColumn = { axis: "type" as const, valueId: "bug" }
+    const intoSubGroup = resolveBoardDropTarget(dropId, placement)!
+    expect(resolveDropFields(feature, bugColumn, intoSubGroup.subGroupId)).toEqual({
       status: "current",
       type: "bug",
     })
-    const onCard = resolveBoardDropTarget(tasks, bug.internal_uid, "type", true)
-    expect(resolveDropFields(feature, onCard!, "type")).toEqual({ status: "pending", type: "bug" })
-    const onHeader = resolveBoardDropTarget(tasks, columnDropId("bug"), "type", true)
-    expect(resolveDropFields(feature, onHeader!, "type")).toEqual({
+    const onCard = resolveBoardDropTarget(bug.internal_uid, placement)!
+    expect(resolveDropFields(feature, bugColumn, onCard.subGroupId)).toEqual({
+      status: "pending",
+      type: "bug",
+    })
+    const onHeader = resolveBoardDropTarget(columnDropId("bug"), placement)!
+    expect(onHeader).toEqual({ columnId: "bug", subGroupId: null })
+    expect(resolveDropFields(feature, bugColumn, onHeader.subGroupId)).toEqual({
       status: "current",
       type: "bug",
     })
+  })
+})
+
+describe("custom board", () => {
+  const typed = (id: string, status: string, type: string) => {
+    const record = task(id, status, status === "current" ? "active" : "pending", 1000)
+    return { ...record, task: { ...record.task, type } }
+  }
+  const config: ProjectConfig = {
+    ...PROJECT_CONFIG,
+    types: [
+      { id: "task", label: "Task" },
+      { id: "bug", label: "Bug" },
+    ],
+  }
+
+  it("lets status columns claim tasks first and hides what no column shows", () => {
+    const triageBug = typed("KOTO-001", "triage", "bug")
+    const pendingBug = typed("KOTO-002", "pending", "bug")
+    const currentTask = typed("KOTO-003", "current", "task")
+    const pendingTask = typed("KOTO-004", "pending", "task")
+    const { columns, hiddenTasks } = buildCustomBoard(
+      [
+        { kind: "status", id: "triage", statuses: [] },
+        { kind: "type", id: "bug", statuses: ["pending", "current"] },
+        { kind: "type", id: "task", statuses: ["current"] },
+        { kind: "type", id: "gone", statuses: [] },
+      ],
+      config,
+      [triageBug, pendingBug, currentTask, pendingTask],
+    )
+    expect(columns.map((column) => `${column.axis}:${column.valueId}`)).toEqual([
+      "status:triage",
+      "type:bug",
+      "type:task",
+    ])
+    expect(columns[0].tasks).toEqual([triageBug])
+    expect(columns[1].tasks).toEqual([pendingBug])
+    expect(columns[1].subGroups?.map((def) => def.id)).toEqual(["pending", "current"])
+    expect(columns[2].tasks).toEqual([currentTask])
+    expect(hiddenTasks).toEqual([pendingTask])
   })
 })

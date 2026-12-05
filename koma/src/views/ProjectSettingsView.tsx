@@ -1,9 +1,12 @@
 import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { formatApiError } from "../api"
+import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import { customLayoutOptions } from "../boardMath"
+import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
 import { ProjectConfigEditor } from "../components/ProjectConfigEditor"
-import { useRemoveProject, useSettings } from "../queries"
+import { usePatchSettings, useRemoveProject, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 
@@ -16,6 +19,7 @@ interface ProjectSettingsViewProps {
 export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProps) {
   const { data: settings } = useSettings()
   const removeProject = useRemoveProject()
+  const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
   const [confirmingUnregister, setConfirmingUnregister] = useState(false)
 
@@ -38,6 +42,36 @@ export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProp
       </div>
     )
   }
+
+  const viewPrefs = settings?.board_views?.[project.uid]
+  const ownLayout = viewPrefs?.custom_layout ?? null
+  const layoutOptions = customLayoutOptions([project.config])
+
+  /** `null` drops the project's own layout so it follows the global one again. */
+  const saveOwnLayout = (layout: CustomBoardColumn[] | null) =>
+    patchSettings.mutate(
+      {
+        board_views: {
+          ...(settings?.board_views ?? {}),
+          [project.uid]: {
+            group_by: null,
+            sub_grouped: [],
+            sub_group_order: {},
+            collapsed_sub_groups: [],
+            ...viewPrefs,
+            custom_layout: layout,
+          },
+        },
+      },
+      {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.customLayout.saveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
 
   const handleUnregister = async () => {
     if (!confirmingUnregister) {
@@ -77,6 +111,32 @@ export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProp
           project={project}
           globalTemplates={settings?.global_templates ?? []}
         />
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+        <h2 className="text-sm font-semibold text-fg">{strings.customLayout.heading}</h2>
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+          <input
+            type="checkbox"
+            checked={ownLayout !== null}
+            onChange={(event) =>
+              saveOwnLayout(event.target.checked ? [...(settings?.board_custom_layout ?? [])] : null)
+            }
+            className="mt-0.5"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium text-fg">{strings.customLayout.projectToggle}</span>
+            <span className="text-fg-muted">{strings.customLayout.projectHint}</span>
+          </span>
+        </label>
+        {ownLayout !== null ? (
+          <CustomLayoutEditor
+            layout={ownLayout}
+            statuses={layoutOptions.statuses}
+            types={layoutOptions.types}
+            onChange={saveOwnLayout}
+          />
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">

@@ -701,12 +701,42 @@ pub enum BackdropMode {
 pub enum BoardGrouping {
     Status,
     Type,
+    /// The user's own column layout ([`CustomBoardColumn`]); never a sub-grouping.
+    Custom,
+}
+
+/// Whether a custom board column shows one status or one type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum CustomColumnKind {
+    Status,
+    Type,
+}
+
+/// One column of the Custom board layout.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CustomBoardColumn {
+    pub kind: CustomColumnKind,
+    /// Status or type ID.
+    pub id: String,
+    /// Type columns only: the statuses shown, as sub-groups in this order. Empty shows every
+    /// open board status without sub-groups. Status columns claim their tasks first.
+    #[serde(default)]
+    pub statuses: Vec<String>,
 }
 
 /// One project's personal board view choices, remembered on this PC.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct BoardViewPrefs {
+    /// What the board's columns show; `None` falls back to `board_type_view_projects`.
+    #[serde(default)]
+    pub group_by: Option<BoardGrouping>,
+    /// This project's own Custom layout; `None` uses the global `board_custom_layout`.
+    #[serde(default)]
+    pub custom_layout: Option<Vec<CustomBoardColumn>>,
     /// Groupings whose columns are split into sub-groups (the Status board by type, the Type board by status).
     #[serde(default)]
     pub sub_grouped: Vec<BoardGrouping>,
@@ -759,6 +789,9 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub follow_up_template: Option<String>,
+    /// The Custom board layout every project uses unless it has its own.
+    #[serde(default)]
+    pub board_custom_layout: Vec<CustomBoardColumn>,
 }
 
 impl Default for AppSettings {
@@ -779,6 +812,7 @@ impl Default for AppSettings {
             board_views: BTreeMap::new(),
             archived_projects: Vec::new(),
             follow_up_template: None,
+            board_custom_layout: Vec::new(),
         }
     }
 }
@@ -1028,6 +1062,7 @@ mod tests {
         assert!(settings.board_type_view_projects.is_empty());
         assert!(settings.board_column_widths.is_empty());
         assert!(settings.board_views.is_empty());
+        assert!(settings.board_custom_layout.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 

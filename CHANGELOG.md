@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.39 - 2026-12-05
+
+### Added
+
+- KOMA-054. Group By Custom shows your own columns: each one a status or a type, in the order you choose. Status columns take their tasks first; type columns show what remains, split into the statuses you pick. Open tasks no column shows are counted in a Tasks Not Shown button that opens them in the List. Set the layout under Settings → Custom Board, or give a project its own on its settings page.
+
 ## 0.1.38 - 2026-12-05
 
 ### Added

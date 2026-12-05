@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.39 | Custom Board | In Settings → Custom Board, add Triage, Feature (Pending and Current) and Review. Pick Group By Custom on a board and drag cards into each kind of column. Give a project its own layout without one of those columns, then open Tasks Not Shown. | Passed in the browser preview. Windows app check pending. |
 | 0.1.38 | Create Follow-Up | Set a Follow-Up Template in Settings and another in a project's settings. Right-click a done task on the Board and in the Archive, then choose Create Follow-Up…. New Task opens in that project with the done task as Parent Task and the project's follow-up template. | Passed in the browser preview (Archive). Windows app check pending. |
 | 0.1.37 | Reorder Statuses, Types and Labels | Drag a status, a type and a label to new places, one of them with the keyboard. Open the Type board, a card's Assign Type menu and New Task's Ctrl+F keys; they follow the new order. | Passed in the browser preview. Windows app check pending. |
 | 0.1.36 | Project-Scoped Pickers | In New Task and the drawer, open Parent Task, Blocked By and Related. Only the task's project is listed; All Projects lists every project and resets when the picker closes. Switch New Task's project; picked links stay. | Passed in the browser preview. Windows app check pending. |

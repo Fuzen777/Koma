@@ -102,6 +102,7 @@ function initialSettings(): AppSettings {
     board_column_widths: {},
     board_views: {},
     archived_projects: [],
+    board_custom_layout: [],
     new_task_shortcut: "ctrl+shift+n",
   }
 }

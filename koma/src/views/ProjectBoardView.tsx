@@ -24,7 +24,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, ChevronRight, Columns3, Plus, Search, Tag, X, Zap } from "lucide-react"
+import { Archive, ChevronRight, Columns3, EyeOff, Plus, Search, Tag, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { BoardViewPrefs } from "../bindings/BoardViewPrefs"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
@@ -33,15 +33,15 @@ import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
   applyOptimisticBoardReorder,
+  buildCustomBoard,
   columnDropId,
   columnWidthKey,
-  computeBoardReorderPayload,
   computeContainerReorder,
   defaultSubGroups,
   groupOpenTasksByType,
   moveSubGroup,
   orderSubGroups,
-  otherGrouping,
+  otherAxis,
   parseColumnDropId,
   parseSubGroupDropId,
   resolveBoardDropTarget,
@@ -50,6 +50,7 @@ import {
   splitIntoSubGroups,
   subGroupDropId,
   withColumnWidth,
+  type BoardAxis,
   type BoardDropTarget,
   type BoardGrouping,
   type SubGroupDef,
@@ -89,9 +90,13 @@ interface ProjectBoardViewProps {
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
+  /** Opens the List with only these tasks: the open work the Custom board leaves out. */
+  onShowHiddenTasks: (internalUids: string[]) => void
 }
 
 const EMPTY_VIEW_PREFS: BoardViewPrefs = {
+  group_by: null,
+  custom_layout: null,
   sub_grouped: [],
   sub_group_order: {},
   collapsed_sub_groups: [],
@@ -136,10 +141,23 @@ const boardCollisionDetection: CollisionDetection = (args) => {
 
 /** A board column: a status on the Status board, a type on the Type board. */
 interface BoardColumnDef {
+  /** Unique on the board: the status or type ID, prefixed with its axis on the Custom board. */
   id: string
+  axis: BoardAxis
+  /** The status or type ID the column shows. */
+  valueId: string
   label: string
   /** Set for status columns only; type columns have no group. */
   statusGroup?: StatusGroup
+}
+
+/** A column as rendered, with the cards it shows. */
+interface RenderedColumn {
+  column: BoardColumnDef
+  cards: TaskRecord[]
+  subGroups: ColumnSubGroup[] | null
+  totalCount: number
+  hiddenDoneCount: number
 }
 
 /** A sub-group as shown inside one column. */
@@ -314,6 +332,7 @@ function BoardColumn({
   projectConfig,
   cards,
   subGroups,
+  sectionsReorderable,
   collapsedSubGroups,
   showEmptySubGroups,
   dropTarget,
@@ -338,6 +357,8 @@ function BoardColumn({
   cards: TaskRecord[]
   /** Set when the board is sub-grouped: the column's cards split into headed sections. */
   subGroups: ColumnSubGroup[] | null
+  /** Off on the Custom board, whose sub-group order comes from its layout. */
+  sectionsReorderable: boolean
   collapsedSubGroups: ReadonlySet<string>
   showEmptySubGroups: boolean
   dropTarget: BoardDropTarget | null
@@ -448,7 +469,7 @@ function BoardColumn({
                   columnId={column.id}
                   subGroup={subGroup}
                   collapsed={collapsedSubGroups.has(subGroup.collapseKey)}
-                  dragDisabled={dragDisabled}
+                  dragDisabled={dragDisabled || !sectionsReorderable}
                   isDropTarget={
                     dropTarget !== null &&
                     dropTarget.columnId.toLowerCase() === column.id.toLowerCase() &&
@@ -503,6 +524,7 @@ export function ProjectBoardView({
   onOpenArchive,
   onSelectTask,
   onNewTaskInStatus,
+  onShowHiddenTasks,
 }: ProjectBoardViewProps) {
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
@@ -525,42 +547,45 @@ export function ProjectBoardView({
   const reorderTask = useReorderTask()
   const { pushToast } = useToast()
 
-  const typeViewProjects = settings?.board_type_view_projects ?? []
-  const grouping: BoardGrouping = typeViewProjects.includes(project.uid) ? "type" : "status"
-  const subGrouping = otherGrouping(grouping)
   const allViewPrefs = settings?.board_views ?? {}
   const viewPrefs = allViewPrefs[project.uid] ?? EMPTY_VIEW_PREFS
-  const subGrouped = viewPrefs.sub_grouped.includes(grouping)
+  const grouping: BoardGrouping =
+    viewPrefs.group_by ??
+    ((settings?.board_type_view_projects ?? []).includes(project.uid) ? "type" : "status")
+  /** The axis status and type boards split their columns by; the Custom board mixes both. */
+  const boardAxis: BoardAxis | null = grouping === "custom" ? null : grouping
+  const subGrouped = boardAxis !== null && viewPrefs.sub_grouped.includes(boardAxis)
+  const projectCustomLayout = viewPrefs.custom_layout
+  const globalCustomLayout = settings?.board_custom_layout
+  const customLayout = useMemo(
+    () => projectCustomLayout ?? globalCustomLayout ?? [],
+    [projectCustomLayout, globalCustomLayout],
+  )
   const collapsedSubGroups = useMemo(
     () => new Set(viewPrefs.collapsed_sub_groups),
     [viewPrefs.collapsed_sub_groups],
   )
 
-  const reportViewSaveError = (error: unknown) =>
-    pushToast({
-      tone: "error",
-      title: strings.board.groupBySaveFailedTitle,
-      message: formatApiError(error),
-    })
-
-  const handleGroupingChange = (next: BoardGrouping) => {
-    const others = typeViewProjects.filter((uid) => uid !== project.uid)
-    patchSettings.mutate(
-      { board_type_view_projects: next === "type" ? [...others, project.uid] : others },
-      { onError: reportViewSaveError },
-    )
-  }
-
   const saveViewPrefs = (patch: Partial<BoardViewPrefs>) => {
     patchSettings.mutate(
       { board_views: { ...allViewPrefs, [project.uid]: { ...viewPrefs, ...patch } } },
-      { onError: reportViewSaveError },
+      {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.board.groupBySaveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
     )
   }
 
-  const handleSubGroupingChange = (next: BoardGrouping | "none") => {
-    const others = viewPrefs.sub_grouped.filter((entry) => entry !== grouping)
-    saveViewPrefs({ sub_grouped: next === "none" ? others : [...others, grouping] })
+  const handleSubGroupingChange = (next: BoardAxis | "none") => {
+    if (boardAxis === null) {
+      return
+    }
+    const others = viewPrefs.sub_grouped.filter((entry) => entry !== boardAxis)
+    saveViewPrefs({ sub_grouped: next === "none" ? others : [...others, boardAxis] })
   }
 
   const toggleSubGroupCollapsed = (collapseKey: string) => {
@@ -614,35 +639,6 @@ export function ProjectBoardView({
   const statusColumns = useMemo(() => getBoardColumns(project.config), [project.config])
   const isFiltered = search.trim().length > 0 || quickWinOnly || effortFilter !== null
 
-  const columns: BoardColumnDef[] = useMemo(
-    () =>
-      grouping === "type"
-        ? project.config.types.map((taskType) => ({ id: taskType.id, label: taskType.label }))
-        : statusColumns.map((status) => ({
-            id: status.id,
-            label: status.label,
-            statusGroup: status.group,
-          })),
-    [grouping, project.config.types, statusColumns],
-  )
-
-  const subGroupDefs = useMemo(
-    () =>
-      orderSubGroups(
-        defaultSubGroups(grouping, project.config, tasks),
-        viewPrefs.sub_group_order[grouping],
-      ),
-    [grouping, project.config, tasks, viewPrefs.sub_group_order],
-  )
-
-  const openNewTaskInColumn = (column: BoardColumnDef) => {
-    if (column.statusGroup) {
-      onNewTaskInStatus(column.id)
-    } else {
-      onNewTaskInStatus(null, column.id)
-    }
-  }
-
   const filteredTasks = useMemo(() => {
     if (!isFiltered) {
       return tasks
@@ -658,10 +654,141 @@ export function ProjectBoardView({
     })
   }, [tasks, isFiltered, quickWinOnly, effortFilter, search])
 
-  const tasksByType = useMemo(
-    () => groupOpenTasksByType(filteredTasks, project.config),
-    [filteredTasks, project.config],
+  const subGroupDefs = useMemo(
+    () =>
+      boardAxis === null
+        ? []
+        : orderSubGroups(
+            defaultSubGroups(boardAxis, project.config, tasks),
+            viewPrefs.sub_group_order[boardAxis],
+          ),
+    [boardAxis, project.config, tasks, viewPrefs.sub_group_order],
   )
+
+  const { renderedColumns, hiddenTasks } = useMemo(() => {
+    const collapseKeyOf = (columnId: string, subGroupId: string) =>
+      `${grouping}:${columnId.toLowerCase()}:${subGroupId.toLowerCase()}`
+    const toSubGroups = (
+      columnId: string,
+      cards: TaskRecord[],
+      defs: SubGroupDef[],
+      subAxis: BoardAxis,
+    ): ColumnSubGroup[] => {
+      const split = splitIntoSubGroups(cards, defs, subAxis)
+      return defs.map((def) => ({
+        def,
+        cards: split.get(def.id.toLowerCase()) ?? [],
+        collapseKey: collapseKeyOf(columnId, def.id),
+      }))
+    }
+    const withDoneCutoff = (column: BoardColumnDef, columnTasks: TaskRecord[]) =>
+      column.statusGroup === "done"
+        ? filterBoardDoneTasks(columnTasks, doneBoardDays, doneBoardLimit)
+        : { visible: columnTasks, hiddenCount: 0 }
+
+    if (grouping === "custom") {
+      const custom = buildCustomBoard(customLayout, project.config, filteredTasks)
+      const columns = custom.columns.map((content): RenderedColumn => {
+        const column: BoardColumnDef = {
+          id: `${content.axis}:${content.valueId}`,
+          axis: content.axis,
+          valueId: content.valueId,
+          label: content.label,
+          statusGroup:
+            content.axis === "status"
+              ? project.config.statuses.find((status) => status.id === content.valueId)?.group
+              : undefined,
+        }
+        const partition = withDoneCutoff(column, content.tasks)
+        return {
+          column,
+          cards: partition.visible,
+          subGroups: content.subGroups
+            ? toSubGroups(column.id, partition.visible, content.subGroups, "status")
+            : null,
+          totalCount: content.tasks.length,
+          hiddenDoneCount: partition.hiddenCount,
+        }
+      })
+      return { renderedColumns: columns, hiddenTasks: custom.hiddenTasks }
+    }
+
+    const tasksByType =
+      grouping === "type" ? groupOpenTasksByType(filteredTasks, project.config) : null
+    const columnDefs: BoardColumnDef[] =
+      grouping === "type"
+        ? project.config.types.map((taskType) => ({
+            id: taskType.id,
+            axis: "type",
+            valueId: taskType.id,
+            label: taskType.label,
+          }))
+        : statusColumns.map((status) => ({
+            id: status.id,
+            axis: "status",
+            valueId: status.id,
+            label: status.label,
+            statusGroup: status.group,
+          }))
+    const columns = columnDefs.map((column): RenderedColumn => {
+      const columnTasks = tasksByType
+        ? (tasksByType.get(column.id.toLowerCase()) ?? [])
+        : sortColumnTasks(
+            filteredTasks.filter((t) => t.task.status.toLowerCase() === column.id.toLowerCase()),
+          )
+      const partition = withDoneCutoff(column, columnTasks)
+      return {
+        column,
+        cards: partition.visible,
+        subGroups: subGrouped
+          ? toSubGroups(column.id, partition.visible, subGroupDefs, otherAxis(column.axis))
+          : null,
+        totalCount: columnTasks.length,
+        hiddenDoneCount: partition.hiddenCount,
+      }
+    })
+    return { renderedColumns: columns, hiddenTasks: [] as TaskRecord[] }
+  }, [
+    grouping,
+    customLayout,
+    project.config,
+    filteredTasks,
+    statusColumns,
+    subGrouped,
+    subGroupDefs,
+    doneBoardDays,
+    doneBoardLimit,
+  ])
+
+  /** Where each shown card sits, so a drop on a card lands in that card's column and sub-group. */
+  const placement = useMemo(() => {
+    const map = new Map<string, BoardDropTarget>()
+    for (const rendered of renderedColumns) {
+      if (rendered.subGroups) {
+        for (const subGroup of rendered.subGroups) {
+          for (const card of subGroup.cards) {
+            map.set(card.internal_uid, {
+              columnId: rendered.column.id,
+              subGroupId: subGroup.def.id,
+            })
+          }
+        }
+      } else {
+        for (const card of rendered.cards) {
+          map.set(card.internal_uid, { columnId: rendered.column.id, subGroupId: null })
+        }
+      }
+    }
+    return map
+  }, [renderedColumns])
+
+  const openNewTaskInColumn = (column: BoardColumnDef) => {
+    if (column.axis === "status") {
+      onNewTaskInStatus(column.valueId)
+    } else {
+      onNewTaskInStatus(null, column.valueId)
+    }
+  }
 
   const activeTask = useMemo(
     () => (activeTaskId ? tasks.find((t) => t.internal_uid === activeTaskId) ?? null : null),
@@ -684,9 +811,7 @@ export function ProjectBoardView({
     if (dragKindOf(event.active.data) === "sub-group") {
       return
     }
-    setDropTarget(
-      resolveBoardDropTarget(tasks, event.over ? String(event.over.id) : null, grouping, subGrouped),
-    )
+    setDropTarget(resolveBoardDropTarget(event.over ? String(event.over.id) : null, placement))
   }
 
   const clearDrag = () => {
@@ -702,7 +827,7 @@ export function ProjectBoardView({
   const moveCard = async (
     record: TaskRecord,
     nextType: string,
-    reorder: ReturnType<typeof computeBoardReorderPayload>,
+    reorder: ReturnType<typeof computeContainerReorder>,
     failedTitle: string,
   ) => {
     const typeChanged = nextType.toLowerCase() !== record.task.type.toLowerCase()
@@ -755,13 +880,13 @@ export function ProjectBoardView({
   const reorderSubGroups = (activeId: string, overId: string) => {
     const active = parseSubGroupDropId(activeId)
     const over = parseSubGroupDropId(overId)
-    if (!active || !over || active.subGroupId === over.subGroupId) {
+    if (boardAxis === null || !active || !over || active.subGroupId === over.subGroupId) {
       return
     }
     saveViewPrefs({
       sub_group_order: {
         ...viewPrefs.sub_group_order,
-        [grouping]: moveSubGroup(
+        [boardAxis]: moveSubGroup(
           subGroupDefs.map((def) => def.id),
           active.subGroupId,
           over.subGroupId,
@@ -783,49 +908,49 @@ export function ProjectBoardView({
       return
     }
     const record = tasks.find((t) => t.internal_uid === activeId)
-    const target = resolveBoardDropTarget(tasks, overId, grouping, subGrouped)
-    if (!record || !target) {
+    const target = resolveBoardDropTarget(overId, placement)
+    const column = renderedColumns.find(
+      (rendered) => rendered.column.id.toLowerCase() === target?.columnId.toLowerCase(),
+    )?.column
+    if (!record || !target || !column) {
       return
     }
-    const fields = resolveDropFields(record, target, grouping)
+    const fields = resolveDropFields(record, column, target.subGroupId)
+    const overTask = tasks.find((t) => t.internal_uid === overId) ?? null
+    const canonicalStatus =
+      project.config.statuses.find(
+        (status) => status.id.toLowerCase() === fields.status.toLowerCase(),
+      )?.id ?? fields.status
+    const reorderInto = (container: TaskRecord[]) =>
+      computeContainerReorder({
+        container: sortColumnTasks(container),
+        projectUid: project.uid,
+        activeTask: record,
+        overTask,
+        targetStatus: canonicalStatus,
+      })
+    const inProject = tasks.filter((t) => t.project_uid === project.uid)
+    const sameStatus = (t: TaskRecord) =>
+      t.task.status.toLowerCase() === fields.status.toLowerCase()
 
     if (target.subGroupId !== null) {
       // Into a sub-group: both dimensions may change, and the card lands among that sub-group's cards.
-      const container = sortColumnTasks(
-        tasks.filter(
-          (t) =>
-            t.project_uid === project.uid &&
-            t.task.status.toLowerCase() === fields.status.toLowerCase() &&
-            t.task.type.toLowerCase() === fields.type.toLowerCase(),
-        ),
+      const container = inProject.filter(
+        (t) => sameStatus(t) && t.task.type.toLowerCase() === fields.type.toLowerCase(),
       )
-      const reorder = computeContainerReorder({
-        container,
-        projectUid: project.uid,
-        activeTask: record,
-        overTask: tasks.find((t) => t.internal_uid === overId) ?? null,
-        targetStatus:
-          project.config.statuses.find(
-            (status) => status.id.toLowerCase() === fields.status.toLowerCase(),
-          )?.id ?? fields.status,
-      })
-      await moveCard(record, fields.type, reorder, strings.board.moveFailedTitle)
+      await moveCard(record, fields.type, reorderInto(container), strings.board.moveFailedTitle)
       return
     }
-
-    if (grouping === "type") {
+    if (column.axis === "type") {
+      // Type columns without sub-groups have no manual order: only the type changes.
       await moveCard(record, fields.type, null, strings.board.changeTypeFailedTitle)
       return
     }
+    // A status column, or its header when sub-grouped (the card then lands at the end).
     await moveCard(
       record,
       record.task.type,
-      computeBoardReorderPayload({
-        tasks,
-        projectUid: project.uid,
-        activeInternalUid: activeId,
-        overId: subGrouped ? columnDropId(target.columnId) : overId,
-      }),
+      reorderInto(inProject.filter(sameStatus)),
       strings.board.moveFailedTitle,
     )
   }
@@ -836,41 +961,44 @@ export function ProjectBoardView({
       ? subGrouped
         ? strings.board.typeBoardSubGroupNotice
         : strings.board.typeBoardNotice
-      : subGrouped
+      : grouping === "status" && subGrouped
         ? strings.board.statusBoardSubGroupNotice
         : null
 
   const isDragging = activeTaskId !== null || activeSubGroup !== null
+  const subAxis = boardAxis === null ? null : otherAxis(boardAxis)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
+          <SegmentedControl<BoardGrouping>
             label={strings.board.groupBy}
             hideLabel
             options={[
               { value: "status", label: strings.board.groupByStatus },
               { value: "type", label: strings.board.groupByType },
+              { value: "custom", label: strings.board.groupByCustom },
             ]}
             value={grouping}
-            onChange={handleGroupingChange}
+            onChange={(next) => saveViewPrefs({ group_by: next })}
           />
 
-          <SegmentedControl<BoardGrouping | "none">
-            label={strings.board.subGroupBy}
-            className="text-xs text-fg-muted"
-            options={[
-              { value: "none", label: strings.board.subGroupByNone },
-              {
-                value: subGrouping,
-                label:
-                  subGrouping === "type" ? strings.board.groupByType : strings.board.groupByStatus,
-              },
-            ]}
-            value={subGrouped ? subGrouping : "none"}
-            onChange={handleSubGroupingChange}
-          />
+          {subAxis ? (
+            <SegmentedControl<BoardAxis | "none">
+              label={strings.board.subGroupBy}
+              className="text-xs text-fg-muted"
+              options={[
+                { value: "none", label: strings.board.subGroupByNone },
+                {
+                  value: subAxis,
+                  label: subAxis === "type" ? strings.board.groupByType : strings.board.groupByStatus,
+                },
+              ]}
+              value={subGrouped ? subAxis : "none"}
+              onChange={handleSubGroupingChange}
+            />
+          ) : null}
 
           <div className="relative">
             <Search
@@ -917,16 +1045,36 @@ export function ProjectBoardView({
               <span>{strings.actions.clearFilters}</span>
             </button>
           ) : null}
+
+          {hiddenTasks.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onShowHiddenTasks(hiddenTasks.map((t) => t.internal_uid))}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            >
+              <EyeOff className="size-3.5" aria-hidden="true" />
+              <span className="tabular-nums">
+                {hiddenTasks.length}{" "}
+                {hiddenTasks.length === 1
+                  ? strings.board.taskNotShownSuffix
+                  : strings.board.tasksNotShownSuffix}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         {boardNotice ? <p className="text-xs text-fg-muted">{boardNotice}</p> : null}
       </div>
 
-      {columns.length === 0 ? (
+      {renderedColumns.length === 0 ? (
         <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
           <Columns3 className="size-8 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">{strings.board.noColumnsTitle}</h2>
-          <p className="text-xs text-fg-secondary">{strings.board.noColumnsBody}</p>
+          <h2 className="text-sm font-semibold text-fg">
+            {grouping === "custom" ? strings.board.noCustomColumnsTitle : strings.board.noColumnsTitle}
+          </h2>
+          <p className="text-xs text-fg-secondary">
+            {grouping === "custom" ? strings.board.noCustomColumnsBody : strings.board.noColumnsBody}
+          </p>
         </div>
       ) : (
         <DndContext
@@ -938,43 +1086,22 @@ export function ProjectBoardView({
           onDragEnd={(event) => void handleDragEnd(event)}
         >
           <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
-            {columns.map((column, columnIndex) => {
+            {renderedColumns.map((rendered, columnIndex) => {
+              const { column } = rendered
               const widthKey = columnWidthKey(grouping, column.id)
-              const rawColumnTasks =
-                grouping === "type"
-                  ? (tasksByType.get(column.id.toLowerCase()) ?? [])
-                  : sortColumnTasks(
-                      filteredTasks.filter(
-                        (t) => t.task.status.toLowerCase() === column.id.toLowerCase(),
-                      ),
-                    )
-              const donePartition =
-                column.statusGroup === "done"
-                  ? filterBoardDoneTasks(rawColumnTasks, doneBoardDays, doneBoardLimit)
-                  : { visible: rawColumnTasks, hiddenCount: 0 }
-              const split = subGrouped
-                ? splitIntoSubGroups(donePartition.visible, subGroupDefs, subGrouping)
-                : null
-              const subGroups = split
-                ? subGroupDefs.map((def) => ({
-                    def,
-                    cards: split.get(def.id.toLowerCase()) ?? [],
-                    collapseKey: `${grouping}:${column.id.toLowerCase()}:${def.id.toLowerCase()}`,
-                  }))
-                : null
-
               return (
                 <BoardColumn
                   key={column.id}
                   column={column}
                   projectConfig={project.config}
-                  cards={donePartition.visible}
-                  subGroups={subGroups}
+                  cards={rendered.cards}
+                  subGroups={rendered.subGroups}
+                  sectionsReorderable={grouping !== "custom"}
                   collapsedSubGroups={collapsedSubGroups}
                   showEmptySubGroups={isDragging}
                   dropTarget={dropTarget}
-                  totalCount={rawColumnTasks.length}
-                  hiddenDoneCount={donePartition.hiddenCount}
+                  totalCount={rendered.totalCount}
+                  hiddenDoneCount={rendered.hiddenDoneCount}
                   allTasks={tasks}
                   dragDisabled={isFiltered}
                   isDropTarget={
@@ -988,7 +1115,7 @@ export function ProjectBoardView({
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
                   onToggleSubGroup={toggleSubGroupCollapsed}
                   minWidth={columnMinWidth(widthKey)}
-                  isLastColumn={columnIndex === columns.length - 1}
+                  isLastColumn={columnIndex === renderedColumns.length - 1}
                   onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
                   onCommitWidth={(width) => saveColumnWidth(widthKey, width)}
                 />
@@ -1030,7 +1157,7 @@ export function ProjectBoardView({
                   icon: <Plus className="size-3.5" aria-hidden="true" />,
                   onSelect: () => openNewTaskInColumn(columnMenu.column),
                 },
-                ...(columnMenu.column.statusGroup
+                ...(columnMenu.column.axis === "status"
                   ? [
                       {
                         id: "new-task-with-type",
@@ -1039,7 +1166,8 @@ export function ProjectBoardView({
                         submenu: project.config.types.map((taskType) => ({
                           id: `type-${taskType.id}`,
                           label: taskType.label,
-                          onSelect: () => onNewTaskInStatus(columnMenu.column.id, taskType.id),
+                          onSelect: () =>
+                            onNewTaskInStatus(columnMenu.column.valueId, taskType.id),
                         })),
                       },
                     ]
