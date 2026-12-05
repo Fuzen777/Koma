@@ -780,6 +780,21 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
   }
 }
 
+/** Mirrors the core: a description left exactly as a Discard Untouched Description template wrote it is dropped. */
+function standInTemplateDescription(proj: ProjectSummary, input: CreateTaskInput): string {
+  const templateId = input.template_id ?? proj.config.default_template
+  const template = templateId
+    ? [...proj.config.templates, ...store.settings.global_templates].find(
+        (candidate) => candidate.id.toLowerCase() === templateId.toLowerCase(),
+      )
+    : undefined
+  const description = input.description ?? template?.body ?? ""
+  if (template?.discard_untouched_body && description.trim() === template.body.trim()) {
+    return ""
+  }
+  return description
+}
+
 export function standInCreateTask(input: CreateTaskInput): TaskRecord {
   const proj = store.projects.find((p) => p.uid === input.project_uid)
   if (!proj) {
@@ -805,7 +820,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       id: `${proj.prefix}-${String(nextNum).padStart(3, "0")}`,
       aliases: [],
       title: input.title,
-      description: input.description ?? "",
+      description: standInTemplateDescription(proj, input),
       type: input.type ?? proj.config.types[0]?.id ?? "task",
       status: statusId,
       priority: input.priority ?? 5,

@@ -5,7 +5,7 @@
   "title": "Template, Description : add as empty if untouched checkbox.",
   "description": "So a template description can hold a default structure for a description, but if \"left empty\", it will be added as empty. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Ships on its own, before @KOMA-052**: a per-template checkbox. When it is on and the description was left exactly as the template provided it, the task is created with an empty description.\n2. **Relation to @KOMA-052**: 052 builds on this later and absorbs the checkbox if its empty-headers rule makes it redundant. Do not wait for 052.\n\n**Assumed, not discussed**: the checkbox is off by default so existing templates behave as today; \"untouched\" means identical to the template text ignoring surrounding whitespace; suggested label **Discard Untouched Description**.",
       "created_at": "2026-12-05T15:17:46Z",
       "updated_at": "2026-12-05T15:17:46Z"
+    },
+    {
+      "id": "228bde47-043d-4ee6-b003-e2b3173b1c6c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.30.\n\n1. **Setting**: `discard_untouched_body` on templates (off by default, left out of files when off), shown as **Discard Untouched Description** under the template's description in Templates.\n2. **Rule** (in `create_task`, so the app, CLI and MCP share it): when the description given (or the template body used by default) equals the template body ignoring surrounding whitespace, the task is created with an empty description. The browser stand-ins mirror it.\n3. **Verified**: engine test for untouched, whitespace-only-different and edited descriptions; Check.cmd passes; browser preview checked.",
+      "created_at": "2026-12-05T17:26:12Z",
+      "updated_at": "2026-12-05T17:26:12Z"
     }
   ],
   "created_at": "2026-12-04T09:54:39Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T17:26:12Z",
   "closed_at": null
 }

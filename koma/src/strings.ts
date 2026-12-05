@@ -210,6 +210,8 @@ export const strings = {
     defaultLabels: "Default Labels",
     bodyTemplate: "Description Template",
     bodyPlaceholder: "Markdown scaffolding pre-filled when creating a task…",
+    discardUntouchedBody: "Discard Untouched Description",
+    discardUntouchedBodyHint: "Creates the task with an empty description when it is left as the template wrote it.",
     saveTemplate: "Save Template",
     discardChanges: "Discard Changes",
     unsavedChangesNotice: "Unsaved changes.",

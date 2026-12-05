@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.30 - 2026-12-05
+
+### Added
+
+- KOMA-051. Templates can discard an untouched description. With Discard Untouched Description on, a task whose description was left exactly as the template wrote it is created with an empty description, from the app, the CLI and MCP.
+
 ## 0.1.29 - 2026-12-05
 
 ### Added

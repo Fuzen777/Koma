@@ -503,6 +503,24 @@ function TemplateEditorCard({
               className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-3 font-mono text-xs leading-relaxed text-fg placeholder:text-fg-muted"
             />
           )}
+          <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.discard_untouched_body ?? false}
+              onChange={(event) =>
+                setDraft((prev) => ({ ...prev, discard_untouched_body: event.target.checked }))
+              }
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium text-fg">
+                {strings.templatesView.discardUntouchedBody}
+              </span>
+              <span className="text-fg-muted">
+                {strings.templatesView.discardUntouchedBodyHint}
+              </span>
+            </span>
+          </label>
         </div>
       </div>
 

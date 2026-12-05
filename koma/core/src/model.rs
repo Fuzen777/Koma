@@ -104,6 +104,10 @@ pub struct Template {
     #[serde(default)]
     pub default_labels: Vec<String>,
     pub body: String,
+    /// Creates the task with an empty description when the body was left exactly as the template wrote it.
+    /// Omitted from files when off, so existing templates keep their stored shape.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discard_untouched_body: bool,
 }
 
 /// Project configuration persisted at `<project>/.tasks/project.json`.

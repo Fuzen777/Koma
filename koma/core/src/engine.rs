@@ -501,12 +501,18 @@ impl Engine {
             ));
         }
 
-        let description = input.description.unwrap_or_else(|| {
+        let mut description = input.description.unwrap_or_else(|| {
             template
                 .as_ref()
                 .map(|t| t.body.clone())
                 .unwrap_or_default()
         });
+        if template
+            .as_ref()
+            .is_some_and(|t| t.discard_untouched_body && description.trim() == t.body.trim())
+        {
+            description.clear();
+        }
 
         let raw_type = input
             .task_type
@@ -1429,6 +1435,7 @@ mod tests {
             default_status: None,
             default_priority: None,
             default_labels: vec![],
+            discard_untouched_body: false,
             body: String::new(),
         };
         engine
@@ -1456,6 +1463,44 @@ mod tests {
     }
 
     #[test]
+    fn discard_untouched_body_creates_an_empty_description() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        engine
+            .upsert_global_template(Template {
+                id: "form".to_string(),
+                name: "Form".to_string(),
+                title_prefix: None,
+                default_type: None,
+                default_status: None,
+                default_priority: None,
+                default_labels: vec![],
+                discard_untouched_body: true,
+                body: "## Context\n\n## Goal\n".to_string(),
+            })
+            .unwrap();
+        let create = |description: Option<&str>| {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: p1.uid.clone(),
+                    title: "Task".to_string(),
+                    description: description.map(str::to_string),
+                    template_id: Some("form".to_string()),
+                    ..Default::default()
+                })
+                .unwrap()
+                .task
+                .description
+        };
+        assert_eq!(create(None), "");
+        assert_eq!(create(Some("  ## Context\n\n## Goal\n\n")), "");
+        assert_eq!(
+            create(Some("## Context\nWhy\n\n## Goal\n")),
+            "## Context\nWhy\n\n## Goal\n"
+        );
+    }
+
+    #[test]
     fn crud_templates_ready_filtering_and_closed_at_lifecycle() {
         let temp = TempDir::new().unwrap();
         let (engine, mut p1, _) = make_two_projects(&temp);
@@ -1469,6 +1514,7 @@ mod tests {
             default_status: Some("pending".to_string()),
             default_priority: Some(8),
             default_labels: vec!["quick-win".to_string()],
+            discard_untouched_body: false,
             body: "## Steps\n1. ".to_string(),
         };
         p1 = engine

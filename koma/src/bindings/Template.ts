@@ -3,4 +3,9 @@
 /**
  * Reusable task template (global or project-specific).
  */
-export type Template = { id: string, name: string, title_prefix: string | null, default_type: string | null, default_status: string | null, default_priority: number | null, default_labels: Array<string>, body: string, };
+export type Template = { id: string, name: string, title_prefix: string | null, default_type: string | null, default_status: string | null, default_priority: number | null, default_labels: Array<string>, body: string, 
+/**
+ * Creates the task with an empty description when the body was left exactly as the template wrote it.
+ * Omitted from files when off, so existing templates keep their stored shape.
+ */
+discard_untouched_body?: boolean, };
