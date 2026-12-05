@@ -336,8 +336,64 @@ pub fn default_labels() -> Vec<LabelDef> {
     ]
 }
 
+/// Agent-estimated size of a task, smallest first. Not numeric so it never reads as a second priority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Effort {
+    Xs,
+    S,
+    M,
+    L,
+    Xl,
+}
+
+impl Effort {
+    pub const ALL: [Effort; 5] = [Effort::Xs, Effort::S, Effort::M, Effort::L, Effort::Xl];
+
+    /// Short uppercase label (`XS` … `XL`) used by the CLI and the UI.
+    pub fn label(self) -> &'static str {
+        match self {
+            Effort::Xs => "XS",
+            Effort::S => "S",
+            Effort::M => "M",
+            Effort::L => "L",
+            Effort::Xl => "XL",
+        }
+    }
+
+    /// Parses `xs`, `s`, `m`, `l` or `xl` (case-insensitive).
+    pub fn parse(raw: &str) -> KomaResult<Self> {
+        let needle = raw.trim();
+        Self::ALL
+            .into_iter()
+            .find(|effort| effort.label().eq_ignore_ascii_case(needle))
+            .ok_or_else(|| {
+                KomaError::Validation(format!(
+                    "Effort must be one of XS, S, M, L, XL, got '{needle}'"
+                ))
+            })
+    }
+}
+
+/// Parses an effort filter: sizes plus `none` for tasks without an estimate. Empty means no filter.
+pub fn parse_effort_filter(values: &[String]) -> KomaResult<Vec<Option<Effort>>> {
+    values
+        .iter()
+        .map(|raw| raw.trim())
+        .filter(|raw| !raw.is_empty())
+        .map(|raw| {
+            if raw.eq_ignore_ascii_case("none") || raw.eq_ignore_ascii_case("unset") {
+                Ok(None)
+            } else {
+                Effort::parse(raw).map(Some)
+            }
+        })
+        .collect()
+}
+
 /// Task record serialized to `<project>/.tasks/<ID>.json`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Task {
     pub schema_version: u32,
@@ -363,6 +419,10 @@ pub struct Task {
     pub related: Vec<String>,
     #[serde(default)]
     pub comments: Vec<Comment>,
+    /// Agent-estimated size; omitted from the file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub effort: Option<Effort>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
@@ -476,6 +536,10 @@ pub struct TaskFilter {
     pub search: Option<String>,
     pub include_archived: Option<bool>,
     pub limit: Option<u32>,
+    /// Effort sizes to keep (`xs` … `xl`, or `none` for unestimated tasks); empty or omitted keeps all.
+    #[serde(default)]
+    #[ts(optional)]
+    pub effort: Option<Vec<String>>,
 }
 
 /// Input payload for creating a task through `Engine`, CLI, MCP, or Tauri commands.
@@ -496,6 +560,9 @@ pub struct CreateTaskInput {
     #[serde(default)]
     #[ts(optional)]
     pub related: Option<Vec<String>>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub effort: Option<Effort>,
 }
 
 /// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
@@ -529,6 +596,9 @@ pub struct UpdateTaskInput {
     /// Labels to remove while keeping the others; cannot be combined with `labels`.
     #[ts(optional)]
     pub remove_labels: Option<Vec<String>>,
+    /// `null` clears the estimate; omitted keeps it.
+    #[ts(optional)]
+    pub effort: Option<Option<Effort>>,
 }
 
 #[derive(Deserialize)]
@@ -549,6 +619,8 @@ struct RawUpdateTaskInput {
     add_labels: Option<Vec<String>>,
     #[serde(default)]
     remove_labels: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    effort: Option<Option<Effort>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -569,6 +641,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             related: raw.related,
             add_labels: raw.add_labels,
             remove_labels: raw.remove_labels,
+            effort: raw.effort,
         })
     }
 }
@@ -866,6 +939,7 @@ mod tests {
             created_at: "2026-11-27T16:00:00Z".to_string(),
             updated_at: "2026-11-27T16:00:00Z".to_string(),
             closed_at: None,
+            ..Default::default()
         };
         assert!(base.validate().is_ok());
 
@@ -933,6 +1007,31 @@ mod tests {
         assert!(settings.board_column_widths.is_empty());
         assert!(settings.board_views.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn effort_parses_sizes_and_stays_out_of_files_when_unset() {
+        assert_eq!(Effort::parse("xl").unwrap(), Effort::Xl);
+        assert_eq!(Effort::parse(" S ").unwrap(), Effort::S);
+        assert!(Effort::parse("huge").is_err());
+        assert_eq!(
+            parse_effort_filter(&["XS".to_string(), "none".to_string()]).unwrap(),
+            vec![Some(Effort::Xs), None]
+        );
+        assert!(Effort::Xs < Effort::Xl);
+
+        let mut task: Task = serde_json::from_str(
+            r#"{"schema_version":1,"id":"KOTO-001","title":"Size me","description":"","type":"task","status":"pending","priority":5,"order":1000.0,"parent":null,"created_at":"2026-11-27T16:00:00Z","updated_at":"2026-11-27T16:00:00Z","closed_at":null}"#,
+        )
+        .expect("task without effort");
+        assert!(serde_json::to_value(&task).unwrap().get("effort").is_none());
+        task.effort = Some(Effort::M);
+        assert_eq!(serde_json::to_value(&task).unwrap()["effort"], "m");
+
+        let cleared: UpdateTaskInput = serde_json::from_str(r#"{"effort":null}"#).unwrap();
+        assert_eq!(cleared.effort, Some(None));
+        let kept: UpdateTaskInput = serde_json::from_str("{}").unwrap();
+        assert_eq!(kept.effort, None);
     }
 
     #[test]

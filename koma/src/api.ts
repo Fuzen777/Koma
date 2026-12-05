@@ -266,6 +266,9 @@ export async function updateTask(
     parent: partial.parent,
     blocked_by: partial.blocked_by ?? null,
     related: partial.related,
+    add_labels: partial.add_labels,
+    remove_labels: partial.remove_labels,
+    effort: partial.effort,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)

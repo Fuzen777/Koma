@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.33 - 2026-12-05
+
+### Added
+
+- KOMA-019. Tasks carry an Effort estimate (XS to XL) that agents set through MCP or the CLI. Cards show it as a badge, the List view has a sortable Effort column, Board and List filter by it, and the drawer lets you correct it.
+
 ## 0.1.32 - 2026-12-05
 
 ### Added

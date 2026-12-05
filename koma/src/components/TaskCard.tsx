@@ -5,6 +5,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { useSettings } from "../queries"
 import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
+import { EffortBadge } from "./EffortBadge"
 import { LabelChip } from "./LabelChip"
 import { PriorityBadge } from "./PriorityBadge"
 import { TaskId, TaskReference } from "./TaskReference"
@@ -84,6 +85,7 @@ export function TaskCard({
               <AlertTriangle className="size-3.5" aria-hidden="true" />
             </span>
           ) : null}
+          <EffortBadge effort={record.task.effort} />
           <PriorityBadge priority={record.task.priority} />
         </div>
       </div>

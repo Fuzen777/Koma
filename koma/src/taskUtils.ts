@@ -1,3 +1,4 @@
+import { effortRank, matchesEffortFilter, type EffortFilterValue } from "./effort"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { StatusDef } from "./bindings/StatusDef"
 import type { StatusGroup } from "./bindings/StatusGroup"
@@ -19,7 +20,14 @@ export function clampCardTitleLines(value: number | null | undefined): number {
 }
 const MS_PER_DAY = 86_400_000
 
-export type ListSortField = "priority" | "id" | "title" | "status" | "type" | "updated"
+export type ListSortField =
+  | "priority"
+  | "id"
+  | "title"
+  | "status"
+  | "type"
+  | "effort"
+  | "updated"
 export type SortDirection = "asc" | "desc"
 
 export interface ListFilterState {
@@ -28,6 +36,7 @@ export interface ListFilterState {
   type: string | null
   label: string | null
   minPriority: number | null
+  effort: EffortFilterValue
   quickWinOnly: boolean
   includeDone: boolean
 }
@@ -90,6 +99,7 @@ export function createDefaultListFilter(): ListFilterState {
     type: null,
     label: null,
     minPriority: null,
+    effort: null,
     quickWinOnly: false,
     includeDone: false,
   }
@@ -341,12 +351,27 @@ export function filterAndSortListTasks(
     if (filters.minPriority !== null && rec.task.priority < filters.minPriority) {
       return false
     }
+    if (!matchesEffortFilter(rec.task.effort, filters.effort)) {
+      return false
+    }
     return matchesTaskTextQuery(rec, filters.search)
   })
 
   const factor = sort.direction === "asc" ? 1 : -1
   return [...filtered].sort((a, b) => {
     let cmp = 0
+    if (sort.field === "effort") {
+      // Unestimated tasks sort last in both directions.
+      const rankA = effortRank(a.task.effort)
+      const rankB = effortRank(b.task.effort)
+      if (rankA === null || rankB === null) {
+        if (rankA !== rankB) {
+          return rankA === null ? 1 : -1
+        }
+      } else {
+        cmp = rankA - rankB
+      }
+    }
     switch (sort.field) {
       case "priority":
         cmp = a.task.priority - b.task.priority

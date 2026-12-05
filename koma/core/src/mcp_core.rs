@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, MoveTaskInput, StatusGroup, SyncState,
+    AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, StatusGroup, SyncState,
     TaskFilter, TaskRecord, UpdateTaskInput,
 };
 
@@ -94,6 +94,8 @@ pub struct McpTaskSummary {
     /// Markdown description, present only when the caller asked for `include_descriptions`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
 }
 
 impl From<TaskRecord> for McpTaskSummary {
@@ -116,6 +118,7 @@ impl From<TaskRecord> for McpTaskSummary {
             sync_state: record.sync_state,
             updated_at: record.task.updated_at,
             description: None,
+            effort: record.task.effort,
         }
     }
 }
@@ -270,6 +273,8 @@ struct ListTasksArgs {
     limit: Option<u32>,
     #[serde(default)]
     include_descriptions: bool,
+    #[serde(default)]
+    effort: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -278,6 +283,8 @@ struct ReadyTasksArgs {
     project: Option<String>,
     #[serde(default)]
     limit: Option<u32>,
+    #[serde(default)]
+    effort: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -313,6 +320,8 @@ struct CreateTaskArgs {
     blocked_by: Option<Vec<String>>,
     #[serde(default)]
     related: Option<Vec<String>>,
+    #[serde(default)]
+    effort: Option<Effort>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -336,6 +345,8 @@ struct UpdateTaskArgs {
     add_labels: Option<Vec<String>>,
     #[serde(default)]
     remove_labels: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    effort: Option<Option<Effort>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
@@ -458,6 +469,7 @@ fn dispatch_tool(
                 quick_win_only: args.quick_win,
                 search: args.search,
                 limit: args.limit,
+                effort: args.effort,
                 ..Default::default()
             };
             let tasks: Vec<McpTaskSummary> = engine
@@ -480,7 +492,7 @@ fn dispatch_tool(
             let project_uid =
                 resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
             let tasks: Vec<McpTaskSummary> = engine
-                .ready_tasks(project_uid.as_deref(), args.limit)?
+                .ready_tasks_with_effort(project_uid.as_deref(), args.effort, args.limit)?
                 .into_iter()
                 .map(McpTaskSummary::from)
                 .collect();
@@ -527,6 +539,7 @@ fn dispatch_tool(
                 parent: args.parent,
                 blocked_by: args.blocked_by,
                 related: args.related,
+                effort: args.effort,
             })?;
             Ok(serde_json::to_value(created)?)
         }
@@ -549,6 +562,7 @@ fn dispatch_tool(
                     related: args.related,
                     add_labels: args.add_labels,
                     remove_labels: args.remove_labels,
+                    effort: args.effort,
                 },
             )?;
             Ok(serde_json::to_value(updated)?)
@@ -642,7 +656,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_tasks",
-            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
+            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?, effort?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -654,7 +668,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
                     "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
                     "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." },
-                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Comment bodies still need koma_get_task (use comment_count to decide)." }
+                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Comment bodies still need koma_get_task (use comment_count to decide)." },
+                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." }
                 },
                 "additionalProperties": false
             }
@@ -666,7 +681,8 @@ pub fn tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' for all projects)." },
-                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of ready tasks to return." }
+                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of ready tasks to return." },
+                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." }
                 },
                 "additionalProperties": false
             }
@@ -701,7 +717,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "template": { "type": "string", "description": "Explicit template ID override." },
                     "parent": { "type": "string", "description": "Parent epic/task ID." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
-                    "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." }
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
+                    "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." }
                 },
                 "additionalProperties": false
             }
@@ -725,7 +742,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove, keeping all others. Removing one not present is harmless." },
                     "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
-                    "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." }
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." },
+                    "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." }
                 },
                 "additionalProperties": false
             }
@@ -1175,6 +1193,69 @@ mod tests {
                 &proj,
                 "koma_update_task",
                 json!({ "id": "KOTO-001", "labels": [], "add_labels": ["x"] }),
+            )["isError"],
+            true
+        );
+    }
+
+    #[test]
+    fn effort_is_set_filtered_and_cleared_through_mcp() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Small", "effort": "xs" }),
+        );
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Unsized" }),
+        );
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Big", "effort": "xl" }),
+        );
+
+        let small = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_ready_tasks",
+            json!({ "effort": ["xs", "s"] }),
+        ));
+        assert_eq!(small.as_array().unwrap().len(), 1);
+        assert_eq!(small[0]["effort"], "xs");
+
+        let unsized_tasks = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_list_tasks",
+            json!({ "effort": ["none"] }),
+        ));
+        assert_eq!(unsized_tasks[0]["title"], "Unsized");
+        assert!(unsized_tasks[0].get("effort").is_none());
+
+        let cleared = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({ "id": "KOTO-003", "effort": null }),
+        ));
+        assert!(cleared["task"].get("effort").is_none());
+        assert_eq!(
+            tool_call(
+                &engine,
+                &proj,
+                "koma_list_tasks",
+                json!({ "effort": ["huge"] })
             )["isError"],
             true
         );

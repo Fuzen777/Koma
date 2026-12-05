@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { Effort } from "./bindings/Effort"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
@@ -25,6 +26,7 @@ function makeTaskRecord(overrides: {
   related?: string[]
   closedAt?: string | null
   title?: string
+  effort?: Effort
 }): TaskRecord {
   const group = overrides.group ?? "pending"
   return {
@@ -52,6 +54,7 @@ function makeTaskRecord(overrides: {
       created_at: "2026-11-20T10:00:00Z",
       updated_at: "2026-11-25T10:00:00Z",
       closed_at: overrides.closedAt ?? null,
+      effort: overrides.effort,
     },
   }
 }
@@ -161,5 +164,27 @@ describe("collectRelatedLinks", () => {
     const [link] = collectRelatedLinks(lonely, [lonely])
     expect(link.id).toBe("KOTO-999")
     expect(link.record).toBeUndefined()
+  })
+
+  it("filters List rows by effort and sorts unestimated tasks last in both directions", () => {
+    const tasks = [
+      makeTaskRecord({ id: "KOTO-001", effort: "xl" }),
+      makeTaskRecord({ id: "KOTO-002" }),
+      makeTaskRecord({ id: "KOTO-003", effort: "xs" }),
+    ]
+    const ids = (rows: TaskRecord[]) => rows.map((row) => row.task.id)
+    const filters = createDefaultListFilter()
+    expect(ids(filterAndSortListTasks(tasks, filters, { field: "effort", direction: "asc" }))).toEqual(
+      ["KOTO-003", "KOTO-001", "KOTO-002"],
+    )
+    expect(
+      ids(filterAndSortListTasks(tasks, filters, { field: "effort", direction: "desc" })),
+    ).toEqual(["KOTO-001", "KOTO-003", "KOTO-002"])
+    expect(
+      ids(filterAndSortListTasks(tasks, { ...filters, effort: "none" }, { field: "id", direction: "asc" })),
+    ).toEqual(["KOTO-002"])
+    expect(
+      ids(filterAndSortListTasks(tasks, { ...filters, effort: "xs" }, { field: "id", direction: "asc" })),
+    ).toEqual(["KOTO-003"])
   })
 })

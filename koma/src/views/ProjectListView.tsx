@@ -10,8 +10,10 @@ import {
   Zap,
 } from "lucide-react"
 import { formatApiError } from "../api"
+import type { Effort } from "../bindings/Effort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { EffortFilterSelect, EffortSelect } from "../components/EffortBadge"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
@@ -75,6 +77,7 @@ export function ProjectListView({
     filters.type !== null ||
     filters.label !== null ||
     filters.minPriority !== null ||
+    filters.effort !== null ||
     filters.quickWinOnly ||
     filters.includeDone
 
@@ -92,7 +95,13 @@ export function ProjectListView({
 
   const patchTask = (
     record: TaskRecord,
-    patch: { status?: string; type?: string; priority?: number; labels?: string[] },
+    patch: {
+      status?: string
+      type?: string
+      priority?: number
+      labels?: string[]
+      effort?: Effort | null
+    },
   ) => {
     void updateTask
       .mutateAsync({
@@ -221,6 +230,11 @@ export function ProjectListView({
           ))}
         </select>
 
+        <EffortFilterSelect
+          value={filters.effort}
+          onChange={(effort) => setFilters((prev) => ({ ...prev, effort }))}
+        />
+
         <button
           type="button"
           aria-pressed={filters.quickWinOnly}
@@ -280,6 +294,7 @@ export function ProjectListView({
                 {renderSortHeader("type", strings.list.columns.type)}
                 {renderSortHeader("status", strings.list.columns.status)}
                 {renderSortHeader("priority", strings.list.columns.priority)}
+                {renderSortHeader("effort", strings.list.columns.effort)}
                 <th className="px-3 py-2 text-xs font-medium text-fg-muted">
                   {strings.list.columns.labels}
                 </th>
@@ -377,6 +392,15 @@ export function ProjectListView({
                           ))}
                         </select>
                       </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                      <EffortSelect
+                        ariaLabel={`${rec.task.id} ${strings.list.columns.effort}`}
+                        value={rec.task.effort}
+                        onChange={(effort) => patchTask(rec, { effort })}
+                        className="h-7 rounded border border-line bg-input px-1.5 font-mono text-xs text-fg-secondary"
+                      />
                     </td>
 
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>

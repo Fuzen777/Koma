@@ -4,4 +4,8 @@ import type { StatusGroup } from "./StatusGroup";
 /**
  * Query filter used across List view, Command Center, CLI, and MCP.
  */
-export type TaskFilter = { project_uid: string | null, status: string | null, group: StatusGroup | null, type: string | null, label: string | null, quick_win_only: boolean | null, min_priority: number | null, search: string | null, include_archived: boolean | null, limit: number | null, };
+export type TaskFilter = { project_uid: string | null, status: string | null, group: StatusGroup | null, type: string | null, label: string | null, quick_win_only: boolean | null, min_priority: number | null, search: string | null, include_archived: boolean | null, limit: number | null, 
+/**
+ * Effort sizes to keep (`xs` … `xl`, or `none` for unestimated tasks); empty or omitted keeps all.
+ */
+effort?: Array<string>, };

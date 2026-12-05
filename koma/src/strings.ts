@@ -76,6 +76,12 @@ export const strings = {
     updateFailed: "Failed to update task.",
   },
 
+  effort: {
+    label: "Effort",
+    anyEffort: "Any Effort",
+    notEstimated: "Not Estimated",
+  },
+
   prioritySlider: {
     lowest: "1 Lowest",
     highest: "10 Highest",
@@ -282,6 +288,7 @@ export const strings = {
       type: "Type",
       status: "Status",
       priority: "Priority",
+      effort: "Effort",
       labels: "Labels",
       updated: "Updated",
     },

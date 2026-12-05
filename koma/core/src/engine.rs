@@ -599,6 +599,7 @@ impl Engine {
             blocked_by: input.blocked_by.unwrap_or_default(),
             related: input.related.unwrap_or_default(),
             comments: Vec::new(),
+            effort: input.effort,
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -725,9 +726,20 @@ impl Engine {
         project_uid: Option<&str>,
         limit: Option<u32>,
     ) -> KomaResult<Vec<TaskRecord>> {
+        self.ready_tasks_with_effort(project_uid, None, limit)
+    }
+
+    /// Like `ready_tasks`, keeping only the given effort sizes (`none` for unestimated tasks).
+    pub fn ready_tasks_with_effort(
+        &self,
+        project_uid: Option<&str>,
+        effort: Option<Vec<String>>,
+        limit: Option<u32>,
+    ) -> KomaResult<Vec<TaskRecord>> {
         let filter = TaskFilter {
             project_uid: project_uid.map(ToString::to_string),
             include_archived: Some(false),
+            effort,
             ..Default::default()
         };
         let candidates = self.db.query_tasks(&filter)?;
@@ -824,6 +836,9 @@ impl Engine {
         }
         if let Some(blocked_by) = input.blocked_by {
             task.blocked_by = blocked_by;
+        }
+        if let Some(effort) = input.effort {
+            task.effort = effort;
         }
         task.updated_at = now;
         task.validate()?;

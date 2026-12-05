@@ -11,9 +11,9 @@ use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, MoveTaskInput, MoveTaskResult, ProjectSummary,
-    ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SyncResolutionSummary, TaskDetail,
-    TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateTaskInput,
+    AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, MoveTaskResult,
+    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SyncResolutionSummary,
+    TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateTaskInput,
 };
 use serde::Serialize;
 
@@ -71,6 +71,10 @@ enum Command {
         /// Query across all tracked projects instead of just the active project.
         #[arg(long)]
         all: bool,
+
+        /// Keep only these effort sizes (xs, s, m, l, xl, or none; repeatable or comma-separated).
+        #[arg(long, value_delimiter = ',')]
+        effort: Vec<String>,
     },
 
     /// Show full task JSON, comments, blockers, and resolved `@ID-###` links.
@@ -205,6 +209,9 @@ struct ListArgs {
     include_archived: bool,
     #[arg(long)]
     limit: Option<u32>,
+    /// Keep only these effort sizes (xs, s, m, l, xl, or none; repeatable or comma-separated).
+    #[arg(long, value_delimiter = ',')]
+    effort: Vec<String>,
     /// Span all tracked projects instead of scoping to the active CWD project.
     #[arg(long)]
     all: bool,
@@ -250,6 +257,10 @@ struct CreateArgs {
     /// Related task IDs to handle together (repeatable or comma-separated).
     #[arg(long = "related", value_delimiter = ',')]
     related: Option<Vec<String>>,
+
+    /// Effort estimate: xs, s, m, l, or xl.
+    #[arg(long)]
+    effort: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -280,6 +291,12 @@ struct UpdateArgs {
     /// Replace related task IDs (repeatable or comma-separated; pass "" to clear).
     #[arg(long = "related", value_delimiter = ',')]
     related: Option<Vec<String>>,
+    /// Effort estimate: xs, s, m, l, or xl.
+    #[arg(long)]
+    effort: Option<String>,
+    /// Remove the effort estimate.
+    #[arg(long, conflicts_with = "effort")]
+    clear_effort: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -577,10 +594,12 @@ fn format_tasks_human(tasks: &[TaskRecord]) -> String {
         } else {
             format!(" (blocked by {})", rec.task.blocked_by.join(", "))
         };
+        let effort = rec.task.effort.map(Effort::label).unwrap_or("-");
         lines.push(format!(
-            "{:<10} [P{:>2}] {:<12} {:<10} {}{}{}",
+            "{:<10} [P{:>2}] {:<2} {:<12} {:<10} {}{}{}",
             rec.task.id,
             rec.task.priority,
+            effort,
             rec.task.status,
             rec.task.task_type,
             rec.task.title,
@@ -609,6 +628,9 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     }
     if !task.labels.is_empty() {
         lines.push(format!("Labels: {}", task.labels.join(", ")));
+    }
+    if let Some(effort) = task.effort {
+        lines.push(format!("Effort: {}", effort.label()));
     }
     if let Some(parent) = &task.parent {
         lines.push(format!("Parent: {parent}"));
@@ -935,19 +957,21 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 search: args.search,
                 include_archived: args.include_archived.then_some(true),
                 limit: args.limit,
+                effort: (!args.effort.is_empty()).then_some(args.effort),
             };
             let tasks = engine.list_tasks(filter)?;
             let human = format_tasks_human(&tasks);
             RenderedOutput::from_data(tasks, human)
         }
-        Command::Ready { limit, all } => {
+        Command::Ready { limit, all, effort } => {
             let (engine, cwd) = open_engine()?;
             let project_uid = if all {
                 None
             } else {
                 Some(engine.resolve_project_for_cwd(&cwd, project_flag)?.uid)
             };
-            let tasks = engine.ready_tasks(project_uid.as_deref(), limit)?;
+            let effort = (!effort.is_empty()).then_some(effort);
+            let tasks = engine.ready_tasks_with_effort(project_uid.as_deref(), effort, limit)?;
             let human = format_tasks_human(&tasks);
             RenderedOutput::from_data(tasks, human)
         }
@@ -972,6 +996,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 parent: args.parent,
                 blocked_by: args.blocked_by.map(clean_list),
                 related: args.related.map(clean_list),
+                effort: args.effort.as_deref().map(Effort::parse).transpose()?,
             })?;
             let human = format!(
                 "Created {} — {} ({}, P{})",
@@ -985,6 +1010,15 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let add_labels = (!args.add_labels.is_empty()).then(|| clean_list(args.add_labels));
             let remove_labels =
                 (!args.remove_labels.is_empty()).then(|| clean_list(args.remove_labels));
+            let effort = if args.clear_effort {
+                Some(None)
+            } else {
+                args.effort
+                    .as_deref()
+                    .map(Effort::parse)
+                    .transpose()?
+                    .map(Some)
+            };
             let parent = if args.clear_parent {
                 Some(None)
             } else {
@@ -1004,6 +1038,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     related: args.related.map(clean_list),
                     add_labels,
                     remove_labels,
+                    effort,
                     ..Default::default()
                 },
             )?;

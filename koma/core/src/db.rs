@@ -635,6 +635,12 @@ impl Database {
                     .any(|label| label.eq_ignore_ascii_case(needle))
             });
         }
+        if let Some(wanted) = &filter.effort {
+            let sizes = crate::model::parse_effort_filter(wanted)?;
+            if !sizes.is_empty() {
+                results.retain(|row| sizes.contains(&row.task.effort));
+            }
+        }
         if let Some(limit) = filter.limit {
             results.truncate(limit as usize);
         }
@@ -988,6 +994,7 @@ mod tests {
             created_at: "2026-11-27T17:00:00Z".to_string(),
             updated_at: "2026-11-27T17:00:00Z".to_string(),
             closed_at: None,
+            ..Default::default()
         }
     }
 

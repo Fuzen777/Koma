@@ -261,6 +261,7 @@ function initialTasks(): TaskRecord[] {
         status: "triage",
         priority: 5,
         labels: ["quick-win"],
+        effort: "xs",
         order: 1000,
         parent: null,
         blocked_by: [],
@@ -426,6 +427,7 @@ function initialTasks(): TaskRecord[] {
         status: "triage",
         priority: 4,
         labels: ["quick-win"],
+        effort: "m",
         order: 1000,
         parent: null,
         blocked_by: [],
@@ -865,6 +867,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       parent: input.parent,
       blocked_by: input.blocked_by ?? [],
       related: input.related ?? [],
+      effort: input.effort ?? undefined,
       comments: [],
       created_at: now,
       updated_at: now,
@@ -914,6 +917,19 @@ export function standInUpdateTask(
   }
   if (input.related) {
     row.task.related = [...input.related]
+  }
+  if (input.add_labels || input.remove_labels) {
+    const removals = (input.remove_labels ?? []).map((label) => label.toLowerCase())
+    const kept = row.task.labels.filter((label) => !removals.includes(label.toLowerCase()))
+    for (const label of input.add_labels ?? []) {
+      if (!kept.some((existing) => existing.toLowerCase() === label.toLowerCase())) {
+        kept.push(label.toLowerCase())
+      }
+    }
+    row.task.labels = kept
+  }
+  if (input.effort !== undefined) {
+    row.task.effort = input.effort ?? undefined
   }
   row.task.updated_at = now
   recalculateProjectCounts()

@@ -5,7 +5,7 @@
   "title": "Add an \"Effort\" metric.",
   "description": "Not set manually ; this is set by agents after analysis so the user can ask agents to estimate effort - this can then be used for instance to apply Quick Wins to low effort tasks with no major design calls. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Scale**: five sizes, XS / S / M / L / XL, plus unset. Not numeric, so it never reads as a second priority.\n2. **Who sets it**: agents write it through MCP / CLI after analysis. The user can override it in the task drawer to correct a wrong estimate. No lock: a later agent pass may overwrite it.\n3. **Surfaces**:\n   - 3-1. A small size badge on board cards.\n   - 3-2. A sortable Effort column in the List view (also a sort key for @KOMA-032).\n   - 3-3. A filter on Board and List (e.g. to find Quick Win candidates).\n   - 3-4. Present and filterable in `koma_list_tasks`, `koma ready` and their CLI equivalents; settable in create / update.\n4. **Quick Win stays a label**: Effort does not replace it. Agents use low effort plus \"no major design call\" to decide the label.\n\n**Assumed, not discussed**: Effort is a new optional task field in the `.tasks` JSON (travels with the repo); unset tasks show no badge and sort last; agents explain an estimate in a comment rather than in a dedicated field.",
       "created_at": "2026-12-05T15:21:31Z",
       "updated_at": "2026-12-05T15:21:31Z"
+    },
+    {
+      "id": "0330715e-cd48-40aa-9b32-fc6747490278",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented: optional `effort` (xs/s/m/l/xl) on the task JSON, omitted when unset. Set via MCP create/update (`null` clears), CLI `--effort` / `--clear-effort`; filter via `effort` on `koma_list_tasks` / `koma_ready_tasks` and `--effort` on `koma list` / `koma ready` (`none` = unestimated). UI: card badge, sortable Effort column with inline select in List (unestimated last both ways), Effort filter on Board and List, Effort field in the drawer. Checked in the browser preview.",
+      "created_at": "2026-12-05T17:27:21Z",
+      "updated_at": "2026-12-05T17:27:21Z"
     }
   ],
   "created_at": "2026-11-28T09:50:46Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T17:27:21Z",
   "closed_at": null
 }

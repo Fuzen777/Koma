@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react"
 import { formatApiError } from "../api"
+import type { Effort } from "../bindings/Effort"
 import type { MoveTaskResult } from "../bindings/MoveTaskResult"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskDetail } from "../bindings/TaskDetail"
@@ -47,6 +48,7 @@ import {
 import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
+import { EffortSelect } from "./EffortBadge"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
@@ -193,6 +195,7 @@ function DrawerBody({
     type?: string
     status?: string
     priority?: number
+    effort?: Effort | null
     labels?: string[]
     parent?: string | null
     blocked_by?: string[]
@@ -630,6 +633,18 @@ function DrawerBody({
               onChange={(nextPriority) => void saveField({ priority: nextPriority })}
             />
           </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-fg-muted">
+              {strings.effort.label}
+            </span>
+            <EffortSelect
+              ariaLabel={strings.effort.label}
+              value={task.effort}
+              onChange={(effort) => void saveField({ effort })}
+              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+            />
+          </label>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[11px] font-medium text-fg-muted">

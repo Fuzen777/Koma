@@ -56,6 +56,7 @@ import {
 } from "../boardMath"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
+import { EffortFilterSelect } from "../components/EffortBadge"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
@@ -66,6 +67,7 @@ import {
   useSettings,
   useUpdateTask,
 } from "../queries"
+import { matchesEffortFilter, type EffortFilterValue } from "../effort"
 import { strings } from "../strings"
 import { useSuppressTaskHover } from "../taskHover"
 import {
@@ -504,6 +506,7 @@ export function ProjectBoardView({
 }: ProjectBoardViewProps) {
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
+  const [effortFilter, setEffortFilter] = useState<EffortFilterValue>(null)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [activeSubGroup, setActiveSubGroup] = useState<{ id: string; label: string } | null>(null)
   useSuppressTaskHover("board-drag", activeTaskId !== null || activeSubGroup !== null)
@@ -609,7 +612,7 @@ export function ProjectBoardView({
   )
 
   const statusColumns = useMemo(() => getBoardColumns(project.config), [project.config])
-  const isFiltered = search.trim().length > 0 || quickWinOnly
+  const isFiltered = search.trim().length > 0 || quickWinOnly || effortFilter !== null
 
   const columns: BoardColumnDef[] = useMemo(
     () =>
@@ -648,9 +651,12 @@ export function ProjectBoardView({
       if (quickWinOnly && !hasActiveQuickWin(rec.task.labels)) {
         return false
       }
+      if (!matchesEffortFilter(rec.task.effort, effortFilter)) {
+        return false
+      }
       return matchesTaskTextQuery(rec, search)
     })
-  }, [tasks, isFiltered, quickWinOnly, search])
+  }, [tasks, isFiltered, quickWinOnly, effortFilter, search])
 
   const tasksByType = useMemo(
     () => groupOpenTasksByType(filteredTasks, project.config),
@@ -895,12 +901,15 @@ export function ProjectBoardView({
             <span>{strings.board.quickWinsOnly}</span>
           </button>
 
+          <EffortFilterSelect value={effortFilter} onChange={setEffortFilter} />
+
           {isFiltered ? (
             <button
               type="button"
               onClick={() => {
                 setSearch("")
                 setQuickWinOnly(false)
+                setEffortFilter(null)
               }}
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
             >
