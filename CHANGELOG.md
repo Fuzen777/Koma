@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.35 - 2026-12-05
+
+### Added
+
+- KOMA-052. Templates can enforce their structure. With Enforce Structure, the template's headings become fixed boxes in New Task and the drawer, with a Notes box for anything else. With Allow Empty Headers, sections left empty stay out of the task and come back when it is edited. Tasks remember their template, agents get warnings when a description strays from it, and the drawer marks such tasks Off Template.
+
 ## 0.1.34 - 2026-12-05
 
 ### Changed

@@ -18,6 +18,8 @@ import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
+import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
+import { isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
@@ -109,6 +111,8 @@ export function NewTaskModal({
     () => mergeProjectTemplates(settings?.global_templates ?? [], selectedProject),
     [settings?.global_templates, selectedProject],
   )
+  const selectedTemplate =
+    availableTemplates.find((template) => template.id === draft.templateId) ?? null
 
   const projectTasks = useMemo(
     () =>
@@ -621,6 +625,15 @@ export function NewTaskModal({
                   <div className="min-h-28 rounded-lg border border-line bg-card p-3">
                     <MarkdownBody content={draft.description} />
                   </div>
+                ) : selectedTemplate && isStructuredTemplate(selectedTemplate) ? (
+                  <StructuredDescriptionEditor
+                    template={selectedTemplate}
+                    value={draft.description}
+                    onChange={(nextDesc) =>
+                      setDraft((prev) => ({ ...prev, description: nextDesc }))
+                    }
+                    allTasks={allTasks}
+                  />
                 ) : (
                   <MentionTextarea
                     value={draft.description}

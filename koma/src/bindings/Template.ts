@@ -8,4 +8,12 @@ export type Template = { id: string, name: string, title_prefix: string | null, 
  * Creates the task with an empty description when the body was left exactly as the template wrote it.
  * Omitted from files when off, so existing templates keep their stored shape.
  */
-discard_untouched_body?: boolean, };
+discard_untouched_body?: boolean, 
+/**
+ * Turns the body's Markdown headings into fixed sections filled like a form (see `template_structure`).
+ */
+enforce_structure?: boolean, 
+/**
+ * With Enforce Structure, sections left empty are not written into the task.
+ */
+allow_empty_headers?: boolean, };

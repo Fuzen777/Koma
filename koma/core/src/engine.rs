@@ -22,6 +22,7 @@ use crate::model::{
     TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput, validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
+use crate::template_structure;
 use crate::watcher::SelfWriteGuard;
 
 const WATCHED_SCAN_MAX_DEPTH: usize = 4;
@@ -544,6 +545,10 @@ impl Engine {
         {
             description.clear();
         }
+        if let Some(tmpl) = &template {
+            description = template_structure::drop_empty_sections(tmpl, &description);
+        }
+        let template_ref = template.as_ref().map(|t| t.id.clone());
 
         let raw_type = input
             .task_type
@@ -600,6 +605,7 @@ impl Engine {
             related: input.related.unwrap_or_default(),
             comments: Vec::new(),
             effort: input.effort,
+            template: template_ref,
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -790,7 +796,11 @@ impl Engine {
             task.title = title.trim().to_string();
         }
         if let Some(description) = input.description {
-            task.description = description;
+            task.description =
+                match self.resolve_template(&project.config, task.template.as_deref())? {
+                    Some(tmpl) => template_structure::drop_empty_sections(&tmpl, &description),
+                    None => description,
+                };
         }
         if let Some(task_type) = input.task_type {
             task.task_type = resolve_type_id(&project.config, &task_type)?;
@@ -1140,6 +1150,23 @@ impl Engine {
         self.db.find_project(project_uid)?.ok_or_else(|| {
             KomaError::ProjectNotFound(format!("Project '{project_uid}' is not registered"))
         })
+    }
+
+    /// The template a task was created from, when it still exists (project templates win over global ones).
+    pub fn task_template(&self, record: &TaskRecord) -> KomaResult<Option<Template>> {
+        let project = self.require_project(&record.project_uid)?;
+        self.resolve_template(&project.config, record.task.template.as_deref())
+    }
+
+    /// How a task's description strays from its structured template (empty when it follows it or has none).
+    /// Agents get these as warnings; the task is saved either way.
+    pub fn structure_warnings(&self, record: &TaskRecord) -> KomaResult<Vec<String>> {
+        Ok(self
+            .task_template(record)?
+            .map(|template| {
+                template_structure::structure_warnings(&template, &record.task.description)
+            })
+            .unwrap_or_default())
     }
 
     fn resolve_template(
@@ -1566,6 +1593,8 @@ mod tests {
             default_priority: None,
             default_labels: vec![],
             discard_untouched_body: false,
+            enforce_structure: false,
+            allow_empty_headers: false,
             body: String::new(),
         };
         engine
@@ -1606,6 +1635,8 @@ mod tests {
                 default_priority: None,
                 default_labels: vec![],
                 discard_untouched_body: true,
+                enforce_structure: false,
+                allow_empty_headers: false,
                 body: "## Context\n\n## Goal\n".to_string(),
             })
             .unwrap();
@@ -1631,6 +1662,57 @@ mod tests {
     }
 
     #[test]
+    fn structured_template_drops_empty_sections_and_warns() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        engine
+            .upsert_global_template(Template {
+                id: "bug".to_string(),
+                name: "Bug".to_string(),
+                title_prefix: None,
+                default_type: None,
+                default_status: None,
+                default_priority: None,
+                default_labels: vec![],
+                discard_untouched_body: false,
+                enforce_structure: true,
+                allow_empty_headers: true,
+                body: "## Steps\n1. \n\n## Expected\n".to_string(),
+            })
+            .unwrap();
+        let created = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Crash".to_string(),
+                description: Some("## Steps\n1. Open\n\n## Expected\n\n## Extra\nx".to_string()),
+                template_id: Some("bug".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(created.task.template.as_deref(), Some("bug"));
+        assert_eq!(
+            created.task.description,
+            "## Steps\n\n1. Open\n\n## Extra\n\nx\n"
+        );
+        let warnings = engine.structure_warnings(&created).unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("Extra"));
+
+        let updated = engine
+            .update_task(
+                &created.task.id,
+                Some(&p1.uid),
+                UpdateTaskInput {
+                    description: Some("## Steps\n1. \n\n## Expected\nNo crash".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(updated.task.description, "## Expected\n\nNo crash\n");
+        assert!(engine.structure_warnings(&updated).unwrap().is_empty());
+    }
+
+    #[test]
     fn crud_templates_ready_filtering_and_closed_at_lifecycle() {
         let temp = TempDir::new().unwrap();
         let (engine, mut p1, _) = make_two_projects(&temp);
@@ -1645,6 +1727,8 @@ mod tests {
             default_priority: Some(8),
             default_labels: vec!["quick-win".to_string()],
             discard_untouched_body: false,
+            enforce_structure: false,
+            allow_empty_headers: false,
             body: "## Steps\n1. ".to_string(),
         };
         p1 = engine

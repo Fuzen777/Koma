@@ -998,6 +998,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 related: args.related.map(clean_list),
                 effort: args.effort.as_deref().map(Effort::parse).transpose()?,
             })?;
+            print_structure_warnings(&engine, &record)?;
             let human = format!(
                 "Created {} — {} ({}, P{})",
                 record.task.id, record.task.title, record.task.status, record.task.priority
@@ -1042,6 +1043,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     ..Default::default()
                 },
             )?;
+            print_structure_warnings(&engine, &updated)?;
             let human = format!(
                 "Updated {} — {} ({}, P{})",
                 updated.task.id, updated.task.title, updated.task.status, updated.task.priority
@@ -1191,6 +1193,14 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             Ok(RenderedOutput::Nothing)
         }
     }
+}
+
+/// Warns on stderr when a description strays from its structured template; the task is saved either way.
+fn print_structure_warnings(engine: &Engine, record: &TaskRecord) -> KomaResult<()> {
+    for warning in engine.structure_warnings(record)? {
+        eprintln!("warning: {warning}");
+    }
+    Ok(())
 }
 
 fn main() {

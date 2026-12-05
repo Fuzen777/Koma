@@ -14,4 +14,9 @@ related?: Array<string>, comments: Array<Comment>,
 /**
  * Agent-estimated size; omitted from the file when unset.
  */
-effort?: Effort, created_at: string, updated_at: string, closed_at: string | null, };
+effort?: Effort, 
+/**
+ * Template the task was created from, so a structured template's sections can be restored when editing.
+ * Omitted from the file when absent, so older tasks keep their canonical hash.
+ */
+template?: string, created_at: string, updated_at: string, closed_at: string | null, };

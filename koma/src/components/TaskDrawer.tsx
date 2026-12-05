@@ -49,6 +49,8 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
+import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
+import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
@@ -131,6 +133,14 @@ function DrawerBody({
     () => projects.find((p) => p.uid === record.project_uid),
     [projects, record.project_uid],
   )
+  const taskTemplate = findTemplate(
+    task.template,
+    settings?.global_templates ?? [],
+    project?.config.templates ?? [],
+  )
+  const structuredTemplate = isStructuredTemplate(taskTemplate) ? taskTemplate : null
+  const descriptionOffTemplate =
+    structuredTemplate !== null && isOffTemplate(structuredTemplate, descState.localText)
   const otherProjects = useMemo(
     () => projects.filter((p) => p.uid !== record.project_uid),
     [projects, record.project_uid],
@@ -814,9 +824,19 @@ function DrawerBody({
 
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
-              {strings.taskDrawer.descriptionHeading}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+                {strings.taskDrawer.descriptionHeading}
+              </h2>
+              {descriptionOffTemplate ? (
+                <span
+                  title={strings.structuredDescription.offTemplateHint}
+                  className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
+                >
+                  {strings.structuredDescription.offTemplate}
+                </span>
+              ) : null}
+            </div>
             <div className="flex items-center gap-1 rounded-md border border-line bg-input p-0.5">
               <button
                 type="button"
@@ -875,7 +895,16 @@ function DrawerBody({
             </div>
           ) : null}
 
-          {descEditMode ? (
+          {descEditMode && structuredTemplate ? (
+            <StructuredDescriptionEditor
+              template={structuredTemplate}
+              value={descState.localText}
+              onChange={handleDescriptionChange}
+              onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
+              onBlur={handleDescriptionBlur}
+              allTasks={allTasks}
+            />
+          ) : descEditMode ? (
             <MentionTextarea
               value={descState.localText}
               onChange={handleDescriptionChange}

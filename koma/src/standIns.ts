@@ -6,6 +6,7 @@ import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
+import { dropEmptySections, findTemplate } from "./templateStructure"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
@@ -819,7 +820,10 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
 }
 
 /** Mirrors the core: a description left exactly as a Discard Untouched Description template wrote it is dropped. */
-function standInTemplateDescription(proj: ProjectSummary, input: CreateTaskInput): string {
+function standInTemplateDescription(
+  proj: ProjectSummary,
+  input: CreateTaskInput,
+): { description: string; templateId: string | undefined } {
   const templateId = input.template_id ?? proj.config.default_template
   const template = templateId
     ? [...proj.config.templates, ...store.settings.global_templates].find(
@@ -828,16 +832,21 @@ function standInTemplateDescription(proj: ProjectSummary, input: CreateTaskInput
     : undefined
   const description = input.description ?? template?.body ?? ""
   if (template?.discard_untouched_body && description.trim() === template.body.trim()) {
-    return ""
+    return { description: "", templateId: template.id }
   }
-  return description
+  return {
+    description: template ? dropEmptySections(template, description) : description,
+    templateId: template?.id,
+  }
 }
+
 
 export function standInCreateTask(input: CreateTaskInput): TaskRecord {
   const proj = store.projects.find((p) => p.uid === input.project_uid)
   if (!proj) {
     throw new Error(`Project '${input.project_uid}' not found`)
   }
+  const fromTemplate = standInTemplateDescription(proj, input)
   const nextNum = proj.next_id
   proj.next_id += 1
   proj.config.next_id = proj.next_id
@@ -858,7 +867,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       id: `${proj.prefix}-${String(nextNum).padStart(3, "0")}`,
       aliases: [],
       title: input.title,
-      description: standInTemplateDescription(proj, input),
+      description: fromTemplate.description,
       type: input.type ?? proj.config.types[0]?.id ?? "task",
       status: statusId,
       priority: input.priority ?? 5,
@@ -869,6 +878,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       related: input.related ?? [],
       effort: input.effort ?? undefined,
       comments: [],
+      template: fromTemplate.templateId,
       created_at: now,
       updated_at: now,
       closed_at: group === "done" ? now : null,
@@ -892,7 +902,14 @@ export function standInUpdateTask(
     row.task.title = input.title
   }
   if (input.description !== null) {
-    row.task.description = input.description
+    const template = findTemplate(
+      row.task.template,
+      store.settings.global_templates,
+      proj?.config.templates ?? [],
+    )
+    row.task.description = template
+      ? dropEmptySections(template, input.description)
+      : input.description
   }
   if (input.type !== null) {
     row.task.type = input.type

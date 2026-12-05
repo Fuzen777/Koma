@@ -11,6 +11,7 @@ use crate::model::{
     AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, StatusGroup, SyncState,
     TaskFilter, TaskRecord, UpdateTaskInput,
 };
+use crate::template_structure;
 
 const DEFAULT_PROTOCOL_VERSION: &str = "2024-11-05";
 const PARSE_ERROR_CODE: i64 = -32700;
@@ -541,7 +542,7 @@ fn dispatch_tool(
                 related: args.related,
                 effort: args.effort,
             })?;
-            Ok(serde_json::to_value(created)?)
+            with_structure_warnings(engine, &created)
         }
         "koma_update_task" => {
             let args: UpdateTaskArgs = parse_tool_args(arguments)?;
@@ -565,7 +566,7 @@ fn dispatch_tool(
                     effort: args.effort,
                 },
             )?;
-            Ok(serde_json::to_value(updated)?)
+            with_structure_warnings(engine, &updated)
         }
         "koma_add_comment" => {
             let args: AddCommentArgs = parse_tool_args(arguments)?;
@@ -633,11 +634,34 @@ fn dispatch_tool(
             let args: OptionalProjectArgs = parse_tool_args(arguments)?;
             let project_uid =
                 resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
-            let templates = engine.list_templates(project_uid.as_deref())?;
-            Ok(serde_json::to_value(templates)?)
+            let templates: Vec<Value> = engine
+                .list_templates(project_uid.as_deref())?
+                .into_iter()
+                .map(|template| {
+                    let sections = template_structure::is_structured(&template)
+                        .then(|| template_structure::template_sections(&template));
+                    let mut value = serde_json::to_value(&template)?;
+                    if let Some(sections) = sections {
+                        value["sections"] = serde_json::to_value(sections)?;
+                    }
+                    Ok(value)
+                })
+                .collect::<KomaResult<_>>()?;
+            Ok(Value::Array(templates))
         }
         other => Err(KomaError::Validation(format!("Unknown MCP tool '{other}'"))),
     }
+}
+
+/// Serializes a created or updated task and, when it strays from its structured template, adds
+/// `structure_warnings` naming the missing or unknown sections. The task is saved either way.
+fn with_structure_warnings(engine: &Engine, record: &TaskRecord) -> KomaResult<Value> {
+    let mut value = serde_json::to_value(record)?;
+    let warnings = engine.structure_warnings(record)?;
+    if !warnings.is_empty() {
+        value["structure_warnings"] = json!(warnings);
+    }
+    Ok(value)
 }
 
 /// Returns JSON Schema tool definitions advertised by `tools/list`.
@@ -805,7 +829,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_templates",
-            "description": "List available global and project-specific task templates.",
+            "description": "List available global and project-specific task templates. Templates with enforce_structure list their sections (Markdown headings): write the description as those headings with content under each, plus an optional Notes heading for anything else; with allow_empty_headers, empty sections are dropped.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

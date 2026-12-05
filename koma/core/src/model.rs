@@ -108,6 +108,12 @@ pub struct Template {
     /// Omitted from files when off, so existing templates keep their stored shape.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub discard_untouched_body: bool,
+    /// Turns the body's Markdown headings into fixed sections filled like a form (see `template_structure`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub enforce_structure: bool,
+    /// With Enforce Structure, sections left empty are not written into the task.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_empty_headers: bool,
 }
 
 /// Project configuration persisted at `<project>/.tasks/project.json`.
@@ -423,6 +429,11 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub effort: Option<Effort>,
+    /// Template the task was created from, so a structured template's sections can be restored when editing.
+    /// Omitted from the file when absent, so older tasks keep their canonical hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub template: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,

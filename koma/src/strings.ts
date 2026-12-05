@@ -189,6 +189,13 @@ export const strings = {
     authorAgent: "Agent",
   },
 
+  structuredDescription: {
+    notesLabel: "Notes",
+    notesPlaceholder: "Anything that fits no section…",
+    offTemplate: "Off Template",
+    offTemplateHint: "This description has sections its template doesn't, or is missing some it requires.",
+  },
+
   templatesView: {
     title: "Templates",
     subtitle: "Create reusable global task blueprints and per-project overrides.",
@@ -219,6 +226,10 @@ export const strings = {
     bodyPlaceholder: "Markdown scaffolding pre-filled when creating a task…",
     discardUntouchedBody: "Discard Untouched Description",
     discardUntouchedBodyHint: "Creates the task with an empty description when it is left as the template wrote it.",
+    enforceStructure: "Enforce Structure",
+    enforceStructureHint: "Fill the description like a form: one box per heading, plus Notes.",
+    allowEmptyHeaders: "Allow Empty Headers",
+    allowEmptyHeadersHint: "Sections left empty are not written into the task, and come back when it is edited.",
     saveTemplate: "Save Template",
     discardChanges: "Discard Changes",
     unsavedChangesNotice: "Unsaved changes.",

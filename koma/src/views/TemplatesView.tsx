@@ -77,6 +77,33 @@ type SelectedTarget =
   | { scope: "global"; templateId: string | null; template: Template }
   | { scope: "project"; projectUid: string; templateId: string | null; template: Template }
 
+function TemplateOptionCheckbox({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  label: string
+  hint: string
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 text-xs">
+      <input
+        type="checkbox"
+        className="mt-0.5"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium text-fg">{label}</span>
+        <span className="text-fg-muted">{hint}</span>
+      </span>
+    </label>
+  )
+}
+
 interface TemplatesViewProps {
   projects: ProjectSummary[]
 }
@@ -503,24 +530,41 @@ function TemplateEditorCard({
               className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-3 font-mono text-xs leading-relaxed text-fg placeholder:text-fg-muted"
             />
           )}
-          <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={draft.discard_untouched_body ?? false}
-              onChange={(event) =>
-                setDraft((prev) => ({ ...prev, discard_untouched_body: event.target.checked }))
+          <div className="flex flex-col gap-2 pt-1">
+            <TemplateOptionCheckbox
+              checked={draft.enforce_structure ?? false}
+              onChange={(checked) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  enforce_structure: checked,
+                  allow_empty_headers: checked ? prev.allow_empty_headers : false,
+                }))
               }
+              label={strings.templatesView.enforceStructure}
+              hint={strings.templatesView.enforceStructureHint}
             />
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium text-fg">
-                {strings.templatesView.discardUntouchedBody}
-              </span>
-              <span className="text-fg-muted">
-                {strings.templatesView.discardUntouchedBodyHint}
-              </span>
-            </span>
-          </label>
+            {draft.enforce_structure ? (
+              <TemplateOptionCheckbox
+                checked={draft.allow_empty_headers ?? false}
+                onChange={(checked) =>
+                  setDraft((prev) => ({ ...prev, allow_empty_headers: checked }))
+                }
+                label={strings.templatesView.allowEmptyHeaders}
+                hint={strings.templatesView.allowEmptyHeadersHint}
+              />
+            ) : null}
+            {/* Allow Empty Headers already leaves untouched sections out, which covers this option. */}
+            {draft.enforce_structure && draft.allow_empty_headers ? null : (
+              <TemplateOptionCheckbox
+                checked={draft.discard_untouched_body ?? false}
+                onChange={(checked) =>
+                  setDraft((prev) => ({ ...prev, discard_untouched_body: checked }))
+                }
+                label={strings.templatesView.discardUntouchedBody}
+                hint={strings.templatesView.discardUntouchedBodyHint}
+              />
+            )}
+          </div>
         </div>
       </div>
 

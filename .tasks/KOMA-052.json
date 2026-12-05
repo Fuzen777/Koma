@@ -5,7 +5,7 @@
   "title": "Enforce Template Structure + Allow Empty Headers",
   "description": "Per template, so we can fill it like a form instead of a free-form description. \n\nIf empty \"headers\" are allowed, anything not filled will not end up in the added task. They’ll be restored when editing a task that uses such a template, so they can be filled later on. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nTwo per-template options, as in the description: **Enforce Structure** and **Allow Empty Headers**.\n\n1. **The form comes from the template's Markdown headings**: each heading in the template body is a field; the text under it is the hint or starting content. No field builder for now; an explicit field list is a possible follow-up if headings prove too limited.\n2. **Filling it in**: the description becomes a stack of labeled text areas, one per heading. The headings themselves cannot be edited, removed or reordered.\n3. **Strict plus free notes**: the template's sections are fixed, and a free-form Notes area at the end takes anything that fits nowhere.\n4. **Allow Empty Headers** (from the description): sections left empty are not written into the task. When a task that uses such a template is edited, the empty sections come back so they can be filled later.\n5. **Agents (MCP / CLI)**: warn, never reject. The task is created; the response tells the agent which sections are missing or unknown, and the app flags the task as off-template.\n\n**Current state**: templates are `{id, name, title_prefix, default_type, default_status, default_priority, default_labels, body}`; a task does not record which template it came from; descriptions are edited in a plain textarea (`MentionTextarea`).\n\n**Assumed, not discussed**: the task records its template ID, which rule 4 requires; the stored description stays plain Markdown (headings plus content) so files and agents read it as today; `koma_list_templates` exposes the section list; if the template changes later, the task follows the current template and content under headings that no longer exist moves to Notes; `@` mentions work in every box; this absorbs the checkbox from @KOMA-051 when both options are on.",
       "created_at": "2026-12-05T15:58:47Z",
       "updated_at": "2026-12-05T15:58:47Z"
+    },
+    {
+      "id": "a1d9a40f-2a1d-422d-a44f-2c178e26cf7d",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.35.\n\n1. **Template options**: `enforce_structure` and `allow_empty_headers` (off by default, left out of files when off), shown in Templates under the description; Allow Empty Headers appears once Enforce Structure is on, and Discard Untouched Description hides when both are on since it is covered.\n2. **Sections**: every Markdown heading of the template body is a section and its text the starting content; a heading named Notes is the Notes area; `#` lines in code fences are ignored; text before the first heading is not part of the form.\n3. **Form**: `StructuredDescriptionEditor` replaces the description box in New Task and in the drawer's Write mode for such templates: one labeled box per section (headings fixed) plus Notes, each with `@` mentions. The stored description stays plain Markdown.\n4. **Task records its template**: new optional `template` field on tasks (left out of files when absent). Editing restores missing sections empty; content under headings the template no longer has moves to Notes.\n5. **Allow Empty Headers**: blank sections, or ones still holding the starting content, are dropped on create and update in the core, so app, CLI and MCP agree.\n6. **Agents**: create and update return `structure_warnings` (unknown sections, and missing ones when empty headers are not allowed); the CLI prints them to stderr; `koma_list_templates` lists `sections` for structured templates. Nothing is rejected. The drawer shows an **Off Template** chip for the same cases.\n7. **Logic in two places**: the section parser exists in Rust (`template_structure.rs`, for warnings and dropping) and TypeScript (`templateStructure.ts`, for the form), each with tests.\n8. **Verified**: Check.cmd passes; browser preview checked New Task form, saved description, drawer restore and the Off Template chip. Windows app and MCP checks pending.",
+      "created_at": "2026-12-05T17:36:19Z",
+      "updated_at": "2026-12-05T17:36:19Z"
     }
   ],
   "created_at": "2026-12-04T09:56:29Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T17:36:19Z",
   "closed_at": null
 }
