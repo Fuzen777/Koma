@@ -5,7 +5,7 @@
   "title": "Git Integration",
   "description": "- Auto and Manual mode. \n- Possibility to pull automatically but push per task so tasks that should remain private remain out of Github. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 1,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n### Scope\n\n1. **GitHub Issues sync only**: pull issues in as tasks, publish chosen tasks as issues. Out of scope: commits and PRs shown on tasks, auto-committing `.tasks`, a branch per task. A clearer title would be \"GitHub Issues Sync\".\n2. **Authentication**: Koma uses the `gh` command already signed in on this PC. It never sees or stores a token.\n\n### Pulling\n\n3. **Auto and Manual modes** (from the description). Auto pulls on launch and periodically while the app runs; Manual pulls only from a Sync button.\n4. **Pulled issues land in Triage**; the type is guessed from the issue's labels.\n5. **The GitHub issue ID is stored on the task** (from the earlier comment), so a renamed issue is never pulled twice.\n\n### Publishing\n\n6. **Per task, opt-in** (from the description): a task goes to GitHub only when the user publishes it. Everything else stays private.\n\n### Linked Tasks\n\n7. **Two-way, latest wins** on title, description and open / closed state. When both sides changed since the last sync, the latest edit wins and the other version is kept in a notice.\n8. **Done closes the issue**; reopening the task reopens it; closing the issue on GitHub moves the task to Done.\n\n### Comments\n\n9. **Incoming**: comments from the linked issue appear in a separate **GitHub Comments** section of the drawer, apart from Koma comments.\n10. **Outgoing**: a Koma comment is posted to GitHub only through a per-comment **Post to GitHub** action. Nothing else leaves Koma, agent notes included.\n\n**Assumed, not discussed**: the repository is detected from the project's git remote and can be corrected in project settings; the integration is off per project until enabled, and unavailable with a clear message when `gh` is missing or signed out; the periodic pull runs every few minutes and never while offline; pull requests are ignored; an issue closed on GitHub before it was ever pulled is not imported; a task linked to an issue shows a GitHub marker and an Open on GitHub action; deleting a linked task does not touch the issue; label mapping beyond type guessing is left for later; CLI and MCP expose the link (issue number, URL) read-only, and publishing stays a human action in the app.\n\n> [!note]\n> Largest task in the backlog. Suggested split: link model and `gh` plumbing in `koma-core`; pull into Triage; publish and two-way sync with the conflict notice; comments.",
       "created_at": "2026-12-05T16:27:22Z",
       "updated_at": "2026-12-05T16:27:22Z"
+    },
+    {
+      "id": "bc5e2b99-08f6-4619-ab65-24b4452dc8a4",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented as one release, tested against a fake `gh` (no GitHub calls made yet). Settings `github {repo, auto}` in project.json (off until enabled; repo detected from the origin remote). Sync pulls open issues into Triage once (link stored as `task.github` with the issue number, so renames never re-import; PRs and closed issues skipped; type guessed from labels), then syncs linked tasks both ways: title, description, open/closed, latest edit wins when both changed, the losing version kept in a \"GitHub Sync\" comment; Done closes the issue, a closed issue moves the task to Done, a reopened one back to Triage. Publish is per task from the drawer (two clicks). Issue comments are mirrored into `github_comments` and shown in the drawer's GitHub section; a Koma comment goes out only through its Post to GitHub action (recorded once). Auto mode pulls on launch and every five minutes while online. CLI/MCP see the link read-only.\n\nLive test on a throwaway private repository is waiting for the user's yes (asked in the batch thread).",
+      "created_at": "2026-12-05T19:00:41Z",
+      "updated_at": "2026-12-05T19:00:41Z"
     }
   ],
   "created_at": "2026-11-29T08:06:04Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T19:00:41Z",
   "closed_at": null
 }

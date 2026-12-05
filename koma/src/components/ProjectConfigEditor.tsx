@@ -19,6 +19,7 @@ import { DeleteItemButton } from "./DeleteItemButton"
 import { InheritanceReview } from "./InheritanceReview"
 import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { ChangelogSettings } from "./ChangelogSettings"
+import { GithubSettings } from "./GithubSettings"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 
@@ -213,6 +214,8 @@ export function ProjectConfigEditor({
       {project.inheritance === "needs_review" ? null : (
         <TaxonomyEditor rows={taxonomy.rows} hidden={taxonomy.hidden} actions={taxonomyActions} />
       )}
+
+      <GithubSettings project={project} onSave={(github) => patch({ github })} />
 
       <ChangelogSettings
         project={project}

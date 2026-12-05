@@ -763,6 +763,8 @@ impl Engine {
             template: template_ref,
             subproject,
             files: Vec::new(),
+            github: None,
+            github_comments: Vec::new(),
             not_duplicates: Vec::new(),
             created_version: crate::changelog::project_version(Path::new(&project.path), &config),
             done_version: created_done_version,
@@ -1248,6 +1250,7 @@ impl Engine {
             body,
             created_at: now.clone(),
             updated_at: now.clone(),
+            github_comment_id: None,
         });
         task.updated_at = now;
 

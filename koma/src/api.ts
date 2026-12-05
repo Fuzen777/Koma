@@ -9,6 +9,8 @@ import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
 import type { Check } from "./bindings/Check"
+import type { GhStatus } from "./bindings/GhStatus"
+import type { GithubSyncReport } from "./bindings/GithubSyncReport"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { CreateCheckInput } from "./bindings/CreateCheckInput"
 import type { ImportChecksResult } from "./bindings/ImportChecksResult"
@@ -47,6 +49,8 @@ import {
   standInAddTaskFile,
   standInChangelogPreview,
   standInCreateCheck,
+  standInGithubPostComment,
+  standInGithubPublish,
   standInDeleteCheck,
   standInLinkCheck,
   standInListChecks,
@@ -392,6 +396,51 @@ export async function deleteTask(
     return
   }
   await invoke<void>("delete_task", { idOrAlias, projectUid, deleteFiles })
+}
+
+export async function ghStatus(): Promise<GhStatus> {
+  if (!isTauri()) {
+    return { available: true, message: null }
+  }
+  return invoke<GhStatus>("gh_status")
+}
+
+export async function detectGithubRepo(projectUid: string): Promise<string | null> {
+  if (!isTauri()) {
+    return "Fuzen777/kotodama"
+  }
+  return invoke<string | null>("detect_github_repo", { projectUid })
+}
+
+/** Pulls open issues into Triage and syncs linked tasks both ways. */
+export async function githubSync(projectUid: string): Promise<GithubSyncReport> {
+  if (!isTauri()) {
+    return { imported: [], updated_tasks: [], updated_issues: [], conflicts: [] }
+  }
+  return invoke<GithubSyncReport>("github_sync", { projectUid })
+}
+
+/** Publishes one task as a GitHub issue. Only ever called from the user's explicit action. */
+export async function githubPublish(
+  idOrAlias: string,
+  projectUid: string | null,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInGithubPublish(idOrAlias, projectUid)
+  }
+  return invoke<TaskRecord>("github_publish", { idOrAlias, projectUid })
+}
+
+/** Posts one Koma comment to the linked issue. Only ever called from the user's explicit action. */
+export async function githubPostComment(
+  idOrAlias: string,
+  projectUid: string | null,
+  commentId: string,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInGithubPostComment(idOrAlias, projectUid, commentId)
+  }
+  return invoke<TaskRecord>("github_post_comment", { idOrAlias, projectUid, commentId })
 }
 
 export async function listChecks(projectUid: string): Promise<CheckSummary[]> {

@@ -784,6 +784,9 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(entry) = &task.changelog_entry {
         lines.push(format!("Changelog Entry: {entry}"));
     }
+    if let Some(link) = &task.github {
+        lines.push(format!("GitHub: #{} {}", link.number, link.url));
+    }
     for check in &detail.checks {
         let state = if check.outstanding {
             "needs testing"

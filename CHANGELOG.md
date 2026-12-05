@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.55 - 2026-12-05
+
+### Added
+
+- KOMA-041. GitHub Issues sync, through the GitHub CLI signed in on this PC. Turned on per project, it pulls open issues into Triage (manually or automatically), publishes only the tasks you choose, keeps linked tasks and issues in sync both ways (keeping the other version when both changed), mirrors issue comments in the drawer, and posts a Koma comment only when you ask.
+
 ## 0.1.54 - 2026-12-05
 
 ### Added

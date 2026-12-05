@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "github-issues-sync",
+  "title": "GitHub Issues Sync",
+  "steps": "On a throwaway repository only: turn on Sync With GitHub Issues in project settings, Sync Now, then check that open issues land in Triage once (rename one on GitHub and sync again), Publish to GitHub… on one task, edit it on both sides, mark it Done, close another issue on GitHub, and Post to GitHub on one comment.",
+  "expected": "",
+  "tasks": [
+    "KOMA-041"
+  ],
+  "runs": [
+    {
+      "id": "935c7c77-f73c-4b18-9ec1-2e7652ff98a1",
+      "result": "partial",
+      "evidence": "Core sync tested against a fake gh (pull once, rename, close both ways, publish only on request, conflict notice, comment posted once); settings, publish and Post to GitHub checked in the browser preview. Live test on a throwaway repository pending the user's approval.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-05T19:00:47Z"
+    }
+  ],
+  "created_at": "2026-12-05T19:00:47Z",
+  "updated_at": "2026-12-05T19:00:47Z"
+}

@@ -1018,6 +1018,7 @@ mod tests {
                 body: comment_body.to_string(),
                 created_at: "2026-11-27T17:00:00Z".to_string(),
                 updated_at: "2026-11-27T17:00:00Z".to_string(),
+                github_comment_id: None,
             }],
             created_at: "2026-11-27T17:00:00Z".to_string(),
             updated_at: "2026-11-27T17:00:00Z".to_string(),

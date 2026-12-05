@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { AlertTriangle, Ban, FlaskConical, MessageSquare } from "lucide-react"
+import { AlertTriangle, Ban, CircleDot, FlaskConical, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useChecks, useSettings } from "../queries"
@@ -91,6 +91,15 @@ export function TaskCard({
           {record.sync_state !== "synced" ? (
             <span title={strings.task.divergenceTitle} className="text-warning">
               <AlertTriangle className="size-3.5" aria-hidden="true" />
+            </span>
+          ) : null}
+          {record.task.github ? (
+            <span
+              title={`${strings.github.cardMarker} #${record.task.github.number}`}
+              className="text-fg-muted"
+            >
+              <CircleDot className="size-3.5" aria-hidden="true" />
+              <span className="sr-only">{strings.github.cardMarker}</span>
             </span>
           ) : null}
           {needsTesting ? (

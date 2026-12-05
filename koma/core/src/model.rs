@@ -58,6 +58,10 @@ pub struct Comment {
     pub body: String,
     pub created_at: String,
     pub updated_at: String,
+    /// GitHub comment ID once this comment was posted to the linked issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub github_comment_id: Option<u64>,
 }
 
 /// Fixed semantic bucket enabling global views and agent logic across custom project statuses.
@@ -196,6 +200,10 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub color: Option<String>,
+    /// GitHub Issues sync; off while unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub github: Option<crate::github::GithubSettings>,
     /// Version file read to stamp tasks; the Changelog feature stays inactive while unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -243,6 +251,7 @@ impl ProjectConfig {
             subprojects: Vec::new(),
             icon: None,
             color: None,
+            github: None,
             version_source: None,
             changelog_publishes: Vec::new(),
             overrides: None,
@@ -639,6 +648,14 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub changelog_entry: Option<String>,
+    /// The GitHub issue this task is linked to (published or pulled).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub github: Option<crate::github::GithubLink>,
+    /// Comments of the linked issue, mirrored read-only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::github::GithubComment>>", optional)]
+    pub github_comments: Vec<crate::github::GithubComment>,
     /// Linked files; omitted from the file when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<TaskFile>>", optional)]

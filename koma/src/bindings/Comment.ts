@@ -4,4 +4,8 @@ import type { AuthorType } from "./AuthorType";
 /**
  * Linear-style chronological comment stored inside a task JSON file.
  */
-export type Comment = { id: string, author: string, author_type: AuthorType, body: string, created_at: string, updated_at: string, };
+export type Comment = { id: string, author: string, author_type: AuthorType, body: string, created_at: string, updated_at: string, 
+/**
+ * GitHub comment ID once this comment was posted to the linked issue.
+ */
+github_comment_id?: number, };

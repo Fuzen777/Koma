@@ -59,6 +59,7 @@ import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
 import { GlobalSettingsView } from "./views/GlobalSettingsView"
 import { DoneGateHost } from "./components/DoneGateHost"
+import { useGithubAutoSync } from "./githubSync"
 import { ChecksView } from "./views/ChecksView"
 import { ConcernsView } from "./views/ConcernsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
@@ -255,6 +256,7 @@ function KomaShell() {
   const { pushToast } = useToast()
 
   const { data: unorderedProjects = [], isSuccess: projectsLoaded } = useProjects()
+  useGithubAutoSync(unorderedProjects)
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
   const themeMode = settings?.theme ?? "auto"

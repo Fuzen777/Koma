@@ -1640,3 +1640,31 @@ export function standInRecordCheckRun(
   })
   return structuredClone(check)
 }
+
+// GitHub (preview only): publishing links a fake issue; posting marks the comment as posted.
+export function standInGithubPublish(idOrAlias: string, projectUid: string | null): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const number = 40 + store.tasks.filter((t) => t.task.github).length
+  row.task.github = {
+    number,
+    url: `https://github.com/Fuzen777/kotodama/issues/${number}`,
+    synced_at: nowIso(),
+    synced_title: row.task.title,
+    synced_body: row.task.description,
+    synced_closed: row.status_group === "done",
+  }
+  return structuredClone(row)
+}
+
+export function standInGithubPostComment(
+  idOrAlias: string,
+  projectUid: string | null,
+  commentId: string,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const comment = row.task.comments.find((c) => c.id === commentId)
+  if (comment) {
+    comment.github_comment_id = 9000 + row.task.comments.indexOf(comment)
+  }
+  return structuredClone(row)
+}

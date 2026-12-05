@@ -53,6 +53,8 @@ import { EffortSelect } from "./EffortBadge"
 import { ChangelogEntryField } from "./ChangelogEntryField"
 import { SimilarTasksSection } from "./SimilarTasksSection"
 import { TaskChecksSection } from "./TaskChecksSection"
+import { PostCommentToGithub } from "./PostCommentToGithub"
+import { TaskGithubSection } from "./TaskGithubSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
@@ -989,6 +991,8 @@ function DrawerBody({
 
         <TaskChecksSection record={record} checks={detail.checks ?? []} />
 
+        <TaskGithubSection record={record} config={project?.config} />
+
         <TaskFilesSection
           record={record}
           files={detail.files ?? []}
@@ -1045,8 +1049,17 @@ function DrawerBody({
                         <span className="text-xs font-medium text-fg">{comment.author}</span>
                       </div>
 
-                      <span className="tabular-nums text-[11px] text-fg-muted">
-                        {formatShortDate(comment.created_at)}
+                      <span className="flex items-center gap-2">
+                        {task.github ? (
+                          <PostCommentToGithub
+                            record={record}
+                            commentId={comment.id}
+                            posted={comment.github_comment_id !== undefined}
+                          />
+                        ) : null}
+                        <span className="tabular-nums text-[11px] text-fg-muted">
+                          {formatShortDate(comment.created_at)}
+                        </span>
                       </span>
                     </div>
 

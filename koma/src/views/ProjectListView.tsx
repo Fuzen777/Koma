@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
+  CircleDot,
   CopyCheck,
   ScrollText,
   ListFilter,
@@ -11,7 +12,8 @@ import {
   X,
   Zap,
 } from "lucide-react"
-import { formatApiError } from "../api"
+import { useQueryClient } from "@tanstack/react-query"
+import { formatApiError, githubSync } from "../api"
 import type { Effort } from "../bindings/Effort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SortKey } from "../bindings/SortKey"
@@ -90,6 +92,24 @@ export function ProjectListView({
 
   const [auditOpen, setAuditOpen] = useState(false)
   const [changelogOpen, setChangelogOpen] = useState(false)
+  const [githubSyncing, setGithubSyncing] = useState(false)
+  const queryClient = useQueryClient()
+  const syncGithubNow = async () => {
+    setGithubSyncing(true)
+    try {
+      const report = await githubSync(project.uid)
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      pushToast({
+        tone: "success",
+        title: strings.github.syncedTitle,
+        message: `${report.imported.length} ${strings.github.importedSuffix}, ${report.updated_tasks.length + report.updated_issues.length} ${strings.github.updatedSuffix}`,
+      })
+    } catch (error) {
+      pushToast({ tone: "error", title: strings.github.failedTitle, message: formatApiError(error) })
+    } finally {
+      setGithubSyncing(false)
+    }
+  }
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
@@ -362,6 +382,18 @@ export function ProjectListView({
                 ? strings.board.taskNotShownSuffix
                 : strings.board.tasksNotShownSuffix}
             </span>
+          </button>
+        ) : null}
+
+        {project.config.github ? (
+          <button
+            type="button"
+            disabled={githubSyncing}
+            onClick={() => void syncGithubNow()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+          >
+            <CircleDot className="size-3.5" aria-hidden="true" />
+            <span>{strings.github.syncGithub}</span>
           </button>
         ) : null}
 

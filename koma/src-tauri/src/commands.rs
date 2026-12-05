@@ -13,6 +13,7 @@ use koma_core::checks::{
 };
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
+use koma_core::github::{GhStatus, GithubSyncReport, SystemGh};
 use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
 use koma_core::model::{
     AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
@@ -379,6 +380,58 @@ pub async fn delete_task(
             project_uid.as_deref(),
             delete_files.unwrap_or(false),
         )
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn gh_status(state: State<'_, AppState>) -> Result<GhStatus, CommandError> {
+    Ok(state.engine.gh_status(&SystemGh))
+}
+
+#[tauri::command]
+pub async fn detect_github_repo(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Option<String>, CommandError> {
+    state
+        .engine
+        .detect_github_repo(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn github_sync(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<GithubSyncReport, CommandError> {
+    state
+        .engine
+        .github_sync(&SystemGh, &project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn github_publish(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .github_publish(&SystemGh, &id_or_alias, project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn github_post_comment(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    comment_id: String,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .github_post_comment(&SystemGh, &id_or_alias, project_uid.as_deref(), &comment_id)
         .map_err(Into::into)
 }
 
