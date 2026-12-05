@@ -10,6 +10,7 @@ import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { Sidebar } from "./components/Sidebar"
 import { TaskDrawer } from "./components/TaskDrawer"
+import { TaskHoverProvider } from "./components/TaskReference"
 import { ToastProvider } from "./components/ToastStack"
 import { WindowTitleBar } from "./components/WindowTitleBar"
 import {
@@ -376,112 +377,114 @@ function KomaShell() {
   }, [scanRoots, pushToast])
 
   return (
-    <div className="flex h-full flex-col">
-      <WindowTitleBar
-        contextTitle={contextTitle}
-        sidebarCollapsed={sidebarCollapsed}
-        newTaskShortcutLabel={newTaskShortcutLabel}
-        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-        onNewTask={openNewTask}
-      />
-
-      <div className="flex min-h-0 flex-1">
-        <Sidebar
-          collapsed={sidebarCollapsed}
-          route={nav.route}
-          projects={projects}
-          totalReviewCount={totalReviewCount}
-          isRescanning={scanRoots.isPending}
-          onOpenSearch={openCommandPalette}
-          onSelectCommandCenter={() =>
-            setNav((prev) => selectTopLevelRoute(prev, "command-center"))
-          }
-          onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-          onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
-          onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
-          onRescanProjects={handleRescanProjects}
-          onReorderProjects={handleReorderProjects}
-        />
-
-        <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
-          {route.kind === "project" && selectedProject ? (
-            <ProjectWorkspace
-              project={selectedProject}
-              activeTab={route.tab}
-              doneBoardDays={settings?.done_board_days ?? 14}
-              doneBoardLimit={settings?.done_board_limit ?? 15}
-              searchFocusTrigger={searchFocusTrigger}
-              onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
-              onSelectTask={handleSelectTask}
-              onNewTaskInStatus={openNewTaskWithStatus}
-            />
-          ) : route.kind === "templates" ? (
-            <TemplatesView projects={projects} />
-          ) : route.kind === "settings" ? (
-            <SettingsView
-              projects={projects}
-              onReorderProjects={handleReorderProjects}
-              activeProjectUid={selectedProject?.uid ?? null}
-              onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-            />
-          ) : (
-            <CommandCenterView
-              projects={projects}
-              tasks={allTasks}
-              searchFocusTrigger={searchFocusTrigger}
-              onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-              onSelectTask={handleSelectTask}
-            />
-          )}
-        </main>
-      </div>
-
-      {paletteSession !== null ? (
-        <CommandPalette
-          key={paletteSession}
-          projects={projects}
-          allTasks={allTasks}
+    <TaskHoverProvider tasks={allTasks} projects={projects}>
+      <div className="flex h-full flex-col">
+        <WindowTitleBar
+          contextTitle={contextTitle}
+          sidebarCollapsed={sidebarCollapsed}
           newTaskShortcutLabel={newTaskShortcutLabel}
-          onClose={() => setPaletteSession(null)}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           onNewTask={openNewTask}
-          onSelectCommandCenter={() =>
-            setNav((prev) => selectTopLevelRoute(prev, "command-center"))
-          }
-          onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
-          onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
-          onRescanProjects={handleRescanProjects}
-          onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-          onOpenTask={handleOpenTaskById}
         />
-      ) : null}
 
-      {modalSession !== null ? (
-        <NewTaskModal
-          key={modalSession.id}
-          projects={projects}
-          statusOverride={modalSession.statusOverride}
-          typeOverride={modalSession.typeOverride}
-          allTasks={allTasks}
-          defaultProjectUid={selectedProject?.uid ?? projects[0]?.uid ?? null}
-          onClose={() => setModalSession(null)}
-          onCreated={() => setModalSession(null)}
-        />
-      ) : null}
+        <div className="flex min-h-0 flex-1">
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            route={nav.route}
+            projects={projects}
+            totalReviewCount={totalReviewCount}
+            isRescanning={scanRoots.isPending}
+            onOpenSearch={openCommandPalette}
+            onSelectCommandCenter={() =>
+              setNav((prev) => selectTopLevelRoute(prev, "command-center"))
+            }
+            onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+            onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
+            onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+            onRescanProjects={handleRescanProjects}
+            onReorderProjects={handleReorderProjects}
+          />
 
-      {drawerTarget ? (
-        <TaskDrawer
-          key={`${drawerTarget.projectUid ?? "any"}:${drawerTarget.idOrAlias}`}
-          taskId={drawerTarget.idOrAlias}
-          projectUid={drawerTarget.projectUid}
-          projects={projects}
-          allTasks={allTasks}
-          onClose={() => setDrawerTarget(null)}
-          onOpenTask={handleOpenTaskById}
-          onMovedTask={handleMovedTask}
-          onDeletedTask={() => setDrawerTarget(null)}
-        />
-      ) : null}
-    </div>
+          <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
+            {route.kind === "project" && selectedProject ? (
+              <ProjectWorkspace
+                project={selectedProject}
+                activeTab={route.tab}
+                doneBoardDays={settings?.done_board_days ?? 14}
+                doneBoardLimit={settings?.done_board_limit ?? 15}
+                searchFocusTrigger={searchFocusTrigger}
+                onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
+                onSelectTask={handleSelectTask}
+                onNewTaskInStatus={openNewTaskWithStatus}
+              />
+            ) : route.kind === "templates" ? (
+              <TemplatesView projects={projects} />
+            ) : route.kind === "settings" ? (
+              <SettingsView
+                projects={projects}
+                onReorderProjects={handleReorderProjects}
+                activeProjectUid={selectedProject?.uid ?? null}
+                onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+              />
+            ) : (
+              <CommandCenterView
+                projects={projects}
+                tasks={allTasks}
+                searchFocusTrigger={searchFocusTrigger}
+                onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+                onSelectTask={handleSelectTask}
+              />
+            )}
+          </main>
+        </div>
+
+        {paletteSession !== null ? (
+          <CommandPalette
+            key={paletteSession}
+            projects={projects}
+            allTasks={allTasks}
+            newTaskShortcutLabel={newTaskShortcutLabel}
+            onClose={() => setPaletteSession(null)}
+            onNewTask={openNewTask}
+            onSelectCommandCenter={() =>
+              setNav((prev) => selectTopLevelRoute(prev, "command-center"))
+            }
+            onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
+            onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+            onRescanProjects={handleRescanProjects}
+            onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+            onOpenTask={handleOpenTaskById}
+          />
+        ) : null}
+
+        {modalSession !== null ? (
+          <NewTaskModal
+            key={modalSession.id}
+            projects={projects}
+            statusOverride={modalSession.statusOverride}
+            typeOverride={modalSession.typeOverride}
+            allTasks={allTasks}
+            defaultProjectUid={selectedProject?.uid ?? projects[0]?.uid ?? null}
+            onClose={() => setModalSession(null)}
+            onCreated={() => setModalSession(null)}
+          />
+        ) : null}
+
+        {drawerTarget ? (
+          <TaskDrawer
+            key={`${drawerTarget.projectUid ?? "any"}:${drawerTarget.idOrAlias}`}
+            taskId={drawerTarget.idOrAlias}
+            projectUid={drawerTarget.projectUid}
+            projects={projects}
+            allTasks={allTasks}
+            onClose={() => setDrawerTarget(null)}
+            onOpenTask={handleOpenTaskById}
+            onMovedTask={handleMovedTask}
+            onDeletedTask={() => setDrawerTarget(null)}
+          />
+        ) : null}
+      </div>
+    </TaskHoverProvider>
   )
 }
 

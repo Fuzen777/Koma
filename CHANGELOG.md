@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.25 - 2026-12-05
+
+### Added
+
+- KOMA-056. Every task reference now shows the hover card, including the command palette, pickers, the drawer's Blocked By, Related and Mentions chips, the Parent field, New Task chips and sync conflict rows. One shared component draws all of them, and a check fails when a task ID is shown outside it.
+
 ## 0.1.24 - 2026-11-30
 
 ### Added

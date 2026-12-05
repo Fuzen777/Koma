@@ -20,6 +20,7 @@ import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
+import { TaskId, TaskReference } from "./TaskReference"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -512,11 +513,12 @@ export function NewTaskModal({
               {draft.blockedBy.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {draft.blockedBy.map((blockerId) => (
-                    <span
+                    <TaskReference
                       key={blockerId}
+                      taskId={blockerId}
                       className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 font-mono text-[11px] text-danger"
                     >
-                      <span>{blockerId}</span>
+                      <TaskId id={blockerId} />
                       <button
                         type="button"
                         aria-label={`${strings.actions.dismiss} ${blockerId}`}
@@ -530,7 +532,7 @@ export function NewTaskModal({
                       >
                         <X className="size-3" aria-hidden="true" />
                       </button>
-                    </span>
+                    </TaskReference>
                   ))}
                 </div>
               ) : null}
@@ -555,11 +557,12 @@ export function NewTaskModal({
                 {draft.related.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {draft.related.map((relatedId) => (
-                      <span
+                      <TaskReference
                         key={relatedId}
+                        taskId={relatedId}
                         className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 font-mono text-[11px] text-fg-secondary"
                       >
-                        <span>{relatedId}</span>
+                        <TaskId id={relatedId} />
                         <button
                           type="button"
                           aria-label={`${strings.actions.dismiss} ${relatedId}`}
@@ -573,7 +576,7 @@ export function NewTaskModal({
                         >
                           <X className="size-3" aria-hidden="true" />
                         </button>
-                      </span>
+                      </TaskReference>
                     ))}
                   </div>
                 ) : null}
@@ -616,7 +619,7 @@ export function NewTaskModal({
 
                 {previewMode ? (
                   <div className="min-h-28 rounded-lg border border-line bg-card p-3">
-                    <MarkdownBody content={draft.description} allTasks={allTasks} />
+                    <MarkdownBody content={draft.description} />
                   </div>
                 ) : (
                   <MentionTextarea

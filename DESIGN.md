@@ -29,6 +29,17 @@ type: Agent Instructions
 
 ---
 
+## Task References
+
+- Every task reference uses the shared task-reference component and shows the hover card. This covers ID chips, title rows, cards, picker rows and mentions.
+  - `TaskReference` (`koma/src/components/TaskReference.tsx`) makes any element a reference; `TaskId` prints an ID, as plain text inside a reference or as its own hoverable chip.
+  - Screens never mount `HoverPreviewCard` or keep hover timers of their own. One provider at the app root owns the only card.
+- The card opens after the pointer rests for 450 ms and closes on leave, press, right-click, scroll, Escape, or when the reference unmounts.
+- It stays closed where it would get in the way: while a board card is being dragged, and on the open task's own ID in the drawer header.
+- `taskReference.test.ts` fails `Scripts\Check.cmd` when a task ID is rendered outside `TaskId` or the card is used outside the shared component.
+
+---
+
 ## App Icon
 
 - Minimal Crest Shogi piece (`駒`) outlined in `#51a2ff` with a promoted chevron mark inside, centered on Terminal Control Center's dark squircle (`#171717` fill, `#404040` border) so both developer tools read together on the Windows taskbar.

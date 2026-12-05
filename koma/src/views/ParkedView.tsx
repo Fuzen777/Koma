@@ -3,10 +3,8 @@ import { ArrowRight, Inbox, Search, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
-import { type AnchorRect } from "../hoverPreview"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -15,7 +13,6 @@ import {
   hasActiveQuickWin,
   isTaskBlocked,
   matchesTaskTextQuery,
-  toTaskPreview,
 } from "../taskUtils"
 import { useToast } from "../toast"
 
@@ -35,10 +32,6 @@ export function ParkedView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
-  const [hoverState, setHoverState] = useState<{
-    record: TaskRecord
-    anchor: AnchorRect
-  } | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
@@ -169,8 +162,6 @@ export function ParkedView({
                           isBlocked={isTaskBlocked(item, tasks)}
                           onSelect={onSelectTask}
                           onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
-                          onHoverPreview={(rec, anchor) => setHoverState({ record: rec, anchor })}
-                          onHoverLeave={() => setHoverState(null)}
                         />
                         <div className="flex flex-wrap items-center justify-end gap-1.5 px-1">
                           {parkedStatuses.length > 1 ? (
@@ -217,15 +208,6 @@ export function ParkedView({
           })}
         </div>
       )}
-
-      {hoverState ? (
-        <HoverPreviewCard
-          preview={toTaskPreview(hoverState.record, tasks)}
-          anchor={hoverState.anchor}
-          projectConfig={project.config}
-          onClose={() => setHoverState(null)}
-        />
-      ) : null}
 
       {cardMenu ? (
         <TaskContextMenu

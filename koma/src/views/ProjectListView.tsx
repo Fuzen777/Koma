@@ -12,10 +12,9 @@ import {
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
-import { type AnchorRect } from "../hoverPreview"
+import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -26,7 +25,6 @@ import {
   hasActiveQuickWin,
   isTaskBlocked,
   QUICK_WIN_LABEL,
-  toTaskPreview,
   toggleQuickWinLabels,
   type ListFilterState,
   type ListSortField,
@@ -54,13 +52,8 @@ export function ProjectListView({
     field: "priority",
     direction: "desc",
   })
-  const [hoverState, setHoverState] = useState<{
-    record: TaskRecord
-    anchor: AnchorRect
-  } | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const hoverTimerRef = useRef<number | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
 
@@ -70,14 +63,6 @@ export function ProjectListView({
       searchInputRef.current?.select()
     }
   }, [searchFocusTrigger])
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimerRef.current !== null) {
-        window.clearTimeout(hoverTimerRef.current)
-      }
-    }
-  }, [])
 
   const rows = useMemo(
     () => filterAndSortListTasks(tasks, filters, sort),
@@ -103,13 +88,6 @@ export function ProjectListView({
         direction: field === "priority" || field === "updated" ? "desc" : "asc",
       }
     })
-  }
-
-  const clearHoverTimer = () => {
-    if (hoverTimerRef.current !== null) {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
   }
 
   const patchTask = (
@@ -317,40 +295,18 @@ export function ProjectListView({
                 )
 
                 return (
-                  <tr
+                  <TaskReference
+                    as="tr"
                     key={rec.internal_uid}
+                    taskId={rec.task.id}
+                    projectUid={rec.project_uid}
+                    record={rec}
                     onClick={() => onSelectTask(rec)}
-                    onPointerEnter={(event) => {
-                      const el = event.currentTarget
-                      clearHoverTimer()
-                      hoverTimerRef.current = window.setTimeout(() => {
-                        const rect = el.getBoundingClientRect()
-                        setHoverState({
-                          record: rec,
-                          anchor: {
-                            top: rect.top,
-                            left: rect.left,
-                            right: rect.right,
-                            bottom: rect.bottom,
-                            width: rect.width,
-                            height: rect.height,
-                          },
-                        })
-                      }, 450)
-                    }}
-                    onPointerLeave={() => {
-                      clearHoverTimer()
-                      setHoverState(null)
-                    }}
-                    onPointerDown={() => {
-                      clearHoverTimer()
-                      setHoverState(null)
-                    }}
                     className="cursor-pointer transition-colors hover:bg-input/60"
                   >
                     <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-medium text-fg-secondary">
                       <span className="inline-flex items-center gap-1.5">
-                        <span>{rec.task.id}</span>
+                        <TaskId id={rec.task.id} />
                         {rec.sync_state !== "synced" ? (
                           <span title={strings.task.divergenceTitle} className="text-warning">
                             <AlertTriangle className="size-3" aria-hidden="true" />
@@ -454,7 +410,7 @@ export function ProjectListView({
                     <td className="tabular-nums whitespace-nowrap px-3 py-2 text-right text-xs text-fg-muted">
                       {formatShortDate(rec.task.updated_at)}
                     </td>
-                  </tr>
+                  </TaskReference>
                 )
               })}
             </tbody>
@@ -462,14 +418,6 @@ export function ProjectListView({
         </div>
       )}
 
-      {hoverState ? (
-        <HoverPreviewCard
-          preview={toTaskPreview(hoverState.record, tasks)}
-          anchor={hoverState.anchor}
-          projectConfig={project.config}
-          onClose={() => setHoverState(null)}
-        />
-      ) : null}
     </div>
   )
 }

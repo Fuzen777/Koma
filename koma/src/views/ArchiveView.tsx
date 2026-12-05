@@ -3,10 +3,9 @@ import { Archive, RotateCcw, Search } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
-import { type AnchorRect } from "../hoverPreview"
+import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -16,7 +15,6 @@ import {
   formatTypeLabel,
   matchesTaskTextQuery,
   selectArchiveTasks,
-  toTaskPreview,
 } from "../taskUtils"
 import { useToast } from "../toast"
 
@@ -39,13 +37,8 @@ export function ArchiveView({
   const [typeFilter, setTypeFilter] = useState<string>("")
   const [labelFilter, setLabelFilter] = useState<string>("")
   const [sortMode, setSortMode] = useState<ArchiveSortMode>("closed")
-  const [hoverState, setHoverState] = useState<{
-    record: TaskRecord
-    anchor: AnchorRect
-  } | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const hoverTimerRef = useRef<number | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
 
@@ -55,14 +48,6 @@ export function ArchiveView({
       searchInputRef.current?.select()
     }
   }, [searchFocusTrigger])
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimerRef.current !== null) {
-        window.clearTimeout(hoverTimerRef.current)
-      }
-    }
-  }, [])
 
   const reopenStatusId = useMemo(
     () =>
@@ -98,13 +83,6 @@ export function ArchiveView({
       return a.task.id.localeCompare(b.task.id)
     })
   }, [tasks, typeFilter, labelFilter, search, sortMode])
-
-  const clearHoverTimer = () => {
-    if (hoverTimerRef.current !== null) {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
-  }
 
   const handleReopen = (record: TaskRecord) => {
     if (!reopenStatusId) {
@@ -205,8 +183,12 @@ export function ArchiveView({
       ) : (
         <div className="flex flex-col gap-2">
           {archivedTasks.map((rec) => (
-            <div
+            <TaskReference
+              as="div"
               key={rec.internal_uid}
+              taskId={rec.task.id}
+              projectUid={rec.project_uid}
+              record={rec}
               role="button"
               tabIndex={0}
               onClick={() => onSelectTask(rec)}
@@ -216,38 +198,13 @@ export function ArchiveView({
                   onSelectTask(rec)
                 }
               }}
-              onPointerEnter={(event) => {
-                const el = event.currentTarget
-                clearHoverTimer()
-                hoverTimerRef.current = window.setTimeout(() => {
-                  const rect = el.getBoundingClientRect()
-                  setHoverState({
-                    record: rec,
-                    anchor: {
-                      top: rect.top,
-                      left: rect.left,
-                      right: rect.right,
-                      bottom: rect.bottom,
-                      width: rect.width,
-                      height: rect.height,
-                    },
-                  })
-                }, 450)
-              }}
-              onPointerLeave={() => {
-                clearHoverTimer()
-                setHoverState(null)
-              }}
-              onPointerDown={() => {
-                clearHoverTimer()
-                setHoverState(null)
-              }}
               className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 transition-colors hover:border-line-strong"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="shrink-0 font-mono text-xs font-medium text-fg-secondary">
-                  {rec.task.id}
-                </span>
+                <TaskId
+                  id={rec.task.id}
+                  className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
+                />
                 <span className="truncate text-sm font-medium text-fg">{rec.task.title}</span>
                 <span className="shrink-0 rounded border border-line bg-input px-1.5 py-0.5 text-[11px] text-fg-muted">
                   {formatTypeLabel(project.config, rec.task.type)}
@@ -281,19 +238,11 @@ export function ArchiveView({
                   </button>
                 ) : null}
               </div>
-            </div>
+            </TaskReference>
           ))}
         </div>
       )}
 
-      {hoverState ? (
-        <HoverPreviewCard
-          preview={toTaskPreview(hoverState.record, tasks)}
-          anchor={hoverState.anchor}
-          projectConfig={project.config}
-          onClose={() => setHoverState(null)}
-        />
-      ) : null}
     </div>
   )
 }

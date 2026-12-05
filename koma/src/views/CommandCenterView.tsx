@@ -17,10 +17,9 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
-import { type AnchorRect } from "../hoverPreview"
+import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -31,11 +30,8 @@ import {
   hasActiveQuickWin,
   isTaskBlocked,
   matchesTaskTextQuery,
-  toTaskPreview,
 } from "../taskUtils"
 import { useToast } from "../toast"
-
-const HOVER_DELAY_MS = 450
 
 interface CommandCenterViewProps {
   projects: ProjectSummary[]
@@ -55,13 +51,8 @@ export function CommandCenterView({
   const [search, setSearch] = useState("")
   const [projectFilter, setProjectFilter] = useState<string | null>(null)
   const [quickWinOnly, setQuickWinOnly] = useState(false)
-  const [hoverState, setHoverState] = useState<{
-    record: TaskRecord
-    anchor: AnchorRect
-  } | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const hoverTimerRef = useRef<number | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
 
@@ -71,14 +62,6 @@ export function CommandCenterView({
       searchInputRef.current?.select()
     }
   }, [searchFocusTrigger])
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimerRef.current !== null) {
-        window.clearTimeout(hoverTimerRef.current)
-      }
-    }
-  }, [])
 
   const projectConfigMap = useMemo(() => {
     const map = new Map<string, ProjectConfig>()
@@ -101,37 +84,6 @@ export function CommandCenterView({
   }, [tasks, projectFilter, quickWinOnly, search])
 
   const buckets = useMemo(() => groupCommandCenterTasks(filtered), [filtered])
-
-  const clearHoverTimer = () => {
-    if (hoverTimerRef.current !== null) {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
-  }
-
-  const handleRowPointerEnter = (record: TaskRecord, element: HTMLElement) => {
-    clearHoverTimer()
-    hoverTimerRef.current = window.setTimeout(() => {
-      hoverTimerRef.current = null
-      const rect = element.getBoundingClientRect()
-      setHoverState({
-        record,
-        anchor: {
-          top: rect.top,
-          left: rect.left,
-          right: rect.right,
-          bottom: rect.bottom,
-          width: rect.width,
-          height: rect.height,
-        },
-      })
-    }, HOVER_DELAY_MS)
-  }
-
-  const handleRowPointerLeave = () => {
-    clearHoverTimer()
-    setHoverState(null)
-  }
 
   const moveToGroup = (record: TaskRecord, targetGroup: StatusGroup, fallbackGroup?: StatusGroup) => {
     const config = projectConfigMap.get(record.project_uid)
@@ -184,8 +136,12 @@ export function CommandCenterView({
             const blocked = isTaskBlocked(item, tasks)
 
             return (
-              <div
+              <TaskReference
+                as="div"
                 key={item.internal_uid}
+                taskId={item.task.id}
+                projectUid={item.project_uid}
+                record={item}
                 role="button"
                 tabIndex={0}
                 onClick={() => onSelectTask(item)}
@@ -195,16 +151,14 @@ export function CommandCenterView({
                     onSelectTask(item)
                   }
                 }}
-                onPointerEnter={(event) => handleRowPointerEnter(item, event.currentTarget)}
-                onPointerLeave={handleRowPointerLeave}
-                onPointerDown={handleRowPointerLeave}
                 className="flex cursor-pointer flex-col gap-2 rounded-xl border border-line bg-input/60 p-3 text-left transition-colors hover:border-line-strong hover:bg-input"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-medium text-fg-secondary">
-                      {item.task.id}
-                    </span>
+                    <TaskId
+                      id={item.task.id}
+                      className="font-mono text-[11px] font-medium text-fg-secondary"
+                    />
                     <button
                       type="button"
                       title={strings.commandCenter.openProjectTitle}
@@ -359,7 +313,7 @@ export function CommandCenterView({
                     ) : null}
                   </div>
                 </div>
-              </div>
+              </TaskReference>
             )
           })}
         </div>
@@ -463,14 +417,6 @@ export function CommandCenterView({
         </div>
       )}
 
-      {hoverState ? (
-        <HoverPreviewCard
-          preview={toTaskPreview(hoverState.record, tasks)}
-          anchor={hoverState.anchor}
-          projectConfig={projectConfigMap.get(hoverState.record.project_uid)}
-          onClose={() => setHoverState(null)}
-        />
-      ) : null}
     </div>
   )
 }

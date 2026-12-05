@@ -1,15 +1,13 @@
-import { useEffect, useRef, type CSSProperties } from "react"
+import type { CSSProperties } from "react"
 import { AlertTriangle, Ban, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import type { AnchorRect } from "../hoverPreview"
 import { useSettings } from "../queries"
 import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
 import { LabelChip } from "./LabelChip"
 import { PriorityBadge } from "./PriorityBadge"
-
-const HOVER_DELAY_MS = 450
+import { TaskId, TaskReference } from "./TaskReference"
 
 interface TaskCardProps {
   record: TaskRecord
@@ -18,8 +16,6 @@ interface TaskCardProps {
   isDragging?: boolean
   isOverlay?: boolean
   onSelect?: (record: TaskRecord) => void
-  onHoverPreview?: (record: TaskRecord, anchor: AnchorRect) => void
-  onHoverLeave?: () => void
   onOpenMenu?: (record: TaskRecord, point: { x: number; y: number }) => void
   /** Replaces the type label beside the ID (the Type board shows the status there instead). */
   contextLabel?: string
@@ -32,68 +28,21 @@ export function TaskCard({
   isDragging = false,
   isOverlay = false,
   onSelect,
-  onHoverPreview,
-  onHoverLeave,
   onOpenMenu,
   contextLabel,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
-  const timerRef = useRef<number | null>(null)
-  const cardRef = useRef<HTMLDivElement | null>(null)
-
-  const clearHoverTimer = () => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-  }
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-      }
-    }
-  }, [])
-
-  const handlePointerEnter = () => {
-    if (isOverlay || !onHoverPreview) {
-      return
-    }
-    clearHoverTimer()
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null
-      const rect = cardRef.current?.getBoundingClientRect()
-      if (rect) {
-        onHoverPreview(record, {
-          top: rect.top,
-          left: rect.left,
-          right: rect.right,
-          bottom: rect.bottom,
-          width: rect.width,
-          height: rect.height,
-        })
-      }
-    }, HOVER_DELAY_MS)
-  }
-
-  const handlePointerLeave = () => {
-    clearHoverTimer()
-    onHoverLeave?.()
-  }
-
-  const handlePointerDown = () => {
-    clearHoverTimer()
-    onHoverLeave?.()
-  }
-
   const hasFooter =
     record.task.labels.length > 0 || isBlocked || record.task.comments.length > 0
 
   return (
-    <div
-      ref={cardRef}
+    <TaskReference
+      as="div"
+      taskId={record.task.id}
+      projectUid={record.project_uid}
+      record={record}
+      showPreview={!isOverlay}
       role={onSelect ? "button" : undefined}
       tabIndex={onSelect ? 0 : undefined}
       onClick={() => onSelect?.(record)}
@@ -103,16 +52,11 @@ export function TaskCard({
           onSelect(record)
         }
       }}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
-      onPointerDown={handlePointerDown}
       onContextMenu={(event) => {
         if (!onOpenMenu) {
           return
         }
         event.preventDefault()
-        clearHoverTimer()
-        onHoverLeave?.()
         onOpenMenu(record, { x: event.clientX, y: event.clientY })
       }}
       className={`group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors ${
@@ -125,9 +69,10 @@ export function TaskCard({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-mono text-[11px] font-medium text-fg-secondary">
-            {record.task.id}
-          </span>
+          <TaskId
+            id={record.task.id}
+            className="font-mono text-[11px] font-medium text-fg-secondary"
+          />
           <span className="truncate text-[11px] text-fg-muted">
             {contextLabel ?? formatTypeLabel(projectConfig, record.task.type)}
           </span>
@@ -179,6 +124,6 @@ export function TaskCard({
           ) : null}
         </div>
       ) : null}
-    </div>
+    </TaskReference>
   )
 }

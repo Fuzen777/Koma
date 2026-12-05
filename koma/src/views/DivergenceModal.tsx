@@ -18,6 +18,7 @@ import {
   useResolveTaskSync,
 } from "../queries"
 import { strings } from "../strings"
+import { TaskId } from "../components/TaskReference"
 import { formatSyncStateLabel, summarizeBulkSyncImpact } from "../syncUtils"
 import { useToast } from "../toast"
 
@@ -235,9 +236,11 @@ export function DivergenceModal({
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-fg">
-                        {div.task_id}
-                      </span>
+                      <TaskId
+                        id={div.task_id}
+                        projectUid={project.uid}
+                        className="font-mono text-xs font-semibold text-fg"
+                      />
                       <span className="rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
                         {formatSyncStateLabel(div.sync_state)}
                       </span>

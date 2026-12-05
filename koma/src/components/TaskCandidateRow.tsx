@@ -1,5 +1,6 @@
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { PriorityBadge } from "./PriorityBadge"
+import { TaskId, TaskReference } from "./TaskReference"
 
 interface TaskCandidateRowProps {
   candidate: TaskRecord
@@ -11,8 +12,12 @@ interface TaskCandidateRowProps {
 /** One task suggestion, shared by `@` mentions and the task pickers so both lists look alike. */
 export function TaskCandidateRow({ candidate, active, onPick, onHover }: TaskCandidateRowProps) {
   return (
-    <button
+    <TaskReference
+      as="button"
       type="button"
+      taskId={candidate.task.id}
+      projectUid={candidate.project_uid}
+      record={candidate}
       role="option"
       aria-selected={active}
       onMouseDown={(event) => {
@@ -25,9 +30,10 @@ export function TaskCandidateRow({ candidate, active, onPick, onHover }: TaskCan
       }`}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 font-mono text-xs font-medium text-accent">
-          {candidate.task.id}
-        </span>
+        <TaskId
+          id={candidate.task.id}
+          className="shrink-0 font-mono text-xs font-medium text-accent"
+        />
         <span className="truncate text-xs text-fg">{candidate.task.title}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -36,6 +42,6 @@ export function TaskCandidateRow({ candidate, active, onPick, onHover }: TaskCan
         </span>
         <PriorityBadge priority={candidate.task.priority} />
       </div>
-    </button>
+    </TaskReference>
   )
 }

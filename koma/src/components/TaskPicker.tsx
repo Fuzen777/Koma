@@ -4,6 +4,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { filterMentionCandidates } from "../mentionAutocomplete"
 import { strings } from "../strings"
 import { TaskCandidateRow } from "./TaskCandidateRow"
+import { TaskReference } from "./TaskReference"
 
 const MAX_PICKER_CANDIDATES = 50
 
@@ -60,7 +61,13 @@ export function TaskPicker({
   }
 
   return (
-    <div className={`relative ${className}`}>
+    // While closed, the field shows the selected task, so it is a reference to it.
+    <TaskReference
+      as="div"
+      taskId={isOpen ? null : value}
+      record={selected}
+      className={`relative ${className}`}
+    >
       <input
         ref={inputRef}
         type="text"
@@ -139,6 +146,6 @@ export function TaskPicker({
           )}
         </div>
       ) : null}
-    </div>
+    </TaskReference>
   )
 }

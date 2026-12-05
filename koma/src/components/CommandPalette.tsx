@@ -8,6 +8,7 @@ import { strings } from "../strings"
 import { formatStatusLabel } from "../taskUtils"
 import { PriorityBadge } from "./PriorityBadge"
 import { StatusPill } from "./StatusPill"
+import { TaskId, TaskReference } from "./TaskReference"
 
 interface CommandPaletteProps {
   projects: ProjectSummary[]
@@ -237,8 +238,12 @@ export function CommandPalette({
                       </div>
                     ) : null}
 
-                    <button
+                    <TaskReference
+                      as="button"
                       type="button"
+                      taskId={item.kind === "task" ? item.record.task.id : null}
+                      projectUid={item.kind === "task" ? item.record.project_uid : null}
+                      record={item.kind === "task" ? item.record : undefined}
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => executeItem(item)}
                       className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
@@ -275,9 +280,10 @@ export function CommandPalette({
                       ) : (
                         <>
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 font-mono text-[11px] font-medium text-accent">
-                              {item.record.task.id}
-                            </span>
+                            <TaskId
+                              id={item.record.task.id}
+                              className="shrink-0 font-mono text-[11px] font-medium text-accent"
+                            />
                             <span className="truncate font-medium text-fg">
                               {item.record.task.title}
                             </span>
@@ -302,7 +308,7 @@ export function CommandPalette({
                           </span>
                         </>
                       )}
-                    </button>
+                    </TaskReference>
                   </div>
                 )
               })}

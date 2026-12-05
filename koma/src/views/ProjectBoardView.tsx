@@ -41,11 +41,9 @@ import {
   type BoardGrouping,
 } from "../boardMath"
 import { ContextMenu } from "../components/ContextMenu"
-import { HoverPreviewCard } from "../components/HoverPreviewCard"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
-import { type AnchorRect } from "../hoverPreview"
 import {
   queryKeys,
   usePatchSettings,
@@ -54,6 +52,7 @@ import {
   useUpdateTask,
 } from "../queries"
 import { strings } from "../strings"
+import { useSuppressTaskHover } from "../taskHover"
 import {
   filterBoardDoneTasks,
   formatStatusLabel,
@@ -61,7 +60,6 @@ import {
   hasActiveQuickWin,
   isTaskBlocked,
   matchesTaskTextQuery,
-  toTaskPreview,
 } from "../taskUtils"
 import { useToast } from "../toast"
 
@@ -109,8 +107,6 @@ function SortableTaskItem({
   onSelect,
   onOpenMenu,
   contextLabel,
-  onHoverPreview,
-  onHoverLeave,
 }: {
   record: TaskRecord
   projectConfig: ProjectConfig
@@ -119,8 +115,6 @@ function SortableTaskItem({
   onSelect: (record: TaskRecord) => void
   onOpenMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   contextLabel?: string
-  onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
-  onHoverLeave: () => void
 }) {
   const {
     attributes,
@@ -155,8 +149,6 @@ function SortableTaskItem({
         onSelect={onSelect}
         onOpenMenu={onOpenMenu}
         contextLabel={contextLabel}
-        onHoverPreview={onHoverPreview}
-        onHoverLeave={onHoverLeave}
       />
     </div>
   )
@@ -176,8 +168,6 @@ function BoardColumn({
   onNewTask,
   onOpenColumnMenu,
   onOpenCardMenu,
-  onHoverPreview,
-  onHoverLeave,
 }: {
   column: BoardColumnDef
   projectConfig: ProjectConfig
@@ -192,8 +182,6 @@ function BoardColumn({
   onNewTask: () => void
   onOpenColumnMenu: (point: { x: number; y: number }) => void
   onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
-  onHoverPreview: (record: TaskRecord, anchor: AnchorRect) => void
-  onHoverLeave: () => void
 }) {
   const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
   const { setNodeRef } = useDroppable({
@@ -261,8 +249,6 @@ function BoardColumn({
                 contextLabel={
                   column.statusGroup ? undefined : formatStatusLabel(projectConfig, card.task.status)
                 }
-                onHoverPreview={onHoverPreview}
-                onHoverLeave={onHoverLeave}
               />
             ))
           )}
@@ -298,6 +284,7 @@ export function ProjectBoardView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
+  useSuppressTaskHover("board-drag", activeTaskId !== null)
   const [dropColumnId, setDropColumnId] = useState<string | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [columnMenu, setColumnMenu] = useState<{
@@ -325,10 +312,6 @@ export function ProjectBoardView({
       },
     )
   }
-  const [hoverState, setHoverState] = useState<{
-    record: TaskRecord
-    anchor: AnchorRect
-  } | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const queryClient = useQueryClient()
@@ -397,7 +380,6 @@ export function ProjectBoardView({
   )
 
   const handleDragStart = (event: DragStartEvent) => {
-    setHoverState(null)
     setActiveTaskId(String(event.active.id))
   }
 
@@ -611,12 +593,6 @@ export function ProjectBoardView({
                   onNewTask={() => openNewTaskInColumn(column)}
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
-                  onHoverPreview={(rec, anchor) => {
-                    if (!activeTaskId) {
-                      setHoverState({ record: rec, anchor })
-                    }
-                  }}
-                  onHoverLeave={() => setHoverState(null)}
                 />
               )
             })}
@@ -680,14 +656,6 @@ export function ProjectBoardView({
         />
       ) : null}
 
-      {hoverState && !activeTaskId ? (
-        <HoverPreviewCard
-          preview={toTaskPreview(hoverState.record, tasks)}
-          anchor={hoverState.anchor}
-          projectConfig={project.config}
-          onClose={() => setHoverState(null)}
-        />
-      ) : null}
     </div>
   )
 }

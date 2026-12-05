@@ -5,7 +5,7 @@
   "title": "Everywhere a task is referenced, make sure hovering it will show the hover card.",
   "description": "Also add that to AGENTS or DESIGN (whichever makes the most sense) to avoid drift. Open to other suggestions to avoid drift. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **One shared component**: every task reference (ID chip, title row, picker row, mention) renders through a single shared task-reference component that carries the hover card. Screens never wire the hover card themselves.\n2. **Rule in Koma's DESIGN.md**: \"Every task reference uses the shared task-reference component and shows the hover card.\" DESIGN.md, not AGENTS.md, since it is a UI behavior rule.\n3. **Automated guard**: a test that fails when a task ID is rendered outside the shared component, so drift is caught by `Scripts\\Check.cmd` rather than by review.\n\n**To do first when picking this up**: audit every place a task is referenced today (pickers, drawer Parent / Blocked By / Related rows, Command Center, palette, List, toasts) and list which ones lack the hover card.\n\n**Assumed, not discussed**: the hover card is suppressed where it would cover the thing being hovered for another purpose (e.g. a card being dragged).",
       "created_at": "2026-12-05T15:17:45Z",
       "updated_at": "2026-12-05T15:17:45Z"
+    },
+    {
+      "id": "af121a8e-dfba-43d0-ae36-13a1abed02c9",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.25.\n\n1. **Shared component**: `TaskHoverProvider` at the app root owns the single hover card (450 ms delay, lookup by ID or alias with a fetch fallback). `TaskReference` makes any element a reference; `TaskId` prints an ID (plain inside a reference, its own hoverable chip otherwise). Six per-screen copies of the timer/state logic were removed.\n2. **Newly covered**: command palette rows, picker and `@` suggestion rows, drawer Blocked By / Related / Mentions chips, the closed Parent field, New Task Blocked By / Related chips, sync conflict rows. Toasts stay plain text.\n3. **Suppressed**: while a board card is dragged, on the drawer header's own ID, and when a reference unmounts (e.g. the palette closing on Enter). The card is raised above the palette and modals.\n4. **Drift guard**: Task References section in Koma's DESIGN.md; `taskReference.test.ts` fails Check.cmd when an ID is rendered outside `TaskId` or the card/low-level hook is used outside the shared module. The ID check is a heuristic on known variable names.\n5. **Verified**: Check.cmd passes; browser preview checked on Command Center rows, palette rows (and closing on Enter), a drawer Related chip and a Markdown mention. Windows app check pending (TESTING.md).",
+      "created_at": "2026-12-05T16:58:09Z",
+      "updated_at": "2026-12-05T16:58:09Z"
     }
   ],
   "created_at": "2026-12-04T10:05:09Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T16:58:09Z",
   "closed_at": null
 }

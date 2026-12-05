@@ -49,6 +49,7 @@ import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
+import { TaskId, TaskReference } from "./TaskReference"
 
 interface TaskDrawerProps {
   taskId: string
@@ -449,7 +450,12 @@ function DrawerBody({
     >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-sm font-semibold text-fg">{task.id}</span>
+          {/* The open task itself: its own hover card would add nothing. */}
+          <TaskId
+            id={task.id}
+            showPreview={false}
+            className="font-mono text-sm font-semibold text-fg"
+          />
           <span className="rounded border border-line bg-input px-2 py-0.5 text-xs text-fg-secondary">
             {record.project_name}
           </span>
@@ -708,8 +714,9 @@ function DrawerBody({
                   (b) => b.id.toLowerCase() === blockerId.toLowerCase(),
                 )
                 return (
-                  <span
+                  <TaskReference
                     key={blockerId}
+                    taskId={blockerId}
                     className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 text-[11px] text-danger"
                   >
                     <Ban className="size-2.5" aria-hidden="true" />
@@ -718,7 +725,7 @@ function DrawerBody({
                       onClick={() => onOpenTask(blockerId, null)}
                       className="font-mono font-medium hover:underline"
                     >
-                      {blockerId}
+                      <TaskId id={blockerId} />
                     </button>
                     {preview ? (
                       <span className="max-w-44 truncate text-fg-secondary">
@@ -737,7 +744,7 @@ function DrawerBody({
                     >
                       <X className="size-3" aria-hidden="true" />
                     </button>
-                  </span>
+                  </TaskReference>
                 )
               })}
             </div>
@@ -757,8 +764,11 @@ function DrawerBody({
             {relatedLinks.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {relatedLinks.map((link) => (
-                  <span
+                  <TaskReference
                     key={`${link.owner.internal_uid}:${link.id}`}
+                    taskId={link.id}
+                    projectUid={link.record?.project_uid ?? null}
+                    record={link.record ?? undefined}
                     className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
                   >
                     <Link2 className="size-2.5" aria-hidden="true" />
@@ -767,7 +777,7 @@ function DrawerBody({
                       onClick={() => onOpenTask(link.id, link.record?.project_uid ?? null)}
                       className="font-mono font-medium text-fg hover:underline"
                     >
-                      {link.id}
+                      <TaskId id={link.id} />
                     </button>
                     {link.record ? (
                       <span className="max-w-44 truncate">{link.record.task.title}</span>
@@ -780,7 +790,7 @@ function DrawerBody({
                     >
                       <X className="size-3" aria-hidden="true" />
                     </button>
-                  </span>
+                  </TaskReference>
                 ))}
               </div>
             ) : null}
@@ -865,8 +875,6 @@ function DrawerBody({
             <div className="rounded-xl border border-line bg-card p-3.5">
               <MarkdownBody
                 content={descState.localText}
-                mentions={mentions}
-                allTasks={allTasks}
                 onOpenTask={(id) => onOpenTask(id, null)}
               />
             </div>
@@ -878,15 +886,20 @@ function DrawerBody({
                 {strings.taskDrawer.mentionsHeading}:
               </span>
               {mentions.map((mention) => (
-                <button
+                <TaskReference
+                  as="button"
                   key={mention.id}
                   type="button"
+                  taskId={mention.id}
+                  projectUid={mention.project_uid}
                   onClick={() => onOpenTask(mention.id, mention.project_uid)}
                   className="inline-flex h-6 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 font-mono text-[11px] font-medium text-accent transition-colors hover:text-accent-hover"
                 >
-                  <span>@{mention.id}</span>
+                  <span>
+                    @<TaskId id={mention.id} />
+                  </span>
                   <span className="font-sans text-fg-secondary">{mention.title}</span>
-                </button>
+                </TaskReference>
               ))}
             </div>
           ) : null}
@@ -944,8 +957,6 @@ function DrawerBody({
 
                     <MarkdownBody
                       content={comment.body}
-                      mentions={mentions}
-                      allTasks={allTasks}
                       onOpenTask={(id) => onOpenTask(id, null)}
                     />
                   </article>
@@ -1025,7 +1036,11 @@ export function TaskDrawer({
           className="flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line-strong bg-bg shadow-2xl"
         >
           <header className="flex items-center justify-between border-b border-line px-5 py-3">
-            <span className="font-mono text-sm font-semibold text-fg">{taskId}</span>
+            <TaskId
+              id={taskId}
+              showPreview={false}
+              className="font-mono text-sm font-semibold text-fg"
+            />
             <button
               type="button"
               onClick={onClose}
