@@ -1,6 +1,6 @@
 //! Domain structs, enums, defaults, and validation rules exported to TypeScript via `ts-rs`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -625,6 +625,10 @@ pub struct AppSettings {
     /// Project UIDs whose board is grouped by type instead of status (a personal view choice).
     #[serde(default)]
     pub board_type_view_projects: Vec<String>,
+    /// Board column minimum widths in px, keyed by project UID, then by `"<grouping>:<column id>"`.
+    /// A missing column is auto width. A personal view choice tuned to this PC's monitor.
+    #[serde(default)]
+    pub board_column_widths: BTreeMap<String, BTreeMap<String, u32>>,
 }
 
 impl Default for AppSettings {
@@ -641,6 +645,7 @@ impl Default for AppSettings {
             comment_author_name: String::new(),
             project_order: Vec::new(),
             board_type_view_projects: Vec::new(),
+            board_column_widths: BTreeMap::new(),
         }
     }
 }
@@ -883,6 +888,7 @@ mod tests {
         assert!(settings.comment_author_name.is_empty());
         assert!(settings.project_order.is_empty());
         assert!(settings.board_type_view_projects.is_empty());
+        assert!(settings.board_column_widths.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 

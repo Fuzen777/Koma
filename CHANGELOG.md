@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.28 - 2026-12-05
+
+### Added
+
+- KOMA-038. Resize board columns by dragging the edge between two columns. The width is a minimum: other columns share what is left, and the board scrolls once the columns no longer fit. Double-click the edge, or focus it and press Enter, to return the column to auto; arrow keys resize it from the keyboard. Widths are kept per project and per grouping on this PC.
+
 ## 0.1.27 - 2026-12-05
 
 ### Added

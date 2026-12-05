@@ -17,4 +17,9 @@ project_order: Array<string>,
 /**
  * Project UIDs whose board is grouped by type instead of status (a personal view choice).
  */
-board_type_view_projects: Array<string>, };
+board_type_view_projects: Array<string>, 
+/**
+ * Board column minimum widths in px, keyed by project UID, then by `"<grouping>:<column id>"`.
+ * A missing column is auto width. A personal view choice tuned to this PC's monitor.
+ */
+board_column_widths: { [key in string]: { [key in string]: number } }, };
