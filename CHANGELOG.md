@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.47 - 2026-12-05
+
+### Added
+
+- KOMA-024. A setup wizard opens on a first launch with no projects and from Settings → Run Setup Again…. It adds projects, shows and then writes Koma's section in each project's AGENTS.md (creating, appending or refreshing it without touching the rest), offers the MCP config to copy, and sets theme, backdrop and comment name.
+
 ## 0.1.46 - 2026-12-05
 
 ### Added

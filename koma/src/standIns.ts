@@ -1,5 +1,6 @@
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
+import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
@@ -675,6 +676,31 @@ export function standInSetProjectArchived(projectUid: string, archived: boolean)
   }
   project.is_archived = archived
   return structuredClone(project)
+}
+
+const standInAgentsMdWritten = new Set<string>()
+
+const STAND_IN_AGENTS_MD_SECTION = [
+  "<!-- koma:start -->",
+  "## Issue Tracking (Koma)",
+  "",
+  "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
+  "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
+  "<!-- koma:end -->",
+].join("\n")
+
+export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
+  const project = store.projects.find((p) => p.uid === projectUid)
+  return {
+    path: `${project?.path ?? ""}\\AGENTS.md`,
+    action: standInAgentsMdWritten.has(projectUid) ? "unchanged" : "append",
+    section: STAND_IN_AGENTS_MD_SECTION,
+  }
+}
+
+export function standInWriteAgentsMd(projectUid: string): AgentsMdPreview {
+  standInAgentsMdWritten.add(projectUid)
+  return standInPreviewAgentsMd(projectUid)
 }
 
 export function standInRemoveProject(projectUid: string): boolean {

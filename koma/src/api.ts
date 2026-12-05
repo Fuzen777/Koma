@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
+import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppMeta } from "./bindings/AppMeta"
@@ -47,6 +48,8 @@ import {
   standInReadyTasks,
   standInRemoveProject,
   standInSetProjectArchived,
+  standInPreviewAgentsMd,
+  standInWriteAgentsMd,
   standInReorderTask,
   standInResolveProjectSync,
   standInResolveTaskSync,
@@ -168,6 +171,20 @@ export async function removeProject(projectUid: string): Promise<boolean> {
     return standInRemoveProject(projectUid)
   }
   return invoke<boolean>("remove_project", { projectUid })
+}
+
+export async function previewAgentsMd(projectUid: string): Promise<AgentsMdPreview> {
+  if (!isTauri()) {
+    return standInPreviewAgentsMd(projectUid)
+  }
+  return invoke<AgentsMdPreview>("preview_agents_md", { projectUid })
+}
+
+export async function writeAgentsMd(projectUid: string): Promise<AgentsMdPreview> {
+  if (!isTauri()) {
+    return standInWriteAgentsMd(projectUid)
+  }
+  return invoke<AgentsMdPreview>("write_agents_md", { projectUid })
 }
 
 export async function setProjectArchived(

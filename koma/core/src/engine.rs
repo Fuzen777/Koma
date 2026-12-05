@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use chrono::Utc;
 use uuid::Uuid;
 
+use crate::agents_md::{AgentsMdPreview, preview_agents_md, write_agents_md};
 use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
@@ -267,6 +268,18 @@ impl Engine {
             }
         }
         self.list_projects_summary()
+    }
+
+    /// Shows what adding Koma's section to the project's `AGENTS.md` would do.
+    pub fn preview_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        let project = self.require_project(project_uid)?;
+        preview_agents_md(Path::new(&project.path))
+    }
+
+    /// Adds or refreshes Koma's section in the project's `AGENTS.md` (created when missing).
+    pub fn write_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        let project = self.require_project(project_uid)?;
+        write_agents_md(Path::new(&project.path))
     }
 
     /// Archives or restores a project. Archiving only hides it in the app and in "all projects"

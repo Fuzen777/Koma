@@ -34,6 +34,8 @@ import {
   readyTasks,
   removeProject,
   setProjectArchived,
+  previewAgentsMd,
+  writeAgentsMd,
   reorderTask,
   resolveProjectSync,
   resolveTaskSync,
@@ -326,6 +328,24 @@ export function useRemoveProject() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    },
+  })
+}
+
+export function useAgentsMdPreview(projectUid: string, enabled = true) {
+  return useQuery({
+    queryKey: ["agentsMd", projectUid],
+    queryFn: () => previewAgentsMd(projectUid),
+    enabled,
+  })
+}
+
+export function useWriteAgentsMd() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (projectUid: string) => writeAgentsMd(projectUid),
+    onSuccess: (_, projectUid) => {
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd", projectUid] })
     },
   })
 }

@@ -5,7 +5,7 @@
   "title": "Make onboarding easier + rerun onboarding at any time.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Form**: a short step-by-step wizard shown on first launch and reopened at any time from Settings. No checklist card.\n2. **Steps**:\n   - 2-1. **Add Projects**: pick a folder to watch or a single project; initialize `.tasks` (name, prefix) where it is missing.\n   - 2-2. **Agent Setup**: Koma writes its section into the project's `AGENTS.md` after showing exactly what it will add; the MCP client configuration stays a snippet to copy, since every client stores it differently.\n   - 2-3. **Personalize**: theme, backdrop, comment author name.\n3. **No shortcut tour.**\n\n**Current state**: no first-run flow. The pieces exist as forms in Settings (watched folders, Add Project Folder, Initialize New Project, Agent Setup snippets) and as `koma init` in the CLI.\n\n**Assumed, not discussed**: every step can be skipped and the wizard can be closed at any point; rerunning it never overwrites existing settings without showing them first; the `AGENTS.md` write is append-or-update of a clearly delimited Koma section and creates the file when absent; \"first launch\" means no tracked project; the wizard reuses the same forms that move to the Projects page in @KOMA-028 rather than duplicating them.",
       "created_at": "2026-12-05T16:00:31Z",
       "updated_at": "2026-12-05T16:00:31Z"
+    },
+    {
+      "id": "20dfc07f-78b4-4754-a62d-d56de6add772",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version).\n\n1. **Wizard**: a three-step dialog (Add Projects, Agent Setup, Personalize) with clickable steps, Back/Next/Finish and a close button (Escape too). Every step can be passed over; nothing is written unless the user acts. It opens by itself once per launch when no project is tracked, and from Settings → Run Setup Again… (or Agent Setup → Add to AGENTS.md…, which opens the Agent step).\n2. **Add Projects** reuses the Projects page actions, now one shared `ProjectSourceActions` component (watch a folder, pin a project, initialize `.tasks/`) plus `useProjectSources`.\n3. **Agent Setup**: per project, what Koma would do to `AGENTS.md` (Creates / Adds a section / Refreshes / Up to Date), Show What It Writes with the path and exact block, then Write to AGENTS.md. New `koma-core::agents_md` writes a block delimited by `<!-- koma:start -->` / `<!-- koma:end -->`: creates the file, appends, or replaces an older block, leaving everything else untouched (tested). The MCP config stays a snippet to copy (shared `CopyableCodeBlock`).\n4. **Personalize**: theme and backdrop (shared `AppearanceControls`, also used by Settings) and the comment name.\n5. Settings' Agent Setup no longer shows a hand-copied AGENTS.md snippet: the text now comes from core only.\n6. **Verified**: Check.cmd passes; browser preview: Run Setup Again, Agent step preview and write (row turns Up to Date), Personalize step.",
+      "created_at": "2026-12-05T18:08:48Z",
+      "updated_at": "2026-12-05T18:08:48Z"
     }
   ],
   "created_at": "2026-11-28T14:34:22Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T18:08:48Z",
   "closed_at": null
 }

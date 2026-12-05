@@ -1,15 +1,15 @@
-import { useEffect, useState } from "react"
-import { Check, ClipboardCopy } from "lucide-react"
+import { useState } from "react"
+import { Sparkles } from "lucide-react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
-import type { BackdropMode } from "../bindings/BackdropMode"
-import type { ThemeMode } from "../bindings/ThemeMode"
-import { switchThemeMode } from "../colorScheme"
+import { AppearanceControls } from "../components/AppearanceControls"
 import { CommitTextInput } from "../components/CommitTextInput"
+import { CopyableCodeBlock } from "../components/CopyableCodeBlock"
+import { MCP_CONFIG_SNIPPET } from "../agentSetup"
+import type { OnboardingStep } from "../onboarding"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import { customLayoutOptions } from "../boardMath"
 import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
-import { SegmentedControl } from "../components/SegmentedControl"
 import { useAppMeta, usePatchSettings, useProjects, useSaveSettings, useSettings } from "../queries"
 import {
   NEW_TASK_SHORTCUT_OPTIONS,
@@ -21,71 +21,7 @@ import { strings } from "../strings"
 import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from "../taskUtils"
 import { useToast } from "../toast"
 
-const BACKDROP_MODES: readonly BackdropMode[] = ["mica", "acrylic", "off"]
-const THEME_MODES: readonly ThemeMode[] = ["auto", "dark", "light"]
 
-const MCP_CONFIG_SNIPPET = JSON.stringify(
-  {
-    mcpServers: {
-      koma: {
-        command: "koma",
-        args: ["mcp"],
-      },
-    },
-  },
-  null,
-  2,
-)
-
-const AGENTS_SNIPPET = [
-  "## Issue Tracking (Koma)",
-  "",
-  "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
-  "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
-  "- Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.",
-  "- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.",
-].join("\n")
-
-function CopyableCodeBlock({ title, content }: { title: string; content: string }) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) {
-      return
-    }
-    const timer = window.setTimeout(() => setCopied(false), 2000)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-
-  const handleCopy = () => {
-    void navigator.clipboard?.writeText(content).then(() => setCopied(true))
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-fg-secondary">{title}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-        >
-          {copied ? (
-            <Check className="size-3.5 text-success" aria-hidden="true" />
-          ) : (
-            <ClipboardCopy className="size-3.5" aria-hidden="true" />
-          )}
-          <span>
-            {copied ? strings.settings.copiedSnippet : strings.settings.copySnippet}
-          </span>
-        </button>
-      </div>
-      <pre className="koma-scroll overflow-x-auto font-mono text-[11px] leading-relaxed text-fg-secondary">
-        {content}
-      </pre>
-    </div>
-  )
-}
 
 interface SettingNumberFieldProps {
   label: string
@@ -368,12 +304,14 @@ function CustomBoardCard({ settings }: { settings: AppSettings }) {
 }
 
 /** App-wide preferences. Everything about individual projects lives on the Projects page. */
-export function SettingsView() {
+export function SettingsView({
+  onOpenOnboarding,
+}: {
+  /** Opens the setup wizard, optionally at one step. */
+  onOpenOnboarding: (step?: OnboardingStep) => void
+}) {
   const { data: meta } = useAppMeta()
   const { data: settings } = useSettings()
-  const saveSettings = useSaveSettings()
-  const patchTheme = usePatchSettings()
-  const { pushToast } = useToast()
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
@@ -382,66 +320,27 @@ export function SettingsView() {
           <h1 className="text-xl font-semibold text-fg">{strings.views.settingsTitle}</h1>
           <p className="mt-1 text-sm text-fg-secondary">{strings.views.settingsSubtitle}</p>
         </div>
-        {meta ? (
-          <span className="rounded border border-line bg-input px-2.5 py-1 font-mono text-xs text-fg-muted">
-            {meta.name} {meta.version}
-          </span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenOnboarding()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            <span>{strings.onboarding.runAgain}</span>
+          </button>
+          {meta ? (
+            <span className="rounded border border-line bg-input px-2.5 py-1 font-mono text-xs text-fg-muted">
+              {meta.name} {meta.version}
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {settings && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
           <h2 className="text-sm font-semibold text-fg">{strings.settings.appearance}</h2>
-          <div className="text-sm">
-            <SegmentedControl
-              className="flex-wrap justify-between"
-              label={strings.theme.settingLabel}
-              options={THEME_MODES.map((mode) => ({
-                value: mode,
-                label: strings.theme.modes[mode],
-              }))}
-              value={settings.theme ?? "auto"}
-              onChange={(mode) => {
-                switchThemeMode(mode)
-                patchTheme.mutate(
-                  { theme: mode },
-                  {
-                    onError: (error) =>
-                      pushToast({
-                        tone: "error",
-                        title: strings.settings.preferencesSaveFailedTitle,
-                        message: formatApiError(error),
-                      }),
-                  },
-                )
-              }}
-            />
-          </div>
-          <div className="text-sm">
-            <SegmentedControl
-              className="flex-wrap justify-between"
-              label={strings.settings.backdrop}
-              options={BACKDROP_MODES.map((mode) => ({
-                value: mode,
-                label: strings.settings.backdropModes[mode],
-              }))}
-              value={settings.backdrop}
-              disabled={saveSettings.isPending}
-              onChange={(mode) =>
-                saveSettings.mutate(
-                  { ...settings, backdrop: mode },
-                  {
-                    onError: (error) =>
-                      pushToast({
-                        tone: "error",
-                        title: strings.settings.preferencesSaveFailedTitle,
-                        message: formatApiError(error),
-                      }),
-                  },
-                )
-              }
-            />
-          </div>
+          <AppearanceControls settings={settings} />
         </section>
       )}
 
@@ -465,10 +364,21 @@ export function SettingsView() {
           title={strings.settings.mcpConfigHeading}
           content={MCP_CONFIG_SNIPPET}
         />
-        <CopyableCodeBlock
-          title={strings.settings.agentsSnippetHeading}
-          content={AGENTS_SNIPPET}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3.5">
+          <div>
+            <p className="text-xs font-medium text-fg-secondary">
+              {strings.settings.agentsSnippetHeading}
+            </p>
+            <p className="mt-0.5 text-[11px] text-fg-muted">{strings.onboarding.agentsMdSettingsHint}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenOnboarding("agents")}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          >
+            {strings.onboarding.addToAgentsMd}
+          </button>
+        </div>
       </section>
     </div>
   )

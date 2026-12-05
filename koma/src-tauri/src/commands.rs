@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use koma_core::AppMeta;
+use koma_core::agents_md::AgentsMdPreview;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::model::{
@@ -170,6 +171,28 @@ pub async fn remove_project(
     state
         .engine
         .remove_project(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn preview_agents_md(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<AgentsMdPreview, CommandError> {
+    state
+        .engine
+        .preview_agents_md(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn write_agents_md(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<AgentsMdPreview, CommandError> {
+    state
+        .engine
+        .write_agents_md(&project_uid)
         .map_err(Into::into)
 }
 

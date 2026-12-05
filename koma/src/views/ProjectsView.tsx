@@ -3,24 +3,22 @@ import {
   Archive,
   ArchiveRestore,
   FolderOpen,
-  FolderPlus,
   GripVertical,
   Kanban,
   Plus,
   RefreshCw,
   Settings2,
 } from "lucide-react"
-import { formatApiError, pickDirectory } from "../api"
+import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { ProjectIcon } from "../components/ProjectIcon"
+import { ProjectSourceActions } from "../components/ProjectSourceActions"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
 import { getProjectColor } from "../projectColor"
+import { useProjectSources } from "../projectSources"
 import { getProjectGroupCounts } from "../projectStats"
 import {
-  useAddWatchedRoot,
-  useInitProject,
-  usePinProject,
   useRemoveProject,
   useSaveSettings,
   useScanWatchedRoots,
@@ -298,37 +296,13 @@ export function ProjectsView({
   const activeProjects = projects.filter((proj) => !proj.is_archived)
   const archivedProjects = projects.filter((proj) => proj.is_archived)
   const { data: settings } = useSettings()
-  const addWatchedRoot = useAddWatchedRoot()
-  const pinProject = usePinProject()
-  const initProject = useInitProject()
+  const { addWatchedFolder } = useProjectSources()
   const saveSettings = useSaveSettings()
   const scanRoots = useScanWatchedRoots()
   const { pushToast } = useToast()
 
-  const [initOpen, setInitOpen] = useState(false)
-  const [initPath, setInitPath] = useState("")
-  const [initName, setInitName] = useState("")
-  const [initPrefix, setInitPrefix] = useState("")
-
   const reportError = (title: string, error: unknown) =>
     pushToast({ tone: "error", title, message: formatApiError(error) })
-
-  const handleAddWatchedFolder = async () => {
-    try {
-      const selected = await pickDirectory(strings.settings.addWatchedFolder)
-      if (!selected) {
-        return
-      }
-      await addWatchedRoot.mutateAsync(selected)
-      pushToast({
-        tone: "success",
-        title: strings.notices.projectsRefreshedTitle,
-        message: strings.notices.projectsRefreshedBody,
-      })
-    } catch (error) {
-      reportError(strings.projectsPage.title, error)
-    }
-  }
 
   const handleRemoveWatchedRoot = async (rootToRemove: string) => {
     if (!settings) {
@@ -343,174 +317,31 @@ export function ProjectsView({
       reportError(strings.projectsPage.title, error)
     }
   }
-
-  const handlePinFolder = async () => {
-    try {
-      const selected = await pickDirectory(strings.settings.addProjectFolder)
-      if (!selected) {
-        return
-      }
-      const proj = await pinProject.mutateAsync(selected)
-      pushToast({
-        tone: "success",
-        title: strings.settings.pinSuccessTitle,
-        message: `${proj.name} (${proj.prefix})`,
-      })
-    } catch (error) {
-      reportError(strings.settings.pinFailedTitle, error)
-    }
-  }
-
-  const handleChooseInitFolder = async () => {
-    const selected = await pickDirectory(strings.settings.chooseFolder)
-    if (!selected) {
-      return
-    }
-    setInitPath(selected)
-    if (!initName.trim()) {
-      const base = selected.split(/[\\/]/).filter(Boolean).pop() ?? ""
-      setInitName(base)
-      if (!initPrefix.trim() && base) {
-        setInitPrefix(base.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase())
-      }
-    }
-  }
-
-  const handleInitSubmit = async () => {
-    if (!initPath.trim() || !initName.trim() || !initPrefix.trim()) {
-      return
-    }
-    try {
-      const created = await initProject.mutateAsync({
-        rootPath: initPath.trim(),
-        name: initName.trim(),
-        prefix: initPrefix.trim(),
-      })
-      setInitOpen(false)
-      setInitPath("")
-      setInitName("")
-      setInitPrefix("")
-      pushToast({
-        tone: "success",
-        title: strings.settings.initSuccessTitle,
-        message: `${created.name} (${created.prefix})`,
-      })
-    } catch (error) {
-      reportError(strings.settings.initFailedTitle, error)
-    }
-  }
-
   const watchedRoots = settings?.watched_roots ?? []
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-fg">{strings.projectsPage.title}</h1>
-          <p className="mt-1 text-sm text-fg-secondary">{strings.projectsPage.subtitle}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={scanRoots.isPending}
-            onClick={() => void scanRoots.mutateAsync()}
-            className={secondaryButtonClass}
-          >
-            <RefreshCw
-              className={`size-3.5 ${scanRoots.isPending ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>{strings.settings.rescanAll}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handlePinFolder()}
-            className={secondaryButtonClass}
-          >
-            <FolderPlus className="size-3.5" aria-hidden="true" />
-            <span>{strings.settings.addProjectFolder}</span>
-          </button>
-          <button
-            type="button"
-            aria-expanded={initOpen}
-            onClick={() => setInitOpen((prev) => !prev)}
-            className={secondaryButtonClass}
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>{strings.settings.initializeNewProject}</span>
-          </button>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold text-fg">{strings.projectsPage.title}</h1>
+        <p className="mt-1 text-sm text-fg-secondary">{strings.projectsPage.subtitle}</p>
       </div>
-
-      {initOpen ? (
-        <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-4">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex min-w-52 flex-1 flex-col gap-1">
-              <span className="text-xs font-medium text-fg-secondary">
-                {strings.settings.folderPathLabel}
-              </span>
-              <input
-                type="text"
-                value={initPath}
-                onChange={(event) => setInitPath(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
-              />
-            </label>
+      <ProjectSourceActions
+          showWatchedFolder={false}
+          leading={
             <button
               type="button"
-              onClick={() => void handleChooseInitFolder()}
+              disabled={scanRoots.isPending}
+              onClick={() => void scanRoots.mutateAsync()}
               className={secondaryButtonClass}
             >
-              {strings.settings.chooseFolder}
-            </button>
-          </div>
-
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-fg-secondary">
-                {strings.settings.initProjectNameLabel}
-              </span>
-              <input
-                type="text"
-                value={initName}
-                onChange={(event) => setInitName(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+              <RefreshCw
+                className={`size-3.5 ${scanRoots.isPending ? "animate-spin" : ""}`}
+                aria-hidden="true"
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-fg-secondary">
-                {strings.settings.initProjectPrefixLabel}
-              </span>
-              <input
-                type="text"
-                value={initPrefix}
-                onChange={(event) => setInitPrefix(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
-              />
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setInitOpen(false)}
-              className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary hover:bg-input hover:text-fg"
-            >
-              {strings.actions.cancel}
+              <span>{strings.settings.rescanAll}</span>
             </button>
-            <button
-              type="button"
-              disabled={
-                !initPath.trim() || !initName.trim() || !initPrefix.trim() || initProject.isPending
-              }
-              onClick={() => void handleInitSubmit()}
-              className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent hover:bg-accent-fill-hover disabled:opacity-40"
-            >
-              {strings.settings.initSubmit}
-            </button>
-          </div>
-        </section>
-      ) : null}
+          }
+        />
 
       <SegmentedControl
         label={strings.projectsPage.tabsLabel}
@@ -586,7 +417,7 @@ export function ProjectsView({
           </div>
           <button
             type="button"
-            onClick={() => void handleAddWatchedFolder()}
+            onClick={() => void addWatchedFolder()}
             className={secondaryButtonClass}
           >
             <FolderOpen className="size-3.5" aria-hidden="true" />

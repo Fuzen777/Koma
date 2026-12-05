@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { formatApiError, showMainWindow } from "./api"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
@@ -11,6 +11,7 @@ import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
+import { OnboardingWizard } from "./components/OnboardingWizard"
 import { Sidebar } from "./components/Sidebar"
 import { TaskDrawer } from "./components/TaskDrawer"
 import { ProjectIcon } from "./components/ProjectIcon"
@@ -40,6 +41,7 @@ import {
   usePatchSettings,
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
+import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
 import { getProjectColor } from "./projectColor"
 import { moveProjectUid, orderProjects } from "./projectOrder"
 import {
@@ -240,7 +242,7 @@ function KomaShell() {
   } | null>(null)
   const { pushToast } = useToast()
 
-  const { data: unorderedProjects = [] } = useProjects()
+  const { data: unorderedProjects = [], isSuccess: projectsLoaded } = useProjects()
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
   const themeMode = settings?.theme ?? "auto"
@@ -264,6 +266,15 @@ function KomaShell() {
   const setProjectArchived = useSetProjectArchived()
   // Archived projects stay reachable from the Projects page and by direct links only.
   const visibleProjects = useMemo(() => projects.filter((proj) => !proj.is_archived), [projects])
+  const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(null)
+  const onboardingShownRef = useRef(false)
+
+  useEffect(() => {
+    if (shouldAutoOpenOnboarding(projectsLoaded, projects.length, onboardingShownRef.current)) {
+      onboardingShownRef.current = true
+      setOnboardingStep("projects")
+    }
+  }, [projectsLoaded, projects.length])
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 
@@ -557,7 +568,7 @@ function KomaShell() {
             ) : route.kind === "templates" ? (
               <TemplatesView projects={projects} />
             ) : route.kind === "settings" ? (
-              <SettingsView />
+              <SettingsView onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")} />
             ) : route.kind === "projects" ? (
               <ProjectsView
                 projects={projects}
@@ -625,7 +636,16 @@ function KomaShell() {
 
         <DeferralPrompt />
 
-        {drawerTarget ? (
+        {onboardingStep ? (
+        <OnboardingWizard
+          key={onboardingStep}
+          projects={visibleProjects}
+          initialStep={onboardingStep}
+          onClose={() => setOnboardingStep(null)}
+        />
+      ) : null}
+
+      {drawerTarget ? (
           <TaskDrawer
             key={`${drawerTarget.projectUid ?? "any"}:${drawerTarget.idOrAlias}`}
             taskId={drawerTarget.idOrAlias}

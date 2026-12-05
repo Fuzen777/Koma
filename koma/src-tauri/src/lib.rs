@@ -82,6 +82,8 @@ pub fn run() {
             commands::pin_project,
             commands::remove_project,
             commands::set_project_archived,
+            commands::preview_agents_md,
+            commands::write_agents_md,
             commands::scan_watched_roots,
             commands::update_project_config,
             commands::list_tasks,
