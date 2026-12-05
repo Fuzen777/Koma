@@ -247,6 +247,8 @@ export const strings = {
     typeBoardNotice: "Open work only. Drag a card to another column to change its type.",
     changeTypeFailedTitle: "Could Not Change Type",
     newTaskWithType: "New Task With Type",
+    resizeColumn: "Resize Column",
+    columnWidthSaveFailedTitle: "Could Not Save Column Width",
   },
 
   list: {

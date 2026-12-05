@@ -32,14 +32,17 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import {
   applyOptimisticBoardReorder,
   columnDropId,
+  columnWidthKey,
   computeBoardReorderPayload,
   groupOpenTasksByType,
   parseColumnDropId,
   resolveDropStatus,
   resolveDropType,
   sortColumnTasks,
+  withColumnWidth,
   type BoardGrouping,
 } from "../boardMath"
+import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskCard } from "../components/TaskCard"
@@ -168,6 +171,10 @@ function BoardColumn({
   onNewTask,
   onOpenColumnMenu,
   onOpenCardMenu,
+  minWidth,
+  isLastColumn,
+  onPreviewWidth,
+  onCommitWidth,
 }: {
   column: BoardColumnDef
   projectConfig: ProjectConfig
@@ -182,7 +189,13 @@ function BoardColumn({
   onNewTask: () => void
   onOpenColumnMenu: (point: { x: number; y: number }) => void
   onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
+  /** Minimum width in px; 0 is auto. */
+  minWidth: number
+  isLastColumn: boolean
+  onPreviewWidth: (width: number) => void
+  onCommitWidth: (width: number | null) => void
 }) {
+  const sectionRef = useRef<HTMLElement | null>(null)
   const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
   const { setNodeRef } = useDroppable({
     id: columnDropId(column.id),
@@ -190,6 +203,8 @@ function BoardColumn({
 
   return (
     <section
+      ref={sectionRef}
+      style={minWidth > 0 ? { minWidth } : undefined}
       onContextMenu={(event) => {
         // Cards open their own menu and mark the event handled.
         if (event.defaultPrevented) {
@@ -198,7 +213,7 @@ function BoardColumn({
         event.preventDefault()
         onOpenColumnMenu({ x: event.clientX, y: event.clientY })
       }}
-      className={`flex h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
+      className={`relative flex h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
           ? "border-accent-border bg-accent-soft/40"
           : "border-line bg-card/60"
@@ -267,6 +282,15 @@ function BoardColumn({
           </button>
         ) : null}
       </div>
+
+      <ColumnResizeHandle
+        label={strings.board.resizeColumn}
+        minWidth={minWidth}
+        getCurrentWidth={() => sectionRef.current?.getBoundingClientRect().width ?? 0}
+        onPreview={onPreviewWidth}
+        onCommit={onCommitWidth}
+        isLastColumn={isLastColumn}
+      />
     </section>
   )
 }
@@ -307,6 +331,29 @@ export function ProjectBoardView({
           pushToast({
             tone: "error",
             title: strings.board.groupBySaveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
+
+  /** The column being resized and its width, shown until the saved width comes back. */
+  const [draftWidth, setDraftWidth] = useState<{ key: string; width: number } | null>(null)
+  const allColumnWidths = settings?.board_column_widths ?? {}
+  const projectColumnWidths = allColumnWidths[project.uid] ?? {}
+  const columnMinWidth = (key: string) =>
+    draftWidth?.key === key ? draftWidth.width : (projectColumnWidths[key] ?? 0)
+
+  const saveColumnWidth = (key: string, width: number | null) => {
+    setDraftWidth(width === null ? null : { key, width })
+    patchSettings.mutate(
+      { board_column_widths: withColumnWidth(allColumnWidths, project.uid, key, width) },
+      {
+        onSettled: () => setDraftWidth(null),
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.board.columnWidthSaveFailedTitle,
             message: formatApiError(error),
           }),
       },
@@ -560,7 +607,8 @@ export function ProjectBoardView({
           onDragEnd={(event) => void handleDragEnd(event)}
         >
           <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
-            {columns.map((column) => {
+            {columns.map((column, columnIndex) => {
+              const widthKey = columnWidthKey(grouping, column.id)
               const rawColumnTasks =
                 grouping === "type"
                   ? (tasksByType.get(column.id.toLowerCase()) ?? [])
@@ -593,6 +641,10 @@ export function ProjectBoardView({
                   onNewTask={() => openNewTaskInColumn(column)}
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
+                  minWidth={columnMinWidth(widthKey)}
+                  isLastColumn={columnIndex === columns.length - 1}
+                  onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
+                  onCommitWidth={(width) => saveColumnWidth(widthKey, width)}
                 />
               )
             })}
