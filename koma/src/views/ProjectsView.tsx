@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
+  Archive,
+  ArchiveRestore,
   FolderOpen,
   FolderPlus,
   GripVertical,
@@ -10,13 +12,14 @@ import {
 } from "lucide-react"
 import { formatApiError, pickDirectory } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import type { TaskRecord } from "../bindings/TaskRecord"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
-import { getLastActivityByProject, getProjectGroupCounts } from "../projectStats"
+import { getProjectGroupCounts } from "../projectStats"
 import {
   useAddWatchedRoot,
   useInitProject,
   usePinProject,
+  useRemoveProject,
   useSaveSettings,
   useScanWatchedRoots,
   useSettings,
@@ -28,12 +31,14 @@ import { useSortableRow } from "../useSortableRow"
 
 interface ProjectsViewProps {
   projects: ProjectSummary[]
-  tasks: ReadonlyArray<TaskRecord>
   onOpenBoard: (projectUid: string) => void
   onNewTask: (projectUid: string) => void
   onConfigure: (projectUid: string) => void
   onReorderProjects: (activeUid: string, overUid: string) => void
+  onSetArchived: (project: ProjectSummary, archived: boolean) => void
 }
+
+type ProjectsTab = "active" | "archive"
 
 const GROUP_KEYS = ["triage", "pending", "active", "review"] as const
 
@@ -43,55 +48,61 @@ const iconButtonClass =
 const secondaryButtonClass =
   "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
-function ProjectTile({
+interface TileAction {
+  id: string
+  label: string
+  icon: ReactNode
+  onClick: () => void
+}
+
+function ProjectTileCard({
   project,
   lastActivity,
+  dragHandle,
   onOpenBoard,
-  onNewTask,
-  onConfigure,
+  actions,
+  footerEnd,
 }: {
   project: ProjectSummary
   lastActivity: string | undefined
-  onOpenBoard: () => void
-  onNewTask: () => void
-  onConfigure: () => void
+  dragHandle?: ReactNode
+  onOpenBoard?: () => void
+  actions: TileAction[]
+  footerEnd?: ReactNode
 }) {
-  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const counts = getProjectGroupCounts(project)
+  const heading = (
+    <>
+      <span className="flex max-w-full items-center gap-2">
+        <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
+        <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
+          {project.prefix}
+        </span>
+      </span>
+      <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
+        {project.path}
+      </span>
+    </>
+  )
 
   return (
-    <div
-      {...rowProps}
-      className={`group relative flex flex-col gap-3 rounded-xl border border-line bg-card p-4 transition-colors hover:border-line-strong ${
-        isDragging ? "shadow-lg" : ""
-      }`}
-    >
+    <>
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          {...handleProps}
-          aria-label={`${strings.projectsPage.dragHandle}: ${project.name}`}
-          title={strings.projectsPage.dragHandle}
-          className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
-        >
-          <GripVertical className="size-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={onOpenBoard}
-          title={project.path}
-          className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left"
-        >
-          <span className="flex max-w-full items-center gap-2">
-            <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
-            <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
-              {project.prefix}
-            </span>
-          </span>
-          <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
-            {project.path}
-          </span>
-        </button>
+        {dragHandle}
+        {onOpenBoard ? (
+          <button
+            type="button"
+            onClick={onOpenBoard}
+            title={project.path}
+            className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left"
+          >
+            {heading}
+          </button>
+        ) : (
+          <div title={project.path} className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            {heading}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-4 gap-1.5">
@@ -115,35 +126,148 @@ function ProjectTile({
             : strings.projectsPage.noActivity}
         </span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onOpenBoard}
-            aria-label={strings.projectsPage.openBoard}
-            title={strings.projectsPage.openBoard}
-            className={iconButtonClass}
-          >
-            <Kanban className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onNewTask}
-            aria-label={strings.projectsPage.newTask}
-            title={strings.projectsPage.newTask}
-            className={iconButtonClass}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onConfigure}
-            aria-label={strings.projectsPage.configure}
-            title={strings.projectsPage.configure}
-            className={iconButtonClass}
-          >
-            <Settings2 className="size-4" aria-hidden="true" />
-          </button>
+          {actions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              onClick={action.onClick}
+              aria-label={action.label}
+              title={action.label}
+              className={iconButtonClass}
+            >
+              {action.icon}
+            </button>
+          ))}
+          {footerEnd}
         </div>
       </div>
+    </>
+  )
+}
+
+const tileClass =
+  "group relative flex flex-col gap-3 rounded-xl border border-line bg-card p-4 transition-colors hover:border-line-strong"
+
+function ActiveProjectTile({
+  project,
+  lastActivity,
+  onOpenBoard,
+  onNewTask,
+  onConfigure,
+  onArchive,
+}: {
+  project: ProjectSummary
+  lastActivity: string | undefined
+  onOpenBoard: () => void
+  onNewTask: () => void
+  onConfigure: () => void
+  onArchive: () => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
+  return (
+    <div {...rowProps} className={`${tileClass} ${isDragging ? "shadow-lg" : ""}`}>
+      <ProjectTileCard
+        project={project}
+        lastActivity={lastActivity}
+        onOpenBoard={onOpenBoard}
+        dragHandle={
+          <button
+            type="button"
+            {...handleProps}
+            aria-label={`${strings.projectsPage.dragHandle}: ${project.name}`}
+            title={strings.projectsPage.dragHandle}
+            className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+          >
+            <GripVertical className="size-3.5" aria-hidden="true" />
+          </button>
+        }
+        actions={[
+          {
+            id: "board",
+            label: strings.projectsPage.openBoard,
+            icon: <Kanban className="size-4" aria-hidden="true" />,
+            onClick: onOpenBoard,
+          },
+          {
+            id: "new-task",
+            label: strings.projectsPage.newTask,
+            icon: <Plus className="size-4" aria-hidden="true" />,
+            onClick: onNewTask,
+          },
+          {
+            id: "configure",
+            label: strings.projectsPage.configure,
+            icon: <Settings2 className="size-4" aria-hidden="true" />,
+            onClick: onConfigure,
+          },
+          {
+            id: "archive",
+            label: strings.projectsPage.archiveProject,
+            icon: <Archive className="size-4" aria-hidden="true" />,
+            onClick: onArchive,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
+function ArchivedProjectTile({
+  project,
+  lastActivity,
+  onRestore,
+}: {
+  project: ProjectSummary
+  lastActivity: string | undefined
+  onRestore: () => void
+}) {
+  const removeProject = useRemoveProject()
+  const { pushToast } = useToast()
+  const [confirming, setConfirming] = useState(false)
+
+  const handleUnregister = async () => {
+    if (!confirming) {
+      setConfirming(true)
+      return
+    }
+    try {
+      await removeProject.mutateAsync(project.uid)
+      pushToast({ tone: "info", title: strings.settings.unregisteredToastTitle, message: project.name })
+    } catch (error) {
+      setConfirming(false)
+      pushToast({ tone: "error", title: strings.projectsPage.title, message: formatApiError(error) })
+    }
+  }
+
+  return (
+    <div className={tileClass}>
+      <ProjectTileCard
+        project={project}
+        lastActivity={lastActivity}
+        actions={[
+          {
+            id: "restore",
+            label: strings.projectsPage.restoreProject,
+            icon: <ArchiveRestore className="size-4" aria-hidden="true" />,
+            onClick: onRestore,
+          },
+        ]}
+        footerEnd={
+          <button
+            type="button"
+            onClick={() => void handleUnregister()}
+            onBlur={() => setConfirming(false)}
+            disabled={removeProject.isPending}
+            className={`ml-1 h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+              confirming
+                ? "border-danger-border bg-danger-fill text-on-danger"
+                : "border-line bg-input text-fg-secondary hover:border-danger-border hover:text-danger"
+            }`}
+          >
+            {confirming ? strings.settings.confirmUnregister : strings.settings.unregisterProject}
+          </button>
+        }
+      />
     </div>
   )
 }
@@ -151,12 +275,15 @@ function ProjectTile({
 /** Grid of tracked projects plus everything about adding and finding them. */
 export function ProjectsView({
   projects,
-  tasks,
   onOpenBoard,
   onNewTask,
   onConfigure,
   onReorderProjects,
+  onSetArchived,
 }: ProjectsViewProps) {
+  const [tab, setTab] = useState<ProjectsTab>("active")
+  const activeProjects = projects.filter((proj) => !proj.is_archived)
+  const archivedProjects = projects.filter((proj) => proj.is_archived)
   const { data: settings } = useSettings()
   const addWatchedRoot = useAddWatchedRoot()
   const pinProject = usePinProject()
@@ -169,8 +296,6 @@ export function ProjectsView({
   const [initPath, setInitPath] = useState("")
   const [initName, setInitName] = useState("")
   const [initPrefix, setInitPrefix] = useState("")
-
-  const lastActivity = useMemo(() => getLastActivityByProject(tasks), [tasks])
 
   const reportError = (title: string, error: unknown) =>
     pushToast({ tone: "error", title, message: formatApiError(error) })
@@ -374,31 +499,65 @@ export function ProjectsView({
         </section>
       ) : null}
 
-      {projects.length === 0 ? (
+      <SegmentedControl
+        label={strings.projectsPage.tabsLabel}
+        hideLabel
+        options={(["active", "archive"] as const).map((value) => ({
+          value,
+          label: `${strings.projectsPage.tabs[value]} (${
+            value === "active" ? activeProjects.length : archivedProjects.length
+          })`,
+        }))}
+        value={tab}
+        onChange={setTab}
+        className="text-xs"
+      />
+
+      {tab === "active" ? (
+        activeProjects.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-6 py-12 text-center">
+            <FolderOpen className="size-6 text-fg-muted" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.emptyTitle}</h2>
+            <p className="text-xs text-fg-secondary">{strings.projectsPage.emptyBody}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
+            <SortableList
+              itemIds={activeProjects.map((proj) => proj.uid)}
+              withKeyboard
+              layout="grid"
+              onReorder={onReorderProjects}
+            >
+              {activeProjects.map((proj) => (
+                <ActiveProjectTile
+                  key={proj.uid}
+                  project={proj}
+                  lastActivity={proj.last_activity ?? undefined}
+                  onOpenBoard={() => onOpenBoard(proj.uid)}
+                  onNewTask={() => onNewTask(proj.uid)}
+                  onConfigure={() => onConfigure(proj.uid)}
+                  onArchive={() => onSetArchived(proj, true)}
+                />
+              ))}
+            </SortableList>
+          </div>
+        )
+      ) : archivedProjects.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-6 py-12 text-center">
-          <FolderOpen className="size-6 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.emptyTitle}</h2>
-          <p className="text-xs text-fg-secondary">{strings.projectsPage.emptyBody}</p>
+          <Archive className="size-6 text-fg-muted" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.archiveEmptyTitle}</h2>
+          <p className="max-w-md text-xs text-fg-secondary">{strings.projectsPage.archiveEmptyBody}</p>
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
-          <SortableList
-            itemIds={projects.map((proj) => proj.uid)}
-            withKeyboard
-            layout="grid"
-            onReorder={onReorderProjects}
-          >
-            {projects.map((proj) => (
-              <ProjectTile
-                key={proj.uid}
-                project={proj}
-                lastActivity={lastActivity.get(proj.uid)}
-                onOpenBoard={() => onOpenBoard(proj.uid)}
-                onNewTask={() => onNewTask(proj.uid)}
-                onConfigure={() => onConfigure(proj.uid)}
-              />
-            ))}
-          </SortableList>
+          {archivedProjects.map((proj) => (
+            <ArchivedProjectTile
+              key={proj.uid}
+              project={proj}
+              lastActivity={proj.last_activity ?? undefined}
+              onRestore={() => onSetArchived(proj, false)}
+            />
+          ))}
         </div>
       )}
 

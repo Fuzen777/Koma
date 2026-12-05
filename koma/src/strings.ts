@@ -43,6 +43,7 @@ export const strings = {
     cancel: "Cancel",
     save: "Save",
     discard: "Discard",
+    undo: "Undo",
   },
 
   projectTabs: {
@@ -401,6 +402,17 @@ export const strings = {
     settingsSubtitle: "Statuses, types, labels, and the default template for this project.",
     folderHeading: "Folder",
     projectNotFound: "This project is no longer tracked.",
+    tabs: { active: "Active", archive: "Archive" },
+    tabsLabel: "Project List",
+    archiveProject: "Archive Project",
+    restoreProject: "Restore",
+    archivedToastTitle: "Project Archived",
+    restoredToastTitle: "Project Restored",
+    archiveFailedTitle: "Could Not Archive Project",
+    restoreFailedTitle: "Could Not Restore Project",
+    archiveEmptyTitle: "No Archived Projects",
+    archiveEmptyBody: "Archived projects leave the sidebar, Command Center, search and pickers. Their files stay untouched.",
+    archivedBadge: "Archived",
   },
   settings: {
     workspacesHeading: "Workspaces and Discovery",

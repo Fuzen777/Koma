@@ -100,6 +100,7 @@ function initialSettings(): AppSettings {
     board_type_view_projects: [],
     board_column_widths: {},
     board_views: {},
+    archived_projects: [],
     new_task_shortcut: "ctrl+shift+n",
   }
 }
@@ -132,6 +133,7 @@ function initialProjects(): ProjectSummary[] {
       prefix: "TSUN",
       next_id: 4,
       is_pinned: false,
+      is_archived: false,
       last_branch: "main",
       config: tsunConfig,
       open_count: 2,
@@ -139,6 +141,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 0,
       divergence_count: 0,
+    last_activity: null,
     },
     {
       uid: KOTO_UID,
@@ -147,6 +150,7 @@ function initialProjects(): ProjectSummary[] {
       prefix: "KOTO",
       next_id: 8,
       is_pinned: false,
+      is_archived: false,
       last_branch: "feat/gapless-eq",
       config: kotoConfig,
       open_count: 3,
@@ -154,6 +158,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 1,
       divergence_count: 0,
+    last_activity: null,
     },
     {
       uid: EMOD_UID,
@@ -162,6 +167,7 @@ function initialProjects(): ProjectSummary[] {
       prefix: "EMOD",
       next_id: 3,
       is_pinned: true,
+      is_archived: false,
       last_branch: "main",
       config: emodConfig,
       open_count: 2,
@@ -169,6 +175,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 1,
       divergence_count: 1,
+      last_activity: null,
     },
   ]
 }
@@ -535,6 +542,11 @@ function recalculateProjectCounts(): void {
     proj.triage_count = owned.filter((t) => t.status_group === "triage").length
     proj.active_count = owned.filter((t) => t.status_group === "active").length
     proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
+    proj.last_activity = owned.reduce<string | null>(
+      (latest, t) =>
+        latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
+      null,
+    )
   }
 }
 
@@ -592,6 +604,7 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     prefix: cleanPrefix,
     next_id: 1,
     is_pinned: false,
+    is_archived: false,
     last_branch: "main",
     config: makeProjectConfig(name, cleanPrefix, 1),
     open_count: 0,
@@ -599,6 +612,7 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     triage_count: 0,
     active_count: 0,
     divergence_count: 0,
+    last_activity: null,
   }
   store.projects.push(proj)
   return structuredClone(proj)
@@ -630,6 +644,21 @@ export function standInPinProject(rootPath: string): ProjectSummary {
   return structuredClone(target ?? created)
 }
 
+export function standInSetProjectArchived(projectUid: string, archived: boolean): ProjectSummary {
+  const project = store.projects.find((p) => p.uid === projectUid)
+  if (!project) {
+    throw new Error(`Project ${projectUid} not found`)
+  }
+  store.settings.archived_projects = store.settings.archived_projects.filter(
+    (uid) => uid !== projectUid,
+  )
+  if (archived) {
+    store.settings.archived_projects.push(projectUid)
+  }
+  project.is_archived = archived
+  return structuredClone(project)
+}
+
 export function standInRemoveProject(projectUid: string): boolean {
   const before = store.projects.length
   store.projects = store.projects.filter((p) => p.uid !== projectUid)
@@ -652,10 +681,16 @@ export function standInUpdateProjectConfig(
   return structuredClone(proj)
 }
 
+function isStandInProjectArchived(projectUid: string): boolean {
+  return store.settings.archived_projects.includes(projectUid)
+}
+
 export function standInListTasks(filter: TaskFilter): TaskRecord[] {
   let rows = [...store.tasks]
   if (filter.project_uid) {
     rows = rows.filter((t) => t.project_uid === filter.project_uid)
+  } else {
+    rows = rows.filter((t) => !isStandInProjectArchived(t.project_uid))
   }
   if (filter.status) {
     rows = rows.filter((t) => t.task.status.toLowerCase() === filter.status?.toLowerCase())
@@ -701,7 +736,7 @@ export function standInListTasks(filter: TaskFilter): TaskRecord[] {
 
 export function standInReadyTasks(projectUid: string | null, limit: number | null): TaskRecord[] {
   const candidates = store.tasks.filter((row) => {
-    if (projectUid && row.project_uid !== projectUid) {
+    if (projectUid ? row.project_uid !== projectUid : isStandInProjectArchived(row.project_uid)) {
       return false
     }
     if (row.status_group !== "triage" && row.status_group !== "pending") {

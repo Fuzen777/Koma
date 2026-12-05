@@ -4,4 +4,12 @@ import type { ProjectConfig } from "./ProjectConfig";
 /**
  * Registered project overview with live task and divergence counts for navigation and CLI/MCP.
  */
-export type ProjectSummary = { uid: string, path: string, name: string, prefix: string, next_id: number, is_pinned: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, active_count: number, divergence_count: number, };
+export type ProjectSummary = { uid: string, path: string, name: string, prefix: string, next_id: number, is_pinned: boolean, 
+/**
+ * Hidden from navigation and "all projects" listings; still readable when named explicitly.
+ */
+is_archived: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, active_count: number, divergence_count: number, 
+/**
+ * Latest `updated_at` among the project's tasks, if it has any.
+ */
+last_activity: string | null, };

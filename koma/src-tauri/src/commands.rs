@@ -163,6 +163,18 @@ pub async fn remove_project(
 }
 
 #[tauri::command]
+pub async fn set_project_archived(
+    state: State<'_, AppState>,
+    project_uid: String,
+    archived: bool,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .set_project_archived(&project_uid, archived)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
 pub async fn scan_watched_roots(
     state: State<'_, AppState>,
 ) -> Result<Vec<ProjectSummary>, CommandError> {

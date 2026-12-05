@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.32 - 2026-12-05
+
+### Added
+
+- KOMA-027. Archive a project from its sidebar right-click menu or its tile on the Projects page, with Undo. It leaves the sidebar, Command Center, search and pickers, and moves to the Archive tab, where it can be restored or unregistered. Its files are untouched. The CLI gains `koma projects archive|restore`, and all-project listings in the CLI and MCP skip archived projects.
+
 ## 0.1.31 - 2026-12-05
 
 ### Added

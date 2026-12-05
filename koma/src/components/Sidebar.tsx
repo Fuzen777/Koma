@@ -1,5 +1,7 @@
+import { useState } from "react"
 import {
   AlertTriangle,
+  Archive,
   FileText,
   FolderGit2,
   LayoutDashboard,
@@ -12,6 +14,7 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { isProjectActive, isProjectsSectionActive, type Route } from "../navigation"
 import { strings } from "../strings"
 import { useSortableRow } from "../useSortableRow"
+import { ContextMenu } from "./ContextMenu"
 import { SortableList } from "./SortableList"
 
 interface SidebarProps {
@@ -28,6 +31,7 @@ interface SidebarProps {
   onSelectSettings: () => void
   onRescanProjects: () => void
   onReorderProjects: (activeUid: string, overUid: string) => void
+  onArchiveProject: (project: ProjectSummary) => void
 }
 
 function SidebarProjectButton({
@@ -35,11 +39,13 @@ function SidebarProjectButton({
   active,
   collapsed,
   onSelect,
+  onOpenMenu,
 }: {
   project: ProjectSummary
   active: boolean
   collapsed: boolean
   onSelect: () => void
+  onOpenMenu: (point: { x: number; y: number }) => void
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   return (
@@ -48,6 +54,10 @@ function SidebarProjectButton({
       {...handleProps}
       type="button"
       onClick={onSelect}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        onOpenMenu({ x: event.clientX, y: event.clientY })
+      }}
       aria-current={active ? "page" : undefined}
       title={`${project.name} (${project.prefix}) — ${project.path}`}
       className={`relative flex h-8 shrink-0 items-center rounded-md text-xs transition-colors ${
@@ -111,7 +121,13 @@ export function Sidebar({
   onSelectSettings,
   onRescanProjects,
   onReorderProjects,
+  onArchiveProject,
 }: SidebarProps) {
+  const [projectMenu, setProjectMenu] = useState<{
+    project: ProjectSummary
+    x: number
+    y: number
+  } | null>(null)
   const isCommandCenter = route.kind === "command-center"
   const isTemplates = route.kind === "templates"
   const isSettings = route.kind === "settings"
@@ -249,6 +265,7 @@ export function Sidebar({
                   active={isProjectActive(route, project.uid)}
                   collapsed={collapsed}
                   onSelect={() => onSelectProject(project.uid)}
+                  onOpenMenu={(point) => setProjectMenu({ project, ...point })}
                 />
               ))}
             </SortableList>
@@ -309,6 +326,27 @@ export function Sidebar({
           {!collapsed ? <span>{strings.sidebar.settings}</span> : null}
         </button>
       </div>
+
+      {projectMenu ? (
+        <ContextMenu
+          x={projectMenu.x}
+          y={projectMenu.y}
+          onClose={() => setProjectMenu(null)}
+          groups={[
+            {
+              id: "project",
+              items: [
+                {
+                  id: "archive",
+                  label: strings.projectsPage.archiveProject,
+                  icon: <Archive className="size-3.5" aria-hidden="true" />,
+                  onSelect: () => onArchiveProject(projectMenu.project),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
     </aside>
   )
 }

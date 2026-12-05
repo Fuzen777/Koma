@@ -1,5 +1,4 @@
 import type { ProjectSummary } from "./bindings/ProjectSummary"
-import type { TaskRecord } from "./bindings/TaskRecord"
 
 export interface ProjectGroupCounts {
   triage: number
@@ -18,19 +17,4 @@ export function getProjectGroupCounts(project: ProjectSummary): ProjectGroupCoun
     active: project.active_count,
     review: project.review_count,
   }
-}
-
-/** Latest task change per project (ISO timestamp), for the "last activity" line on project tiles. */
-export function getLastActivityByProject(
-  tasks: ReadonlyArray<TaskRecord>,
-): Map<string, string> {
-  const latest = new Map<string, string>()
-  for (const record of tasks) {
-    const candidate = record.task.updated_at
-    const current = latest.get(record.project_uid)
-    if (!current || Date.parse(candidate) > Date.parse(current)) {
-      latest.set(record.project_uid, candidate)
-    }
-  }
-  return latest
 }

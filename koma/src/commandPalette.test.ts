@@ -10,6 +10,8 @@ const PROJECT: ProjectSummary = {
   prefix: "TSUN",
   next_id: 2,
   is_pinned: false,
+  is_archived: false,
+  last_activity: null,
   last_branch: "main",
   open_count: 1,
   review_count: 0,

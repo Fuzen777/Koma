@@ -80,6 +80,7 @@ pub fn run() {
             commands::add_watched_root,
             commands::pin_project,
             commands::remove_project,
+            commands::set_project_archived,
             commands::scan_watched_roots,
             commands::update_project_config,
             commands::list_tasks,

@@ -160,7 +160,15 @@ enum Command {
 #[derive(Debug, Subcommand)]
 enum ProjectsAction {
     /// List registered projects with task and divergence counts.
-    List,
+    List {
+        /// Include archived projects, which are hidden by default.
+        #[arg(long)]
+        archived: bool,
+    },
+    /// Hide a project from the app and from "all projects" listings (its files are untouched).
+    Archive { selector: String },
+    /// Bring an archived project back.
+    Restore { selector: String },
     /// Pin an existing `.tasks/` project directory.
     Add { path: PathBuf },
     /// Watch a parent folder recursively for `.tasks/` projects.
@@ -539,8 +547,9 @@ fn format_projects_human(projects: &[ProjectSummary]) -> String {
     let mut lines = Vec::with_capacity(projects.len());
     for proj in projects {
         lines.push(format!(
-            "{} [{}] — {} open, {} review, {} triage, {} diverged ({})",
+            "{}{} [{}] — {} open, {} review, {} triage, {} diverged ({})",
             proj.name,
+            if proj.is_archived { " (archived)" } else { "" },
             proj.prefix,
             proj.open_count,
             proj.review_count,
@@ -773,8 +782,9 @@ fn build_prime_payload(
             .collect();
         text.push_str(&format!("Valid Statuses: {}\n\n", status_list.join(", ")));
     } else {
-        text.push_str(&format!("Tracked Projects: {}\n", projects.len()));
-        for proj in &projects {
+        let visible: Vec<&ProjectSummary> = projects.iter().filter(|p| !p.is_archived).collect();
+        text.push_str(&format!("Tracked Projects: {}\n", visible.len()));
+        for proj in visible {
             text.push_str(&format!(
                 "- {} [{}]: {} open, {} review, {} diverged\n",
                 proj.name, proj.prefix, proj.open_count, proj.review_count, proj.divergence_count
@@ -844,11 +854,26 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         }
         Command::Projects { action } => {
             let (engine, cwd) = open_engine()?;
-            match action.unwrap_or(ProjectsAction::List) {
-                ProjectsAction::List => {
-                    let projects = engine.list_projects_summary()?;
+            match action.unwrap_or(ProjectsAction::List { archived: false }) {
+                ProjectsAction::List { archived } => {
+                    let mut projects = engine.list_projects_summary()?;
+                    if !archived {
+                        projects.retain(|proj| !proj.is_archived);
+                    }
                     let human = format_projects_human(&projects);
                     RenderedOutput::from_data(projects, human)
+                }
+                ProjectsAction::Archive { selector } => {
+                    let proj = engine.resolve_project_for_cwd(&cwd, Some(&selector))?;
+                    let summary = engine.set_project_archived(&proj.uid, true)?;
+                    let human = format!("Archived {} [{}]", summary.name, summary.prefix);
+                    RenderedOutput::from_data(summary, human)
+                }
+                ProjectsAction::Restore { selector } => {
+                    let proj = engine.resolve_project_for_cwd(&cwd, Some(&selector))?;
+                    let summary = engine.set_project_archived(&proj.uid, false)?;
+                    let human = format!("Restored {} [{}]", summary.name, summary.prefix);
+                    RenderedOutput::from_data(summary, human)
                 }
                 ProjectsAction::Add { path } => {
                     let abs = if path.is_absolute() {

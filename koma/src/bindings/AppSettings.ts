@@ -27,4 +27,9 @@ board_column_widths: { [key in string]: { [key in string]: number } },
 /**
  * Per-project board view choices (sub-groups and their order), keyed by project UID.
  */
-board_views: { [key in string]: BoardViewPrefs }, };
+board_views: { [key in string]: BoardViewPrefs }, 
+/**
+ * Project UIDs hidden from the app's navigation and from "all projects" listings (a per-PC
+ * view choice; nothing in the project's `.tasks/` folder changes).
+ */
+archived_projects: Array<string>, };

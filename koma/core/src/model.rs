@@ -661,6 +661,10 @@ pub struct AppSettings {
     /// Per-project board view choices (sub-groups and their order), keyed by project UID.
     #[serde(default)]
     pub board_views: BTreeMap<String, BoardViewPrefs>,
+    /// Project UIDs hidden from the app's navigation and from "all projects" listings (a per-PC
+    /// view choice; nothing in the project's `.tasks/` folder changes).
+    #[serde(default)]
+    pub archived_projects: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -679,6 +683,7 @@ impl Default for AppSettings {
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
             board_views: BTreeMap::new(),
+            archived_projects: Vec::new(),
         }
     }
 }
@@ -704,6 +709,8 @@ pub struct ProjectSummary {
     pub prefix: String,
     pub next_id: u32,
     pub is_pinned: bool,
+    /// Hidden from navigation and "all projects" listings; still readable when named explicitly.
+    pub is_archived: bool,
     pub last_branch: Option<String>,
     pub config: ProjectConfig,
     pub open_count: u32,
@@ -711,6 +718,8 @@ pub struct ProjectSummary {
     pub triage_count: u32,
     pub active_count: u32,
     pub divergence_count: u32,
+    /// Latest `updated_at` among the project's tasks, if it has any.
+    pub last_activity: Option<String>,
 }
 
 /// Full task record paired with mirror/project metadata.

@@ -267,6 +267,37 @@ impl Engine {
         self.list_projects_summary()
     }
 
+    /// Archives or restores a project. Archiving only hides it in the app and in "all projects"
+    /// listings; its `.tasks/` folder is left untouched.
+    pub fn set_project_archived(
+        &self,
+        project_uid: &str,
+        archived: bool,
+    ) -> KomaResult<ProjectSummary> {
+        let project = self
+            .db
+            .find_project(project_uid)?
+            .ok_or_else(|| KomaError::ProjectNotFound(project_uid.to_string()))?;
+        let mut settings = self.db.load_settings()?;
+        settings
+            .archived_projects
+            .retain(|uid| !uid.eq_ignore_ascii_case(&project.uid));
+        if archived {
+            settings.archived_projects.push(project.uid.clone());
+        }
+        self.db.save_settings(&settings)?;
+        self.build_project_summary(&project)
+    }
+
+    fn archived_project_uids(&self) -> KomaResult<HashSet<String>> {
+        Ok(self
+            .db
+            .load_settings()?
+            .archived_projects
+            .into_iter()
+            .collect())
+    }
+
     /// Lists all registered projects with open, review, triage, active, and divergence counts.
     pub fn list_projects_summary(&self) -> KomaResult<Vec<ProjectSummary>> {
         let projects = self.db.list_projects()?;
@@ -659,9 +690,33 @@ impl Engine {
     }
 
     /// Queries tasks matching `filter` using SQLite and FTS5.
+    /// Without a project filter, archived projects are left out.
     pub fn list_tasks(&self, filter: TaskFilter) -> KomaResult<Vec<TaskRecord>> {
-        let rows = self.db.query_tasks(&filter)?;
-        Ok(rows.into_iter().map(StoredTask::into_record).collect())
+        let archived = if filter.project_uid.is_none() {
+            self.archived_project_uids()?
+        } else {
+            HashSet::new()
+        };
+        if archived.is_empty() {
+            let rows = self.db.query_tasks(&filter)?;
+            return Ok(rows.into_iter().map(StoredTask::into_record).collect());
+        }
+        let limit = filter.limit;
+        let unlimited = TaskFilter {
+            limit: None,
+            ..filter
+        };
+        let mut records: Vec<TaskRecord> = self
+            .db
+            .query_tasks(&unlimited)?
+            .into_iter()
+            .filter(|row| !archived.contains(&row.project_uid))
+            .map(StoredTask::into_record)
+            .collect();
+        if let Some(max) = limit {
+            records.truncate(max as usize);
+        }
+        Ok(records)
     }
 
     /// Returns unblocked tasks in `triage` or `pending` semantic groups sorted by highest priority first.
@@ -676,9 +731,17 @@ impl Engine {
             ..Default::default()
         };
         let candidates = self.db.query_tasks(&filter)?;
+        let archived = if project_uid.is_none() {
+            self.archived_project_uids()?
+        } else {
+            HashSet::new()
+        };
         let mut ready = Vec::new();
 
         for row in candidates {
+            if archived.contains(&row.project_uid) {
+                continue;
+            }
             if !matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending) {
                 continue;
             }
@@ -1294,6 +1357,12 @@ impl Engine {
             prefix: project.prefix.clone(),
             next_id: project.next_id,
             is_pinned: project.is_pinned,
+            is_archived: self
+                .db
+                .load_settings()?
+                .archived_projects
+                .iter()
+                .any(|uid| uid.eq_ignore_ascii_case(&project.uid)),
             last_branch: project.last_branch.clone(),
             config: project.config.clone(),
             open_count,
@@ -1301,6 +1370,13 @@ impl Engine {
             triage_count,
             active_count,
             divergence_count,
+            last_activity: rows
+                .iter()
+                .map(|row| row.task.updated_at.clone())
+                .max_by(|a, b| {
+                    let parse = |v: &str| chrono::DateTime::parse_from_rfc3339(v).ok();
+                    parse(a).cmp(&parse(b))
+                }),
         })
     }
 }
@@ -1421,6 +1497,45 @@ mod tests {
             .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
             .unwrap();
         (engine, p1, p2)
+    }
+
+    #[test]
+    fn archived_projects_leave_all_project_listings_only() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, p2) = make_two_projects(&temp);
+        for project in [&p1, &p2] {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: project.uid.clone(),
+                    title: "Open work".to_string(),
+                    status: Some("pending".to_string()),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+
+        let archived = engine.set_project_archived(&p1.uid, true).unwrap();
+        assert!(archived.is_archived);
+        let all = engine.list_tasks(TaskFilter::default()).unwrap();
+        assert!(all.iter().all(|rec| rec.project_uid == p2.uid));
+        assert_eq!(engine.ready_tasks(None, None).unwrap().len(), 1);
+
+        let scoped = TaskFilter {
+            project_uid: Some(p1.uid.clone()),
+            ..Default::default()
+        };
+        assert_eq!(engine.list_tasks(scoped).unwrap().len(), 1);
+        assert_eq!(engine.ready_tasks(Some(&p1.uid), None).unwrap().len(), 1);
+        assert!(
+            Path::new(&p1.path)
+                .join(TASKS_DIR_NAME)
+                .join("KOTO-001.json")
+                .is_file()
+        );
+
+        let restored = engine.set_project_archived(&p1.uid, false).unwrap();
+        assert!(!restored.is_archived);
+        assert_eq!(engine.list_tasks(TaskFilter::default()).unwrap().len(), 2);
     }
 
     #[test]

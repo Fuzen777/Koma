@@ -244,6 +244,12 @@ fn tool_error_response(id: Value, code: &str, message: String) -> JsonRpcRespons
     )
 }
 
+#[derive(Debug, Default, Deserialize)]
+struct ListProjectsArgs {
+    #[serde(default)]
+    include_archived: Option<bool>,
+}
+
 #[derive(Debug, Deserialize)]
 struct ListTasksArgs {
     #[serde(default)]
@@ -432,7 +438,11 @@ fn dispatch_tool(
 ) -> KomaResult<Value> {
     match name {
         "koma_list_projects" => {
-            let projects = engine.list_projects_summary()?;
+            let args: ListProjectsArgs = parse_tool_args(arguments)?;
+            let mut projects = engine.list_projects_summary()?;
+            if !args.include_archived.unwrap_or(false) {
+                projects.retain(|proj| !proj.is_archived);
+            }
             Ok(serde_json::to_value(projects)?)
         }
         "koma_list_tasks" => {
@@ -621,10 +631,12 @@ pub fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "koma_list_projects",
-            "description": "List tracked Koma projects with ID prefixes and open/review/divergence counts.",
+            "description": "List tracked Koma projects with ID prefixes and open/review/divergence counts. Archived projects are left out unless include_archived is true; they can still be used when named explicitly.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "include_archived": { "type": "boolean", "description": "Also list archived projects." }
+                },
                 "additionalProperties": false
             }
         }),

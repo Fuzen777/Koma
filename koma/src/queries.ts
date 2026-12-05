@@ -30,6 +30,7 @@ import {
   pinProject,
   readyTasks,
   removeProject,
+  setProjectArchived,
   reorderTask,
   resolveProjectSync,
   resolveTaskSync,
@@ -263,6 +264,20 @@ export function useRemoveProject() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+    },
+  })
+}
+
+export function useSetProjectArchived() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ projectUid, archived }: { projectUid: string; archived: boolean }) =>
+      setProjectArchived(projectUid, archived),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
     },
   })
 }

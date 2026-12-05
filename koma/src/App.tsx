@@ -27,6 +27,7 @@ import {
   useProjectSyncStatus,
   useProjects,
   useReorderProjects,
+  useSetProjectArchived,
   useScanWatchedRoots,
   useSettings,
   useTasks,
@@ -235,6 +236,9 @@ function KomaShell() {
     [unorderedProjects, settings?.project_order],
   )
   const reorderProjects = useReorderProjects()
+  const setProjectArchived = useSetProjectArchived()
+  // Archived projects stay reachable from the Projects page and by direct links only.
+  const visibleProjects = useMemo(() => projects.filter((proj) => !proj.is_archived), [projects])
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 
@@ -324,9 +328,47 @@ function KomaShell() {
   useGlobalShortcuts(shortcutHandlers, newTaskShortcut)
 
   const totalReviewCount = useMemo(
-    () => projects.reduce((sum, proj) => sum + proj.review_count, 0),
-    [projects],
+    () => visibleProjects.reduce((sum, proj) => sum + proj.review_count, 0),
+    [visibleProjects],
   )
+
+  const handleArchiveProject = (project: ProjectSummary, archived: boolean) => {
+    setProjectArchived.mutate(
+      { projectUid: project.uid, archived },
+      {
+        onSuccess: () => {
+          if (archived) {
+            setNav((prev) =>
+              prev.route.kind === "project" && prev.route.projectUid === project.uid
+                ? selectTopLevelRoute(prev, "projects")
+                : prev,
+            )
+          }
+          pushToast({
+            tone: archived ? "info" : "success",
+            title: archived
+              ? strings.projectsPage.archivedToastTitle
+              : strings.projectsPage.restoredToastTitle,
+            message: project.name,
+            action: archived
+              ? {
+                  label: strings.actions.undo,
+                  onClick: () => handleArchiveProject(project, false),
+                }
+              : undefined,
+          })
+        },
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: archived
+              ? strings.projectsPage.archiveFailedTitle
+              : strings.projectsPage.restoreFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
 
   const route = nav.route
   const selectedProject =
@@ -414,7 +456,7 @@ function KomaShell() {
           <Sidebar
             collapsed={sidebarCollapsed}
             route={nav.route}
-            projects={projects}
+            projects={visibleProjects}
             totalReviewCount={totalReviewCount}
             isRescanning={scanRoots.isPending}
             onOpenSearch={openCommandPalette}
@@ -427,6 +469,7 @@ function KomaShell() {
             onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
             onRescanProjects={handleRescanProjects}
             onReorderProjects={handleReorderProjects}
+            onArchiveProject={(project) => handleArchiveProject(project, true)}
           />
 
           <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
@@ -448,11 +491,11 @@ function KomaShell() {
             ) : route.kind === "projects" ? (
               <ProjectsView
                 projects={projects}
-                tasks={allTasks}
                 onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
                 onNewTask={openNewTaskInProject}
                 onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
                 onReorderProjects={handleReorderProjects}
+                onSetArchived={handleArchiveProject}
               />
             ) : route.kind === "project-settings" ? (
               <ProjectSettingsView
@@ -461,7 +504,7 @@ function KomaShell() {
               />
             ) : (
               <CommandCenterView
-                projects={projects}
+                projects={visibleProjects}
                 tasks={allTasks}
                 searchFocusTrigger={searchFocusTrigger}
                 onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
@@ -474,7 +517,7 @@ function KomaShell() {
         {paletteSession !== null ? (
           <CommandPalette
             key={paletteSession}
-            projects={projects}
+            projects={visibleProjects}
             allTasks={allTasks}
             newTaskShortcutLabel={newTaskShortcutLabel}
             onClose={() => setPaletteSession(null)}
@@ -493,12 +536,15 @@ function KomaShell() {
         {modalSession !== null ? (
           <NewTaskModal
             key={modalSession.id}
-            projects={projects}
+            projects={visibleProjects}
             statusOverride={modalSession.statusOverride}
             typeOverride={modalSession.typeOverride}
             allTasks={allTasks}
             defaultProjectUid={
-              modalSession.projectUid ?? selectedProject?.uid ?? projects[0]?.uid ?? null
+              modalSession.projectUid ??
+                (selectedProject && !selectedProject.is_archived ? selectedProject.uid : null) ??
+                visibleProjects[0]?.uid ??
+                null
             }
             onClose={() => setModalSession(null)}
             onCreated={() => setModalSession(null)}

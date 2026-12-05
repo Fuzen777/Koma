@@ -40,6 +40,7 @@ import {
   standInPinProject,
   standInReadyTasks,
   standInRemoveProject,
+  standInSetProjectArchived,
   standInReorderTask,
   standInResolveProjectSync,
   standInResolveTaskSync,
@@ -161,6 +162,16 @@ export async function removeProject(projectUid: string): Promise<boolean> {
     return standInRemoveProject(projectUid)
   }
   return invoke<boolean>("remove_project", { projectUid })
+}
+
+export async function setProjectArchived(
+  projectUid: string,
+  archived: boolean,
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInSetProjectArchived(projectUid, archived)
+  }
+  return invoke<ProjectSummary>("set_project_archived", { projectUid, archived })
 }
 
 export async function scanWatchedRoots(): Promise<ProjectSummary[]> {
