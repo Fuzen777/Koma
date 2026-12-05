@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Scope**: Types, Labels and Statuses in project settings all get the same drag grip-handle reordering (mouse and keyboard) already used for projects and templates. The status up/down arrow buttons are removed.\n2. **One shared reorderable-list piece**: reuse the existing grip-handle implementation; do not write a second one.\n3. **The saved order is used everywhere** the list appears: Type board columns, Assign Type and New Task With Type menus, `Ctrl+F1`–`Ctrl+F12`, filters and pickers.\n\n**Current state**: `TypeDef` and `LabelDef` are `{id, label}` with no order field; types and labels are stored as arrays in `project.json`, so array position can carry the order. Statuses already have an `order` field.\n\n**Assumed, not discussed**: order is stored in `project.json` (it travels with the repo, like status order); the pinned Quick Win label can be moved like any other.",
       "created_at": "2026-12-05T15:26:56Z",
       "updated_at": "2026-12-05T15:26:56Z"
+    },
+    {
+      "id": "994ae9ec-3783-47ea-8dad-71e4af82db58",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Note from the @KOMA-016 talk (2026-12-05)**: once the global baseline (@KOMA-061) exists, reordering is \"insert only\" at project level. In the Global editor every item can be dragged; on a Project Settings page only the project's own additions can be dragged, among inherited items whose order is fixed. If this task ships before @KOMA-061, it reorders freely as described above, and the restriction arrives with @KOMA-016.",
+      "created_at": "2026-12-05T16:50:00Z",
+      "updated_at": "2026-12-05T16:50:00Z"
     }
   ],
   "created_at": "2026-12-05T00:38:17Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T16:50:00Z",
   "closed_at": null
 }

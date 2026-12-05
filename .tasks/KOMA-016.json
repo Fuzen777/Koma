@@ -8,7 +8,7 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 8000.0,
   "parent": null,
@@ -23,9 +23,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nBuilt on the inheritance model from @KOMA-061 (blocked by it). This task is the project-side behavior.\n\n1. **Add and Hide**: a project can add its own types, statuses, labels and templates, and hide inherited ones it does not use. It cannot rename or restyle an inherited item.\n2. **Templates stay overridable**: a project template with the same ID still replaces the global one, as today. This is the one exception to rule 1, because templates are content rather than taxonomy.\n3. **No mode switch**: following global is how every project works (@KOMA-061), not a per-project setting as the title suggests.\n4. **The Project Settings page** shows inherited items as such (not editable, with Hide) and the project's own additions as editable.\n\n**To confirm when picking this up**: whether a project may reorder inherited items among its own (@KOMA-062), or whether global order is fixed and additions follow it.\n\n**Assumed, not discussed**: hiding an inherited item still used by tasks in the project asks for an inline confirm with the count, and those tasks keep the value; a hidden item can be shown again at any time.",
       "created_at": "2026-12-05T16:13:21Z",
       "updated_at": "2026-12-05T16:13:21Z"
+    },
+    {
+      "id": "05fb7a65-c375-4ef9-a041-6900385a5aa1",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions, Part 2 (2026-12-05)\n\nThis settles the open point and the assumptions of the previous comment. Nothing is left to confirm.\n\n5. **Order: insert only**. Inherited types, statuses and labels keep their global order in every project. A project can place its own additions anywhere among them (e.g. a QA status between In Progress and Review), but cannot move inherited items relative to each other. Board columns and the `Ctrl+F1`–`Ctrl+F12` type keys therefore stay consistent across projects.\n6. **Hiding an inherited type or label still in use**: an inline Confirm shows how many tasks use it. Those tasks keep the value and still display it; it is simply no longer offered for new use in this project.\n7. **Hiding an inherited status still in use**: same rule as 6. The tasks stay in the hidden status and are reachable only from the List; they are not moved, and hiding is not blocked.\n8. **On Board is a per-project choice**: global sets the default for each status; a project may show or hide an inherited status as a board column. This is a view choice, separate from hiding the status entirely, and not a change to the status itself.\n\n**Assumed, not discussed**: a hidden item can be shown again at any time and its tasks reappear where they were; tasks in a hidden status still show in search, the List, CLI and MCP; the project stores the position of each addition relative to the inherited list, so a later global reorder keeps additions next to the same neighbor; the On Board choice is stored in the project (it travels with the repo, like the hidden list).",
+      "created_at": "2026-12-05T16:49:59Z",
+      "updated_at": "2026-12-05T16:49:59Z"
     }
   ],
   "created_at": "2026-11-28T04:10:51Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T16:50:01Z",
   "closed_at": null
 }
