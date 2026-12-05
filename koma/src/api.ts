@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { BackdropMode } from "./bindings/BackdropMode"
@@ -25,6 +26,7 @@ import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   standInAddComment,
+  standInAddDeferralNote,
   standInAddWatchedRoot,
   standInAppMeta,
   standInCreateTask,
@@ -293,6 +295,17 @@ export async function addComment(
     return standInAddComment(idOrAlias, projectUid, input)
   }
   return invoke<TaskRecord>("add_comment", { idOrAlias, projectUid, input })
+}
+
+export async function addDeferralNote(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: DeferralNoteInput,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInAddDeferralNote(idOrAlias, projectUid, input)
+  }
+  return invoke<TaskRecord>("add_deferral_note", { idOrAlias, projectUid, input })
 }
 
 export async function deleteTask(

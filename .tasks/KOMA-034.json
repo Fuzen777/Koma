@@ -5,10 +5,9 @@
   "title": "Should Koma give deferred work a structured description?",
   "description": "Kotodama’s “Deferred Until Proven Needed” entries record why work was deferred, what evidence would justify building it, and how it would work if that trigger occurs. For example, the transient-scrape retry proposal records that genuine transient failures were rare, identifies a rise in logged failures as the trigger, and outlines a retry pass. A Markdown description already holds all three. Explore whether a reusable template or dedicated fields would make these decisions easier to record and revisit, and whether the benefit warrants a change.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
-    "in-consideration",
     "agent-ready"
   ],
   "order": 25000.0,
@@ -22,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\nAnswer to the question in the title: yes, but lightly. No dedicated fields and no template.\n\n1. **Prompt when parking**: moving a task to a parked status (Later, In Consideration) asks for **Why Deferred** and **Trigger** (what evidence would justify building it). Both are optional and the prompt can be skipped.\n2. **Saved as a structured comment** on the task, so the history of each deferral is kept and nothing changes in the task model.\n3. **The approach** (\"how it would work\") stays in the description.\n\n**Assumed, not discussed**: the prompt appears for every way of parking in the app (drag, card menu, Command Center Park, drawer); MCP and CLI moves accept the same two values and write the same comment; the Parked view shows the latest Why Deferred and Trigger on each row; the labels `design` and `in-consideration` can come off this task once implemented.",
       "created_at": "2026-12-05T16:07:02Z",
       "updated_at": "2026-12-05T16:07:02Z"
+    },
+    {
+      "id": "bbfd0896-8de7-459a-b812-451c2827d5c2",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.41.\n\n1. **Answer to the title**: yes, lightly. No task fields and no template; the approach stays in the description.\n2. **Prompt**: `DeferralPrompt` at the app root opens after any app move that takes a task into a parked status from a non-parked one (task updates and board drags both report it), so drag, card menu, Command Center Park, the drawer and List are all covered. Why Deferred and Trigger are optional; Skip or Escape parks without a note.\n3. **Saved as a comment** by the core (`add_deferral_note`, one writer): `**Deferred**` followed by `- **Why Deferred:** …` and `- **Trigger:** …`. Only allowed on parked tasks.\n4. **Agents**: `koma_update_task` and `koma update` accept `why_deferred` and `trigger` and write the same comment after the move.\n5. **Parked view**: each card shows the latest Why Deferred and Trigger.\n6. **Labels**: removed `in-consideration` from this task as the design comment suggested.\n7. **Verified**: engine and TS tests for the comment format; Check.cmd passes; browser preview checked the prompt, the saved comment and the Parked view. Windows app check pending.",
+      "created_at": "2026-12-05T17:51:14Z",
+      "updated_at": "2026-12-05T17:51:14Z"
     }
   ],
   "created_at": "2026-11-29T02:47:42Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-05T17:51:14Z",
   "closed_at": null
 }

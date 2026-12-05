@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, StatusGroup, SyncState,
-    TaskFilter, TaskRecord, UpdateTaskInput,
+    AddCommentInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort, MoveTaskInput,
+    StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateTaskInput,
 };
 use crate::template_structure;
 
@@ -363,6 +363,10 @@ struct UpdateTaskArgs {
     blocked_by: Option<Vec<String>>,
     #[serde(default)]
     related: Option<Vec<String>>,
+    #[serde(default)]
+    why_deferred: Option<String>,
+    #[serde(default)]
+    trigger: Option<String>,
 }
 
 fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
@@ -578,6 +582,23 @@ fn dispatch_tool(
                     subproject: args.subproject,
                 },
             )?;
+            let has_deferral = [&args.why_deferred, &args.trigger]
+                .iter()
+                .any(|value| value.as_deref().is_some_and(|text| !text.trim().is_empty()));
+            let updated = if has_deferral {
+                engine.add_deferral_note(
+                    &updated.task.id,
+                    Some(&updated.project_uid),
+                    DeferralNoteInput {
+                        why_deferred: args.why_deferred,
+                        trigger: args.trigger,
+                        author: "agent".to_string(),
+                        author_type: AuthorType::Agent,
+                    },
+                )?
+            } else {
+                updated
+            };
             with_structure_warnings(engine, &updated)
         }
         "koma_add_comment" => {
@@ -782,7 +803,9 @@ pub fn tool_definitions() -> Vec<Value> {
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." },
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
-                    "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." }
+                    "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
+                    "why_deferred": { "type": "string", "description": "When parking a task (moving it to a parked status such as Later): why it is deferred. Saved as a Deferred comment." },
+                    "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." }
                 },
                 "additionalProperties": false
             }

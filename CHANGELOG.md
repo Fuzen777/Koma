@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.41 - 2026-12-05
+
+### Added
+
+- KOMA-034. Parking a task now asks why it is deferred and what would justify picking it back up. Both are optional and Skip parks it without a note. The answers are saved as a Deferred comment, shown under the card on the Parked view, and agents can pass them when parking through MCP or the CLI.
+
 ## 0.1.40 - 2026-12-05
 
 ### Added

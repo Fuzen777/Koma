@@ -1,6 +1,8 @@
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
+import { buildDeferralComment } from "./deferral"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
@@ -1012,6 +1014,26 @@ export function standInAddComment(
   })
   row.task.updated_at = now
   return structuredClone(row)
+}
+
+export function standInAddDeferralNote(
+  idOrAlias: string,
+  projectUid: string | null,
+  input: DeferralNoteInput,
+): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const body = buildDeferralComment(input.why_deferred, input.trigger)
+  if (!body) {
+    throw new Error("Give why_deferred, trigger, or both")
+  }
+  if (row.status_group !== "parked") {
+    throw new Error(`Task '${row.task.id}' is not parked`)
+  }
+  return standInAddComment(row.task.id, row.project_uid, {
+    author: input.author,
+    author_type: input.author_type,
+    body,
+  })
 }
 
 export function standInDeleteTask(idOrAlias: string, projectUid: string | null): void {

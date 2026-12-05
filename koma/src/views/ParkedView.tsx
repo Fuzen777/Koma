@@ -6,6 +6,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { useUpdateTask } from "../queries"
+import { latestDeferral } from "../deferral"
 import { strings } from "../strings"
 import {
   findStatusIdByGroup,
@@ -21,6 +22,30 @@ interface ParkedViewProps {
   tasks: TaskRecord[]
   searchFocusTrigger: number
   onSelectTask: (record: TaskRecord) => void
+}
+
+/** The latest Why Deferred and Trigger recorded on a parked task, under its card. */
+function DeferralSummary({ record }: { record: TaskRecord }) {
+  const note = latestDeferral(record.task.comments)
+  if (!note) {
+    return null
+  }
+  return (
+    <dl className="flex flex-col gap-0.5 px-1 text-[11px] leading-snug">
+      {note.whyDeferred ? (
+        <div className="flex gap-1">
+          <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.whyDeferredLabel}:</dt>
+          <dd className="min-w-0 text-fg-muted">{note.whyDeferred}</dd>
+        </div>
+      ) : null}
+      {note.trigger ? (
+        <div className="flex gap-1">
+          <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.triggerLabel}:</dt>
+          <dd className="min-w-0 text-fg-muted">{note.trigger}</dd>
+        </div>
+      ) : null}
+    </dl>
+  )
 }
 
 export function ParkedView({
@@ -163,6 +188,7 @@ export function ParkedView({
                           onSelect={onSelectTask}
                           onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
                         />
+                        <DeferralSummary record={item} />
                         <div className="flex flex-wrap items-center justify-end gap-1.5 px-1">
                           {parkedStatuses.length > 1 ? (
                             <select

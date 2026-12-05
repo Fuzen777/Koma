@@ -11,10 +11,10 @@ use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
-    AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, MoveTaskResult,
-    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SubprojectDef,
-    SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template,
-    UpdateTaskInput,
+    AddCommentInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort, MoveTaskInput,
+    MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup,
+    SubprojectDef, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution,
+    Template, UpdateTaskInput,
 };
 use serde::Serialize;
 
@@ -311,6 +311,12 @@ struct UpdateArgs {
     /// Leave the task without a subproject.
     #[arg(long, conflicts_with = "subproject")]
     clear_subproject: bool,
+    /// When parking: why the task is deferred (saved as a Deferred comment).
+    #[arg(long)]
+    why_deferred: Option<String>,
+    /// When parking: what evidence would justify picking the task back up.
+    #[arg(long)]
+    trigger: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -1091,6 +1097,20 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     ..Default::default()
                 },
             )?;
+            let updated = if args.why_deferred.is_some() || args.trigger.is_some() {
+                engine.add_deferral_note(
+                    &updated.task.id,
+                    Some(&updated.project_uid),
+                    DeferralNoteInput {
+                        why_deferred: args.why_deferred,
+                        trigger: args.trigger,
+                        author: "agent".to_string(),
+                        author_type: AuthorType::Agent,
+                    },
+                )?
+            } else {
+                updated
+            };
             print_structure_warnings(&engine, &updated)?;
             let human = format!(
                 "Updated {} — {} ({}, P{})",

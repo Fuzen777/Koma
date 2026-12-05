@@ -6,6 +6,7 @@ import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import { CommandPalette } from "./components/CommandPalette"
+import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { Sidebar } from "./components/Sidebar"
@@ -604,6 +605,8 @@ function KomaShell() {
             onCreated={() => setModalSession(null)}
           />
         ) : null}
+
+        <DeferralPrompt />
 
         {drawerTarget ? (
           <TaskDrawer

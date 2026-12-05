@@ -7,10 +7,10 @@ use koma_core::AppMeta;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::model::{
-    AddCommentInput, AppSettings, BackdropMode, CreateTaskInput, MoveTaskInput, MoveTaskResult,
-    ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput,
-    SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template,
-    UpdateTaskInput,
+    AddCommentInput, AppSettings, BackdropMode, CreateTaskInput, DeferralNoteInput, MoveTaskInput,
+    MoveTaskResult, ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
+    ReorderTaskInput, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
+    TaskSyncResolution, Template, UpdateTaskInput,
 };
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
@@ -278,6 +278,19 @@ pub async fn add_comment(
     state
         .engine
         .add_comment(&id_or_alias, project_uid.as_deref(), input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn add_deferral_note(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    input: DeferralNoteInput,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .add_deferral_note(&id_or_alias, project_uid.as_deref(), input)
         .map_err(Into::into)
 }
 

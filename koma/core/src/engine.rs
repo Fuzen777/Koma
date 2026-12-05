@@ -17,9 +17,10 @@ use crate::files::{
 use crate::git::read_current_branch;
 use crate::id::{extract_mentions, format_id, normalize_lookup_key, parse_id, rewrite_mentions};
 use crate::model::{
-    AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, MoveTaskInput,
-    MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup, SyncState, Task,
-    TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput, validate_priority,
+    AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
+    MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup,
+    SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput,
+    validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
@@ -997,6 +998,36 @@ impl Engine {
     }
 
     /// Appends a Linear-style comment to a task without altering its description.
+    /// Records why a parked task was deferred and what would bring it back, as a structured comment
+    /// (see [`deferral_comment_body`]). The task must be in a parked status.
+    pub fn add_deferral_note(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+        input: DeferralNoteInput,
+    ) -> KomaResult<TaskRecord> {
+        let body = deferral_comment_body(input.why_deferred.as_deref(), input.trigger.as_deref())
+            .ok_or_else(|| {
+            KomaError::Validation("Give why_deferred, trigger, or both".to_string())
+        })?;
+        let record = self.get_task(id_or_alias, project_uid)?;
+        if record.status_group != StatusGroup::Parked {
+            return Err(KomaError::Validation(format!(
+                "Task '{}' is not parked; why_deferred and trigger apply when parking a task",
+                record.task.id
+            )));
+        }
+        self.add_comment(
+            &record.task.id,
+            Some(&record.project_uid),
+            AddCommentInput {
+                author: input.author,
+                author_type: input.author_type,
+                body,
+            },
+        )
+    }
+
     pub fn add_comment(
         &self,
         id_or_alias: &str,
@@ -1594,6 +1625,32 @@ pub(crate) fn canonicalize_root(path: &Path) -> PathBuf {
     }
 }
 
+/// First line of a deferral comment; the app reads the latest such comment back on the Parked view.
+pub const DEFERRAL_COMMENT_HEADING: &str = "**Deferred**";
+
+/// Builds the structured deferral comment, or `None` when both values are blank.
+/// Line breaks inside a value are folded into spaces so each value stays on its own list line.
+pub fn deferral_comment_body(why_deferred: Option<&str>, trigger: Option<&str>) -> Option<String> {
+    let clean = |value: Option<&str>| {
+        value
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|text| !text.is_empty())
+    };
+    let why_deferred = clean(why_deferred);
+    let trigger = clean(trigger);
+    if why_deferred.is_none() && trigger.is_none() {
+        return None;
+    }
+    let mut body = format!("{DEFERRAL_COMMENT_HEADING}\n");
+    if let Some(why) = why_deferred {
+        body.push_str(&format!("\n- **Why Deferred:** {why}"));
+    }
+    if let Some(trigger) = trigger {
+        body.push_str(&format!("\n- **Trigger:** {trigger}"));
+    }
+    Some(body)
+}
+
 pub(crate) fn now_rfc3339() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
@@ -1788,6 +1845,60 @@ mod tests {
             .unwrap();
         assert_eq!(updated.task.description, "## Expected\n\nNo crash\n");
         assert!(engine.structure_warnings(&updated).unwrap().is_empty());
+    }
+
+    #[test]
+    fn deferral_note_requires_a_parked_task_and_a_value() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        let created = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Retry pass".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        let note = |why: Option<&str>, trigger: Option<&str>| DeferralNoteInput {
+            why_deferred: why.map(str::to_string),
+            trigger: trigger.map(str::to_string),
+            author: "agent".to_string(),
+            author_type: AuthorType::Agent,
+        };
+        assert!(
+            engine
+                .add_deferral_note(&created.task.id, None, note(Some("Rare"), None))
+                .is_err()
+        );
+        let parked = engine
+            .update_task(
+                &created.task.id,
+                None,
+                UpdateTaskInput {
+                    status: Some("later".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(parked.status_group, StatusGroup::Parked);
+        assert!(
+            engine
+                .add_deferral_note(&created.task.id, None, note(Some("  "), None))
+                .is_err()
+        );
+        let noted = engine
+            .add_deferral_note(
+                &created.task.id,
+                None,
+                note(
+                    Some("Transient failures\nare rare"),
+                    Some("Logged failures rise"),
+                ),
+            )
+            .unwrap();
+        assert_eq!(
+            noted.task.comments.last().unwrap().body,
+            "**Deferred**\n\n- **Why Deferred:** Transient failures are rare\n- **Trigger:** Logged failures rise"
+        );
     }
 
     #[test]

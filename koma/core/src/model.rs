@@ -1012,6 +1012,16 @@ pub struct AddCommentInput {
     pub body: String,
 }
 
+/// Why a task was parked and what would justify picking it back up, saved as a structured comment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeferralNoteInput {
+    pub why_deferred: Option<String>,
+    pub trigger: Option<String>,
+    pub author: String,
+    pub author_type: AuthorType,
+}
+
 /// Event emitted by the workspace filesystem watcher when external changes occur.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]

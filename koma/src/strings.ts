@@ -153,6 +153,17 @@ export const strings = {
     allProjects: "All Projects",
   },
 
+  deferral: {
+    title: "Record Deferral",
+    whyDeferredLabel: "Why Deferred",
+    whyDeferredPlaceholder: "Why this waits for now…",
+    triggerLabel: "Trigger",
+    triggerPlaceholder: "What evidence would justify picking it back up…",
+    skip: "Skip",
+    save: "Save Note",
+    saveFailedTitle: "Could Not Save Deferral Note",
+  },
+
   taskMenu: {
     markDone: "Mark as Done",
     moveTo: "Move To",

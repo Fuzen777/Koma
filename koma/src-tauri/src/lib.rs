@@ -91,6 +91,7 @@ pub fn run() {
             commands::update_task,
             commands::reorder_task,
             commands::add_comment,
+            commands::add_deferral_note,
             commands::delete_task,
             commands::move_task,
             commands::list_templates,

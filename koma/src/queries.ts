@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
+import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
@@ -8,12 +9,14 @@ import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { TaskFilter } from "./bindings/TaskFilter"
+import type { TaskRecord } from "./bindings/TaskRecord"
 import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   addComment,
+  addDeferralNote,
   addWatchedRoot,
   createTask,
   deleteGlobalTemplate,
@@ -44,6 +47,7 @@ import {
   upsertGlobalTemplate,
   upsertProjectTemplate,
 } from "./api"
+import { announceTaskParked } from "./deferral"
 
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
@@ -141,6 +145,27 @@ export function useCreateTask() {
   })
 }
 
+/** Whether the cached copy of a task is parked, so a move can tell when the user just parked it. */
+function wasCachedParked(
+  queryClient: ReturnType<typeof useQueryClient>,
+  idOrAlias: string,
+  projectUid: string | null | undefined,
+): boolean {
+  const wanted = idOrAlias.toLowerCase()
+  for (const [, records] of queryClient.getQueriesData<TaskRecord[]>({ queryKey: ["tasks"] })) {
+    const match = records?.find(
+      (rec) =>
+        (!projectUid || rec.project_uid === projectUid) &&
+        (rec.task.id.toLowerCase() === wanted ||
+          rec.task.aliases.some((alias) => alias.toLowerCase() === wanted)),
+    )
+    if (match) {
+      return match.status_group === "parked"
+    }
+  }
+  return false
+}
+
 export function useUpdateTask() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -149,7 +174,13 @@ export function useUpdateTask() {
       projectUid?: string | null
       input: Partial<UpdateTaskInput>
     }) => updateTask(args.idOrAlias, args.projectUid ?? null, args.input),
-    onSuccess: () => {
+    onMutate: (args) => ({
+      wasParked: wasCachedParked(queryClient, args.idOrAlias, args.projectUid),
+    }),
+    onSuccess: (record, args, context) => {
+      if (args.input.status && record.status_group === "parked" && !context?.wasParked) {
+        announceTaskParked(record)
+      }
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
@@ -162,10 +193,29 @@ export function useReorderTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: ReorderTaskInput) => reorderTask(input),
-    onSuccess: () => {
+    onMutate: (input) => ({
+      wasParked: wasCachedParked(queryClient, input.task_id, input.project_uid),
+    }),
+    onSuccess: (records, input, context) => {
+      const moved = records.find((rec) => rec.task.id === input.task_id)
+      if (moved?.status_group === "parked" && !context?.wasParked) {
+        announceTaskParked(moved)
+      }
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useAddDeferralNote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { idOrAlias: string; projectUid: string; input: DeferralNoteInput }) =>
+      addDeferralNote(args.idOrAlias, args.projectUid, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
     },
   })
 }
