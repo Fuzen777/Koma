@@ -7,12 +7,23 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 24000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "75da2772-d0e2-4fb8-b6f6-12c393b61d95",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nA concern is a task of the default type **Concern** (added in @KOMA-057), not a new kind of record.\n\n1. **Concern template**: Observation, Why It Matters, Trigger to Act.\n2. **Concerns view**: a per-project view listing every concern, apart from the board.\n3. **Kept off the board**: concerns do not appear in board columns by default, so they never look like work to do.\n4. **Promotion**: a **Create Task From Concern** action makes a normal task related to the concern. The concern stays as the record of the observation and is closed. The concern's own type is never changed.\n\n**Assumed, not discussed**: both boards (Status and Type) leave the Concern type out, with a toggle to show it; a concern is either open or closed (Done), with no workflow in between; the Concerns view shows open concerns first with their Trigger line, and offers New Concern, Create Task From Concern and Close; concerns stay visible to `koma list` / MCP like any task, filterable by type; `koma ready` does not return them; this task depends on the Concern type and template from @KOMA-057.",
+      "created_at": "2026-12-05T16:07:01Z",
+      "updated_at": "2026-12-05T16:07:01Z"
+    }
+  ],
   "created_at": "2026-11-29T02:47:40Z",
-  "updated_at": "2026-11-29T02:47:40Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

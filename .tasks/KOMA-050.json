@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-050",
+  "aliases": [],
+  "title": "Animate + Color the priority selection in the new task modal.",
+  "description": "Preview on hover, animation on click. Heatmap-like colors. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 40000.0,
+  "parent": "KOMA-049",
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "d4304e98-a603-4b75-806f-8eb3225f7e9a",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Ramp**: Blue → Amber → Red from priority 1 to 10 (cold to hot). Green is avoided because it already means Success in the shared design.\n2. **Reuse**: this ramp is *the* priority color. Define it once as ten tokens in `koma/src/index.css`; anywhere else priority gets colored (@KOMA-002) uses the same tokens.\n3. **Interaction** (from the description): hovering a step previews the selection, clicking animates it into place.\n\n**Assumed, not discussed**: both themes get their own ramp values via `light-dark(...)`; the animation is skipped under reduced motion; exact timing follows whatever @KOMA-049 settles, with a short default until then.",
+      "created_at": "2026-12-05T15:19:54Z",
+      "updated_at": "2026-12-05T15:19:54Z"
+    }
+  ],
+  "created_at": "2026-12-04T09:53:16Z",
+  "updated_at": "2026-12-05T16:30:17Z",
+  "closed_at": null
+}

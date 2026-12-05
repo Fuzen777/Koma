@@ -13,8 +13,17 @@
   "order": 36000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0988eaae-0b05-4b04-b99f-b9afb878dc11",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Scope**: all four areas move from text buttons to icons.\n   - 1-1. Board toolbar: Quick Win filter, Group By, Sort By, filters above Board and List.\n   - 1-2. Command Center row actions: Send Back, Mark Done, Park, Start Work and the like.\n   - 1-3. Settings lists: add, delete, reorder on statuses, types, labels, folders.\n   - 1-4. Drawer and modal actions: task drawer header actions and similar.\n2. **Pattern**: an icon-only control that expands to show its label on hover or keyboard focus. Until a control has been hovered once, it shows its label permanently, so first-time users always see the text version.\n3. **Shared design rules still apply**: one label serves as tooltip and `aria-label`; one action keeps one icon everywhere; a view's main action, Save / Discard and dialog buttons stay text.\n\n**First step when picking this up**: produce the inventory (each text button in the four areas with its proposed Lucide icon) and get it approved before changing anything, since icon choice is the real design work here.\n\n**Assumed, not discussed**: one expanding-icon-button component carries the pattern; the \"already hovered\" flags are stored app-side per control; the action-to-icon mapping lives in a single module so an action cannot get two icons.",
+      "created_at": "2026-12-05T15:43:39Z",
+      "updated_at": "2026-12-05T15:43:39Z"
+    }
+  ],
   "created_at": "2026-11-30T03:23:52Z",
-  "updated_at": "2026-11-30T03:23:52Z",
+  "updated_at": "2026-12-05T15:43:39Z",
   "closed_at": null
 }

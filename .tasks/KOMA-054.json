@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-054",
+  "aliases": [],
+  "title": "\"Custom\" alongside the Status and Type groupings.",
+  "description": "This would allow the user, for instance, to do this :\n\nTriage, Feature, Bug, Improvement, Review as columns. \nThen as subgroups, only show pending and current as subgroups. \n\nThis is basically a \"customize your workflow\" view. Should be possible to apply per project or globally. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 44000.0,
+  "parent": null,
+  "blocked_by": [
+    "KOMA-053"
+  ],
+  "comments": [
+    {
+      "id": "73cb545b-6834-40a7-8edd-0b6822744104",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nBuilds on Sub-Group By from @KOMA-053 (blocked by it).\n\n1. **Group By gets a third option, Custom**: Status, Type, Custom. There is exactly one Custom layout, not several named views.\n2. **A custom column is one status or one type**. The layout is an ordered list of such columns, e.g. Triage, Feature, Bug, Improvement, Review.\n3. **Status columns claim their tasks first**; type columns show what remains, sub-grouped by the statuses the user chooses (in the example: Pending and Current only).\n4. **Unmatched tasks are hidden, with a count**: a small \"N Tasks Not Shown\" notice opens them in the List.\n5. **Levels**: one global Custom layout applies to every project; a project can replace it with its own. Same rule as the default board view in @KOMA-055.\n\n**Assumed, not discussed**: dragging follows @KOMA-053 (dropping into a status column sets the status; into a type column's sub-group sets type and status; on a type column's header sets the type only); the layout editor is a list where columns are added, removed and reordered by grip handle, each type column listing the statuses it shows as sub-groups; the global layout is edited in the Global editor (@KOMA-061) and a project's override on its Project Settings page; a status or type removed from the configuration drops out of the layout; Sort By (@KOMA-032) and column widths (@KOMA-038) work on custom columns as on any other.",
+      "created_at": "2026-12-05T16:15:37Z",
+      "updated_at": "2026-12-05T16:15:37Z"
+    }
+  ],
+  "created_at": "2026-12-04T10:02:54Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

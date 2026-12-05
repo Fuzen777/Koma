@@ -5,10 +5,10 @@
   "title": "Make more text fit the cards",
   "description": "Configurable limit ideally. Set to a high enough default that most standard titles can comfortably fit.",
   "type": "improvement",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
-  "order": 2500.0,
+  "order": 11000.0,
   "parent": null,
   "blocked_by": [],
   "comments": [
@@ -22,6 +22,6 @@
     }
   ],
   "created_at": "2026-11-28T03:13:27Z",
-  "updated_at": "2026-11-30T15:13:43Z",
-  "closed_at": null
+  "updated_at": "2026-11-30T20:07:18Z",
+  "closed_at": "2026-11-30T20:07:18Z"
 }

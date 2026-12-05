@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-056",
+  "aliases": [],
+  "title": "Everywhere a task is referenced, make sure hovering it will show the hover card.",
+  "description": "Also add that to AGENTS or DESIGN (whichever makes the most sense) to avoid drift. Open to other suggestions to avoid drift. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 46000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "8607b87f-8862-4c67-bd3b-f95b1272e229",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **One shared component**: every task reference (ID chip, title row, picker row, mention) renders through a single shared task-reference component that carries the hover card. Screens never wire the hover card themselves.\n2. **Rule in Koma's DESIGN.md**: \"Every task reference uses the shared task-reference component and shows the hover card.\" DESIGN.md, not AGENTS.md, since it is a UI behavior rule.\n3. **Automated guard**: a test that fails when a task ID is rendered outside the shared component, so drift is caught by `Scripts\\Check.cmd` rather than by review.\n\n**To do first when picking this up**: audit every place a task is referenced today (pickers, drawer Parent / Blocked By / Related rows, Command Center, palette, List, toasts) and list which ones lack the hover card.\n\n**Assumed, not discussed**: the hover card is suppressed where it would cover the thing being hovered for another purpose (e.g. a card being dragged).",
+      "created_at": "2026-12-05T15:17:45Z",
+      "updated_at": "2026-12-05T15:17:45Z"
+    }
+  ],
+  "created_at": "2026-12-04T10:05:09Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

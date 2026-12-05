@@ -5,16 +5,25 @@
   "title": "Add colors across the app. (e.g. bug in red…)",
   "description": "",
   "type": "feature",
-  "status": "triage",
+  "status": "pending",
   "priority": 5,
   "labels": [
     "design"
   ],
-  "order": 1250.0,
+  "order": 3000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cf090919-95ac-4c9a-aac5-272fef2994e5",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **What carries a color**: Types, Labels and Statuses. Projects are covered by @KOMA-060, priority by the ramp from @KOMA-050.\n2. **Built-in items have fixed colors**: the default types, labels and statuses ship with a color the user cannot change. Only custom items (added by the user) can be colored, from the shared palette.\n3. **One palette**: the curated palette (plus custom hex) defined for @KOMA-060 is the only source of assignable colors.\n4. **Priority**: the Blue → Amber → Red ramp applies everywhere priority shows (card and List badges, drawer slider, New Task picker), replacing today's red-at-9 / amber-at-7 mapping in `PriorityBadge.tsx`.\n5. **Type badges on cards**: tinted (colored text on a soft tint of the same hue), see @KOMA-014.\n\n**Current state**: no color field on types, statuses or labels (`model.rs:67-92`). Colors are hard-coded by status group (`StatusPill.tsx`), by priority threshold (`PriorityBadge.tsx`), and labels are neutral except Quick Win (`LabelChip.tsx`).\n\n**To confirm when picking this up** (proposal, not discussed): Bug red, Feature blue, Improvement teal, Task neutral; built-in statuses keep today's per-group tones; Quick Win keeps the signature tone, Only If Proven Necessary stays neutral.\n\n**Assumed, not discussed**: custom item colors are stored on the item in `project.json`; an uncolored custom item is neutral; a custom status defaults to its group's tone; every hue is a token in `koma/src/index.css` with dark and light values.",
+      "created_at": "2026-12-05T15:48:27Z",
+      "updated_at": "2026-12-05T15:48:27Z"
+    }
+  ],
   "created_at": "2026-11-28T03:10:13Z",
-  "updated_at": "2026-11-29T22:51:13Z",
+  "updated_at": "2026-12-05T15:48:27Z",
   "closed_at": null
 }

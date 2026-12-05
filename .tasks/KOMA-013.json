@@ -8,13 +8,22 @@
   "status": "pending",
   "priority": 2,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 5000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5a34d6d4-89cf-40eb-9d51-85f134684d64",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nAll four surfaces are wanted. They share one similarity lookup in `koma-core`; build that first, then the surfaces in this order (each can ship alone):\n\n1. **New Task title**: while typing a title, a short list of matching open tasks appears under it.\n2. **MCP / CLI create**: creating a task returns likely duplicates in the response so an agent can stop or link instead.\n3. **Task drawer section**: Similar Tasks, with one-click Link as Related.\n4. **Duplicates audit**: an on-demand project-wide scan listing suspected duplicate pairs.\n\n**Assumed, not discussed**: matching reuses the existing FTS5 index (title weighted over description), same project first, open tasks before done ones; suggestions never block creation; a pair linked as Related or dismissed in the audit is not suggested again.\n\n> [!note]\n> Worth splitting into one subtask per surface when this is scheduled. Low priority (2).",
+      "created_at": "2026-12-05T15:19:54Z",
+      "updated_at": "2026-12-05T15:19:54Z"
+    }
+  ],
   "created_at": "2026-11-28T03:59:21Z",
-  "updated_at": "2026-11-28T03:59:21Z",
+  "updated_at": "2026-12-05T16:30:15Z",
   "closed_at": null
 }

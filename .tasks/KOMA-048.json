@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-048",
+  "aliases": [],
+  "title": "Custom Title Bar",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 10,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 38000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "265b25e6-85e8-41af-bb3b-ad2b9431c864",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "Also add a dark/light/auto switch here. (RMB for auto, LMB to alternate between dark and light.) \n\nWe should also animate the switch",
+      "created_at": "2026-12-04T09:58:02Z",
+      "updated_at": "2026-12-04T09:58:02Z"
+    },
+    {
+      "id": "6d671bc3-4344-4f9b-bf90-1fac9505def6",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n> [!note]\n> This task was meant for Tsundoku and filed under Koma by mistake. Koma's title bar is already custom (`WindowTitleBar.tsx`, 44 px: sidebar toggle, \"Koma / Context\" drag region, New Task, custom caption buttons). It stays open for the tweaks below; a better title would be \"Title Bar: Theme Switch, Search, View Switcher\".\n\n1. **Theme switch**: an icon button in the title bar. Left click alternates Dark and Light; right click sets Auto (follow Windows). Koma follows Windows only today (`colorScheme.ts`), so this adds a stored override.\n2. **Switch animation**: the sun and moon icons rotate into each other while the window colors crossfade briefly.\n3. **Search / palette field**: a centered field that opens the command palette (`Ctrl+K`).\n4. **View switcher**: the Board / List / Parked / Archive tabs move from the page into the title bar.\n\n**Assumed, not discussed**: Auto has its own icon and the tooltip names the current mode; Settings → Appearance gets a matching Dark / Light / Auto segmented control, since right click alone is hard to discover; the override is an app setting; the crossfade is skipped under reduced motion; the view switcher shows only while a project is open; the bar keeps its 44 px height.",
+      "created_at": "2026-12-05T15:41:30Z",
+      "updated_at": "2026-12-05T15:41:30Z"
+    }
+  ],
+  "created_at": "2026-12-04T09:51:37Z",
+  "updated_at": "2026-12-05T16:30:17Z",
+  "closed_at": null
+}

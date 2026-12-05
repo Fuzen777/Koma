@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-063",
+  "aliases": [],
+  "title": "Autosave project settings",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 53000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-006"
+  ],
+  "comments": [
+    {
+      "id": "893febe5-7fa6-4ded-b383-73073e6950d5",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **No Save or Discard**: every edit in the per-project settings saves at once. Text fields (name, prefix, status labels) save on blur or Enter, exactly like the global Preferences (`savePreference` in `SettingsView.tsx`). Toggles, selects, reordering, adds save on change.\n2. **Deleting a status, type or label**:\n   - 2-1. Not used by any task: deleted at once, with Undo in a toast.\n   - 2-2. Still used by tasks: the button turns into an inline `danger` Confirm that states how many tasks are affected, and reverts when the user clicks elsewhere.\n\n**Current state**: `ProjectConfigEditor` (`SettingsView.tsx:198-625`) edits a draft with dirty tracking and Save / Discard. Changing the prefix only affects new tasks; existing IDs are not renamed.\n\n**Assumed, not discussed**: a failed save shows an error toast and restores the previous value; what happens to tasks that use a deleted item stays as it is today (verify before implementing, the count in 2-2 must match it); the Templates editor keeps its Save / Discard since it is a many-field editor.",
+      "created_at": "2026-12-05T15:29:48Z",
+      "updated_at": "2026-12-05T15:29:48Z"
+    }
+  ],
+  "created_at": "2026-12-05T00:38:32Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

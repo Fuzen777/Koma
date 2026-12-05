@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-052",
+  "aliases": [],
+  "title": "Enforce Template Structure + Allow Empty Headers",
+  "description": "Per template, so we can fill it like a form instead of a free-form description. \n\nIf empty \"headers\" are allowed, anything not filled will not end up in the added task. They’ll be restored when editing a task that uses such a template, so they can be filled later on. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 42000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "0e1fc8a8-4eb8-48f0-a835-d0dbe16c1c0f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nTwo per-template options, as in the description: **Enforce Structure** and **Allow Empty Headers**.\n\n1. **The form comes from the template's Markdown headings**: each heading in the template body is a field; the text under it is the hint or starting content. No field builder for now; an explicit field list is a possible follow-up if headings prove too limited.\n2. **Filling it in**: the description becomes a stack of labeled text areas, one per heading. The headings themselves cannot be edited, removed or reordered.\n3. **Strict plus free notes**: the template's sections are fixed, and a free-form Notes area at the end takes anything that fits nowhere.\n4. **Allow Empty Headers** (from the description): sections left empty are not written into the task. When a task that uses such a template is edited, the empty sections come back so they can be filled later.\n5. **Agents (MCP / CLI)**: warn, never reject. The task is created; the response tells the agent which sections are missing or unknown, and the app flags the task as off-template.\n\n**Current state**: templates are `{id, name, title_prefix, default_type, default_status, default_priority, default_labels, body}`; a task does not record which template it came from; descriptions are edited in a plain textarea (`MentionTextarea`).\n\n**Assumed, not discussed**: the task records its template ID, which rule 4 requires; the stored description stays plain Markdown (headings plus content) so files and agents read it as today; `koma_list_templates` exposes the section list; if the template changes later, the task follows the current template and content under headings that no longer exist moves to Notes; `@` mentions work in every box; this absorbs the checkbox from @KOMA-051 when both options are on.",
+      "created_at": "2026-12-05T15:58:47Z",
+      "updated_at": "2026-12-05T15:58:47Z"
+    }
+  ],
+  "created_at": "2026-12-04T09:56:29Z",
+  "updated_at": "2026-12-05T16:30:17Z",
+  "closed_at": null
+}

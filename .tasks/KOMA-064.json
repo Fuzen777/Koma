@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-064",
+  "aliases": [],
+  "title": "Per-Column Sort Override",
+  "description": "Split out of @KOMA-032 during the 2026-12-05 design talk.\n\nA board column can override the board-wide Sort By from its right-click menu.\n\n1. The column menu gets a **Sort By** submenu listing the same keys as the board-wide control.\n2. Its first entry is **Default**, which makes the column follow the board-wide sort again.\n3. A column with an override shows that it differs from the board (e.g. a small indicator in its header).\n\n**Still to decide**: whether the override is remembered per project like the board-wide sort, and whether a per-column Group By override (mentioned in the same comment on @KOMA-032) belongs here or with @KOMA-053 / @KOMA-054.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 54000.0,
+  "parent": null,
+  "blocked_by": [
+    "KOMA-032"
+  ],
+  "related": [
+    "KOMA-053"
+  ],
+  "comments": [],
+  "created_at": "2026-12-05T15:29:48Z",
+  "updated_at": "2026-12-05T16:30:19Z",
+  "closed_at": null
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-051",
+  "aliases": [],
+  "title": "Template, Description : add as empty if untouched checkbox.",
+  "description": "So a template description can hold a default structure for a description, but if \"left empty\", it will be added as empty. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 41000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "1d5b1544-c9eb-4398-9c03-7e73bddb7619",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Ships on its own, before @KOMA-052**: a per-template checkbox. When it is on and the description was left exactly as the template provided it, the task is created with an empty description.\n2. **Relation to @KOMA-052**: 052 builds on this later and absorbs the checkbox if its empty-headers rule makes it redundant. Do not wait for 052.\n\n**Assumed, not discussed**: the checkbox is off by default so existing templates behave as today; \"untouched\" means identical to the template text ignoring surrounding whitespace; suggested label **Discard Untouched Description**.",
+      "created_at": "2026-12-05T15:17:46Z",
+      "updated_at": "2026-12-05T15:17:46Z"
+    }
+  ],
+  "created_at": "2026-12-04T09:54:39Z",
+  "updated_at": "2026-12-05T16:30:17Z",
+  "closed_at": null
+}

@@ -6,13 +6,24 @@
   "description": "",
   "type": "feature",
   "status": "pending",
-  "priority": 2,
-  "labels": [],
+  "priority": 7,
+  "labels": [
+    "design"
+  ],
   "order": 31000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0e3009d5-5cfd-48d3-b14b-2c4788f9d1dd",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Kind**: live preview on the Markdown source, Obsidian-style. Formatting renders as you type and the syntax shows only around the cursor. The stored text stays exactly what was typed, so Markdown written by agents is never restyled and the repo sees no spurious changes. Not a rich-text editor that regenerates Markdown.\n2. **Where**: task description (drawer and New Task), comments (new and edited), and template bodies. One editor component for all three.\n3. **Capabilities** beyond basic formatting:\n   - 3-1. A formatting toolbar, with `Ctrl+B` / `Ctrl+I` style shortcuts.\n   - 3-2. Clickable checklists, in the editor and in read mode.\n   - 3-3. Tables, rendered, with simple cell editing.\n   - 3-4. Admonitions (Obsidian callouts) and Mermaid diagrams rendered in place.\n\n**Current state**: `MentionTextarea` (plain textarea with `@` autocomplete) for descriptions and comments, a raw textarea for template bodies, a Write / Preview toggle in the drawer, `marked` + DOMPurify for rendering (`src/markdown.ts`).\n\n**To confirm in the implementation plan** (not discussed): the editor library. CodeMirror 6 with live-preview decorations fits decision 1, since it edits the source text directly; ProseMirror-based editors (Tiptap, Milkdown) regenerate Markdown and do not.\n\n**Assumed, not discussed**: `@` task mentions keep working, with the same autocomplete and hover card; the Write / Preview toggle disappears; read mode (`MarkdownBody`) gains the same admonition, Mermaid and checklist rendering so both modes match; ticking a checklist in read mode saves the task; Mermaid loads only when a diagram is present; the editor's own keymap is guarded so the app's `Ctrl` shortcuts and split keyboard layouts do not misfire inside it; the per-heading boxes of @KOMA-052 use this editor too.\n\n> [!note]\n> Suggested split: the editor with basic formatting and toolbar first; then checklists and tables; then admonitions and Mermaid.",
+      "created_at": "2026-12-05T16:19:59Z",
+      "updated_at": "2026-12-05T16:19:59Z"
+    }
+  ],
   "created_at": "2026-11-29T08:04:10Z",
-  "updated_at": "2026-11-29T08:04:10Z",
+  "updated_at": "2026-12-05T16:30:19Z",
   "closed_at": null
 }

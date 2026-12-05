@@ -7,12 +7,23 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "design"
+  ],
   "order": 15000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "de9e2737-4021-4eb0-bfd9-ce1a086dc5c8",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Rebinding**: record any shortcut. Each action has a field: click it, press the keys, done. Conflicts are flagged, and each action has Reset to Default. This replaces the four fixed choices offered for New Task today.\n2. **Rebindable groups**:\n   - 2-1. **Navigation**: Command Center, Projects, Settings, Board / List / Parked / Archive, jump to a project by position.\n   - 2-2. **Card actions** on the hovered or selected card: Mark as Done, Move To, set priority, assign type, open.\n3. **Not rebindable**: New Task modal picks (`F1`–`F12`, `Ctrl+F1`–`Ctrl+F12`, `Ctrl+Enter`) and task drawer keys stay fixed.\n4. **F-keys switch views by default** outside the New Task modal.\n5. **New Task default**: `N` when no text field is focused, plus `Ctrl+N` anywhere. `Ctrl+Shift+N` is no longer the default.\n\n**Current state**: shortcuts are defined in `src/shortcuts.ts`; only `AppSettings.new_task_shortcut` is stored.\n\n**To confirm when picking this up** (proposal, not discussed): `F1` Command Center, `F2` Board, `F3` List, `F4` Parked, `F5` Archive; a full default table for card actions, to be approved before implementation.\n\n**Assumed, not discussed**: `Ctrl` + letter chords keep matching by physical key code so split layouts such as BÉPO azerty-ctrl work, while single-key shortcuts like `N` match the typed character; single keys never fire while a text field is focused; `Ctrl+K` and `Ctrl+/` become rebindable under Navigation; bindings are an app setting; an existing custom New Task choice is carried over.",
+      "created_at": "2026-12-05T15:51:01Z",
+      "updated_at": "2026-12-05T15:51:01Z"
+    }
+  ],
   "created_at": "2026-11-28T14:27:05Z",
-  "updated_at": "2026-11-28T14:27:05Z",
+  "updated_at": "2026-12-05T16:30:19Z",
   "closed_at": null
 }

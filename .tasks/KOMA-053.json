@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-053",
+  "aliases": [],
+  "title": "Sub-groups for Type view kanban",
+  "description": "So we get a Type then Status breakdown ; reorderable per project, by default :\n1. Review\n2. Current\n3. Pending\n4. Triage",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 43000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "22fba52c-17f4-41fd-8c25-01e5fa4a1d56",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **General control**: a **Sub-Group By** control beside Group By. The Type board can sub-group by Status, the Status board by Type, or None. This is the base that Custom (@KOMA-054) builds on.\n2. **Layout**: each column is split into headed, collapsible sections, one per sub-group, each with a count.\n3. **Order on the Type board**: Review, Current, Pending, Triage by default, reorderable per project.\n4. **Dragging**:\n   - 4-1. Dropping a card into a sub-group sets that status, and the type too if it is another column. Cards can be ordered within a sub-group.\n   - 4-2. Dropping a card on a **column header** changes only the type and keeps the card's status (today's behavior).\n\n**Current state**: the Type board already sorts cards by status rank and excludes Done and off-board statuses (`boardMath.ts:187-219`); dragging only changes the type.\n\n**Assumed, not discussed**: the Status board mirrors rule 4 (sub-group drop sets type, column header drop sets status only) and orders its sub-groups by the project's type order (@KOMA-062); the Sub-Group By choice, section order and collapsed state are remembered app-side per project, like Group By; empty sections are hidden and appear as drop targets while a card is dragged; sections are reordered by dragging a section header, which applies to every column.",
+      "created_at": "2026-12-05T15:41:29Z",
+      "updated_at": "2026-12-05T15:41:29Z"
+    }
+  ],
+  "created_at": "2026-12-04T10:00:40Z",
+  "updated_at": "2026-12-05T16:30:17Z",
+  "closed_at": null
+}

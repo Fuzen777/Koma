@@ -8,13 +8,22 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 29000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "79a5bf5d-ff30-4a16-b253-a2c6dc1ea0bc",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nThe width model in the description stands (per-column minimum, `0` = auto, a global floor, leftover shared between auto columns, horizontal scroll when the minimums exceed the window).\n\n1. **Input**: drag the edge between two columns to set that column's minimum width. Double-clicking the edge resets the column to auto. No numeric field.\n2. **Storage**: app-side, on this PC, per project. Widths are a view preference tuned to a monitor and never go into `.tasks/project.json`.\n\n**Assumed, not discussed**: the global floor stays the current 288 px; widths are kept separately for the Status and Type groupings; the drag handle is keyboard-reachable (arrow keys resize, Enter or double-click resets).",
+      "created_at": "2026-12-05T15:17:45Z",
+      "updated_at": "2026-12-05T15:17:45Z"
+    }
+  ],
   "created_at": "2026-11-29T02:53:36Z",
-  "updated_at": "2026-11-29T02:53:36Z",
+  "updated_at": "2026-12-05T16:30:17Z",
   "closed_at": null
 }

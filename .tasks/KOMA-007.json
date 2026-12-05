@@ -5,10 +5,10 @@
   "title": "Auto match columns width to window size",
   "description": "",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
-  "order": 4500.0,
+  "order": 13000.0,
   "parent": null,
   "blocked_by": [],
   "comments": [
@@ -22,6 +22,6 @@
     }
   ],
   "created_at": "2026-11-28T03:15:16Z",
-  "updated_at": "2026-11-30T15:11:24Z",
-  "closed_at": null
+  "updated_at": "2026-11-30T20:09:16Z",
+  "closed_at": "2026-11-30T20:09:16Z"
 }

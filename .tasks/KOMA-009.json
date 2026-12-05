@@ -7,12 +7,25 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 1000.0,
   "parent": null,
-  "blocked_by": [],
-  "comments": [],
+  "blocked_by": [
+    "KOMA-061"
+  ],
+  "comments": [
+    {
+      "id": "13ba4171-7fdc-4e70-8c36-734d06755365",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nBuilt on the inheritance model from @KOMA-061 (blocked by it). This task is the global side: making types, labels and statuses editable once for every project.\n\n1. **Global types, labels and statuses** are edited in the Global editor, reached from the Global tile on the Projects page (@KOMA-028). It is the same editor component as the Project Settings page.\n2. **Every project inherits them** and may add its own or hide inherited ones (@KOMA-016).\n3. **Three tiers of items** result, which the editor must make visible: built-in (shipped by Koma, see @KOMA-057), global custom (added by the user for all projects), project custom (added in one project).\n\n**Assumed, not discussed**: built-in items can be hidden globally but not deleted or renamed; colors follow @KOMA-002 (built-in fixed, custom ones assignable at the level where they were created); reordering follows @KOMA-062.",
+      "created_at": "2026-12-05T16:13:22Z",
+      "updated_at": "2026-12-05T16:13:22Z"
+    }
+  ],
   "created_at": "2026-11-28T03:18:18Z",
-  "updated_at": "2026-11-28T03:18:18Z",
+  "updated_at": "2026-12-05T16:30:15Z",
   "closed_at": null
 }

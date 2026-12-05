@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-060",
+  "aliases": [],
+  "title": "Change project icons + color.",
+  "description": "Need to decide : \n- Icons library : Material ? Lucide ? Fluent ? Other ?\n- Colors : what do they affect beyond the icon’s color ?",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 50000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "3d3dcaaf-3207-4e0c-8d1e-edac6e99c63e",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Icons**: a searchable picker over Lucide, Koma's locked icon set. No emoji, no custom images, no second library.\n2. **Colors**: a curated palette of around a dozen named hues, defined as tokens tuned for dark and light themes, plus a custom hex for those who want one.\n3. **What the color affects**:\n   - 3-1. The project's icon in the sidebar.\n   - 3-2. The project tile on the Projects page (@KOMA-028): icon and a subtle accent.\n   - 3-3. Task ID chips: the prefix is tinted wherever tasks from several projects mix (Command Center, palette, cross-project links).\n   - 3-4. A thin accent on the open project's board header.\n4. **Storage**: icon and color live in `.tasks/project.json`, so the identity follows the repo to any PC and is visible to agents.\n\n**Current state**: no icon or color field exists anywhere; the sidebar always shows `FolderGit2`.\n\n**Assumed, not discussed**: the default stays `FolderGit2` in neutral; the curated palette is the one shared with type and label colors (@KOMA-002) so the app has a single palette; a custom hex is used as given and may read poorly in one theme, which is the user's call; the picker sits on the Project Settings page; project color never replaces the signature or status colors.",
+      "created_at": "2026-12-05T15:45:59Z",
+      "updated_at": "2026-12-05T15:45:59Z"
+    }
+  ],
+  "created_at": "2026-12-05T00:33:05Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

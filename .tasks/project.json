@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Koma",
   "prefix": "KOMA",
-  "next_id": 48,
+  "next_id": 65,
   "default_template": "feature",
   "types": [
     {
@@ -20,6 +20,14 @@
     {
       "id": "task",
       "label": "Task"
+    },
+    {
+      "id": "chore",
+      "label": "Chore"
+    },
+    {
+      "id": "concern",
+      "label": "Concern"
     }
   ],
   "statuses": [
@@ -81,6 +89,10 @@
     {
       "id": "design",
       "label": "Design"
+    },
+    {
+      "id": "agent-ready",
+      "label": "Agent Ready"
     },
     {
       "id": "if-necessary",

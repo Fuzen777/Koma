@@ -8,13 +8,22 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 26000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "25a0e126-e5f8-4d92-8c8d-916144f8d8ad",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n### Model\n\n1. **Project Checks Library**: each project has a list of repeatable checks. A check holds its steps and expected result. Each **run** of a check records a result and evidence. Tasks link to the checks they need before Done.\n2. **Storage**: one file per check under `.tasks/checks/`, travelling with the repo and available to agents through MCP. `TESTING.md` is retired after a one-time import.\n3. **Runs are marked by who recorded them**: agents can add checks and record automated evidence (e.g. \"a synthetic drop passed\"), flagged as agent runs. A human run is what counts as verified.\n\n### Review Gate\n\n4. **Warn, then allow**: moving a task to Done while a linked check has not passed since the task entered Review lists the outstanding checks and asks to confirm. It never blocks.\n\n### Surfaces\n\n5. **Project Checks view**: the library, each check's last result, and Run.\n6. **Task drawer section**: linked checks and their status, with Run from there.\n7. **Command Center bucket**: Needs Testing, listing outstanding checks across projects.\n8. **Card indicator**: a small marker on board cards with outstanding checks.\n\n**Current state**: `.tasks/` is flat and the task scanner ignores subfolders, so `checks/` does not disturb it (same approach as `.tasks/files/` in @KOMA-030).\n\n**Assumed, not discussed**: a run has a result (Passed, Failed, Partial), free-text evidence, a date and an author; the run history lives in the check's file; \"outstanding\" means no human Passed run since the linked task entered Review, or never run; a check can link to several tasks and exist with none; MCP gets tools to list, create, link and record a run; Koma's `AGENTS.md` rule about logging checks in `TESTING.md` is updated when this ships.\n\n> [!note]\n> Large enough to split when scheduled: core model and MCP first, then the Checks view and drawer section, then the Review gate, Command Center bucket and card indicator.",
+      "created_at": "2026-12-05T16:08:33Z",
+      "updated_at": "2026-12-05T16:08:33Z"
+    }
+  ],
   "created_at": "2026-11-29T02:47:43Z",
-  "updated_at": "2026-11-29T02:47:43Z",
+  "updated_at": "2026-12-05T16:30:17Z",
   "closed_at": null
 }

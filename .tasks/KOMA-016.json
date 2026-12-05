@@ -7,12 +7,25 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "design"
+  ],
   "order": 8000.0,
   "parent": null,
-  "blocked_by": [],
-  "comments": [],
+  "blocked_by": [
+    "KOMA-061"
+  ],
+  "comments": [
+    {
+      "id": "f5c3febe-ba74-4b66-bb38-5ed06fba95f6",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nBuilt on the inheritance model from @KOMA-061 (blocked by it). This task is the project-side behavior.\n\n1. **Add and Hide**: a project can add its own types, statuses, labels and templates, and hide inherited ones it does not use. It cannot rename or restyle an inherited item.\n2. **Templates stay overridable**: a project template with the same ID still replaces the global one, as today. This is the one exception to rule 1, because templates are content rather than taxonomy.\n3. **No mode switch**: following global is how every project works (@KOMA-061), not a per-project setting as the title suggests.\n4. **The Project Settings page** shows inherited items as such (not editable, with Hide) and the project's own additions as editable.\n\n**To confirm when picking this up**: whether a project may reorder inherited items among its own (@KOMA-062), or whether global order is fixed and additions follow it.\n\n**Assumed, not discussed**: hiding an inherited item still used by tasks in the project asks for an inline confirm with the count, and those tasks keep the value; a hidden item can be shown again at any time.",
+      "created_at": "2026-12-05T16:13:21Z",
+      "updated_at": "2026-12-05T16:13:21Z"
+    }
+  ],
   "created_at": "2026-11-28T04:10:51Z",
-  "updated_at": "2026-11-29T02:57:16Z",
+  "updated_at": "2026-12-05T16:30:18Z",
   "closed_at": null
 }

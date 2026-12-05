@@ -7,12 +7,23 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 19000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "25178da5-1d8e-41d0-b167-ff1a92b38201",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Entry**: clicking \"Projects\" in the sidebar opens the Projects page, a grid of project tiles with two tabs, Active (default) and Archive.\n2. **Tile content**: name, prefix, counts per status group, folder path, last activity, and quick actions (Open Board, New Task, Configure, Archive).\n3. **Configuration**: Configure opens a full **Project Settings page** for that project, with a back link to the grid. Not a drawer or modal.\n4. **Everything project-related leaves Settings**: watched folders, Add Project Folder, Initialize New Project, Unregister and per-project configuration. Settings keeps app preferences, appearance and Agent Setup.\n\n**Related**: archiving rules in @KOMA-027, sidebar badges in @KOMA-036, tile icon and color in @KOMA-060, autosave of the project settings in @KOMA-063.\n\n**Assumed, not discussed**: clicking a tile opens its board; quick actions are icon buttons with tooltips; the drag-to-reorder of projects that lives in Settings today moves to the grid; Archive tiles offer Restore and Unregister; template editing stays in the Templates view, with only the default-template choice on the Project Settings page.",
+      "created_at": "2026-12-05T15:43:39Z",
+      "updated_at": "2026-12-05T15:43:39Z"
+    }
+  ],
   "created_at": "2026-11-29T01:37:14Z",
-  "updated_at": "2026-11-29T01:39:05Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

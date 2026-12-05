@@ -8,13 +8,22 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 11000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "363657cb-9aa5-4d6d-a83b-22475b3f8602",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Scale**: five sizes, XS / S / M / L / XL, plus unset. Not numeric, so it never reads as a second priority.\n2. **Who sets it**: agents write it through MCP / CLI after analysis. The user can override it in the task drawer to correct a wrong estimate. No lock: a later agent pass may overwrite it.\n3. **Surfaces**:\n   - 3-1. A small size badge on board cards.\n   - 3-2. A sortable Effort column in the List view (also a sort key for @KOMA-032).\n   - 3-3. A filter on Board and List (e.g. to find Quick Win candidates).\n   - 3-4. Present and filterable in `koma_list_tasks`, `koma ready` and their CLI equivalents; settable in create / update.\n4. **Quick Win stays a label**: Effort does not replace it. Agents use low effort plus \"no major design call\" to decide the label.\n\n**Assumed, not discussed**: Effort is a new optional task field in the `.tasks` JSON (travels with the repo); unset tasks show no badge and sort last; agents explain an estimate in a comment rather than in a dedicated field.",
+      "created_at": "2026-12-05T15:21:31Z",
+      "updated_at": "2026-12-05T15:21:31Z"
+    }
+  ],
   "created_at": "2026-11-28T09:50:46Z",
-  "updated_at": "2026-11-28T09:50:46Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

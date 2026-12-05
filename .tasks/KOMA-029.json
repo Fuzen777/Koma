@@ -8,13 +8,30 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 20000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6a8e4ecc-709b-42b0-8851-7b5cf3b5c8e1",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nAll four server-side changes are in scope. The API names in the description are now confirmed, not proposals.\n\n1. **Descriptions in list**: opt-in `include_descriptions` on `koma_list_tasks`. The compact default is unchanged.\n2. **Additive labels**: `add_labels` / `remove_labels` on `koma_update_task`, atomic and tolerant of repeats. Whole-array `labels` stays for existing callers.\n3. **Batch get**: `koma_get_task` accepts several IDs in one call, for tasks whose comments are worth reading.\n4. **Response docs**: the tool descriptions state the `record.task` response shape so agents stop mis-parsing it.\n\nThe Verification Scenario in the description stands (target: seven calls, concurrent label survives).\n\n**Assumed, not discussed**: the CLI mirrors the additive label flags; sending `labels` together with `add_labels` / `remove_labels` in one call is rejected as ambiguous.",
+      "created_at": "2026-12-05T15:15:18Z",
+      "updated_at": "2026-12-05T15:15:18Z"
+    },
+    {
+      "id": "3aac85d6-3b7c-41d5-a79b-c61d3d143460",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Correction to the assumption above**: the CLI already has additive label flags (`koma update --add-label` / `--remove-label`). Only the MCP tool `koma_update_task` replaces the whole array, so decision 2 is about bringing MCP to parity with the CLI, reusing the same core path.",
+      "created_at": "2026-12-05T16:30:27Z",
+      "updated_at": "2026-12-05T16:30:27Z"
+    }
+  ],
   "created_at": "2026-11-29T01:45:55Z",
-  "updated_at": "2026-11-29T01:45:55Z",
+  "updated_at": "2026-12-05T16:30:27Z",
   "closed_at": null
 }

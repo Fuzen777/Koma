@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-057",
+  "aliases": [],
+  "title": "Review Default Status, Types…",
+  "description": "So the app comes as ready-to-use as possible and customization only exists to fit non-standard workflows. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 9,
+  "labels": [
+    "design"
+  ],
+  "order": 47000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "6d2c45c1-d464-479b-af9f-caec30e78dd7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n### Statuses\n\n1. **Rename** Current to **In Progress**. The other six stay: Triage, Pending, Review, Done, and the two parked ones hidden from the board (Later, In Consideration).\n\n### Types\n\n2. **Eight default types**: Bug, Feature, Improvement, Task, plus four new ones:\n   - 2-1. **Concern**: not yet a task, but might become one if the concern turns into an issue (see @KOMA-033).\n   - 2-2. **Chore**: maintenance with no user-visible change.\n   - 2-3. **Docs**: documentation-only work.\n   - 2-4. **Idea**: not yet decided to be worth building.\n\n### Labels\n\n3. **Five default labels**:\n   - 3-1. Quick Win (unchanged).\n   - 3-2. **If Necessary**, renamed from Only If Proven Necessary.\n   - 3-3. **Design**: the task has open design decisions (named \"Design\", not \"Needs Design\").\n   - 3-4. **Agent Ready**: design is settled; an agent can pick the task up without a talk.\n   - 3-5. **Breaking Change**.\n\n### Templates\n\n4. **One template per type** ships with a fresh install.\n\n**Current state**: defaults are defined in `core/src/model.rs:245-333`.\n\n**To confirm when picking this up** (proposal, not discussed): Bug (Steps, Expected, Actual), Feature (Goal, Behavior, Out of Scope), Improvement (Current, Proposed), Concern (Observation, Why It Matters, Trigger to Act), Idea (Idea, Why), and blank templates for Task, Chore and Docs.\n\n**Assumed, not discussed**: the new defaults apply to newly initialized projects; existing projects are not rewritten here, and how they pick the changes up is decided with the global-configuration work (@KOMA-061, @KOMA-016); the status ID `current` stays and only its label changes; built-in colors for the new types and labels are chosen with @KOMA-002.",
+      "created_at": "2026-12-05T16:03:48Z",
+      "updated_at": "2026-12-05T16:03:48Z"
+    }
+  ],
+  "created_at": "2026-12-04T10:06:25Z",
+  "updated_at": "2026-12-05T16:03:48Z",
+  "closed_at": null
+}

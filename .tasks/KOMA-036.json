@@ -7,12 +7,23 @@
   "type": "improvement",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 27000.0,
   "parent": "KOMA-028",
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1e3e1b82-53c3-4372-8c7b-7163542afe5e",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **User-chosen badges**: the sidebar shows one count badge per chosen status group, per project. The user picks which groups (Triage, Pending, Active, Review, …) get a badge.\n2. **One global setting**: the choice is made once in Settings and applies to every project, so the sidebar reads the same everywhere. No per-project override.\n3. **The Projects page (@KOMA-028)** may show the full per-group breakdown on each project tile; the sidebar stays the primary place.\n\n**Assumed, not discussed**: Review stays on by default so today's behavior is unchanged; each badge is told apart by a tooltip naming its group and by a consistent order; a zero count shows no badge; the sidebar widens only as far as the chosen badges need; the existing divergence badge is separate and unaffected.",
+      "created_at": "2026-12-05T15:21:32Z",
+      "updated_at": "2026-12-05T15:21:32Z"
+    }
+  ],
   "created_at": "2026-11-29T02:49:39Z",
-  "updated_at": "2026-11-29T02:49:39Z",
+  "updated_at": "2026-12-05T16:30:17Z",
   "closed_at": null
 }

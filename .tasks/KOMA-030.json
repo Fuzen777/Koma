@@ -7,12 +7,31 @@
   "type": "feature",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 21000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e20cb906-68a4-4f1e-911b-d4076d4ff14a",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "We need a way to join an existing file to a task, or to create a new one directly from the task, and open it from there too. \n\nSo the workflow goes : \n1. Create a new task.\n2. Link a (new) .md, this .md will be created in the task’s folder. \n3. Open the linked .md (one or several) to edit it. \n\nA typical workflow for Markdown BBCode for instance would be : \n\nTask : \"Add a new pattern for Steam’s BBCode\"\nLinked file : pattern.md",
+      "created_at": "2026-12-05T00:25:03Z",
+      "updated_at": "2026-12-05T00:25:03Z"
+    },
+    {
+      "id": "d8990bb0-93ce-4990-bf29-66d4a2db9645",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nWorkflow from the earlier comment stands: link an existing file or create a new one from the task, then open it from the task. A task can hold several files.\n\n1. **Linking an existing file stores a reference only**: the path relative to the project folder. The file stays where it is and remains the single copy. No copy mode.\n2. **New files** are created in `.tasks/files/<ID>/` (e.g. `.tasks/files/KOMA-030/pattern.md`), keeping the `.tasks` root to JSON only. The folder is created with the first file.\n3. **Opening**: the Windows default app for the file type, plus Reveal in Explorer. No built-in editor.\n4. **Moved or deleted file**: Koma searches the project for a file with the same name and relinks silently when exactly one matches; otherwise the link is shown as missing.\n\n**Current state**: no file notion in the model. `.tasks/` is flat and `list_task_files` already ignores subfolders (`files.rs:119-143`), so a `files/` subfolder does not disturb task scanning.\n\n**Assumed, not discussed**: the task JSON gains a list of files (relative path plus optional title); MCP and CLI can add, remove and list them, and `koma_get_task` returns the paths so an agent reads the files itself; a missing link offers Relink… and Remove; when a task moves to another project its `files/<ID>/` folder moves and is renamed with it, while references to files elsewhere in the old project are flagged since they no longer resolve; any file type is accepted, and a new file defaults to `.md`; deleting a task asks before deleting its `files/<ID>/` folder.",
+      "created_at": "2026-12-05T15:52:56Z",
+      "updated_at": "2026-12-05T15:52:56Z"
+    }
+  ],
   "created_at": "2026-11-29T01:45:57Z",
-  "updated_at": "2026-11-29T01:45:57Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

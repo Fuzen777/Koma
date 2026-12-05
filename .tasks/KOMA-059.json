@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-059",
+  "aliases": [],
+  "title": "RMB on a done task => followup",
+  "description": "Create a new task with the done task as the parent task. A followup task can have its own default template, as usual, both global and per project. ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 49000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "135810c9-6d64-45c6-a2d7-5a6ea498a9ed",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Entry point**: a **Create Follow-Up…** item in the card right-click menu of done tasks. It opens New Task with the done task set as Parent Task.\n2. **Inheritance**: project and parent link only. Type, labels, priority and description come from the Follow-Up template, like any new task. Nothing else is copied from the done task.\n3. **Follow-Up template**: a new default-template setting, global and per project (project wins), separate from the regular default template.\n\n**Assumed, not discussed**: with no Follow-Up template set, the regular default template applies; the item appears wherever a done-group task has a card menu (Board Done column, Archive).",
+      "created_at": "2026-12-05T15:15:17Z",
+      "updated_at": "2026-12-05T15:15:17Z"
+    },
+    {
+      "id": "3065063a-8553-4128-8ea0-08af5225e2c6",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Correction to the assumption above**: the card right-click menu exists only on Board and Parked cards today (`TaskContextMenu.tsx`). The Archive view has no card menu, so offering **Create Follow-Up…** there means adding the menu to Archive rows as part of this task.",
+      "created_at": "2026-12-05T15:24:26Z",
+      "updated_at": "2026-12-05T15:24:26Z"
+    }
+  ],
+  "created_at": "2026-12-05T00:20:13Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

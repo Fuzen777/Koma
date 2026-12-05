@@ -8,13 +8,22 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 14000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7b042918-a243-4bf2-9559-cf4753679ae9",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **Build your own sections**: each Command Center section is a saved filter the user defines (status group, type, label, project, priority). The user chooses which sections show and in what order.\n2. **A catalog of presets** ships alongside, usable as-is or as a starting point:\n   - 2-1. Needs Review, Active, Needs Triage (today's three).\n   - 2-2. Ready to Start: pending, unblocked tasks by priority.\n   - 2-3. Quick Wins: open tasks labeled Quick Win.\n   - 2-4. Recently Done: what was finished lately, across projects.\n   - 2-5. Stale: open tasks with no activity for a long time.\n   - 2-6. Needs Testing, once @KOMA-035 exists.\n3. **Summary strip**: a compact row on top showing open tasks per status group and done this week. No charts.\n4. **Filters**: the selected project chips are remembered; search and Quick Wins Only still reset each session.\n\n**Current state**: three hard-coded buckets with inline actions in `CommandCenterView.tsx`; nothing is configurable or saved.\n\n**Assumed, not discussed**: the default layout is today's three sections, so nothing changes until the user customizes; sections are added, edited, removed and reordered by grip handle in a Customize mode; each section keeps the inline actions that fit its status group; a section has a row limit with Show More; Stale means 30 days without activity, adjustable per section; the layout is one global app setting; archived projects never appear (@KOMA-027); sections use the task sort keys of @KOMA-032.",
+      "created_at": "2026-12-05T16:23:19Z",
+      "updated_at": "2026-12-05T16:23:19Z"
+    }
+  ],
   "created_at": "2026-11-28T14:24:48Z",
-  "updated_at": "2026-11-29T02:43:54Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

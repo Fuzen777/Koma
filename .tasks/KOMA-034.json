@@ -8,14 +8,23 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design",
-    "in-consideration"
+    "in-consideration",
+    "agent-ready"
   ],
   "order": 25000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1e21c96a-de2e-41bc-bc96-405611380260",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\nAnswer to the question in the title: yes, but lightly. No dedicated fields and no template.\n\n1. **Prompt when parking**: moving a task to a parked status (Later, In Consideration) asks for **Why Deferred** and **Trigger** (what evidence would justify building it). Both are optional and the prompt can be skipped.\n2. **Saved as a structured comment** on the task, so the history of each deferral is kept and nothing changes in the task model.\n3. **The approach** (\"how it would work\") stays in the description.\n\n**Assumed, not discussed**: the prompt appears for every way of parking in the app (drag, card menu, Command Center Park, drawer); MCP and CLI moves accept the same two values and write the same comment; the Parked view shows the latest Why Deferred and Trigger on each row; the labels `design` and `in-consideration` can come off this task once implemented.",
+      "created_at": "2026-12-05T16:07:02Z",
+      "updated_at": "2026-12-05T16:07:02Z"
+    }
+  ],
   "created_at": "2026-11-29T02:47:42Z",
-  "updated_at": "2026-11-29T02:47:42Z",
+  "updated_at": "2026-12-05T16:30:16Z",
   "closed_at": null
 }

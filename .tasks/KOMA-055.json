@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-055",
+  "aliases": [],
+  "title": "Check what can be applied only per project, and check if it makes sense to add a \"global\" version.",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 7,
+  "labels": [
+    "quick-win",
+    "agent-ready"
+  ],
+  "order": 45000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "70fd90bf-9a67-4425-ba18-f239a5681a41",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Audit Result (2026-12-05)\n\nThe audit itself is done. What remains to implement is section 1-2 and 1-3.\n\n### 1. Both Levels (Global Default, Project Override)\n\n- 1-1. Types, statuses, labels, templates: handled by @KOMA-061 / @KOMA-016 / @KOMA-009.\n- 1-2. **Default Template**: per project only today; gains a global default.\n- 1-3. **Default Board View** (Group By, Sub-Group By, Sort By): remembered per project today; gains a global default used by projects never touched.\n- 1-4. Follow-Up template: already specified at both levels in @KOMA-059.\n\n### 2. Global Only (No Project Override)\n\nDone column cutoff, Card Title Lines, sidebar badge groups (@KOMA-036), theme and backdrop, shortcuts (@KOMA-023), comment author name.\n\n### 3. Project Only\n\nName, prefix, icon and color (@KOMA-060), column widths (@KOMA-038), archived state (@KOMA-027).\n\n**Assumed, not discussed**: the global defaults in 1-2 and 1-3 are edited in the Global editor (@KOMA-061), so they need it to exist; a project that has its own value keeps it when the global default changes.",
+      "created_at": "2026-12-05T16:13:22Z",
+      "updated_at": "2026-12-05T16:13:22Z"
+    }
+  ],
+  "created_at": "2026-12-04T10:03:59Z",
+  "updated_at": "2026-12-05T16:30:18Z",
+  "closed_at": null
+}

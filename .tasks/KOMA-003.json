@@ -5,14 +5,25 @@
   "title": "Subprojects",
   "description": "We should be able to create \"projects inside projects\" for instance for Kotodama, one subproject could be the main app, while another could be the Android app and another could be the Companion Script. \n\nThis allows agents and users to know immediately what a task is about instead of just knowing that \"it belongs to this project\".",
   "type": "feature",
-  "status": "triage",
+  "status": "pending",
   "priority": 5,
-  "labels": [],
-  "order": 1500.0,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 5500.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f421b17c-4179-4449-b794-c92660825d61",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-05)\n\n1. **A subproject is a field on the task**, not a nested project. Subprojects are a list defined in the project's settings; each task picks one. Same `.tasks` folder, same ID prefix (KOTO-123), same statuses, types and labels.\n2. **Optional**: a task with no subproject concerns the project as a whole.\n3. **One only**: a task belongs to at most one subproject. Cross-cutting work is split into linked tasks or left without one.\n4. **Surfaces**:\n   - 4-1. **Sidebar**: subprojects are listed under their project; clicking one opens the board filtered to it.\n   - 4-2. **Card badge and filter**: a badge on cards and List rows, and a filter on Board and List.\n   - 4-3. **Group By**: Subproject becomes a Group By and Sub-Group By option (@KOMA-053).\n   - 4-4. **Agent context**: each subproject can carry a folder path and a short description, given to agents with the task (CLI, MCP, `koma prime`).\n\n**Assumed, not discussed**: a subproject is `{id, name, folder path?, description?}` stored in `project.json`; it is set in New Task and the drawer, and by `--subproject` / a `subproject` field in CLI and MCP create, update and list filters; subprojects are project-only, never global (@KOMA-055); the sidebar list is collapsible per project and shows no badges of its own; dropping a card on a subproject column sets it, like type columns; deleting a subproject still used by tasks asks for an inline confirm with the count and leaves those tasks without one; a task moved to another project loses its subproject; templates can set a default subproject.",
+      "created_at": "2026-12-05T16:21:40Z",
+      "updated_at": "2026-12-05T16:21:40Z"
+    }
+  ],
   "created_at": "2026-11-28T03:11:49Z",
-  "updated_at": "2026-11-28T03:11:52Z",
+  "updated_at": "2026-12-05T16:30:15Z",
   "closed_at": null
 }
