@@ -13,7 +13,8 @@ import {
   isConcern,
   sectionFirstLine,
 } from "../concerns"
-import { useCreateTask, useUpdateProjectConfig, useUpdateTask } from "../queries"
+import { useCreateTask, useSettings, useUpdateProjectConfig, useUpdateTask } from "../queries"
+import { EMPTY_TAXONOMY, followingEdits, legacyEdits } from "../taxonomyModel"
 import { strings } from "../strings"
 import { findStatusIdByGroup, formatShortDate, matchesTaskTextQuery } from "../taskUtils"
 import { useToast } from "../toast"
@@ -36,6 +37,7 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
   const updateConfig = useUpdateProjectConfig()
+  const { data: settings } = useSettings()
   const { pushToast } = useToast()
   const config = project.config
   const typeReady = hasConcernType(config)
@@ -56,16 +58,23 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
   const fail = (error: unknown) =>
     pushToast({ tone: "error", title: strings.concerns.failedTitle, message: formatApiError(error) })
 
-  const addConcernType = () =>
-    void updateConfig
-      .mutateAsync({
-        projectUid: project.uid,
-        config: {
-          ...config,
-          types: [...config.types, { id: CONCERN_TYPE_ID, label: strings.concerns.typeLabel }],
-        },
-      })
-      .catch(fail)
+  // Adds the Concern type the way project settings would: a project following the global
+  // configuration shows a hidden global Concern type or adds its own; others extend their list.
+  const addConcernType = () => {
+    const globalTaxonomy = settings?.global_taxonomy ?? EMPTY_TAXONOMY
+    const following = Boolean(config.overrides) && project.inheritance === "in_sync"
+    const globalHasConcern = globalTaxonomy.types.some(
+      (t) => t.id.toLowerCase() === CONCERN_TYPE_ID,
+    )
+    const next = !following
+      ? legacyEdits.add(config, "type", strings.concerns.typeLabel)
+      : globalHasConcern
+        ? followingEdits.setHidden(config, "type", CONCERN_TYPE_ID, false)
+        : followingEdits.add(config, globalTaxonomy, "type", strings.concerns.typeLabel)
+    if (next) {
+      void updateConfig.mutateAsync({ projectUid: project.uid, config: next }).catch(fail)
+    }
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()

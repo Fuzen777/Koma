@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.52 - 2026-12-05
+
+### Fixed
+
+- KOMA-033. Add Concern Type now follows the global configuration: it shows a hidden global Concern type or adds the project's own, instead of editing the generated type list.
+
 ## 0.1.51 - 2026-12-05
 
 ### Added
