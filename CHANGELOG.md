@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.27 - 2026-12-05
+
+### Added
+
+- KOMA-029. Agents need fewer MCP calls to review and label tasks: koma_list_tasks can include descriptions, koma_get_task reads several tasks at once, and koma_update_task adds or removes labels without replacing the others. Tool descriptions now state the response shapes.
+
 ## 0.1.26 - 2026-12-05
 
 ### Added
