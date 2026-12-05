@@ -23,6 +23,10 @@ fn default_card_title_lines() -> u32 {
     DEFAULT_CARD_TITLE_LINES
 }
 
+fn default_sidebar_badge_groups() -> Vec<StatusGroup> {
+    vec![StatusGroup::Review]
+}
+
 fn default_new_task_shortcut() -> String {
     DEFAULT_NEW_TASK_SHORTCUT.to_string()
 }
@@ -967,6 +971,9 @@ pub struct AppSettings {
     /// The Custom board layout every project uses unless it has its own.
     #[serde(default)]
     pub board_custom_layout: Vec<CustomBoardColumn>,
+    /// Status groups that get a count badge beside every project in the sidebar (Review by default).
+    #[serde(default = "default_sidebar_badge_groups")]
+    pub sidebar_badge_groups: Vec<StatusGroup>,
 }
 
 impl Default for AppSettings {
@@ -989,6 +996,7 @@ impl Default for AppSettings {
             archived_projects: Vec::new(),
             follow_up_template: None,
             board_custom_layout: Vec::new(),
+            sidebar_badge_groups: default_sidebar_badge_groups(),
         }
     }
 }

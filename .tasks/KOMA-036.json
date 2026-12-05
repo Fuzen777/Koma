@@ -5,7 +5,7 @@
   "title": "Rework notification",
   "description": "Currently, notifications only tell the user how many tasks are in review. No info about how many pending tasks are sitting in each project. The project page could help with that but I think the real solution is in the sidebar - might need a wider one to fit two notification badges if we go that route.",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **User-chosen badges**: the sidebar shows one count badge per chosen status group, per project. The user picks which groups (Triage, Pending, Active, Review, …) get a badge.\n2. **One global setting**: the choice is made once in Settings and applies to every project, so the sidebar reads the same everywhere. No per-project override.\n3. **The Projects page (@KOMA-028)** may show the full per-group breakdown on each project tile; the sidebar stays the primary place.\n\n**Assumed, not discussed**: Review stays on by default so today's behavior is unchanged; each badge is told apart by a tooltip naming its group and by a consistent order; a zero count shows no badge; the sidebar widens only as far as the chosen badges need; the existing divergence badge is separate and unaffected.",
       "created_at": "2026-12-05T15:21:32Z",
       "updated_at": "2026-12-05T15:21:32Z"
+    },
+    {
+      "id": "e9145258-3ad4-407e-b3f4-bcb227a00731",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version).\n\n1. **Setting**: `AppSettings.sidebar_badge_groups` (global only, default `[\"review\"]` so today's sidebar is unchanged). Settings → Preferences → Sidebar Badges has a checkbox per group: Triage, Pending, Active, Review; it saves on change.\n2. **Sidebar**: one count badge per chosen group per project, always in Triage → Pending → Active → Review order, zero counts hidden, tooltip naming count and group (e.g. \"3 in Triage\"). Review keeps its signature fill; the other groups use a neutral badge so color still means something. The divergence badge is unchanged; the Command Center total stays the review count.\n3. Shared `getSidebarBadges` helper (with tests) reuses the Projects page group counts.\n4. **Verified**: core tests, tsc, ESLint and Vitest pass; browser preview: turning on Triage, Pending and Active added the badges with their tooltips.",
+      "created_at": "2026-12-05T17:55:32Z",
+      "updated_at": "2026-12-05T17:55:32Z"
     }
   ],
   "created_at": "2026-11-29T02:49:39Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T17:55:32Z",
   "closed_at": null
 }

@@ -38,6 +38,12 @@ export const strings = {
     templates: "Templates",
     settings: "Settings",
     reviewBadgeTitle: "Tasks In Review",
+    badgeTitles: {
+      triage: "in Triage",
+      pending: "Pending",
+      active: "Active",
+      review: "in Review",
+    },
     divergenceBadgeTitle: "Sync Divergences Detected",
   },
 
@@ -609,6 +615,8 @@ export const strings = {
     commentAuthorNameLabel: "Your Comment Name",
     commentAuthorNameHint: "Shown as the author of comments you write. Leave empty to use Human.",
     preferencesSaveFailedTitle: "Could Not Save Preferences",
+    sidebarBadgesHeading: "Sidebar Badges",
+    sidebarBadgesHint: "Count badges shown beside every project in the sidebar.",
     shortcutsHeading: "Keyboard Shortcuts",
     commandPaletteShortcutLabel: "Command Palette",
     commandPaletteShortcutValue: "Ctrl+K",

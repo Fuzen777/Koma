@@ -16,6 +16,7 @@ import {
   normalizeNewTaskShortcut,
   type NewTaskShortcutId,
 } from "../shortcuts"
+import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
 import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from "../taskUtils"
 import { useToast } from "../toast"
@@ -242,6 +243,37 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
           placeholder={strings.taskDrawer.authorHuman}
           onCommit={(next) => void savePreference({ comment_author_name: next })}
         />
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          {strings.settings.sidebarBadgesHeading}
+        </h3>
+        <p className="mt-1 text-[11px] text-fg-muted">{strings.settings.sidebarBadgesHint}</p>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          {SIDEBAR_BADGE_GROUPS.map((group) => {
+            const chosen = settings.sidebar_badge_groups.includes(group)
+            return (
+              <label
+                key={group}
+                className="inline-flex cursor-pointer items-center gap-2 text-xs text-fg-secondary"
+              >
+                <input
+                  type="checkbox"
+                  checked={chosen}
+                  onChange={() =>
+                    void savePreference({
+                      sidebar_badge_groups: SIDEBAR_BADGE_GROUPS.filter((g) =>
+                        g === group ? !chosen : settings.sidebar_badge_groups.includes(g),
+                      ),
+                    })
+                  }
+                />
+                <span>{strings.projectsPage.groupCounts[group]}</span>
+              </label>
+            )
+          })}
+        </div>
       </div>
 
       <div className="mt-5 border-t border-line pt-4">

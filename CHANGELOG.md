@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.45 - 2026-12-05
+
+### Added
+
+- KOMA-036. Choose which status groups (Triage, Pending, Active, Review) get a count badge beside every project in the sidebar, in Settings → Preferences → Sidebar Badges. Review stays on by default.
+
 ## 0.1.44 - 2026-12-05
 
 ### Added

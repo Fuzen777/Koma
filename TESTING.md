@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.45 | Sidebar Badges | Turn on Triage, Pending and Active in Sidebar Badges. Each project shows its counts in that order with a tooltip, zero counts hidden. Turn them off again. | Passed in the browser preview. Windows app check pending. |
 | 0.1.44 | Title Bar | Click the theme switch twice, then right-click it. The window crossfades to Light, Dark, then back to following Windows, and the Mica tint follows. Click the search field; the command palette opens. Open a project and switch views from the title bar. With Windows animation effects off, the switch is instant. | Passed in the browser preview (switch, palette, views). Windows app check pending (native theme and Mica tint). |
 | 0.1.43 | Sort By | On a board, pick Priority and flip the direction, turn on Ready First, then build Custom rules. Drag a card to another column. Open the List; it uses the same sort, and its headers change it. | Passed in the browser preview. Windows app check pending. |
 | 0.1.42 | Project Icons and Colors | Pick an icon by search and a palette color, then a custom hex, in both themes. Check the sidebar, tile, board header, Command Center and palette ID prefixes. Clear both. | Passed in the browser preview (dark). Windows app and light theme check pending. |

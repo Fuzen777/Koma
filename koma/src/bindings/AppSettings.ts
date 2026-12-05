@@ -2,6 +2,7 @@
 import type { BackdropMode } from "./BackdropMode";
 import type { BoardViewPrefs } from "./BoardViewPrefs";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
+import type { StatusGroup } from "./StatusGroup";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
 
@@ -47,4 +48,8 @@ follow_up_template?: string,
 /**
  * The Custom board layout every project uses unless it has its own.
  */
-board_custom_layout: Array<CustomBoardColumn>, };
+board_custom_layout: Array<CustomBoardColumn>, 
+/**
+ * Status groups that get a count badge beside every project in the sidebar (Review by default).
+ */
+sidebar_badge_groups: Array<StatusGroup>, };

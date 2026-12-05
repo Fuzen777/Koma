@@ -105,6 +105,7 @@ function initialSettings(): AppSettings {
     board_views: {},
     archived_projects: [],
     board_custom_layout: [],
+    sidebar_badge_groups: ["review"],
     new_task_shortcut: "ctrl+shift+n",
   }
 }

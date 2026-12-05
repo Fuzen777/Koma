@@ -15,6 +15,8 @@ import {
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { isProjectActive, isProjectsSectionActive, type Route } from "../navigation"
 import { strings } from "../strings"
+import { useSettings } from "../queries"
+import { getSidebarBadges } from "../sidebarBadges"
 import { useSortableRow } from "../useSortableRow"
 import { ContextMenu } from "./ContextMenu"
 import { ProjectIcon } from "./ProjectIcon"
@@ -57,6 +59,8 @@ function SidebarProjectButton({
   onSelectSubproject: (subprojectId: string) => void
   onOpenMenu: (point: { x: number; y: number }) => void
 }) {
+  const { data: settings } = useSettings()
+  const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const [subprojectsOpen, setSubprojectsOpen] = useState(true)
   const subprojects = collapsed ? [] : (project.config.subprojects ?? [])
@@ -105,14 +109,19 @@ function SidebarProjectButton({
                   {project.divergence_count}
                 </span>
               ) : null}
-              {project.review_count > 0 ? (
+              {getSidebarBadges(project, badgeGroups).map(({ group, count }) => (
                 <span
-                  title={strings.sidebar.reviewBadgeTitle}
-                  className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+                  key={group}
+                  title={`${count} ${strings.sidebar.badgeTitles[group]}`}
+                  className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium ${
+                    group === "review"
+                      ? "bg-accent-fill text-on-accent"
+                      : "border border-line bg-input text-fg-secondary"
+                  }`}
                 >
-                  {project.review_count}
+                  {count}
                 </span>
-              ) : null}
+              ))}
             </span>
           ) : null}
         </button>
