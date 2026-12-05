@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.40 | Subprojects | Add two subprojects in project settings, set one on a task in New Task and in the drawer, then click it under the project in the sidebar. The board opens filtered to it, the List keeps the filter, and deleting a used subproject asks for an inline Confirm. | Sidebar list and filtered board passed in the browser preview. Windows app check pending; republish the CLI before agents use subprojects. |
 | 0.1.39 | Custom Board | In Settings → Custom Board, add Triage, Feature (Pending and Current) and Review. Pick Group By Custom on a board and drag cards into each kind of column. Give a project its own layout without one of those columns, then open Tasks Not Shown. | Passed in the browser preview. Windows app check pending. |
 | 0.1.38 | Create Follow-Up | Set a Follow-Up Template in Settings and another in a project's settings. Right-click a done task on the Board and in the Archive, then choose Create Follow-Up…. New Task opens in that project with the done task as Parent Task and the project's follow-up template. | Passed in the browser preview (Archive). Windows app check pending. |
 | 0.1.37 | Reorder Statuses, Types and Labels | Drag a status, a type and a label to new places, one of them with the keyboard. Open the Type board, a card's Assign Type menu and New Task's Ctrl+F keys; they follow the new order. | Passed in the browser preview. Windows app check pending. |

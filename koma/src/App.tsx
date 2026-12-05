@@ -17,6 +17,8 @@ import {
   createInitialNavigationState,
   PROJECT_VIEW_TABS,
   selectProjectRoute,
+  selectSubprojectRoute,
+  setSubprojectFilter,
   selectProjectSettingsRoute,
   selectProjectView,
   selectTopLevelRoute,
@@ -74,9 +76,13 @@ function ProjectWorkspace({
   onSelectTab,
   onSelectTask,
   onNewTaskInStatus,
+  subprojectFilter,
+  onSubprojectFilterChange,
 }: {
   project: ProjectSummary
   activeTab: ProjectViewTab
+  subprojectFilter: string | null
+  onSubprojectFilterChange: (subprojectId: string | null) => void
   doneBoardDays: number
   doneBoardLimit: number
   searchFocusTrigger: number
@@ -178,11 +184,15 @@ function ProjectWorkspace({
             setListOnly({ projectUid: project.uid, uids })
             onSelectTab("list")
           }}
+          subprojectFilter={subprojectFilter}
+          onSubprojectFilterChange={onSubprojectFilterChange}
         />
       ) : activeTab === "list" ? (
         <ProjectListView
           project={project}
           tasks={tasks}
+          subprojectFilter={subprojectFilter}
+          onSubprojectFilterChange={onSubprojectFilterChange}
           searchFocusTrigger={searchFocusTrigger}
           onSelectTask={onSelectTask}
           onlyTaskUids={listOnlyUids}
@@ -499,6 +509,10 @@ function KomaShell() {
             }
             onSelectProjects={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
             onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+            subprojectByProject={nav.subprojectByProject}
+            onSelectSubproject={(uid, subId) =>
+              setNav((prev) => selectSubprojectRoute(prev, uid, subId))
+            }
             onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
             onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
             onRescanProjects={handleRescanProjects}
@@ -517,6 +531,10 @@ function KomaShell() {
                 onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
                 onSelectTask={handleSelectTask}
                 onNewTaskInStatus={openNewTaskWithStatus}
+                subprojectFilter={nav.subprojectByProject?.[selectedProject.uid] ?? null}
+                onSubprojectFilterChange={(subId) =>
+                  setNav((prev) => setSubprojectFilter(prev, selectedProject.uid, subId))
+                }
               />
             ) : route.kind === "templates" ? (
               <TemplatesView projects={projects} />

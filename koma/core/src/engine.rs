@@ -319,6 +319,7 @@ impl Engine {
         new_config.validate()?;
 
         let mut stored = self.require_project(project_uid)?;
+        let previous_config = stored.config.clone();
         // Preserve monotonic next_id >= highest already issued.
         if new_config.next_id < stored.next_id {
             new_config.next_id = stored.next_id;
@@ -335,6 +336,24 @@ impl Engine {
         stored.config = new_config.clone();
         stored.updated_at = now_rfc3339();
         self.db.upsert_project(&stored)?;
+
+        // Tasks in a removed subproject are left without one.
+        for row in self.db.list_project_tasks(&stored.uid)? {
+            let Some(sub_id) = &row.task.subproject else {
+                continue;
+            };
+            if previous_config.subproject(sub_id).is_some()
+                && !new_config
+                    .subprojects
+                    .iter()
+                    .any(|s| s.id.eq_ignore_ascii_case(sub_id))
+            {
+                let mut task = row.task.clone();
+                task.subproject = None;
+                task.updated_at = now_rfc3339();
+                self.persist_task_mutation(&stored, &row, &task, row.status_group)?;
+            }
+        }
 
         // Refresh mirrored status_group for tasks if status mappings changed.
         for row in self.db.list_project_tasks(&stored.uid)? {
@@ -590,6 +609,14 @@ impl Engine {
             .unwrap_or(DEFAULT_PRIORITY);
         validate_priority(priority)?;
 
+        let subproject = match input
+            .subproject
+            .or_else(|| template.as_ref().and_then(|t| t.default_subproject.clone()))
+        {
+            Some(raw) if !raw.trim().is_empty() => Some(resolve_subproject_id(&config, &raw)?),
+            _ => None,
+        };
+
         let labels = normalize_labels(
             input
                 .labels
@@ -620,6 +647,7 @@ impl Engine {
             comments: Vec::new(),
             effort: input.effort,
             template: template_ref,
+            subproject,
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -703,10 +731,19 @@ impl Engine {
             }
         }
 
+        let subproject = match &record.task.subproject {
+            Some(sub_id) => self
+                .require_project(&record.project_uid)
+                .ok()
+                .and_then(|project| project.config.subproject(sub_id).cloned()),
+            None => None,
+        };
+
         Ok(TaskDetail {
             record,
             mentions,
             blockers,
+            subproject,
         })
     }
 
@@ -863,6 +900,14 @@ impl Engine {
         }
         if let Some(effort) = input.effort {
             task.effort = effort;
+        }
+        if let Some(subproject) = input.subproject {
+            task.subproject = match subproject {
+                Some(raw) if !raw.trim().is_empty() => {
+                    Some(resolve_subproject_id(&project.config, &raw)?)
+                }
+                _ => None,
+            };
         }
         task.updated_at = now;
         task.validate()?;
@@ -1059,6 +1104,8 @@ impl Engine {
             moved.aliases.push(old_id.clone());
         }
         moved.id = new_id.clone();
+        // Subprojects belong to one project, so a moved task leaves its subproject behind.
+        moved.subproject = None;
 
         let (mapped_status, mapped_group) =
             map_status_for_target(&target_config, &row.task.status, row.status_group);
@@ -1452,6 +1499,20 @@ pub(crate) fn resolve_type_id(config: &ProjectConfig, input: &str) -> KomaResult
         })
 }
 
+/// Resolves a subproject ID or name to its canonical ID.
+pub(crate) fn resolve_subproject_id(config: &ProjectConfig, input: &str) -> KomaResult<String> {
+    config
+        .subproject(input)
+        .map(|s| s.id.clone())
+        .ok_or_else(|| {
+            KomaError::Validation(format!(
+                "Subproject '{}' is not defined in project '{}'",
+                input.trim(),
+                config.name
+            ))
+        })
+}
+
 pub(crate) fn resolve_status_def(
     config: &ProjectConfig,
     input: &str,
@@ -1609,6 +1670,7 @@ mod tests {
             discard_untouched_body: false,
             enforce_structure: false,
             allow_empty_headers: false,
+            default_subproject: None,
             body: String::new(),
         };
         engine
@@ -1651,6 +1713,7 @@ mod tests {
                 discard_untouched_body: true,
                 enforce_structure: false,
                 allow_empty_headers: false,
+                default_subproject: None,
                 body: "## Context\n\n## Goal\n".to_string(),
             })
             .unwrap();
@@ -1691,6 +1754,7 @@ mod tests {
                 discard_untouched_body: false,
                 enforce_structure: true,
                 allow_empty_headers: true,
+                default_subproject: None,
                 body: "## Steps\n1. \n\n## Expected\n".to_string(),
             })
             .unwrap();
@@ -1743,6 +1807,7 @@ mod tests {
             discard_untouched_body: false,
             enforce_structure: false,
             allow_empty_headers: false,
+            default_subproject: None,
             body: "## Steps\n1. ".to_string(),
         };
         p1 = engine
@@ -1949,5 +2014,141 @@ mod tests {
         assert!(detail.record.task.description.contains("@TSUN-001"));
         assert!(detail.record.task.comments[0].body.contains("@TSUN-001"));
         assert_eq!(detail.mentions[0].id, "TSUN-001");
+    }
+
+    #[test]
+    fn subprojects_are_set_filtered_cleared_and_dropped_on_move() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let koto = engine
+            .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
+            .unwrap();
+        let tsun = engine
+            .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
+            .unwrap();
+        let mut config = koto.config.clone();
+        config.subprojects = vec![
+            crate::model::SubprojectDef {
+                id: "android".to_string(),
+                name: "Android App".to_string(),
+                folder: Some("android".to_string()),
+                description: Some("Kotlin client".to_string()),
+            },
+            crate::model::SubprojectDef {
+                id: "script".to_string(),
+                name: "Companion Script".to_string(),
+                folder: None,
+                description: None,
+            },
+        ];
+        config.templates = vec![Template {
+            id: "android-bug".to_string(),
+            name: "Android Bug".to_string(),
+            default_subproject: Some("android".to_string()),
+            ..Default::default()
+        }];
+        engine
+            .update_project_config(&koto.uid, config.clone())
+            .unwrap();
+
+        // By name, by template default, and unknown.
+        let by_name = engine
+            .create_task(CreateTaskInput {
+                project_uid: koto.uid.clone(),
+                title: "Script crash".to_string(),
+                subproject: Some("companion script".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(by_name.task.subproject.as_deref(), Some("script"));
+        let from_template = engine
+            .create_task(CreateTaskInput {
+                project_uid: koto.uid.clone(),
+                title: "Back button".to_string(),
+                template_id: Some("android-bug".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(from_template.task.subproject.as_deref(), Some("android"));
+        assert!(
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: koto.uid.clone(),
+                    title: "Nope".to_string(),
+                    subproject: Some("ios".to_string()),
+                    ..Default::default()
+                })
+                .is_err()
+        );
+        let whole = engine
+            .create_task(CreateTaskInput {
+                project_uid: koto.uid.clone(),
+                title: "Whole project".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+
+        let detail = engine
+            .get_task_detail(&from_template.task.id, None)
+            .unwrap();
+        assert_eq!(
+            detail.subproject.and_then(|s| s.folder).as_deref(),
+            Some("android")
+        );
+
+        let only_none = engine
+            .list_tasks(TaskFilter {
+                project_uid: Some(koto.uid.clone()),
+                subproject: Some("none".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(only_none.len(), 1);
+        assert_eq!(only_none[0].task.id, whole.task.id);
+
+        let cleared = engine
+            .update_task(
+                &by_name.task.id,
+                None,
+                UpdateTaskInput {
+                    subproject: Some(None),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(cleared.task.subproject, None);
+
+        // Removing a subproject in settings leaves its tasks without one.
+        config.subprojects.retain(|s| s.id != "android");
+        config.templates.clear();
+        engine.update_project_config(&koto.uid, config).unwrap();
+        assert_eq!(
+            engine
+                .get_task(&from_template.task.id, None)
+                .unwrap()
+                .task
+                .subproject,
+            None
+        );
+
+        let reassigned = engine
+            .update_task(
+                &whole.task.id,
+                None,
+                UpdateTaskInput {
+                    subproject: Some(Some("script".to_string())),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(reassigned.task.subproject.as_deref(), Some("script"));
+        let moved = engine
+            .move_task(MoveTaskInput {
+                task_id: whole.task.id.clone(),
+                target_project_uid: tsun.uid.clone(),
+                rewrite_mentions: false,
+            })
+            .unwrap();
+        assert_eq!(moved.task.subproject, None);
     }
 }

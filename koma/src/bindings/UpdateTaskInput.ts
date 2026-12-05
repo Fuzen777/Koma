@@ -16,4 +16,8 @@ remove_labels?: Array<string>,
 /**
  * `null` clears the estimate; omitted keeps it.
  */
-effort?: Effort | null, };
+effort?: Effort | null, 
+/**
+ * Subproject ID or name; `null` clears it, omitted keeps it.
+ */
+subproject?: string | null, };

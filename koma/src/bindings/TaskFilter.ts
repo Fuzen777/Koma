@@ -8,4 +8,8 @@ export type TaskFilter = { project_uid: string | null, status: string | null, gr
 /**
  * Effort sizes to keep (`xs` … `xl`, or `none` for unestimated tasks); empty or omitted keeps all.
  */
-effort?: Array<string>, };
+effort?: Array<string>, 
+/**
+ * Subproject ID (or `none` for tasks without one).
+ */
+subproject?: string, };

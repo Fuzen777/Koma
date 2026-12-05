@@ -16,4 +16,8 @@ enforce_structure?: boolean,
 /**
  * With Enforce Structure, sections left empty are not written into the task.
  */
-allow_empty_headers?: boolean, };
+allow_empty_headers?: boolean, 
+/**
+ * Subproject ID set on tasks created from this template (project templates only).
+ */
+default_subproject?: string, };

@@ -25,7 +25,9 @@ import {
   useUpsertGlobalTemplate,
   useUpsertProjectTemplate,
 } from "../queries"
+import { SubprojectSelect } from "../components/SubprojectControls"
 import { strings } from "../strings"
+import { projectSubprojects } from "../subprojects"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { moveTemplate } from "../templateOrder"
 import { useToast } from "../toast"
@@ -430,6 +432,23 @@ function TemplateEditorCard({
               ))}
             </select>
           </label>
+
+          {selection.scope === "project" && projectSubprojects(project?.config).length > 0 ? (
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-fg-secondary">
+                {strings.subprojects.label}
+              </span>
+              <SubprojectSelect
+                config={project?.config}
+                ariaLabel={strings.subprojects.label}
+                value={draft.default_subproject}
+                onChange={(subproject) =>
+                  setDraft((prev) => ({ ...prev, default_subproject: subproject ?? undefined }))
+                }
+                className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+              />
+            </label>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2">

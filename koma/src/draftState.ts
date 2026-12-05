@@ -1,3 +1,4 @@
+import { findSubproject } from "./subprojects"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { Template } from "./bindings/Template"
 import { findStatusIdByGroup } from "./taskUtils"
@@ -25,6 +26,8 @@ export interface NewTaskDraft {
   parent: string
   blockedBy: string[]
   related: string[]
+  /** Subproject ID, from the template's default when it names one of the project's subprojects. */
+  subproject: string | null
 }
 
 export type TemplateSwitchDecision =
@@ -51,6 +54,7 @@ export function buildInitialNewTaskDraft(
       parent: "",
       blockedBy: [],
       related: [],
+      subproject: null,
     }
   }
 
@@ -93,6 +97,7 @@ export function buildInitialNewTaskDraft(
     parent: "",
     blockedBy: [],
     related: [],
+    subproject: findSubproject(project.config, defaultTemplate?.default_subproject)?.id ?? null,
   }
 }
 
@@ -137,6 +142,7 @@ export function applyTemplateToNewTaskDraft(
     status: nextStatus,
     priority: nextPriority,
     labels: nextLabels,
+    subproject: targetTemplate?.default_subproject ?? draft.subproject,
   }
 }
 

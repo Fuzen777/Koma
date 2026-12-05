@@ -58,6 +58,7 @@ import {
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
+import { SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
@@ -70,6 +71,7 @@ import {
 } from "../queries"
 import { matchesEffortFilter, type EffortFilterValue } from "../effort"
 import { strings } from "../strings"
+import { matchesSubprojectFilter } from "../subprojects"
 import { useSuppressTaskHover } from "../taskHover"
 import {
   filterBoardDoneTasks,
@@ -92,6 +94,9 @@ interface ProjectBoardViewProps {
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
   /** Opens the List with only these tasks: the open work the Custom board leaves out. */
   onShowHiddenTasks: (internalUids: string[]) => void
+  /** Subproject the board is filtered to (`none` = tasks without one); kept with the List view. */
+  subprojectFilter?: string | null
+  onSubprojectFilterChange?: (subprojectId: string | null) => void
 }
 
 const EMPTY_VIEW_PREFS: BoardViewPrefs = {
@@ -525,6 +530,8 @@ export function ProjectBoardView({
   onSelectTask,
   onNewTaskInStatus,
   onShowHiddenTasks,
+  subprojectFilter = null,
+  onSubprojectFilterChange,
 }: ProjectBoardViewProps) {
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
@@ -637,7 +644,11 @@ export function ProjectBoardView({
   )
 
   const statusColumns = useMemo(() => getBoardColumns(project.config), [project.config])
-  const isFiltered = search.trim().length > 0 || quickWinOnly || effortFilter !== null
+  const isFiltered =
+    search.trim().length > 0 ||
+    quickWinOnly ||
+    effortFilter !== null ||
+    subprojectFilter !== null
 
   const filteredTasks = useMemo(() => {
     if (!isFiltered) {
@@ -650,9 +661,12 @@ export function ProjectBoardView({
       if (!matchesEffortFilter(rec.task.effort, effortFilter)) {
         return false
       }
+      if (!matchesSubprojectFilter(rec.task.subproject, subprojectFilter)) {
+        return false
+      }
       return matchesTaskTextQuery(rec, search)
     })
-  }, [tasks, isFiltered, quickWinOnly, effortFilter, search])
+  }, [tasks, isFiltered, quickWinOnly, effortFilter, subprojectFilter, search])
 
   const subGroupDefs = useMemo(
     () =>
@@ -1031,6 +1045,12 @@ export function ProjectBoardView({
 
           <EffortFilterSelect value={effortFilter} onChange={setEffortFilter} />
 
+          <SubprojectFilterSelect
+            config={project.config}
+            value={subprojectFilter}
+            onChange={(value) => onSubprojectFilterChange?.(value)}
+          />
+
           {isFiltered ? (
             <button
               type="button"
@@ -1038,6 +1058,7 @@ export function ProjectBoardView({
                 setSearch("")
                 setQuickWinOnly(false)
                 setEffortFilter(null)
+                onSubprojectFilterChange?.(null)
               }}
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
             >

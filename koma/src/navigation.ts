@@ -18,12 +18,39 @@ export const PROJECT_VIEW_TABS: ReadonlyArray<ProjectViewTab> = [
 export interface NavigationState {
   route: Route
   tabByProject: Record<string, ProjectViewTab>
+  /** Subproject each project's Board and List are filtered to (`none` = tasks without one). */
+  subprojectByProject?: Record<string, string | null>
 }
 
 export function createInitialNavigationState(): NavigationState {
   return {
     route: { kind: "command-center" },
     tabByProject: {},
+  }
+}
+
+export function setSubprojectFilter(
+  state: NavigationState,
+  projectUid: string,
+  subprojectId: string | null,
+): NavigationState {
+  return {
+    ...state,
+    subprojectByProject: { ...state.subprojectByProject, [projectUid]: subprojectId },
+  }
+}
+
+/** Opens a project's board filtered to one subproject, as clicking it in the sidebar does. */
+export function selectSubprojectRoute(
+  state: NavigationState,
+  projectUid: string,
+  subprojectId: string,
+): NavigationState {
+  const filtered = setSubprojectFilter(state, projectUid, subprojectId)
+  return {
+    ...filtered,
+    route: { kind: "project", projectUid, tab: "board" },
+    tabByProject: { ...filtered.tabByProject, [projectUid]: "board" },
   }
 }
 
@@ -51,6 +78,7 @@ export function selectProjectView(
   }
   const { projectUid } = state.route
   return {
+    ...state,
     route: {
       kind: "project",
       projectUid,

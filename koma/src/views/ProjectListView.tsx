@@ -14,11 +14,13 @@ import type { Effort } from "../bindings/Effort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { EffortFilterSelect, EffortSelect } from "../components/EffortBadge"
+import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
+import { matchesSubprojectFilter } from "../subprojects"
 import {
   createDefaultListFilter,
   filterAndSortListTasks,
@@ -42,6 +44,9 @@ interface ProjectListViewProps {
   /** Limits the list to these tasks (the open work the Custom board leaves out) until cleared. */
   onlyTaskUids?: ReadonlyArray<string> | null
   onClearOnlyTasks?: () => void
+  /** Subproject the list is filtered to (`none` = tasks without one); kept with the Board. */
+  subprojectFilter?: string | null
+  onSubprojectFilterChange?: (subprojectId: string | null) => void
 }
 
 const PRIORITY_VALUES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const
@@ -53,6 +58,8 @@ export function ProjectListView({
   onSelectTask,
   onlyTaskUids = null,
   onClearOnlyTasks,
+  subprojectFilter = null,
+  onSubprojectFilterChange,
 }: ProjectListViewProps) {
   const [filters, setFilters] = useState<ListFilterState>(createDefaultListFilter)
   const [sort, setSort] = useState<ListSortState>({
@@ -77,8 +84,8 @@ export function ProjectListView({
       onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks,
       filters,
       sort,
-    )
-  }, [tasks, filters, sort, onlyTaskUids])
+    ).filter((rec) => matchesSubprojectFilter(rec.task.subproject, subprojectFilter))
+  }, [tasks, filters, sort, onlyTaskUids, subprojectFilter])
 
   const hasActiveFilter =
     filters.search.trim().length > 0 ||
@@ -87,6 +94,7 @@ export function ProjectListView({
     filters.label !== null ||
     filters.minPriority !== null ||
     filters.effort !== null ||
+    subprojectFilter !== null ||
     filters.quickWinOnly ||
     filters.includeDone
 
@@ -244,6 +252,12 @@ export function ProjectListView({
           onChange={(effort) => setFilters((prev) => ({ ...prev, effort }))}
         />
 
+        <SubprojectFilterSelect
+          config={project.config}
+          value={subprojectFilter}
+          onChange={(value) => onSubprojectFilterChange?.(value)}
+        />
+
         <button
           type="button"
           aria-pressed={filters.quickWinOnly}
@@ -294,7 +308,10 @@ export function ProjectListView({
         {hasActiveFilter ? (
           <button
             type="button"
-            onClick={() => setFilters(createDefaultListFilter())}
+            onClick={() => {
+              setFilters(createDefaultListFilter())
+              onSubprojectFilterChange?.(null)
+            }}
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
           >
             <X className="size-3.5" aria-hidden="true" />
@@ -360,6 +377,10 @@ export function ProjectListView({
                         <span className="truncate text-[13px] font-medium text-fg">
                           {rec.task.title}
                         </span>
+                        <SubprojectBadge
+                          config={project.config}
+                          subprojectId={rec.task.subproject}
+                        />
                         {blocked ? (
                           <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
                             <Ban className="size-2.5" aria-hidden="true" />

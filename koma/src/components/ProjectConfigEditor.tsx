@@ -14,6 +14,7 @@ import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { SortableList } from "./SortableList"
+import { SubprojectsEditor } from "./SubprojectsEditor"
 
 const STATUS_GROUPS: ReadonlyArray<StatusGroup> = [
   "triage",
@@ -170,6 +171,8 @@ export function ProjectConfigEditor({
     status: (id: string) => tasks.filter((t) => sameId(t.task.status, id)).length,
     type: (id: string) => tasks.filter((t) => sameId(t.task.type, id)).length,
     label: (id: string) => tasks.filter((t) => t.task.labels.some((l) => sameId(l, id))).length,
+    subproject: (id: string) =>
+      tasks.filter((t) => t.task.subproject && sameId(t.task.subproject, id)).length,
   }
 
   const reorder = <Key extends "statuses" | "types" | "labels">(
@@ -516,6 +519,15 @@ export function ProjectConfigEditor({
           </div>
         </div>
       </div>
+
+      <SubprojectsEditor
+        config={config}
+        usageCount={usage.subproject}
+        onSave={(subprojects) => patch({ subprojects })}
+        renderDelete={(sub, usageCount, onDelete) => (
+          <DeleteItemButton itemLabel={sub.name} usageCount={usageCount} onDelete={onDelete} />
+        )}
+      />
     </div>
   )
 }

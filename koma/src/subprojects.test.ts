@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest"
+import {
+  createInitialNavigationState,
+  selectProjectView,
+  selectSubprojectRoute,
+  setSubprojectFilter,
+} from "./navigation"
+import { SUBPROJECT_NONE, matchesSubprojectFilter, subprojectIdFromName } from "./subprojects"
+
+describe("subprojects", () => {
+  it("matches a subproject, tasks without one, or everything", () => {
+    expect(matchesSubprojectFilter("android", null)).toBe(true)
+    expect(matchesSubprojectFilter(undefined, null)).toBe(true)
+    expect(matchesSubprojectFilter("Android", "android")).toBe(true)
+    expect(matchesSubprojectFilter("desktop", "android")).toBe(false)
+    expect(matchesSubprojectFilter(undefined, SUBPROJECT_NONE)).toBe(true)
+    expect(matchesSubprojectFilter("android", SUBPROJECT_NONE)).toBe(false)
+  })
+
+  it("builds unique IDs from names and never uses the reserved none", () => {
+    const existing = [{ id: "android-app", name: "Android App" }]
+    expect(subprojectIdFromName("Companion Script", existing)).toBe("companion-script")
+    expect(subprojectIdFromName("Android App!", existing)).toBe("android-app-2")
+    expect(subprojectIdFromName("None", [])).toBe("none-1")
+  })
+
+  it("opens the board filtered to a subproject and keeps the filter across tabs", () => {
+    let nav = selectSubprojectRoute(createInitialNavigationState(), "proj-a", "android")
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "board" })
+    nav = selectProjectView(nav, "list")
+    expect(nav.subprojectByProject?.["proj-a"]).toBe("android")
+    nav = setSubprojectFilter(nav, "proj-a", null)
+    expect(nav.subprojectByProject?.["proj-a"]).toBeNull()
+  })
+})

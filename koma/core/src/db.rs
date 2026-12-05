@@ -635,6 +635,20 @@ impl Database {
                     .any(|label| label.eq_ignore_ascii_case(needle))
             });
         }
+        if let Some(wanted) = filter.subproject.as_deref().map(str::trim)
+            && !wanted.is_empty()
+        {
+            if wanted.eq_ignore_ascii_case(crate::model::SUBPROJECT_NONE) {
+                results.retain(|row| row.task.subproject.is_none());
+            } else {
+                results.retain(|row| {
+                    row.task
+                        .subproject
+                        .as_deref()
+                        .is_some_and(|sub| sub.eq_ignore_ascii_case(wanted))
+                });
+            }
+        }
         if let Some(wanted) = &filter.effort {
             let sizes = crate::model::parse_effort_filter(wanted)?;
             if !sizes.is_empty() {

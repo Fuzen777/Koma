@@ -206,6 +206,7 @@ mod tests {
             discard_untouched_body: false,
             enforce_structure: true,
             allow_empty_headers,
+            default_subproject: None,
         }
     }
 

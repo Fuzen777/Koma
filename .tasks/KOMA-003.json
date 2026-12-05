@@ -5,7 +5,7 @@
   "title": "Subprojects",
   "description": "We should be able to create \"projects inside projects\" for instance for Kotodama, one subproject could be the main app, while another could be the Android app and another could be the Companion Script. \n\nThis allows agents and users to know immediately what a task is about instead of just knowing that \"it belongs to this project\".",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **A subproject is a field on the task**, not a nested project. Subprojects are a list defined in the project's settings; each task picks one. Same `.tasks` folder, same ID prefix (KOTO-123), same statuses, types and labels.\n2. **Optional**: a task with no subproject concerns the project as a whole.\n3. **One only**: a task belongs to at most one subproject. Cross-cutting work is split into linked tasks or left without one.\n4. **Surfaces**:\n   - 4-1. **Sidebar**: subprojects are listed under their project; clicking one opens the board filtered to it.\n   - 4-2. **Card badge and filter**: a badge on cards and List rows, and a filter on Board and List.\n   - 4-3. **Group By**: Subproject becomes a Group By and Sub-Group By option (@KOMA-053).\n   - 4-4. **Agent context**: each subproject can carry a folder path and a short description, given to agents with the task (CLI, MCP, `koma prime`).\n\n**Assumed, not discussed**: a subproject is `{id, name, folder path?, description?}` stored in `project.json`; it is set in New Task and the drawer, and by `--subproject` / a `subproject` field in CLI and MCP create, update and list filters; subprojects are project-only, never global (@KOMA-055); the sidebar list is collapsible per project and shows no badges of its own; dropping a card on a subproject column sets it, like type columns; deleting a subproject still used by tasks asks for an inline confirm with the count and leaves those tasks without one; a task moved to another project loses its subproject; templates can set a default subproject.",
       "created_at": "2026-12-05T16:21:40Z",
       "updated_at": "2026-12-05T16:21:40Z"
+    },
+    {
+      "id": "513c449f-7f30-4594-8c2d-2d3e164babd3",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented: subprojects `{id, name, folder?, description?}` in `project.json` (omitted when empty) and an optional `subproject` on tasks. Core resolves by ID or name, applies a project template's `default_subproject`, filters (`none` = without one), clears tasks when a subproject is deleted and drops it on move. CLI `--subproject` / `--clear-subproject` on create/update/list; MCP `subproject` on create/update/list; `koma_get_task` / `koma show` / `koma prime` include folder and description. UI: settings section, sidebar list (collapsible, opens the filtered board), card and List badges, Board/List filter, New Task, drawer and template default.\n\nNot done here: Group By / Sub-Group By Subproject and dropping a card on a subproject column belong with KOMA-053 (batch B's board grouping); a board opened on a subproject is a filtered board, so drag reordering is paused there as with any filter.",
+      "created_at": "2026-12-05T17:45:02Z",
+      "updated_at": "2026-12-05T17:45:02Z"
     }
   ],
   "created_at": "2026-11-28T03:11:49Z",
-  "updated_at": "2026-12-05T16:30:15Z",
+  "updated_at": "2026-12-05T17:45:02Z",
   "closed_at": null
 }

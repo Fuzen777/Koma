@@ -269,6 +269,7 @@ export async function updateTask(
     add_labels: partial.add_labels,
     remove_labels: partial.remove_labels,
     effort: partial.effort,
+    subproject: partial.subproject,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)

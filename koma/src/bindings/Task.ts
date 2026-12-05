@@ -19,4 +19,8 @@ effort?: Effort,
  * Template the task was created from, so a structured template's sections can be restored when editing.
  * Omitted from the file when absent, so older tasks keep their canonical hash.
  */
-template?: string, created_at: string, updated_at: string, closed_at: string | null, };
+template?: string, 
+/**
+ * Subproject ID within the task's project; omitted from the file when unset.
+ */
+subproject?: string, created_at: string, updated_at: string, closed_at: string | null, };

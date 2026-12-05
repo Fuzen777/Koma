@@ -2,6 +2,9 @@ import { useState } from "react"
 import {
   AlertTriangle,
   Archive,
+  Boxes,
+  ChevronDown,
+  ChevronRight,
   FileText,
   FolderGit2,
   LayoutDashboard,
@@ -20,6 +23,8 @@ import { SortableList } from "./SortableList"
 interface SidebarProps {
   collapsed: boolean
   route: Route
+  /** Subproject each project is filtered to, to highlight it in the list. */
+  subprojectByProject?: Record<string, string | null>
   projects: ProjectSummary[]
   totalReviewCount: number
   isRescanning: boolean
@@ -27,6 +32,7 @@ interface SidebarProps {
   onSelectCommandCenter: () => void
   onSelectProjects: () => void
   onSelectProject: (projectUid: string) => void
+  onSelectSubproject: (projectUid: string, subprojectId: string) => void
   onSelectTemplates: () => void
   onSelectSettings: () => void
   onRescanProjects: () => void
@@ -37,79 +43,142 @@ interface SidebarProps {
 function SidebarProjectButton({
   project,
   active,
+  activeSubproject,
   collapsed,
   onSelect,
+  onSelectSubproject,
   onOpenMenu,
 }: {
   project: ProjectSummary
   active: boolean
+  activeSubproject: string | null
   collapsed: boolean
   onSelect: () => void
+  onSelectSubproject: (subprojectId: string) => void
   onOpenMenu: (point: { x: number; y: number }) => void
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
+  const [subprojectsOpen, setSubprojectsOpen] = useState(true)
+  const subprojects = collapsed ? [] : (project.config.subprojects ?? [])
   return (
-    <button
-      {...rowProps}
-      {...handleProps}
-      type="button"
-      onClick={onSelect}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        onOpenMenu({ x: event.clientX, y: event.clientY })
-      }}
-      aria-current={active ? "page" : undefined}
-      title={`${project.name} (${project.prefix}) — ${project.path}`}
-      className={`relative flex h-8 shrink-0 items-center rounded-md text-xs transition-colors ${
-        collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
-      } ${
-        active
-          ? "bg-active font-medium text-fg"
-          : "text-fg-secondary hover:bg-input hover:text-fg"
-      } ${isDragging ? "bg-input shadow-lg" : ""}`}
-    >
-      {active ? (
-        <span
-          aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-        />
-      ) : null}
-      <span className="flex min-w-0 items-center gap-2">
-        <FolderGit2
-          className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
-          aria-hidden="true"
-        />
-        {!collapsed ? <span className="truncate">{project.name}</span> : null}
-      </span>
+    <div {...rowProps} className="flex flex-col">
+      <div className="group/project relative flex items-center">
+        <button
+          {...handleProps}
+          type="button"
+          onClick={onSelect}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            onOpenMenu({ x: event.clientX, y: event.clientY })
+          }}
+          aria-current={active ? "page" : undefined}
+          title={`${project.name} (${project.prefix}) — ${project.path}`}
+          className={`relative flex h-8 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
+            collapsed
+              ? "justify-center px-0"
+              : `justify-between gap-2 pr-2.5 ${subprojects.length > 0 ? "pl-6" : "pl-2.5"}`
+          } ${
+            active
+              ? "bg-active font-medium text-fg"
+              : "text-fg-secondary hover:bg-input hover:text-fg"
+          } ${isDragging ? "bg-input shadow-lg" : ""}`}
+        >
+          {active ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+            />
+          ) : null}
+          <span className="flex min-w-0 items-center gap-2">
+            <FolderGit2
+              className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`}
+              aria-hidden="true"
+            />
+            {!collapsed ? <span className="truncate">{project.name}</span> : null}
+          </span>
 
-      {!collapsed ? (
-        <span className="flex shrink-0 items-center gap-1">
-          {project.divergence_count > 0 ? (
-            <span
-              title={strings.sidebar.divergenceBadgeTitle}
-              className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
-            >
-              <AlertTriangle className="size-2.5" aria-hidden="true" />
-              {project.divergence_count}
+          {!collapsed ? (
+            <span className="flex shrink-0 items-center gap-1">
+              {project.divergence_count > 0 ? (
+                <span
+                  title={strings.sidebar.divergenceBadgeTitle}
+                  className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
+                >
+                  <AlertTriangle className="size-2.5" aria-hidden="true" />
+                  {project.divergence_count}
+                </span>
+              ) : null}
+              {project.review_count > 0 ? (
+                <span
+                  title={strings.sidebar.reviewBadgeTitle}
+                  className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+                >
+                  {project.review_count}
+                </span>
+              ) : null}
             </span>
           ) : null}
-          {project.review_count > 0 ? (
-            <span
-              title={strings.sidebar.reviewBadgeTitle}
-              className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
-            >
-              {project.review_count}
-            </span>
-          ) : null}
-        </span>
+        </button>
+        {subprojects.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={subprojectsOpen}
+            aria-label={
+              subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList
+            }
+            title={subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList}
+            onClick={() => setSubprojectsOpen((open) => !open)}
+            className="absolute left-1 flex size-5 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            {subprojectsOpen ? (
+              <ChevronDown className="size-3" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="size-3" aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
+      </div>
+      {subprojectsOpen && subprojects.length > 0 ? (
+        <div className="flex flex-col gap-0.5 py-0.5 pl-5">
+          {subprojects.map((sub) => {
+            const isCurrent = active && activeSubproject?.toLowerCase() === sub.id.toLowerCase()
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => onSelectSubproject(sub.id)}
+                aria-current={isCurrent ? "page" : undefined}
+                title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
+                className={`relative flex h-7 items-center gap-2 rounded-md px-2.5 text-xs transition-colors ${
+                  isCurrent
+                    ? "bg-active font-medium text-fg"
+                    : "text-fg-secondary hover:bg-input hover:text-fg"
+                }`}
+              >
+                {isCurrent ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+                  />
+                ) : null}
+                <Boxes
+                  className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{sub.name}</span>
+              </button>
+            )
+          })}
+        </div>
       ) : null}
-    </button>
+    </div>
   )
 }
 
 export function Sidebar({
   collapsed,
   route,
+  subprojectByProject,
   projects,
   totalReviewCount,
   isRescanning,
@@ -117,6 +186,7 @@ export function Sidebar({
   onSelectCommandCenter,
   onSelectProjects,
   onSelectProject,
+  onSelectSubproject,
   onSelectTemplates,
   onSelectSettings,
   onRescanProjects,
@@ -263,8 +333,10 @@ export function Sidebar({
                   key={project.uid}
                   project={project}
                   active={isProjectActive(route, project.uid)}
+                  activeSubproject={subprojectByProject?.[project.uid] ?? null}
                   collapsed={collapsed}
                   onSelect={() => onSelectProject(project.uid)}
+                  onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
                   onOpenMenu={(point) => setProjectMenu({ project, ...point })}
                 />
               ))}

@@ -13,6 +13,8 @@ import {
 import { useCreateTask, useSettings } from "../queries"
 import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
+import { projectSubprojects } from "../subprojects"
+import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { useToast } from "../toast"
@@ -229,6 +231,7 @@ export function NewTaskModal({
         parent: draft.parent.trim() || null,
         blocked_by: draft.blockedBy,
         related: draft.related,
+        subproject: draft.subproject ?? undefined,
       })
       pushToast({
         tone: "success",
@@ -437,6 +440,21 @@ export function NewTaskModal({
                   }
                 />
               </div>
+
+              {projectSubprojects(selectedProject?.config).length > 0 ? (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.subprojects.label}
+                  </span>
+                  <SubprojectSelect
+                    config={selectedProject?.config}
+                    ariaLabel={strings.subprojects.label}
+                    value={draft.subproject}
+                    onChange={(subproject) => setDraft((prev) => ({ ...prev, subproject }))}
+                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+                  />
+                </label>
+              ) : null}
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-fg-secondary">

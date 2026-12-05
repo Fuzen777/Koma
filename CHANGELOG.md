@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.40 - 2026-12-05
+
+### Added
+
+- KOMA-003. Projects can have subprojects (for example a main app, an Android app and a companion script). A task can belong to one: set it in New Task, the drawer, the CLI or MCP, see it as a badge and filter Board and List by it. Subprojects are listed under their project in the sidebar and open the board filtered to them; agents get each subproject's folder and description with the task.
+
 ## 0.1.39 - 2026-12-05
 
 ### Added

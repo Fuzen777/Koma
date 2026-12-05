@@ -12,8 +12,9 @@ use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
     AddCommentInput, AuthorType, CreateTaskInput, Effort, MoveTaskInput, MoveTaskResult,
-    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SyncResolutionSummary,
-    TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateTaskInput,
+    ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, StatusGroup, SubprojectDef,
+    SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution, Template,
+    UpdateTaskInput,
 };
 use serde::Serialize;
 
@@ -212,6 +213,9 @@ struct ListArgs {
     /// Keep only these effort sizes (xs, s, m, l, xl, or none; repeatable or comma-separated).
     #[arg(long, value_delimiter = ',')]
     effort: Vec<String>,
+    /// Keep only tasks in this subproject (ID, or none for tasks without one).
+    #[arg(long)]
+    subproject: Option<String>,
     /// Span all tracked projects instead of scoping to the active CWD project.
     #[arg(long)]
     all: bool,
@@ -261,6 +265,10 @@ struct CreateArgs {
     /// Effort estimate: xs, s, m, l, or xl.
     #[arg(long)]
     effort: Option<String>,
+
+    /// Subproject ID or name (defaults to the template's).
+    #[arg(long)]
+    subproject: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -297,6 +305,12 @@ struct UpdateArgs {
     /// Remove the effort estimate.
     #[arg(long, conflicts_with = "effort")]
     clear_effort: bool,
+    /// Subproject ID or name.
+    #[arg(long)]
+    subproject: Option<String>,
+    /// Leave the task without a subproject.
+    #[arg(long, conflicts_with = "subproject")]
+    clear_subproject: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -415,6 +429,8 @@ struct PrimeProjectEntry {
     triage_count: u32,
     divergence_count: u32,
     types: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    subprojects: Vec<SubprojectDef>,
     statuses: Vec<PrimeStatusEntry>,
 }
 
@@ -632,6 +648,16 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(effort) = task.effort {
         lines.push(format!("Effort: {}", effort.label()));
     }
+    if let Some(sub) = &detail.subproject {
+        let mut line = format!("Subproject: {} ({})", sub.name, sub.id);
+        if let Some(folder) = &sub.folder {
+            line.push_str(&format!(" | Folder: {folder}"));
+        }
+        if let Some(description) = &sub.description {
+            line.push_str(&format!(" | {description}"));
+        }
+        lines.push(line);
+    }
     if let Some(parent) = &task.parent {
         lines.push(format!("Parent: {parent}"));
     }
@@ -774,6 +800,7 @@ fn build_prime_payload(
             triage_count: summary.triage_count,
             divergence_count: summary.divergence_count,
             types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
+            subprojects: summary.config.subprojects.clone(),
             statuses: statuses
                 .into_iter()
                 .map(|s| PrimeStatusEntry {
@@ -797,6 +824,20 @@ fn build_prime_payload(
             active.divergence_count
         ));
         text.push_str(&format!("Valid Types: {}\n", active.types.join(", ")));
+        if !active.subprojects.is_empty() {
+            text.push_str("Subprojects (set with --subproject / `subproject`):\n");
+            for sub in &active.subprojects {
+                let mut line = format!("- {} ({})", sub.id, sub.name);
+                if let Some(folder) = &sub.folder {
+                    line.push_str(&format!(", folder {folder}"));
+                }
+                if let Some(description) = &sub.description {
+                    line.push_str(&format!(": {description}"));
+                }
+                text.push_str(&line);
+                text.push('\n');
+            }
+        }
         let status_list: Vec<String> = active
             .statuses
             .iter()
@@ -958,6 +999,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 include_archived: args.include_archived.then_some(true),
                 limit: args.limit,
                 effort: (!args.effort.is_empty()).then_some(args.effort),
+                subproject: args.subproject,
             };
             let tasks = engine.list_tasks(filter)?;
             let human = format_tasks_human(&tasks);
@@ -997,6 +1039,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 blocked_by: args.blocked_by.map(clean_list),
                 related: args.related.map(clean_list),
                 effort: args.effort.as_deref().map(Effort::parse).transpose()?,
+                subproject: args.subproject,
             })?;
             print_structure_warnings(&engine, &record)?;
             let human = format!(
@@ -1040,6 +1083,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     add_labels,
                     remove_labels,
                     effort,
+                    subproject: if args.clear_subproject {
+                        Some(None)
+                    } else {
+                        args.subproject.map(Some)
+                    },
                     ..Default::default()
                 },
             )?;

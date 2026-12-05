@@ -7,6 +7,7 @@ import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
 import { EffortBadge } from "./EffortBadge"
 import { LabelChip } from "./LabelChip"
+import { SubprojectBadge } from "./SubprojectControls"
 import { PriorityBadge } from "./PriorityBadge"
 import { TaskId, TaskReference } from "./TaskReference"
 
@@ -35,7 +36,10 @@ export function TaskCard({
   const { data: settings } = useSettings()
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
   const hasFooter =
-    record.task.labels.length > 0 || isBlocked || record.task.comments.length > 0
+    record.task.labels.length > 0 ||
+    isBlocked ||
+    record.task.comments.length > 0 ||
+    Boolean(record.task.subproject)
 
   return (
     <TaskReference
@@ -100,6 +104,7 @@ export function TaskCard({
       {hasFooter ? (
         <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
           <div className="flex flex-wrap items-center gap-1">
+            <SubprojectBadge config={projectConfig} subprojectId={record.task.subproject} />
             {isBlocked ? (
               <span
                 title={strings.task.blocked}

@@ -97,6 +97,8 @@ pub struct McpTaskSummary {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<Effort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subproject: Option<String>,
 }
 
 impl From<TaskRecord> for McpTaskSummary {
@@ -120,6 +122,7 @@ impl From<TaskRecord> for McpTaskSummary {
             updated_at: record.task.updated_at,
             description: None,
             effort: record.task.effort,
+            subproject: record.task.subproject,
         }
     }
 }
@@ -276,6 +279,8 @@ struct ListTasksArgs {
     include_descriptions: bool,
     #[serde(default)]
     effort: Option<Vec<String>>,
+    #[serde(default)]
+    subproject: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -323,6 +328,8 @@ struct CreateTaskArgs {
     related: Option<Vec<String>>,
     #[serde(default)]
     effort: Option<Effort>,
+    #[serde(default)]
+    subproject: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -348,6 +355,8 @@ struct UpdateTaskArgs {
     remove_labels: Option<Vec<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     effort: Option<Option<Effort>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    subproject: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
@@ -471,6 +480,7 @@ fn dispatch_tool(
                 search: args.search,
                 limit: args.limit,
                 effort: args.effort,
+                subproject: args.subproject,
                 ..Default::default()
             };
             let tasks: Vec<McpTaskSummary> = engine
@@ -541,6 +551,7 @@ fn dispatch_tool(
                 blocked_by: args.blocked_by,
                 related: args.related,
                 effort: args.effort,
+                subproject: args.subproject,
             })?;
             with_structure_warnings(engine, &created)
         }
@@ -564,6 +575,7 @@ fn dispatch_tool(
                     add_labels: args.add_labels,
                     remove_labels: args.remove_labels,
                     effort: args.effort,
+                    subproject: args.subproject,
                 },
             )?;
             with_structure_warnings(engine, &updated)
@@ -680,7 +692,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_tasks",
-            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?, effort?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
+            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?, effort?, subproject?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -693,7 +705,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
                     "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." },
                     "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Comment bodies still need koma_get_task (use comment_count to decide)." },
-                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." }
+                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." },
+                    "subproject": { "type": "string", "description": "Subproject ID (see subprojects in koma_list_projects), or none for tasks without one." }
                 },
                 "additionalProperties": false
             }
@@ -713,7 +726,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, ...}}, mentions, blockers}; the task fields are under record.task, not at the top level.",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -742,7 +755,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "parent": { "type": "string", "description": "Parent epic/task ID." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
-                    "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." }
+                    "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
+                    "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." }
                 },
                 "additionalProperties": false
             }
@@ -767,7 +781,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." },
-                    "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." }
+                    "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
+                    "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." }
                 },
                 "additionalProperties": false
             }

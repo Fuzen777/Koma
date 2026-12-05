@@ -76,6 +76,21 @@ export const strings = {
     updateFailed: "Failed to update task.",
   },
 
+  subprojects: {
+    label: "Subproject",
+    heading: "Subprojects",
+    allSubprojects: "All Subprojects",
+    noSubproject: "No Subproject",
+    newPlaceholder: "New Subproject Name…",
+    add: "Add Subproject",
+    nameLabel: "Name",
+    folderPlaceholder: "Folder (Optional)",
+    descriptionPlaceholder: "Description for Agents (Optional)",
+    hint: "Parts of this project a task can belong to. The folder and description are given to agents with the task.",
+    showList: "Show Subprojects",
+    hideList: "Hide Subprojects",
+  },
+
   effort: {
     label: "Effort",
     anyEffort: "Any Effort",

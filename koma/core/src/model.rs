@@ -28,6 +28,8 @@ fn default_new_task_shortcut() -> String {
 }
 
 pub const LABEL_QUICK_WIN: &str = "quick-win";
+/// Filter value matching tasks that belong to no subproject.
+pub const SUBPROJECT_NONE: &str = "none";
 pub const LABEL_ONLY_IF_PROVEN_NECESSARY: &str = "only-if-proven-necessary";
 
 /// Who authored a task comment.
@@ -91,8 +93,24 @@ pub struct LabelDef {
     pub label: String,
 }
 
-/// Reusable task template (global or project-specific).
+/// Part of a project (e.g. a main app, an Android app, a companion script) that a task can belong to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SubprojectDef {
+    pub id: String,
+    pub name: String,
+    /// Folder relative to the project root, given to agents as context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub folder: Option<String>,
+    /// Short description given to agents as context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub description: Option<String>,
+}
+
+/// Reusable task template (global or project-specific).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Template {
     pub id: String,
@@ -114,6 +132,10 @@ pub struct Template {
     /// With Enforce Structure, sections left empty are not written into the task.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub allow_empty_headers: bool,
+    /// Subproject ID set on tasks created from this template (project templates only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub default_subproject: Option<String>,
 }
 
 /// Project configuration persisted at `<project>/.tasks/project.json`.
@@ -134,6 +156,10 @@ pub struct ProjectConfig {
     pub labels: Vec<LabelDef>,
     #[serde(default)]
     pub templates: Vec<Template>,
+    /// Parts of the project a task can belong to; omitted from the file when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<SubprojectDef>>")]
+    pub subprojects: Vec<SubprojectDef>,
 }
 
 impl ProjectConfig {
@@ -152,6 +178,7 @@ impl ProjectConfig {
             statuses: default_statuses(),
             labels: default_labels(),
             templates: Vec::new(),
+            subprojects: Vec::new(),
         };
         config.validate()?;
         Ok(config)
@@ -223,6 +250,26 @@ impl ProjectConfig {
             }
         }
 
+        let mut seen_subprojects = HashSet::new();
+        for sub in &self.subprojects {
+            if sub.id.trim().is_empty() || sub.name.trim().is_empty() {
+                return Err(KomaError::Validation(
+                    "Subproject id and name cannot be empty".to_string(),
+                ));
+            }
+            if sub.id.eq_ignore_ascii_case(SUBPROJECT_NONE) {
+                return Err(KomaError::Validation(format!(
+                    "'{SUBPROJECT_NONE}' is reserved and cannot be a subproject id"
+                )));
+            }
+            if !seen_subprojects.insert(sub.id.to_ascii_lowercase()) {
+                return Err(KomaError::Validation(format!(
+                    "Duplicate subproject id: {}",
+                    sub.id
+                )));
+            }
+        }
+
         Ok(())
     }
 
@@ -236,6 +283,14 @@ impl ProjectConfig {
     /// Resolves the semantic group for a status ID (case-insensitive).
     pub fn status_group_of(&self, status_id: &str) -> Option<StatusGroup> {
         self.status_def(status_id).map(|s| s.group)
+    }
+
+    /// Finds a subproject by ID or name (case-insensitive).
+    pub fn subproject(&self, id_or_name: &str) -> Option<&SubprojectDef> {
+        let needle = id_or_name.trim();
+        self.subprojects
+            .iter()
+            .find(|s| s.id.eq_ignore_ascii_case(needle) || s.name.eq_ignore_ascii_case(needle))
     }
 
     /// Checks whether a task type ID exists in this project (case-insensitive).
@@ -439,6 +494,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub template: Option<String>,
+    /// Subproject ID within the task's project; omitted from the file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub subproject: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
@@ -556,6 +615,10 @@ pub struct TaskFilter {
     #[serde(default)]
     #[ts(optional)]
     pub effort: Option<Vec<String>>,
+    /// Subproject ID (or `none` for tasks without one).
+    #[serde(default)]
+    #[ts(optional)]
+    pub subproject: Option<String>,
 }
 
 /// Input payload for creating a task through `Engine`, CLI, MCP, or Tauri commands.
@@ -579,6 +642,10 @@ pub struct CreateTaskInput {
     #[serde(default)]
     #[ts(optional)]
     pub effort: Option<Effort>,
+    /// Subproject ID or name; omitted uses the template's default.
+    #[serde(default)]
+    #[ts(optional)]
+    pub subproject: Option<String>,
 }
 
 /// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
@@ -615,6 +682,9 @@ pub struct UpdateTaskInput {
     /// `null` clears the estimate; omitted keeps it.
     #[ts(optional)]
     pub effort: Option<Option<Effort>>,
+    /// Subproject ID or name; `null` clears it, omitted keeps it.
+    #[ts(optional)]
+    pub subproject: Option<Option<String>>,
 }
 
 #[derive(Deserialize)]
@@ -637,6 +707,8 @@ struct RawUpdateTaskInput {
     remove_labels: Option<Vec<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     effort: Option<Option<Effort>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    subproject: Option<Option<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -658,6 +730,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             add_labels: raw.add_labels,
             remove_labels: raw.remove_labels,
             effort: raw.effort,
+            subproject: raw.subproject,
         })
     }
 }
@@ -871,6 +944,10 @@ pub struct TaskDetail {
     pub record: TaskRecord,
     pub mentions: Vec<TaskPreview>,
     pub blockers: Vec<TaskPreview>,
+    /// The task's subproject with its folder and description, for agent context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub subproject: Option<SubprojectDef>,
 }
 
 /// Project-wide divergence report combining branch info, task states, and external JSON parse errors.

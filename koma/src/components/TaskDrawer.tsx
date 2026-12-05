@@ -38,6 +38,7 @@ import {
   useUpdateTask,
 } from "../queries"
 import { strings } from "../strings"
+import { projectSubprojects } from "../subprojects"
 import {
   QUICK_WIN_LABEL,
   collectRelatedLinks,
@@ -49,6 +50,7 @@ import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
 import { MentionTextarea } from "./MentionTextarea"
 import { EffortSelect } from "./EffortBadge"
+import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
@@ -202,6 +204,7 @@ function DrawerBody({
     status?: string
     priority?: number
     effort?: Effort | null
+    subproject?: string | null
     labels?: string[]
     parent?: string | null
     blocked_by?: string[]
@@ -651,6 +654,21 @@ function DrawerBody({
               className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
             />
           </label>
+
+          {projectSubprojects(project?.config).length > 0 ? (
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-medium text-fg-muted">
+                {strings.subprojects.label}
+              </span>
+              <SubprojectSelect
+                config={project?.config}
+                ariaLabel={strings.subprojects.label}
+                value={task.subproject}
+                onChange={(subproject) => void saveField({ subproject })}
+                className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+              />
+            </label>
+          ) : null}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-[11px] font-medium text-fg-muted">

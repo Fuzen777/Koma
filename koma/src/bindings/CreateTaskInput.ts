@@ -4,4 +4,8 @@ import type { Effort } from "./Effort";
 /**
  * Input payload for creating a task through `Engine`, CLI, MCP, or Tauri commands.
  */
-export type CreateTaskInput = { project_uid: string, title: string, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, template_id: string | null, parent: string | null, blocked_by: Array<string> | null, related?: Array<string>, effort?: Effort, };
+export type CreateTaskInput = { project_uid: string, title: string, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, template_id: string | null, parent: string | null, blocked_by: Array<string> | null, related?: Array<string>, effort?: Effort, 
+/**
+ * Subproject ID or name; omitted uses the template's default.
+ */
+subproject?: string, };

@@ -125,6 +125,10 @@ function initialProjects(): ProjectSummary[] {
       body: "## Signal Chain Impact\n- Check WASAPI exclusive mode.\n",
     },
   ])
+  kotoConfig.subprojects = [
+    { id: "desktop", name: "Desktop App", folder: "app", description: "Tauri player." },
+    { id: "android", name: "Android App", folder: "android" },
+  ]
   const emodConfig = makeProjectConfig("Enshrouded Mods", "EMOD", 3)
 
   return [
@@ -196,6 +200,7 @@ function initialTasks(): TaskRecord[] {
         id: "KOTO-001",
         aliases: [],
         title: "Verify WASAPI exclusive buffer handoff across track changes",
+        subproject: "desktop",
         description:
           "Switching from FLAC 96kHz to 44.1kHz still needs final listening check. Coordinate UI indicator with @TSUN-002 status badge pattern.",
         type: "bug",
@@ -878,6 +883,13 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       blocked_by: input.blocked_by ?? [],
       related: input.related ?? [],
       effort: input.effort ?? undefined,
+      subproject:
+        proj.config.subprojects?.find(
+          (sub) =>
+            input.subproject !== undefined &&
+            (sub.id.toLowerCase() === input.subproject.toLowerCase() ||
+              sub.name.toLowerCase() === input.subproject.toLowerCase()),
+        )?.id ?? undefined,
       comments: [],
       template: fromTemplate.templateId,
       created_at: now,
@@ -948,6 +960,9 @@ export function standInUpdateTask(
   }
   if (input.effort !== undefined) {
     row.task.effort = input.effort ?? undefined
+  }
+  if (input.subproject !== undefined) {
+    row.task.subproject = input.subproject ?? undefined
   }
   row.task.updated_at = now
   recalculateProjectCounts()
