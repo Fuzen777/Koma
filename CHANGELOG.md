@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.34 - 2026-12-05
+
+### Changed
+
+- KOMA-063. Project settings save as you edit, with no Save or Discard. Text fields save when you leave them or press Enter. Deleting an unused status, type or label happens at once with Undo; one still used by tasks asks for an inline Confirm that says how many tasks use it.
+
 ## 0.1.33 - 2026-12-05
 
 ### Added

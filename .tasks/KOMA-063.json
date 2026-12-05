@@ -5,7 +5,7 @@
   "title": "Autosave project settings",
   "description": "",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -24,9 +24,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **No Save or Discard**: every edit in the per-project settings saves at once. Text fields (name, prefix, status labels) save on blur or Enter, exactly like the global Preferences (`savePreference` in `SettingsView.tsx`). Toggles, selects, reordering, adds save on change.\n2. **Deleting a status, type or label**:\n   - 2-1. Not used by any task: deleted at once, with Undo in a toast.\n   - 2-2. Still used by tasks: the button turns into an inline `danger` Confirm that states how many tasks are affected, and reverts when the user clicks elsewhere.\n\n**Current state**: `ProjectConfigEditor` (`SettingsView.tsx:198-625`) edits a draft with dirty tracking and Save / Discard. Changing the prefix only affects new tasks; existing IDs are not renamed.\n\n**Assumed, not discussed**: a failed save shows an error toast and restores the previous value; what happens to tasks that use a deleted item stays as it is today (verify before implementing, the count in 2-2 must match it); the Templates editor keeps its Save / Discard since it is a many-field editor.",
       "created_at": "2026-12-05T15:29:48Z",
       "updated_at": "2026-12-05T15:29:48Z"
+    },
+    {
+      "id": "b234826c-56e3-4172-b77d-99ed24c30de6",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented (see CHANGELOG for the version).\n\n1. **No Save / Discard**: the Project Settings page saves every edit at once. Name, prefix and status labels use a new shared `CommitTextInput` (save on blur or Enter, Escape reverts, empty values rejected); Settings → Your Comment Name now uses the same component. Selects, Board checkboxes, moves and adds save on change.\n2. **Deleting**: unused statuses, types and labels go at once with Undo in the toast (Undo saves the previous config). Used ones turn into an inline danger \"Confirm Delete · N Tasks\" that reverts on blur. Verified behavior: tasks keep a deleted value (the backend never rewrote them), so the count is the tasks that will keep it.\n3. **Errors**: a failed save shows an error toast; the page always shows the saved config, so a rejected value falls back.\n4. Added a prefix hint: it applies to new tasks only. New token `--color-danger-soft-hover` (red 30% on dark, per the shared design).\n5. **Verified**: tsc, ESLint and Vitest pass; browser preview: delete unused type + Undo, inline Confirm with count on a used type.",
+      "created_at": "2026-12-05T17:33:22Z",
+      "updated_at": "2026-12-05T17:33:22Z"
     }
   ],
   "created_at": "2026-12-05T00:38:32Z",
-  "updated_at": "2026-12-05T16:30:18Z",
+  "updated_at": "2026-12-05T17:33:22Z",
   "closed_at": null
 }

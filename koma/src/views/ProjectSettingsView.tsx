@@ -73,7 +73,7 @@ export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProp
 
       <section className="rounded-xl border border-line bg-card p-5">
         <ProjectConfigEditor
-          key={`${project.uid}:${JSON.stringify(project.config)}`}
+          key={project.uid}
           project={project}
           globalTemplates={settings?.global_templates ?? []}
         />

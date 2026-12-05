@@ -3,6 +3,7 @@ import { Check, ClipboardCopy } from "lucide-react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { BackdropMode } from "../bindings/BackdropMode"
+import { CommitTextInput } from "../components/CommitTextInput"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { useAppMeta, useSaveSettings, useSettings } from "../queries"
 import {
@@ -147,35 +148,13 @@ interface SettingTextFieldProps {
 
 /** Text preference that saves, trimmed, when the field loses focus or Enter is pressed. */
 function SettingTextField({ label, hint, value, placeholder, onCommit }: SettingTextFieldProps) {
-  const [draft, setDraft] = useState(value)
-  const [syncedValue, setSyncedValue] = useState(value)
-  if (syncedValue !== value) {
-    setSyncedValue(value)
-    setDraft(value)
-  }
-
-  const commit = () => {
-    const next = draft.trim()
-    setDraft(next)
-    if (next !== value) {
-      onCommit(next)
-    }
-  }
-
   return (
     <label className="flex flex-col gap-1">
       <span className="text-xs font-medium text-fg-secondary">{label}</span>
-      <input
-        type="text"
-        value={draft}
+      <CommitTextInput
+        value={value}
         placeholder={placeholder}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            commit()
-          }
-        }}
+        onCommit={onCommit}
         className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
       />
       <span className="text-[11px] text-fg-muted">{hint}</span>

@@ -1,14 +1,15 @@
 import { useState } from "react"
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { Template } from "../bindings/Template"
-import { useUpdateProjectConfig } from "../queries"
+import { useTasks, useUpdateProjectConfig } from "../queries"
 import { strings } from "../strings"
 import { QUICK_WIN_LABEL } from "../taskUtils"
 import { useToast } from "../toast"
+import { CommitTextInput } from "./CommitTextInput"
 
 const STATUS_GROUPS: ReadonlyArray<StatusGroup> = [
   "triage",
@@ -29,7 +30,64 @@ function slugifyId(raw: string): string {
   )
 }
 
-/** Edits one project's name, prefix, default template, statuses, types and labels. */
+const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/**
+ * Delete control for a status, type or label. Unused items go at once (Undo comes in the toast);
+ * items still used by tasks first turn into an inline Confirm naming how many tasks use them.
+ */
+function DeleteItemButton({
+  itemLabel,
+  usageCount,
+  disabled = false,
+  onDelete,
+}: {
+  itemLabel: string
+  usageCount: number
+  disabled?: boolean
+  onDelete: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+
+  if (confirming) {
+    return (
+      <button
+        type="button"
+        autoFocus
+        onClick={() => {
+          setConfirming(false)
+          onDelete()
+        }}
+        onBlur={() => setConfirming(false)}
+        className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 text-[11px] font-medium text-danger transition-colors hover:bg-danger-soft-hover"
+      >
+        <Trash2 className="size-3" aria-hidden="true" />
+        <span>
+          {strings.settings.confirmDelete} · {usageCount}{" "}
+          {usageCount === 1 ? strings.settings.taskSingular : strings.settings.taskPlural}
+        </span>
+      </button>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={`${strings.settings.deleteItem} ${itemLabel}`}
+      title={strings.settings.deleteItem}
+      onClick={() => (usageCount > 0 ? setConfirming(true) : onDelete())}
+      className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger disabled:opacity-40"
+    >
+      <Trash2 className="size-3" aria-hidden="true" />
+    </button>
+  )
+}
+
+/**
+ * Edits one project's name, prefix, default template, statuses, types and labels. Every change
+ * saves at once; text fields save when they lose focus or on Enter.
+ */
 export function ProjectConfigEditor({
   project,
   globalTemplates,
@@ -37,105 +95,33 @@ export function ProjectConfigEditor({
   project: ProjectSummary
   globalTemplates: ReadonlyArray<Template>
 }) {
-  const [draft, setDraft] = useState<ProjectConfig>(() => structuredClone(project.config))
+  const config = project.config
   const [newStatusLabel, setNewStatusLabel] = useState("")
   const [newStatusGroup, setNewStatusGroup] = useState<StatusGroup>("pending")
   const [newTypeLabel, setNewTypeLabel] = useState("")
   const [newLabelName, setNewLabelName] = useState("")
 
   const updateConfig = useUpdateProjectConfig()
+  const { data: tasks = [] } = useTasks({ project_uid: project.uid, include_archived: true })
   const { pushToast } = useToast()
 
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(project.config)
+  const mergedTemplates = [...globalTemplates, ...config.templates]
 
-  const mergedTemplates = [...globalTemplates, ...draft.templates]
-
-  const moveStatus = (index: number, delta: -1 | 1) => {
-    const nextIdx = index + delta
-    if (nextIdx < 0 || nextIdx >= draft.statuses.length) {
-      return
-    }
-    const nextStatuses = [...draft.statuses]
-    const [moved] = nextStatuses.splice(index, 1)
-    nextStatuses.splice(nextIdx, 0, moved)
-    setDraft((prev) => ({
-      ...prev,
-      statuses: nextStatuses.map((s, order) => ({ ...s, order })),
-    }))
-  }
-
-  const handleAddStatus = () => {
-    const label = newStatusLabel.trim()
-    if (!label) {
-      return
-    }
-    const id = slugifyId(label)
-    if (draft.statuses.some((s) => s.id.toLowerCase() === id)) {
-      return
-    }
-    setDraft((prev) => ({
-      ...prev,
-      statuses: [
-        ...prev.statuses,
-        {
-          id,
-          label,
-          group: newStatusGroup,
-          visible_on_board: newStatusGroup !== "parked",
-          order: prev.statuses.length,
-        },
-      ],
-    }))
-    setNewStatusLabel("")
-  }
-
-  const handleAddType = () => {
-    const label = newTypeLabel.trim()
-    if (!label) {
-      return
-    }
-    const id = slugifyId(label)
-    if (draft.types.some((t) => t.id.toLowerCase() === id)) {
-      return
-    }
-    setDraft((prev) => ({
-      ...prev,
-      types: [...prev.types, { id, label }],
-    }))
-    setNewTypeLabel("")
-  }
-
-  const handleAddLabel = () => {
-    const label = newLabelName.trim()
-    if (!label) {
-      return
-    }
-    const id = slugifyId(label)
-    if (draft.labels.some((l) => l.id.toLowerCase() === id)) {
-      return
-    }
-    setDraft((prev) => ({
-      ...prev,
-      labels: [...prev.labels, { id, label }],
-    }))
-    setNewLabelName("")
-  }
-
-  const handleSave = async () => {
+  const saveConfig = async (next: ProjectConfig, undo?: { title: string; message: string }) => {
+    const previous = config
     try {
-      const normalizedConfig: ProjectConfig = {
-        ...draft,
-        statuses: draft.statuses.map((s, order) => ({ ...s, order })),
-      }
       await updateConfig.mutateAsync({
         projectUid: project.uid,
-        config: normalizedConfig,
+        config: { ...next, statuses: next.statuses.map((s, order) => ({ ...s, order })) },
       })
-      pushToast({
-        tone: "success",
-        title: strings.settings.projectConfigSavedTitle,
-        message: normalizedConfig.name,
-      })
+      if (undo) {
+        pushToast({
+          tone: "info",
+          title: undo.title,
+          message: undo.message,
+          action: { label: strings.actions.undo, onClick: () => void saveConfig(previous) },
+        })
+      }
     } catch (error) {
       pushToast({
         tone: "error",
@@ -145,6 +131,68 @@ export function ProjectConfigEditor({
     }
   }
 
+  const patch = (changes: Partial<ProjectConfig>) => void saveConfig({ ...config, ...changes })
+
+  const usage = {
+    status: (id: string) => tasks.filter((t) => sameId(t.task.status, id)).length,
+    type: (id: string) => tasks.filter((t) => sameId(t.task.type, id)).length,
+    label: (id: string) => tasks.filter((t) => t.task.labels.some((l) => sameId(l, id))).length,
+  }
+
+  const moveStatus = (index: number, delta: -1 | 1) => {
+    const nextIdx = index + delta
+    if (nextIdx < 0 || nextIdx >= config.statuses.length) {
+      return
+    }
+    const nextStatuses = [...config.statuses]
+    const [moved] = nextStatuses.splice(index, 1)
+    nextStatuses.splice(nextIdx, 0, moved)
+    patch({ statuses: nextStatuses })
+  }
+
+  const handleAddStatus = () => {
+    const label = newStatusLabel.trim()
+    const id = slugifyId(label)
+    if (!label || config.statuses.some((s) => sameId(s.id, id))) {
+      return
+    }
+    patch({
+      statuses: [
+        ...config.statuses,
+        {
+          id,
+          label,
+          group: newStatusGroup,
+          visible_on_board: newStatusGroup !== "parked",
+          order: config.statuses.length,
+        },
+      ],
+    })
+    setNewStatusLabel("")
+  }
+
+  const handleAddType = () => {
+    const label = newTypeLabel.trim()
+    const id = slugifyId(label)
+    if (!label || config.types.some((t) => sameId(t.id, id))) {
+      return
+    }
+    patch({ types: [...config.types, { id, label }] })
+    setNewTypeLabel("")
+  }
+
+  const handleAddLabel = () => {
+    const label = newLabelName.trim()
+    const id = slugifyId(label)
+    if (!label || config.labels.some((l) => sameId(l.id, id))) {
+      return
+    }
+    patch({ labels: [...config.labels, { id, label }] })
+    setNewLabelName("")
+  }
+
+  const deletedToast = (label: string) => ({ title: strings.settings.itemDeletedTitle, message: label })
+
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -152,12 +200,10 @@ export function ProjectConfigEditor({
           <span className="text-xs font-medium text-fg-secondary">
             {strings.settings.projectNameLabel}
           </span>
-          <input
-            type="text"
-            value={draft.name}
-            onChange={(event) =>
-              setDraft((prev) => ({ ...prev, name: event.target.value }))
-            }
+          <CommitTextInput
+            value={config.name}
+            allowEmpty={false}
+            onCommit={(name) => patch({ name })}
             className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
           />
         </label>
@@ -166,14 +212,13 @@ export function ProjectConfigEditor({
           <span className="text-xs font-medium text-fg-secondary">
             {strings.settings.projectPrefixLabel}
           </span>
-          <input
-            type="text"
-            value={draft.prefix}
-            onChange={(event) =>
-              setDraft((prev) => ({ ...prev, prefix: event.target.value.trim() }))
-            }
+          <CommitTextInput
+            value={config.prefix}
+            allowEmpty={false}
+            onCommit={(prefix) => patch({ prefix })}
             className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
           />
+          <span className="text-[11px] text-fg-muted">{strings.settings.prefixHint}</span>
         </label>
 
         <label className="flex flex-col gap-1">
@@ -181,13 +226,8 @@ export function ProjectConfigEditor({
             {strings.settings.defaultTemplateLabel}
           </span>
           <select
-            value={draft.default_template ?? ""}
-            onChange={(event) =>
-              setDraft((prev) => ({
-                ...prev,
-                default_template: event.target.value || null,
-              }))
-            }
+            value={config.default_template ?? ""}
+            onChange={(event) => patch({ default_template: event.target.value || null })}
             className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
           >
             <option value="">{strings.settings.noDefaultTemplate}</option>
@@ -205,25 +245,21 @@ export function ProjectConfigEditor({
           {strings.settings.statusesHeading}
         </h3>
         <div className="flex flex-col gap-1.5">
-          {draft.statuses.map((st, idx) => (
+          {config.statuses.map((st, idx) => (
             <div
               key={st.id}
               className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2"
             >
               <span className="w-28 truncate font-mono text-[11px] text-fg-muted">{st.id}</span>
-              <input
-                type="text"
+              <CommitTextInput
                 aria-label={strings.settings.statusLabelHeader}
                 value={st.label}
-                onChange={(event) => {
-                  const val = event.target.value
-                  setDraft((prev) => ({
-                    ...prev,
-                    statuses: prev.statuses.map((row, i) =>
-                      i === idx ? { ...row, label: val } : row,
-                    ),
-                  }))
-                }}
+                allowEmpty={false}
+                onCommit={(label) =>
+                  patch({
+                    statuses: config.statuses.map((row, i) => (i === idx ? { ...row, label } : row)),
+                  })
+                }
                 className="h-7 min-w-28 flex-1 rounded border border-line bg-input px-2 text-xs text-fg"
               />
               <select
@@ -231,12 +267,9 @@ export function ProjectConfigEditor({
                 value={st.group}
                 onChange={(event) => {
                   const group = event.target.value as StatusGroup
-                  setDraft((prev) => ({
-                    ...prev,
-                    statuses: prev.statuses.map((row, i) =>
-                      i === idx ? { ...row, group } : row,
-                    ),
-                  }))
+                  patch({
+                    statuses: config.statuses.map((row, i) => (i === idx ? { ...row, group } : row)),
+                  })
                 }}
                 className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
               >
@@ -253,12 +286,11 @@ export function ProjectConfigEditor({
                   checked={st.visible_on_board}
                   onChange={(event) => {
                     const checked = event.target.checked
-                    setDraft((prev) => ({
-                      ...prev,
-                      statuses: prev.statuses.map((row, i) =>
+                    patch({
+                      statuses: config.statuses.map((row, i) =>
                         i === idx ? { ...row, visible_on_board: checked } : row,
                       ),
-                    }))
+                    })
                   }}
                 />
                 <span>{strings.settings.statusBoardHeader}</span>
@@ -277,7 +309,7 @@ export function ProjectConfigEditor({
                 </button>
                 <button
                   type="button"
-                  disabled={idx === draft.statuses.length - 1}
+                  disabled={idx === config.statuses.length - 1}
                   aria-label={strings.settings.moveDown}
                   title={strings.settings.moveDown}
                   onClick={() => moveStatus(idx, 1)}
@@ -285,21 +317,17 @@ export function ProjectConfigEditor({
                 >
                   <ArrowDown className="size-3" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  disabled={draft.statuses.length <= 1}
-                  aria-label={strings.settings.removeFolder}
-                  title={strings.settings.removeFolder}
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      statuses: prev.statuses.filter((_, i) => i !== idx),
-                    }))
+                <DeleteItemButton
+                  itemLabel={st.label}
+                  usageCount={usage.status(st.id)}
+                  disabled={config.statuses.length <= 1}
+                  onDelete={() =>
+                    void saveConfig(
+                      { ...config, statuses: config.statuses.filter((_, i) => i !== idx) },
+                      deletedToast(st.label),
+                    )
                   }
-                  className="flex size-6 items-center justify-center rounded border border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger disabled:opacity-40"
-                >
-                  <Trash2 className="size-3" aria-hidden="true" />
-                </button>
+                />
               </div>
             </div>
           ))}
@@ -310,6 +338,7 @@ export function ProjectConfigEditor({
             type="text"
             value={newStatusLabel}
             onChange={(event) => setNewStatusLabel(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && handleAddStatus()}
             placeholder={strings.settings.newStatusPlaceholder}
             className="h-7 w-44 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
           />
@@ -342,27 +371,23 @@ export function ProjectConfigEditor({
             {strings.settings.typesHeading}
           </h3>
           <div className="flex flex-wrap gap-1.5">
-            {draft.types.map((item, idx) => (
+            {config.types.map((item, idx) => (
               <span
                 key={item.id}
-                className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2.5 text-xs text-fg"
+                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input pr-0.5 pl-2.5 text-xs text-fg"
               >
                 <span>{item.label}</span>
-                {draft.types.length > 1 ? (
-                  <button
-                    type="button"
-                    aria-label={`${strings.settings.removeFolder} ${item.label}`}
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        types: prev.types.filter((_, i) => i !== idx),
-                      }))
-                    }
-                    className="text-fg-muted hover:text-danger"
-                  >
-                    <Trash2 className="size-3" aria-hidden="true" />
-                  </button>
-                ) : null}
+                <DeleteItemButton
+                  itemLabel={item.label}
+                  usageCount={usage.type(item.id)}
+                  disabled={config.types.length <= 1}
+                  onDelete={() =>
+                    void saveConfig(
+                      { ...config, types: config.types.filter((_, i) => i !== idx) },
+                      deletedToast(item.label),
+                    )
+                  }
+                />
               </span>
             ))}
           </div>
@@ -371,6 +396,7 @@ export function ProjectConfigEditor({
               type="text"
               value={newTypeLabel}
               onChange={(event) => setNewTypeLabel(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && handleAddType()}
               placeholder={strings.settings.newTypePlaceholder}
               className="h-7 flex-1 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
             />
@@ -391,27 +417,26 @@ export function ProjectConfigEditor({
             {strings.settings.labelsHeading}
           </h3>
           <div className="flex flex-wrap gap-1.5">
-            {draft.labels.map((label, idx) => (
+            {config.labels.map((label, idx) => (
               <span
                 key={label.id}
-                className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2.5 text-xs text-fg"
+                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input pr-0.5 pl-2.5 text-xs text-fg"
               >
                 <span>{label.label}</span>
-                {label.id.toLowerCase() !== QUICK_WIN_LABEL ? (
-                  <button
-                    type="button"
-                    aria-label={`${strings.settings.removeFolder} ${label.label}`}
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        labels: prev.labels.filter((_, i) => i !== idx),
-                      }))
+                {!sameId(label.id, QUICK_WIN_LABEL) ? (
+                  <DeleteItemButton
+                    itemLabel={label.label}
+                    usageCount={usage.label(label.id)}
+                    onDelete={() =>
+                      void saveConfig(
+                        { ...config, labels: config.labels.filter((_, i) => i !== idx) },
+                        deletedToast(label.label),
+                      )
                     }
-                    className="text-fg-muted hover:text-danger"
-                  >
-                    <Trash2 className="size-3" aria-hidden="true" />
-                  </button>
-                ) : null}
+                  />
+                ) : (
+                  <span className="w-1.5" />
+                )}
               </span>
             ))}
           </div>
@@ -420,6 +445,7 @@ export function ProjectConfigEditor({
               type="text"
               value={newLabelName}
               onChange={(event) => setNewLabelName(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && handleAddLabel()}
               placeholder={strings.settings.newLabelPlaceholder}
               className="h-7 flex-1 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
             />
@@ -434,26 +460,6 @@ export function ProjectConfigEditor({
             </button>
           </div>
         </div>
-      </div>
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          disabled={!isDirty}
-          onClick={() => setDraft(structuredClone(project.config))}
-          className="inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg disabled:opacity-40"
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          <span>{strings.actions.discard}</span>
-        </button>
-        <button
-          type="button"
-          disabled={!isDirty || updateConfig.isPending}
-          onClick={() => void handleSave()}
-          className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-        >
-          {strings.settings.saveProjectConfig}
-        </button>
       </div>
     </div>
   )

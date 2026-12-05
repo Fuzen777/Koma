@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.34 | Autosave Project Settings | On a Project Settings page, rename a status, change a group, add a type and press Escape in a text field. Delete an unused label and Undo it, then delete a used type and confirm. | Passed in the browser preview. Windows app check pending. |
 | 0.1.33 | Effort | Set Effort in the drawer, then check the card badge, the List column (sort both ways; Not Estimated stays last) and the Effort filter on Board and List. | Passed in the browser preview (badge, column, filter). Windows app check pending; republish the CLI before agents set effort. |
 | 0.1.32 | Archive Projects | Right-click a project in the sidebar and archive it, then Undo. Archive it again from its tile, check the Command Center and search, then restore it from the Archive tab. Run `koma projects list` and `koma ready --all`. | App flow passed in the browser preview. Windows app and CLI check pending; republish the CLI. |
 | 0.1.31 | Sub-Group By | On the Type board, pick Sub-Group By Status. Drag a card into another column's section, then onto a column header, then within a section. Drag a section header above another and collapse one. Repeat on the Status board with Type. | Passed in the browser preview. Windows app check pending. |
