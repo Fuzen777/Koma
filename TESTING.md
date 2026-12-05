@@ -12,6 +12,7 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
+| 0.1.38 | Create Follow-Up | Set a Follow-Up Template in Settings and another in a project's settings. Right-click a done task on the Board and in the Archive, then choose Create Follow-Up…. New Task opens in that project with the done task as Parent Task and the project's follow-up template. | Passed in the browser preview (Archive). Windows app check pending. |
 | 0.1.37 | Reorder Statuses, Types and Labels | Drag a status, a type and a label to new places, one of them with the keyboard. Open the Type board, a card's Assign Type menu and New Task's Ctrl+F keys; they follow the new order. | Passed in the browser preview. Windows app check pending. |
 | 0.1.36 | Project-Scoped Pickers | In New Task and the drawer, open Parent Task, Blocked By and Related. Only the task's project is listed; All Projects lists every project and resets when the picker closes. Switch New Task's project; picked links stay. | Passed in the browser preview. Windows app check pending. |
 | 0.1.35 | Template Structure | Turn on Enforce Structure and Allow Empty Headers for a template with headings. Create a task from it, filling one box. Only that section is saved; editing the task brings the empty boxes back. Create a task through MCP with an unknown heading: the response lists a warning and the drawer shows Off Template. | Passed in the browser preview. Windows app and MCP checks pending. |

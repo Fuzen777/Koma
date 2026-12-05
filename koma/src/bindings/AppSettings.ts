@@ -32,4 +32,9 @@ board_views: { [key in string]: BoardViewPrefs },
  * Project UIDs hidden from the app's navigation and from "all projects" listings (a per-PC
  * view choice; nothing in the project's `.tasks/` folder changes).
  */
-archived_projects: Array<string>, };
+archived_projects: Array<string>, 
+/**
+ * Global template for follow-ups to done tasks; a project's own follow-up template wins.
+ * Without either, follow-ups use the regular default template.
+ */
+follow_up_template?: string, };

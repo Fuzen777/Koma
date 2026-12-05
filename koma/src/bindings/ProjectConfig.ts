@@ -7,4 +7,8 @@ import type { TypeDef } from "./TypeDef";
 /**
  * Project configuration persisted at `<project>/.tasks/project.json`.
  */
-export type ProjectConfig = { schema_version: number, name: string, prefix: string, next_id: number, default_template: string | null, types: Array<TypeDef>, statuses: Array<StatusDef>, labels: Array<LabelDef>, templates: Array<Template>, };
+export type ProjectConfig = { schema_version: number, name: string, prefix: string, next_id: number, default_template: string | null, 
+/**
+ * Template for follow-ups to done tasks; wins over the global one. Left out of the file when unset.
+ */
+follow_up_template?: string, types: Array<TypeDef>, statuses: Array<StatusDef>, labels: Array<LabelDef>, templates: Array<Template>, };

@@ -458,6 +458,13 @@ impl Engine {
             .global_templates
             .retain(|t| !t.id.eq_ignore_ascii_case(template_id));
         if settings.global_templates.len() != before {
+            if settings
+                .follow_up_template
+                .as_deref()
+                .is_some_and(|f| f.eq_ignore_ascii_case(template_id))
+            {
+                settings.follow_up_template = None;
+            }
             self.db.save_settings(&settings)?;
             return Ok(true);
         }
@@ -502,6 +509,13 @@ impl Engine {
             .is_some_and(|d| d.eq_ignore_ascii_case(template_id))
         {
             config.default_template = None;
+        }
+        if config
+            .follow_up_template
+            .as_deref()
+            .is_some_and(|f| f.eq_ignore_ascii_case(template_id))
+        {
+            config.follow_up_template = None;
         }
         self.update_project_config(project_uid, config)
     }

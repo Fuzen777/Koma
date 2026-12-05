@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.38 - 2026-12-05
+
+### Added
+
+- KOMA-059. Right-click a done task on the Board or in the Archive and choose Create Follow-Up… to open New Task in its project with it as Parent Task. A Follow-Up Template can be set in Settings and per project; without one, the regular default template is used.
+
 ## 0.1.37 - 2026-12-05
 
 ### Changed

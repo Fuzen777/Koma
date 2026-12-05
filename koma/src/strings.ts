@@ -143,6 +143,7 @@ export const strings = {
     moveTo: "Move To",
     assignType: "Assign Type",
     copyId: "Copy Task ID",
+    createFollowUp: "Create Follow-Up…",
     copiedIdTitle: "Task ID Copied",
     copyFailedTitle: "Could Not Copy Task ID",
     updateFailedTitle: "Could Not Update Task",
@@ -433,6 +434,10 @@ export const strings = {
     archivedBadge: "Archived",
   },
   settings: {
+    followUpTemplateLabel: "Follow-Up Template",
+    followUpTemplateHint: "Used by Create Follow-Up… on done tasks. A project's own choice wins.",
+    followUpUsesDefault: "Same as Default Template",
+    followUpUsesGlobal: "Use Global Setting",
     workspacesHeading: "Workspaces and Discovery",
     addWatchedFolder: "Add Watched Folder…",
     removeFolder: "Remove",

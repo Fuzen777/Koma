@@ -34,6 +34,8 @@ export type TemplateSwitchDecision =
 export function buildInitialNewTaskDraft(
   project: ProjectSummary | undefined,
   templates: ReadonlyArray<Template>,
+  /** Template to start from instead of the project default, e.g. the Follow-Up template. */
+  preferredTemplateId: string | null = null,
 ): NewTaskDraft {
   if (!project) {
     return {
@@ -52,10 +54,12 @@ export function buildInitialNewTaskDraft(
     }
   }
 
-  const defaultTemplateId = project.config.default_template
-  const defaultTemplate = defaultTemplateId
-    ? templates.find((t) => t.id.toLowerCase() === defaultTemplateId.toLowerCase()) ?? null
-    : null
+  const findById = (templateId: string | null) =>
+    templateId
+      ? templates.find((t) => t.id.toLowerCase() === templateId.toLowerCase()) ?? null
+      : null
+  const defaultTemplate =
+    findById(preferredTemplateId) ?? findById(project.config.default_template)
 
   const defaultType =
     defaultTemplate?.default_type &&

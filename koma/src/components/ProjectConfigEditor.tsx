@@ -228,7 +228,7 @@ export function ProjectConfigEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">
             {strings.settings.projectNameLabel}
@@ -264,6 +264,24 @@ export function ProjectConfigEditor({
             className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
           >
             <option value="">{strings.settings.noDefaultTemplate}</option>
+            {mergedTemplates.map((tmpl) => (
+              <option key={tmpl.id} value={tmpl.id}>
+                {tmpl.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
+            {strings.settings.followUpTemplateLabel}
+          </span>
+          <select
+            value={config.follow_up_template ?? ""}
+            onChange={(event) => patch({ follow_up_template: event.target.value || undefined })}
+            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+          >
+            <option value="">{strings.settings.followUpUsesGlobal}</option>
             {mergedTemplates.map((tmpl) => (
               <option key={tmpl.id} value={tmpl.id}>
                 {tmpl.name}

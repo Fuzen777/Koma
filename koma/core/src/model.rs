@@ -125,6 +125,10 @@ pub struct ProjectConfig {
     pub prefix: String,
     pub next_id: u32,
     pub default_template: Option<String>,
+    /// Template for follow-ups to done tasks; wins over the global one. Left out of the file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub follow_up_template: Option<String>,
     pub types: Vec<TypeDef>,
     pub statuses: Vec<StatusDef>,
     pub labels: Vec<LabelDef>,
@@ -143,6 +147,7 @@ impl ProjectConfig {
             prefix,
             next_id: 1,
             default_template: None,
+            follow_up_template: None,
             types: default_types(),
             statuses: default_statuses(),
             labels: default_labels(),
@@ -749,6 +754,11 @@ pub struct AppSettings {
     /// view choice; nothing in the project's `.tasks/` folder changes).
     #[serde(default)]
     pub archived_projects: Vec<String>,
+    /// Global template for follow-ups to done tasks; a project's own follow-up template wins.
+    /// Without either, follow-ups use the regular default template.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub follow_up_template: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -768,6 +778,7 @@ impl Default for AppSettings {
             board_column_widths: BTreeMap::new(),
             board_views: BTreeMap::new(),
             archived_projects: Vec::new(),
+            follow_up_template: None,
         }
     }
 }

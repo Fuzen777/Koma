@@ -5,6 +5,7 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
+import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
@@ -37,6 +38,7 @@ export function ArchiveView({
   const [typeFilter, setTypeFilter] = useState<string>("")
   const [labelFilter, setLabelFilter] = useState<string>("")
   const [sortMode, setSortMode] = useState<ArchiveSortMode>("closed")
+  const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
@@ -192,6 +194,10 @@ export function ArchiveView({
               role="button"
               tabIndex={0}
               onClick={() => onSelectTask(rec)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setCardMenu({ record: rec, x: event.clientX, y: event.clientY })
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault()
@@ -243,6 +249,13 @@ export function ArchiveView({
         </div>
       )}
 
+      {cardMenu ? (
+        <TaskContextMenu
+          target={cardMenu}
+          projectConfig={project.config}
+          onClose={() => setCardMenu(null)}
+        />
+      ) : null}
     </div>
   )
 }

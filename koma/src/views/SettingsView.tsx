@@ -209,6 +209,26 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
           max={MAX_CARD_TITLE_LINES}
           onCommit={(next) => void savePreference({ card_title_lines: next })}
         />
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
+            {strings.settings.followUpTemplateLabel}
+          </span>
+          <select
+            value={settings.follow_up_template ?? ""}
+            onChange={(event) =>
+              void savePreference({ follow_up_template: event.target.value || undefined })
+            }
+            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+          >
+            <option value="">{strings.settings.followUpUsesDefault}</option>
+            {settings.global_templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-fg-muted">{strings.settings.followUpTemplateHint}</span>
+        </label>
         <SettingTextField
           label={strings.settings.commentAuthorNameLabel}
           hint={strings.settings.commentAuthorNameHint}

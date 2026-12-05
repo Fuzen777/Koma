@@ -32,6 +32,7 @@ import {
   useSettings,
   useTasks,
 } from "./queries"
+import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
 import { moveProjectUid, orderProjects } from "./projectOrder"
 import {
   formatShortcutLabel,
@@ -221,6 +222,8 @@ function KomaShell() {
     statusOverride: string | null
     typeOverride: string | null
     projectUid: string | null
+    parent?: string | null
+    templateId?: string | null
   } | null>(null)
   const [paletteSession, setPaletteSession] = useState<number | null>(null)
   const [drawerTarget, setDrawerTarget] = useState<{
@@ -293,6 +296,27 @@ function KomaShell() {
   }, [])
 
   const openNewTask = useCallback(() => openNewTaskWithStatus(null), [openNewTaskWithStatus])
+
+  const followUpTemplateSetting = settings?.follow_up_template
+  const newTaskLauncher = useMemo(
+    () => ({
+      openFollowUp: (record: TaskRecord) => {
+        const project = projects.find((candidate) => candidate.uid === record.project_uid)
+        setModalSession((prev) => ({
+          id: (prev?.id ?? 0) + 1,
+          statusOverride: null,
+          typeOverride: null,
+          projectUid: record.project_uid,
+          parent: record.task.id,
+          templateId: resolveFollowUpTemplateId(
+            project?.config.follow_up_template,
+            followUpTemplateSetting,
+          ),
+        }))
+      },
+    }),
+    [projects, followUpTemplateSetting],
+  )
 
   const focusSearch = useCallback(() => {
     setSearchFocusTrigger((prev) => prev + 1)
@@ -443,6 +467,7 @@ function KomaShell() {
 
   return (
     <TaskHoverProvider tasks={allTasks} projects={projects}>
+      <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <div className="flex h-full flex-col">
         <WindowTitleBar
           contextTitle={contextTitle}
@@ -539,6 +564,8 @@ function KomaShell() {
             projects={visibleProjects}
             statusOverride={modalSession.statusOverride}
             typeOverride={modalSession.typeOverride}
+            initialParent={modalSession.parent ?? null}
+            initialTemplateId={modalSession.templateId ?? null}
             allTasks={allTasks}
             defaultProjectUid={
               modalSession.projectUid ??
@@ -565,6 +592,7 @@ function KomaShell() {
           />
         ) : null}
       </div>
+      </NewTaskLauncherContext.Provider>
     </TaskHoverProvider>
   )
 }

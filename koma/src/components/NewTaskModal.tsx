@@ -32,6 +32,10 @@ interface NewTaskModalProps {
   statusOverride?: string | null
   /** Type that wins over the template's default, e.g. from a column's New Task With Type menu. */
   typeOverride?: string | null
+  /** Parent Task to start with, e.g. the done task a follow-up continues. */
+  initialParent?: string | null
+  /** Template to start from instead of the project default. */
+  initialTemplateId?: string | null
   onClose: () => void
   onCreated: (record: TaskRecord) => void
 }
@@ -53,6 +57,8 @@ export function NewTaskModal({
   defaultProjectUid,
   statusOverride = null,
   typeOverride = null,
+  initialParent = null,
+  initialTemplateId = null,
   onClose,
   onCreated,
 }: NewTaskModalProps) {
@@ -84,7 +90,10 @@ export function NewTaskModal({
   }
 
   const [draft, setDraft] = useState<NewTaskDraft>(() =>
-    keepOverrides(buildInitialNewTaskDraft(initialProject, initialTemplates)),
+    keepOverrides({
+      ...buildInitialNewTaskDraft(initialProject, initialTemplates, initialTemplateId),
+      parent: initialParent ?? "",
+    }),
   )
   const [pendingTemplateConfirm, setPendingTemplateConfirm] = useState<{
     open: boolean

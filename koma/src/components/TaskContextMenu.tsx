@@ -1,7 +1,8 @@
-import { CheckCircle2, Copy, MoveRight, Tag } from "lucide-react"
+import { CheckCircle2, Copy, CornerDownRight, MoveRight, Tag } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { useNewTaskLauncher } from "../newTaskLauncher"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
@@ -20,11 +21,15 @@ interface TaskContextMenuProps {
   onClose: () => void
 }
 
-/** Right-click menu for a task card: Mark as Done, Move to a status, Assign a type, Copy its ID. */
+/**
+ * Right-click menu for a task card: Mark as Done, Move to a status, Assign a type, Copy its ID,
+ * and Create Follow-Up… on done tasks.
+ */
 export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextMenuProps) {
   const { record } = target
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
+  const launcher = useNewTaskLauncher()
 
   const update = (input: { status?: string; type?: string }) => {
     updateTask
@@ -62,7 +67,25 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
   const currentStatus = record.task.status.toLowerCase()
   const currentType = record.task.type.toLowerCase()
 
+  const followUpGroup: ContextMenuGroup[] =
+    launcher && record.status_group === "done"
+      ? [
+          {
+            id: "follow-up",
+            items: [
+              {
+                id: "create-follow-up",
+                label: strings.taskMenu.createFollowUp,
+                icon: <CornerDownRight className="size-3.5" aria-hidden="true" />,
+                onSelect: () => launcher.openFollowUp(record),
+              },
+            ],
+          },
+        ]
+      : []
+
   const groups: ContextMenuGroup[] = [
+    ...followUpGroup,
     {
       id: "status",
       items: [
