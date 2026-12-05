@@ -4,7 +4,9 @@ import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import type { ThemeMode } from "./bindings/ThemeMode"
 import type { WatchEvent } from "./bindings/WatchEvent"
+import { setThemeMode, switchThemeMode } from "./colorScheme"
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DivergenceBanner } from "./components/DivergenceBanner"
@@ -35,6 +37,7 @@ import {
   useScanWatchedRoots,
   useSettings,
   useTasks,
+  usePatchSettings,
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
 import { getProjectColor } from "./projectColor"
@@ -134,31 +137,6 @@ function ProjectWorkspace({
             <p className="mt-1 truncate font-mono text-xs text-fg-muted">{project.path}</p>
           </div>
 
-          <div
-            role="tablist"
-            aria-label={project.name}
-            className="flex items-center gap-1 rounded-lg border border-line bg-input p-0.5"
-          >
-            {PROJECT_VIEW_TABS.map((tab) => {
-              const selected = tab === activeTab
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => onSelectTab(tab)}
-                  className={`h-7 rounded-md px-3 text-xs font-medium transition-colors ${
-                    selected
-                      ? "bg-active text-fg"
-                      : "text-fg-secondary hover:bg-input-hover hover:text-fg"
-                  }`}
-                >
-                  {projectTabLabel(tab)}
-                </button>
-              )
-            })}
-          </div>
         </div>
 
         <DivergenceBanner
@@ -264,6 +242,20 @@ function KomaShell() {
 
   const { data: unorderedProjects = [] } = useProjects()
   const { data: settings } = useSettings()
+  const patchSettings = usePatchSettings()
+  const themeMode = settings?.theme ?? "auto"
+
+  useEffect(() => {
+    setThemeMode(themeMode)
+  }, [themeMode])
+
+  const handleSetTheme = useCallback(
+    (mode: ThemeMode) => {
+      switchThemeMode(mode)
+      patchSettings.mutate({ theme: mode })
+    },
+    [patchSettings],
+  )
   const projects = useMemo(
     () => orderProjects(unorderedProjects, settings?.project_order),
     [unorderedProjects, settings?.project_order],
@@ -500,11 +492,26 @@ function KomaShell() {
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <div className="flex h-full flex-col">
         <WindowTitleBar
-          contextTitle={contextTitle}
+          contextTitle={
+            route.kind === "project" && selectedProject ? selectedProject.name : contextTitle
+          }
           sidebarCollapsed={sidebarCollapsed}
           newTaskShortcutLabel={newTaskShortcutLabel}
+          themeMode={themeMode}
+          viewSwitcher={
+            route.kind === "project" && selectedProject
+              ? {
+                  label: selectedProject.name,
+                  tabs: PROJECT_VIEW_TABS.map((tab) => ({ id: tab, label: projectTabLabel(tab) })),
+                  active: route.tab,
+                  onSelect: (tab) => setNav((prev) => selectProjectView(prev, tab)),
+                }
+              : null
+          }
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           onNewTask={openNewTask}
+          onOpenSearch={openCommandPalette}
+          onSetTheme={handleSetTheme}
         />
 
         <div className="flex min-h-0 flex-1">

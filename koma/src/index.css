@@ -381,3 +381,30 @@ select optgroup {
     animation: none !important;
   }
 }
+
+/* Theme switch: the new icon turns into place while the window crossfades (View Transitions). */
+@keyframes koma-theme-icon-in {
+  from {
+    transform: rotate(-90deg) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.koma-theme-icon {
+  animation: koma-theme-icon-in 280ms ease-out;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koma-theme-icon {
+    animation: none;
+  }
+}

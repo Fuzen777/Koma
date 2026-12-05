@@ -58,8 +58,9 @@ pub fn run() {
             let window = app
                 .get_webview_window("main")
                 .expect("tauri.conf.json defines the main window");
-            let requested = engine.get_settings()?.backdrop;
-            let applied = commands::apply_backdrop(&window, BackdropMode::Off, requested);
+            let settings = engine.get_settings()?;
+            commands::apply_theme(&window, settings.theme);
+            let applied = commands::apply_backdrop(&window, BackdropMode::Off, settings.backdrop);
 
             app.manage(commands::Backdrop(Mutex::new(applied)));
             app.manage(commands::AppState {

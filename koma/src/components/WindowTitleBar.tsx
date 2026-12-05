@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
-import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react"
+import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, SunMoon } from "lucide-react"
+import type { ThemeMode } from "../bindings/ThemeMode"
+import { nextAlternateTheme } from "../colorScheme"
 import {
   closeWindow,
   isWindowMaximized,
@@ -9,21 +11,68 @@ import {
 } from "../api"
 import { strings } from "../strings"
 
-interface WindowTitleBarProps {
+export interface TitleBarViewSwitcher<TabId extends string> {
+  label: string
+  tabs: ReadonlyArray<{ id: TabId; label: string }>
+  active: TabId
+  onSelect: (tab: TabId) => void
+}
+
+interface WindowTitleBarProps<TabId extends string> {
   contextTitle: string
   sidebarCollapsed: boolean
   newTaskShortcutLabel: string
+  themeMode: ThemeMode
+  /** Board / List / Parked / Archive while a project is open. */
+  viewSwitcher: TitleBarViewSwitcher<TabId> | null
   onToggleSidebar: () => void
   onNewTask: () => void
+  onOpenSearch: () => void
+  onSetTheme: (mode: ThemeMode) => void
 }
 
-export function WindowTitleBar({
+const THEME_ICONS = { auto: SunMoon, dark: Moon, light: Sun } as const
+
+/** Left click alternates Dark and Light; right click returns to Auto (follow Windows). */
+function ThemeSwitch({
+  mode,
+  onSetTheme,
+}: {
+  mode: ThemeMode
+  onSetTheme: (mode: ThemeMode) => void
+}) {
+  const Icon = THEME_ICONS[mode]
+  const label = strings.theme.switchLabels[mode]
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => onSetTheme(nextAlternateTheme(mode))}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        if (mode !== "auto") {
+          onSetTheme("auto")
+        }
+      }}
+      className="mr-1 flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+    >
+      <Icon key={mode} className="koma-theme-icon size-4" aria-hidden="true" />
+    </button>
+  )
+}
+
+export function WindowTitleBar<TabId extends string>({
   contextTitle,
   sidebarCollapsed,
   newTaskShortcutLabel,
+  themeMode,
+  viewSwitcher,
   onToggleSidebar,
   onNewTask,
-}: WindowTitleBarProps) {
+  onOpenSearch,
+  onSetTheme,
+}: WindowTitleBarProps<TabId>) {
   const [maximized, setMaximized] = useState(false)
   const [focused, setFocused] = useState(true)
 
@@ -106,10 +155,53 @@ export function WindowTitleBar({
           >
             {contextTitle}
           </span>
+          {viewSwitcher ? (
+            <div
+              role="tablist"
+              aria-label={viewSwitcher.label}
+              className="ml-2 flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-input p-0.5"
+            >
+              {viewSwitcher.tabs.map((tab) => {
+                const selected = tab.id === viewSwitcher.active
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => viewSwitcher.onSelect(tab.id)}
+                    className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      selected
+                        ? "bg-active text-fg"
+                        : "text-fg-secondary hover:bg-input-hover hover:text-fg"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center">
+      <div data-tauri-drag-region className="flex h-11 shrink-0 items-center justify-center px-2">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          aria-label={strings.titleBar.searchLabel}
+          className="flex h-7 w-72 max-w-[32vw] items-center gap-2 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-muted transition-colors hover:border-fg-secondary hover:text-fg"
+        >
+          <Search className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-left">{strings.titleBar.searchLabel}</span>
+          <kbd className="shrink-0 rounded border border-line bg-card px-1.5 font-mono text-[10px]">
+            {strings.sidebar.searchShortcut}
+          </kbd>
+        </button>
+      </div>
+
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center justify-end">
+        <ThemeSwitch mode={themeMode} onSetTheme={onSetTheme} />
         <button
           type="button"
           onClick={onNewTask}

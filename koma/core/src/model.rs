@@ -796,6 +796,17 @@ pub struct MoveTaskResult {
     pub warnings: Vec<String>,
 }
 
+/// App color theme: follow Windows, or force dark or light.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ThemeMode {
+    #[default]
+    Auto,
+    Dark,
+    Light,
+}
+
 /// Preferred native window material.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -915,6 +926,10 @@ pub struct BoardViewPrefs {
 pub struct AppSettings {
     #[serde(default)]
     pub backdrop: BackdropMode,
+    /// Color theme override; Auto follows the Windows app theme.
+    #[serde(default)]
+    #[ts(as = "Option<ThemeMode>", optional)]
+    pub theme: ThemeMode,
     pub watched_roots: Vec<String>,
     pub pinned_projects: Vec<String>,
     pub global_templates: Vec<Template>,
@@ -958,6 +973,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             backdrop: BackdropMode::default(),
+            theme: ThemeMode::default(),
             watched_roots: Vec::new(),
             pinned_projects: Vec::new(),
             global_templates: Vec::new(),

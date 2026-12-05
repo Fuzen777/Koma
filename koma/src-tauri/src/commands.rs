@@ -10,7 +10,7 @@ use koma_core::model::{
     AddCommentInput, AppSettings, BackdropMode, CreateTaskInput, DeferralNoteInput, MoveTaskInput,
     MoveTaskResult, ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
     ReorderTaskInput, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
-    TaskSyncResolution, Template, UpdateTaskInput,
+    TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
@@ -65,6 +65,16 @@ pub fn apply_backdrop(
     }
 }
 
+/// Sets the native window theme (title bar, Mica tint and the webview's preferred color scheme);
+/// Auto hands it back to Windows.
+pub fn apply_theme(window: &tauri::WebviewWindow, theme: ThemeMode) {
+    let _ = window.set_theme(match theme {
+        ThemeMode::Auto => None,
+        ThemeMode::Dark => Some(tauri::Theme::Dark),
+        ThemeMode::Light => Some(tauri::Theme::Light),
+    });
+}
+
 /// Shared Tauri application state holding the SQLite/file `Engine` and optional filesystem watcher.
 pub struct AppState {
     pub engine: Arc<Engine>,
@@ -106,6 +116,7 @@ pub fn save_settings(
     let mut effective = backdrop.0.lock().unwrap_or_else(|error| error.into_inner());
     state.engine.save_settings(&settings)?;
     *effective = apply_backdrop(&window, *effective, settings.backdrop);
+    apply_theme(&window, settings.theme);
     state.refresh_watches();
     Ok((settings, *effective))
 }

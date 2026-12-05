@@ -11,6 +11,20 @@ export const strings = {
     close: "Close",
   },
 
+  titleBar: {
+    searchLabel: "Search…",
+  },
+
+  theme: {
+    switchLabels: {
+      auto: "Auto Theme (Click for Dark or Light)",
+      dark: "Dark Theme (Right-Click for Auto)",
+      light: "Light Theme (Right-Click for Auto)",
+    },
+    settingLabel: "Theme",
+    modes: { auto: "Auto", dark: "Dark", light: "Light" },
+  },
+
   sidebar: {
     collapse: "Collapse Sidebar",
     expand: "Expand Sidebar",

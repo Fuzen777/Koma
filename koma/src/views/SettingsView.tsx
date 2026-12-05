@@ -3,6 +3,8 @@ import { Check, ClipboardCopy } from "lucide-react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { BackdropMode } from "../bindings/BackdropMode"
+import type { ThemeMode } from "../bindings/ThemeMode"
+import { switchThemeMode } from "../colorScheme"
 import { CommitTextInput } from "../components/CommitTextInput"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import { customLayoutOptions } from "../boardMath"
@@ -19,6 +21,7 @@ import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from 
 import { useToast } from "../toast"
 
 const BACKDROP_MODES: readonly BackdropMode[] = ["mica", "acrylic", "off"]
+const THEME_MODES: readonly ThemeMode[] = ["auto", "dark", "light"]
 
 const MCP_CONFIG_SNIPPET = JSON.stringify(
   {
@@ -337,6 +340,7 @@ export function SettingsView() {
   const { data: meta } = useAppMeta()
   const { data: settings } = useSettings()
   const saveSettings = useSaveSettings()
+  const patchTheme = usePatchSettings()
   const { pushToast } = useToast()
 
   return (
@@ -356,6 +360,31 @@ export function SettingsView() {
       {settings && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
           <h2 className="text-sm font-semibold text-fg">{strings.settings.appearance}</h2>
+          <div className="text-sm">
+            <SegmentedControl
+              className="flex-wrap justify-between"
+              label={strings.theme.settingLabel}
+              options={THEME_MODES.map((mode) => ({
+                value: mode,
+                label: strings.theme.modes[mode],
+              }))}
+              value={settings.theme ?? "auto"}
+              onChange={(mode) => {
+                switchThemeMode(mode)
+                patchTheme.mutate(
+                  { theme: mode },
+                  {
+                    onError: (error) =>
+                      pushToast({
+                        tone: "error",
+                        title: strings.settings.preferencesSaveFailedTitle,
+                        message: formatApiError(error),
+                      }),
+                  },
+                )
+              }}
+            />
+          </div>
           <div className="text-sm">
             <SegmentedControl
               className="flex-wrap justify-between"

@@ -5,7 +5,7 @@
   "title": "Custom Title Bar",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 10,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "## Design Decisions (2026-12-05)\n\n> [!note]\n> This task was meant for Tsundoku and filed under Koma by mistake. Koma's title bar is already custom (`WindowTitleBar.tsx`, 44 px: sidebar toggle, \"Koma / Context\" drag region, New Task, custom caption buttons). It stays open for the tweaks below; a better title would be \"Title Bar: Theme Switch, Search, View Switcher\".\n\n1. **Theme switch**: an icon button in the title bar. Left click alternates Dark and Light; right click sets Auto (follow Windows). Koma follows Windows only today (`colorScheme.ts`), so this adds a stored override.\n2. **Switch animation**: the sun and moon icons rotate into each other while the window colors crossfade briefly.\n3. **Search / palette field**: a centered field that opens the command palette (`Ctrl+K`).\n4. **View switcher**: the Board / List / Parked / Archive tabs move from the page into the title bar.\n\n**Assumed, not discussed**: Auto has its own icon and the tooltip names the current mode; Settings → Appearance gets a matching Dark / Light / Auto segmented control, since right click alone is hard to discover; the override is an app setting; the crossfade is skipped under reduced motion; the view switcher shows only while a project is open; the bar keeps its 44 px height.",
       "created_at": "2026-12-05T15:41:30Z",
       "updated_at": "2026-12-05T15:41:30Z"
+    },
+    {
+      "id": "822b94a6-8b54-4a06-a111-647606f2c263",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.44.\n\n1. **Theme switch**: `theme` app setting (Auto / Dark / Light, Auto by default). Left click alternates Dark and Light starting from what is on screen; right click returns to Auto. The tooltip and label name the current mode and the other click. The native window theme is set too (`set_theme`), so the caption, Mica tint and native popups follow; it is applied at startup.\n2. **Animation**: the new icon turns into place while the window crossfades through a View Transition (240 ms); both are skipped with reduced motion.\n3. **Settings → Appearance**: a Theme segmented control (Auto, Dark, Light) above Backdrop.\n4. **Search field**: centered in the title bar, opens the command palette (Ctrl+K). The sidebar's Search button is kept.\n5. **View switcher**: Board / List / Parked / Archive moved from the project header into the title bar, shown only while a project is open; the title bar then shows the project name.\n6. **Height**: the bar stays 44 px.\n7. **Verified**: Check.cmd passes; browser preview checked theme switching both ways, the palette and the view switcher. Windows app check pending.",
+      "created_at": "2026-12-05T17:56:36Z",
+      "updated_at": "2026-12-05T17:56:36Z"
     }
   ],
   "created_at": "2026-12-04T09:51:37Z",
-  "updated_at": "2026-12-05T16:30:17Z",
+  "updated_at": "2026-12-05T17:56:36Z",
   "closed_at": null
 }

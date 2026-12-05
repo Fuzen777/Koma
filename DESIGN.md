@@ -16,7 +16,7 @@ type: Agent Instructions
 | Density | Undecided (`Compact` planned for Kanban/List triage) | Open — awaiting confirmation |
 | Icon set | Lucide (`lucide-react`) | Locked |
 | Touch support | No (Windows desktop pointer + keyboard first) | Locked |
-| Themes | Follows the Windows app theme. Light Mode uses a `#f3f3f3` solid fallback, a 3.5% black panel tint, 85% white cards, and `#1b1b1b` primary text. | Locked |
+| Themes | Follows the Windows app theme by default (Auto), or a Dark or Light override from the title bar switch or Settings → Appearance. Light Mode uses a `#f3f3f3` solid fallback, a 3.5% black panel tint, 85% white cards, and `#1b1b1b` primary text. | Locked |
 | Deviations | User-selectable Mica (default), Acrylic, or Off applied to window and chrome layers while keeping card surfaces solid enough for crisp contrast during drag-and-drop | Locked |
 
 ---

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.44 - 2026-12-05
+
+### Added
+
+- KOMA-048. The title bar gains a theme switch (click alternates Dark and Light, right-click returns to Auto, with a short crossfade), a centered search field that opens the command palette, and the Board / List / Parked / Archive switcher while a project is open. Settings → Appearance has a matching Auto / Dark / Light choice.
+
 ## 0.1.43 - 2026-12-05
 
 ### Added

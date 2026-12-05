@@ -3,11 +3,16 @@ import type { BackdropMode } from "./BackdropMode";
 import type { BoardViewPrefs } from "./BoardViewPrefs";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
 import type { Template } from "./Template";
+import type { ThemeMode } from "./ThemeMode";
 
 /**
  * Global application settings stored in SQLite (`app_settings`).
  */
-export type AppSettings = { backdrop: BackdropMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, 
+export type AppSettings = { backdrop: BackdropMode, 
+/**
+ * Color theme override; Auto follows the Windows app theme.
+ */
+theme?: ThemeMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, 
 /**
  * Author name for comments written in the desktop app; empty uses the generic "Human".
  */
