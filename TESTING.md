@@ -12,7 +12,6 @@ type: General Documentation
 
 | Version | Area | Steps and Expected Result | Status |
 | --- | --- | --- | --- |
-| 0.1.26 | Projects Page | Click Projects in the sidebar (also collapsed). Reorder tiles, use New Task and Configure on a tile, then go back. Settings shows only app preferences. | Passed in the browser preview. Windows app check pending. |
 | 0.1.25 | Task Hover Cards | Hover a task in the command palette, a picker, the drawer's Blocked By and Related chips, a Markdown mention and a sync conflict row. Each shows the hover card after a short pause. Press Enter in the palette; the card closes with it. Drag a board card; no card opens. | Passed in the browser preview (Command Center, palette, Related chip, mention). Windows app check pending. |
 | 0.1.24 | Type Board | Switch a project to Type, drag a card to another type, and use + on a type column. Switch projects and back; each keeps its own choice. | Passed in the browser preview. Windows app check pending. |
 | 0.1.23 | Reorder Templates | Drag global and project templates into a new order, then open New Task. The dropdown and F-keys follow that order. | Passed in the browser preview. Windows app check pending. |

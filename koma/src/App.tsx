@@ -17,7 +17,6 @@ import {
   createInitialNavigationState,
   PROJECT_VIEW_TABS,
   selectProjectRoute,
-  selectProjectSettingsRoute,
   selectProjectView,
   selectTopLevelRoute,
   type ProjectViewTab,
@@ -45,8 +44,6 @@ import { DivergenceModal } from "./views/DivergenceModal"
 import { ParkedView } from "./views/ParkedView"
 import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
-import { ProjectSettingsView } from "./views/ProjectSettingsView"
-import { ProjectsView } from "./views/ProjectsView"
 import { SettingsView } from "./views/SettingsView"
 import { TemplatesView } from "./views/TemplatesView"
 
@@ -219,7 +216,6 @@ function KomaShell() {
     id: number
     statusOverride: string | null
     typeOverride: string | null
-    projectUid: string | null
   } | null>(null)
   const [paletteSession, setPaletteSession] = useState<number | null>(null)
   const [drawerTarget, setDrawerTarget] = useState<{
@@ -273,20 +269,10 @@ function KomaShell() {
         id: (prev?.id ?? 0) + 1,
         statusOverride,
         typeOverride: typeOverride ?? null,
-        projectUid: null,
       }))
     },
     [],
   )
-
-  const openNewTaskInProject = useCallback((projectUid: string) => {
-    setModalSession((prev) => ({
-      id: (prev?.id ?? 0) + 1,
-      statusOverride: null,
-      typeOverride: null,
-      projectUid,
-    }))
-  }, [])
 
   const openNewTask = useCallback(() => openNewTaskWithStatus(null), [openNewTaskWithStatus])
 
@@ -334,11 +320,6 @@ function KomaShell() {
       ? projects.find((proj) => proj.uid === route.projectUid) ?? null
       : null
 
-  const settingsProject =
-    route.kind === "project-settings"
-      ? projects.find((proj) => proj.uid === route.projectUid) ?? null
-      : null
-
   const contextTitle =
     route.kind === "command-center"
       ? strings.views.commandCenterTitle
@@ -346,11 +327,7 @@ function KomaShell() {
         ? strings.views.templatesTitle
         : route.kind === "settings"
           ? strings.views.settingsTitle
-          : route.kind === "projects"
-            ? strings.projectsPage.title
-            : route.kind === "project-settings"
-              ? `${settingsProject?.name ?? strings.projectsPage.title} · ${strings.projectsPage.configure}`
-              : selectedProject
+          : selectedProject
             ? `${selectedProject.name} · ${projectTabLabel(route.tab)}`
             : strings.views.commandCenterTitle
 
@@ -421,7 +398,6 @@ function KomaShell() {
             onSelectCommandCenter={() =>
               setNav((prev) => selectTopLevelRoute(prev, "command-center"))
             }
-            onSelectProjects={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
             onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
             onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
             onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
@@ -444,20 +420,11 @@ function KomaShell() {
             ) : route.kind === "templates" ? (
               <TemplatesView projects={projects} />
             ) : route.kind === "settings" ? (
-              <SettingsView />
-            ) : route.kind === "projects" ? (
-              <ProjectsView
+              <SettingsView
                 projects={projects}
-                tasks={allTasks}
-                onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-                onNewTask={openNewTaskInProject}
-                onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
                 onReorderProjects={handleReorderProjects}
-              />
-            ) : route.kind === "project-settings" ? (
-              <ProjectSettingsView
-                project={settingsProject}
-                onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                activeProjectUid={selectedProject?.uid ?? null}
+                onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
               />
             ) : (
               <CommandCenterView
@@ -497,9 +464,7 @@ function KomaShell() {
             statusOverride={modalSession.statusOverride}
             typeOverride={modalSession.typeOverride}
             allTasks={allTasks}
-            defaultProjectUid={
-              modalSession.projectUid ?? selectedProject?.uid ?? projects[0]?.uid ?? null
-            }
+            defaultProjectUid={selectedProject?.uid ?? projects[0]?.uid ?? null}
             onClose={() => setModalSession(null)}
             onCreated={() => setModalSession(null)}
           />

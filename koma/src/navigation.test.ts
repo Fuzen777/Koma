@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   createInitialNavigationState,
   isProjectActive,
-  isProjectsSectionActive,
   selectProjectRoute,
-  selectProjectSettingsRoute,
   selectProjectView,
   selectTopLevelRoute,
 } from "./navigation"
@@ -30,16 +28,5 @@ describe("navigation state", () => {
 
     nav = selectProjectRoute(nav, "proj-a")
     expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "list" })
-  })
-
-  it("treats the Projects page and a project's settings as one sidebar section", () => {
-    let nav = createInitialNavigationState()
-    nav = selectTopLevelRoute(nav, "projects")
-    expect(isProjectsSectionActive(nav.route)).toBe(true)
-
-    nav = selectProjectSettingsRoute(nav, "proj-a")
-    expect(nav.route).toEqual({ kind: "project-settings", projectUid: "proj-a" })
-    expect(isProjectsSectionActive(nav.route)).toBe(true)
-    expect(isProjectActive(nav.route, "proj-a")).toBe(false)
   })
 })

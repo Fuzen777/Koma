@@ -519,6 +519,12 @@ pub struct UpdateTaskInput {
     pub blocked_by: Option<Vec<String>>,
     #[ts(optional)]
     pub related: Option<Vec<String>>,
+    /// Labels to add while keeping the others; cannot be combined with `labels`.
+    #[ts(optional)]
+    pub add_labels: Option<Vec<String>>,
+    /// Labels to remove while keeping the others; cannot be combined with `labels`.
+    #[ts(optional)]
+    pub remove_labels: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -535,6 +541,10 @@ struct RawUpdateTaskInput {
     blocked_by: Option<Vec<String>>,
     #[serde(default)]
     related: Option<Vec<String>>,
+    #[serde(default)]
+    add_labels: Option<Vec<String>>,
+    #[serde(default)]
+    remove_labels: Option<Vec<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -553,6 +563,8 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             parent: raw.parent,
             blocked_by: raw.blocked_by,
             related: raw.related,
+            add_labels: raw.add_labels,
+            remove_labels: raw.remove_labels,
         })
     }
 }

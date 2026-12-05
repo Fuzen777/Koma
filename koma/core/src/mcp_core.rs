@@ -91,6 +91,9 @@ pub struct McpTaskSummary {
     pub comment_count: usize,
     pub sync_state: SyncState,
     pub updated_at: String,
+    /// Markdown description, present only when the caller asked for `include_descriptions`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 impl From<TaskRecord> for McpTaskSummary {
@@ -112,6 +115,7 @@ impl From<TaskRecord> for McpTaskSummary {
             comment_count: record.task.comments.len(),
             sync_state: record.sync_state,
             updated_at: record.task.updated_at,
+            description: None,
         }
     }
 }
@@ -258,6 +262,8 @@ struct ListTasksArgs {
     search: Option<String>,
     #[serde(default)]
     limit: Option<u32>,
+    #[serde(default)]
+    include_descriptions: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -270,7 +276,10 @@ struct ReadyTasksArgs {
 
 #[derive(Debug, Deserialize)]
 struct GetTaskArgs {
-    id: String,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    ids: Option<Vec<String>>,
     #[serde(default)]
     project: Option<String>,
 }
@@ -317,6 +326,10 @@ struct UpdateTaskArgs {
     priority: Option<u8>,
     #[serde(default)]
     labels: Option<Vec<String>>,
+    #[serde(default)]
+    add_labels: Option<Vec<String>>,
+    #[serde(default)]
+    remove_labels: Option<Vec<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
@@ -440,7 +453,15 @@ fn dispatch_tool(
             let tasks: Vec<McpTaskSummary> = engine
                 .list_tasks(filter)?
                 .into_iter()
-                .map(McpTaskSummary::from)
+                .map(|record| {
+                    let description = args
+                        .include_descriptions
+                        .then(|| record.task.description.clone());
+                    McpTaskSummary {
+                        description,
+                        ..McpTaskSummary::from(record)
+                    }
+                })
                 .collect();
             Ok(serde_json::to_value(tasks)?)
         }
@@ -459,8 +480,22 @@ fn dispatch_tool(
             let args: GetTaskArgs = parse_tool_args(arguments)?;
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
-            let detail = engine.get_task_detail(&args.id, project_uid.as_deref())?;
-            Ok(serde_json::to_value(detail)?)
+            match (args.id, args.ids) {
+                (Some(id), None) => {
+                    let detail = engine.get_task_detail(&id, project_uid.as_deref())?;
+                    Ok(serde_json::to_value(detail)?)
+                }
+                (None, Some(ids)) => {
+                    let details = ids
+                        .iter()
+                        .map(|id| engine.get_task_detail(id, project_uid.as_deref()))
+                        .collect::<KomaResult<Vec<_>>>()?;
+                    Ok(serde_json::to_value(details)?)
+                }
+                _ => Err(KomaError::Validation(
+                    "Pass exactly one of id or ids".to_string(),
+                )),
+            }
         }
         "koma_create_task" => {
             let args: CreateTaskArgs = parse_tool_args(arguments)?;
@@ -502,6 +537,8 @@ fn dispatch_tool(
                     parent: args.parent,
                     blocked_by: args.blocked_by,
                     related: args.related,
+                    add_labels: args.add_labels,
+                    remove_labels: args.remove_labels,
                 },
             )?;
             Ok(serde_json::to_value(updated)?)
@@ -593,7 +630,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_tasks",
-            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search.",
+            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -604,14 +641,15 @@ pub fn tool_definitions() -> Vec<Value> {
                     "label": { "type": "string", "description": "Exact label ID filter." },
                     "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
                     "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
-                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." }
+                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." },
+                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Comment bodies still need koma_get_task (use comment_count to decide)." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_ready_tasks",
-            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending.",
+            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Same summary shape as koma_list_tasks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -623,12 +661,12 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews.",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, ...}}, mentions, blockers}; the task fields are under record.task, not at the top level.",
             "inputSchema": {
                 "type": "object",
-                "required": ["id"],
                 "properties": {
                     "id": { "type": "string", "description": "Task ID or historical alias (case-insensitive, e.g. KOTO-001 or koto-1)." },
+                    "ids": { "type": "array", "items": { "type": "string" }, "description": "Several task IDs or aliases fetched in one call, instead of id. Fails if any is not found." },
                     "project": { "type": "string", "description": "Optional project UID, name, or prefix." }
                 },
                 "additionalProperties": false
@@ -636,7 +674,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_task",
-            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields.",
+            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. Returns the task record {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {...}}; the task fields are under task.",
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
@@ -658,7 +696,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_task",
-            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields.",
+            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -670,7 +708,9 @@ pub fn tool_definitions() -> Vec<Value> {
                     "type": { "type": "string" },
                     "status": { "type": "string" },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
-                    "labels": { "type": "array", "items": { "type": "string" } },
+                    "labels": { "type": "array", "items": { "type": "string" }, "description": "Replace the whole label list. Cannot be combined with add_labels/remove_labels." },
+                    "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add, keeping all others. Adding one already present is harmless." },
+                    "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove, keeping all others. Removing one not present is harmless." },
                     "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." }
@@ -680,7 +720,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_add_comment",
-            "description": "Append a chronological Markdown comment to a task without modifying its description.",
+            "description": "Append a chronological Markdown comment to a task without modifying its description. Returns the task record {..., task: {...}}.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "body"],
@@ -1019,5 +1059,112 @@ mod tests {
         let bad_json = handle_json_line(&engine, &proj_a, "{not valid json").expect("parse error");
         let parsed_err: Value = serde_json::from_str(&bad_json).unwrap();
         assert_eq!(parsed_err["error"]["code"], PARSE_ERROR_CODE);
+    }
+
+    fn tool_call(engine: &Engine, cwd: &Path, name: &str, arguments: Value) -> Value {
+        call_line(
+            engine,
+            cwd,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": name, "arguments": arguments }
+            }),
+        )
+        .expect("tool response")["result"]
+            .clone()
+    }
+
+    fn tool_payload(result: &Value) -> Value {
+        assert_eq!(result["isError"], false, "tool failed: {result}");
+        serde_json::from_str(result["content"][0]["text"].as_str().expect("text")).expect("json")
+    }
+
+    #[test]
+    fn review_and_labeling_take_fewer_calls() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        for title in ["First", "Second"] {
+            tool_call(
+                &engine,
+                &proj,
+                "koma_create_task",
+                json!({ "title": title, "description": format!("{title} body") }),
+            );
+        }
+
+        // Descriptions only appear when asked for.
+        let compact = tool_payload(&tool_call(&engine, &proj, "koma_list_tasks", json!({})));
+        assert!(compact[0].get("description").is_none());
+        let rich = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_list_tasks",
+            json!({ "include_descriptions": true }),
+        ));
+        assert_eq!(rich.as_array().unwrap().len(), 2);
+        assert!(rich[0]["description"].as_str().unwrap().ends_with("body"));
+
+        // Several tasks in one get.
+        let details = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_get_task",
+            json!({ "ids": ["KOTO-001", "koto-2"] }),
+        ));
+        assert_eq!(details[1]["record"]["task"]["id"], "KOTO-002");
+        assert_eq!(
+            tool_call(&engine, &proj, "koma_get_task", json!({}))["isError"],
+            true
+        );
+
+        // A label added elsewhere survives additive edits, and repeats are harmless.
+        tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({ "id": "KOTO-001", "add_labels": ["concurrent"] }),
+        );
+        for _ in 0..2 {
+            tool_call(
+                &engine,
+                &proj,
+                "koma_update_task",
+                json!({ "id": "KOTO-001", "add_labels": ["Quick-Win"] }),
+            );
+        }
+        let updated = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({ "id": "KOTO-001", "remove_labels": ["missing"] }),
+        ));
+        assert_eq!(
+            updated["task"]["labels"],
+            json!(["concurrent", "quick-win"])
+        );
+        let removed = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({ "id": "KOTO-001", "remove_labels": ["CONCURRENT"] }),
+        ));
+        assert_eq!(removed["task"]["labels"], json!(["quick-win"]));
+
+        // Whole-array labels cannot be mixed with additive edits.
+        assert_eq!(
+            tool_call(
+                &engine,
+                &proj,
+                "koma_update_task",
+                json!({ "id": "KOTO-001", "labels": [], "add_labels": ["x"] }),
+            )["isError"],
+            true
+        );
     }
 }

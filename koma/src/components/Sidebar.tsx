@@ -3,13 +3,12 @@ import {
   FileText,
   FolderGit2,
   LayoutDashboard,
-  LayoutGrid,
   RefreshCw,
   Search,
   Settings,
 } from "lucide-react"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import { isProjectActive, isProjectsSectionActive, type Route } from "../navigation"
+import { isProjectActive, type Route } from "../navigation"
 import { strings } from "../strings"
 import { useSortableRow } from "../useSortableRow"
 import { SortableList } from "./SortableList"
@@ -22,7 +21,6 @@ interface SidebarProps {
   isRescanning: boolean
   onOpenSearch: () => void
   onSelectCommandCenter: () => void
-  onSelectProjects: () => void
   onSelectProject: (projectUid: string) => void
   onSelectTemplates: () => void
   onSelectSettings: () => void
@@ -105,7 +103,6 @@ export function Sidebar({
   isRescanning,
   onOpenSearch,
   onSelectCommandCenter,
-  onSelectProjects,
   onSelectProject,
   onSelectTemplates,
   onSelectSettings,
@@ -115,7 +112,6 @@ export function Sidebar({
   const isCommandCenter = route.kind === "command-center"
   const isTemplates = route.kind === "templates"
   const isSettings = route.kind === "settings"
-  const isProjectsPage = isProjectsSectionActive(route)
 
   return (
     <aside
@@ -189,20 +185,10 @@ export function Sidebar({
 
         <div className="mt-3 flex min-h-0 flex-1 flex-col">
           {!collapsed ? (
-            <div className="mb-1 flex items-center justify-between gap-1">
-              <button
-                type="button"
-                onClick={onSelectProjects}
-                aria-current={isProjectsPage ? "page" : undefined}
-                title={strings.sidebar.openProjectsPage}
-                className={`flex h-6 min-w-0 flex-1 items-center rounded px-2 text-left text-[11px] font-semibold tracking-wide uppercase transition-colors ${
-                  isProjectsPage
-                    ? "bg-active text-fg"
-                    : "text-fg-muted hover:bg-input hover:text-fg"
-                }`}
-              >
+            <div className="mb-1 flex items-center justify-between px-2">
+              <span className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
                 {strings.sidebar.projectsHeading}
-              </button>
+              </span>
               <button
                 type="button"
                 onClick={onRescanProjects}
@@ -217,20 +203,7 @@ export function Sidebar({
                 />
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onSelectProjects}
-              aria-current={isProjectsPage ? "page" : undefined}
-              aria-label={strings.sidebar.openProjectsPage}
-              title={strings.sidebar.openProjectsPage}
-              className={`mb-1 flex h-8 items-center justify-center rounded-md transition-colors ${
-                isProjectsPage ? "bg-active text-fg" : "text-fg-muted hover:bg-input hover:text-fg"
-              }`}
-            >
-              <LayoutGrid className="size-4" aria-hidden="true" />
-            </button>
-          )}
+          ) : null}
 
           <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             {projects.length === 0 && !collapsed ? (

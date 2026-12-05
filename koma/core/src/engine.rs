@@ -731,8 +731,21 @@ impl Engine {
             validate_priority(priority)?;
             task.priority = priority;
         }
+        let has_label_edits = input.add_labels.is_some() || input.remove_labels.is_some();
+        if input.labels.is_some() && has_label_edits {
+            return Err(KomaError::Validation(
+                "Pass either labels or add_labels/remove_labels, not both".to_string(),
+            ));
+        }
         if let Some(labels) = input.labels {
             task.labels = normalize_labels(labels);
+        }
+        if has_label_edits {
+            task.labels = apply_label_edits(
+                &task.labels,
+                input.add_labels.unwrap_or_default(),
+                input.remove_labels.unwrap_or_default(),
+            );
         }
         if let Some(parent_opt) = input.parent {
             task.parent = parent_opt.filter(|p| !p.trim().is_empty());
@@ -1336,6 +1349,26 @@ fn map_status_for_target(
         .find(|s| s.group == StatusGroup::Pending)
         .unwrap_or(&target.statuses[0]);
     (fallback.id.clone(), fallback.group)
+}
+
+/// Adds and removes labels (case-insensitive) while keeping every other label; repeats are harmless.
+pub fn apply_label_edits(
+    current: &[String],
+    additions: Vec<String>,
+    removals: Vec<String>,
+) -> Vec<String> {
+    let removals = normalize_labels(removals);
+    let mut next: Vec<String> = current
+        .iter()
+        .filter(|label| !removals.iter().any(|r| r.eq_ignore_ascii_case(label)))
+        .cloned()
+        .collect();
+    for addition in normalize_labels(additions) {
+        if !next.iter().any(|l| l.eq_ignore_ascii_case(&addition)) {
+            next.push(addition);
+        }
+    }
+    next
 }
 
 fn normalize_labels(labels: Vec<String>) -> Vec<String> {

@@ -3,8 +3,6 @@ export type ProjectViewTab = "board" | "list" | "parked" | "archive"
 export type Route =
   | { kind: "command-center" }
   | { kind: "project"; projectUid: string; tab: ProjectViewTab }
-  | { kind: "projects" }
-  | { kind: "project-settings"; projectUid: string }
   | { kind: "templates" }
   | { kind: "settings" }
 
@@ -65,27 +63,12 @@ export function selectProjectView(
 
 export function selectTopLevelRoute(
   state: NavigationState,
-  kind: "command-center" | "projects" | "templates" | "settings",
+  kind: "command-center" | "templates" | "settings",
 ): NavigationState {
   return {
     ...state,
     route: { kind },
   }
-}
-
-export function selectProjectSettingsRoute(
-  state: NavigationState,
-  projectUid: string,
-): NavigationState {
-  return {
-    ...state,
-    route: { kind: "project-settings", projectUid },
-  }
-}
-
-/** The Projects page and a project's settings page both belong to the sidebar's Projects entry. */
-export function isProjectsSectionActive(route: Route): boolean {
-  return route.kind === "projects" || route.kind === "project-settings"
 }
 
 export function isProjectActive(route: Route, projectUid: string): boolean {

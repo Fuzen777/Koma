@@ -957,23 +957,9 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         Command::Update(args) => {
             let (engine, cwd) = open_engine()?;
             let existing = resolve_task_record(&engine, &cwd, project_flag, &args.id)?;
-            let merged_labels = if !args.add_labels.is_empty() || !args.remove_labels.is_empty() {
-                let removals = clean_list(args.remove_labels);
-                let additions = clean_list(args.add_labels);
-                let mut next = existing.task.labels.clone();
-                next.retain(|label| !removals.iter().any(|r| r.eq_ignore_ascii_case(label)));
-                for add in additions {
-                    if !next
-                        .iter()
-                        .any(|existing_l| existing_l.eq_ignore_ascii_case(&add))
-                    {
-                        next.push(add);
-                    }
-                }
-                Some(next)
-            } else {
-                None
-            };
+            let add_labels = (!args.add_labels.is_empty()).then(|| clean_list(args.add_labels));
+            let remove_labels =
+                (!args.remove_labels.is_empty()).then(|| clean_list(args.remove_labels));
             let parent = if args.clear_parent {
                 Some(None)
             } else {
@@ -988,10 +974,12 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     task_type: args.r#type,
                     status: args.status,
                     priority: args.priority,
-                    labels: merged_labels,
                     parent,
                     blocked_by: args.blocked_by.map(clean_list),
                     related: args.related.map(clean_list),
+                    add_labels,
+                    remove_labels,
+                    ..Default::default()
                 },
             )?;
             let human = format!(

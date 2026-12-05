@@ -3,4 +3,12 @@
 /**
  * Partial update payload where omitted fields keep their existing values.
  */
-export type UpdateTaskInput = { title: string | null, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, parent: string | null | undefined, blocked_by: Array<string> | null, related?: Array<string>, };
+export type UpdateTaskInput = { title: string | null, description: string | null, type: string | null, status: string | null, priority: number | null, labels: Array<string> | null, parent: string | null | undefined, blocked_by: Array<string> | null, related?: Array<string>, 
+/**
+ * Labels to add while keeping the others; cannot be combined with `labels`.
+ */
+add_labels?: Array<string>, 
+/**
+ * Labels to remove while keeping the others; cannot be combined with `labels`.
+ */
+remove_labels?: Array<string>, };

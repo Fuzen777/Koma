@@ -5,7 +5,7 @@
   "title": "Reduce MCP calls for task review and labeling",
   "description": "## Observed Cost\n\nA Quick Wins review of 26 open Koma tasks selected five for labeling. It issued 65 MCP calls: two lists (initial inventory and final verification), 58 calls to `koma_get_task`, and five updates. Dispatching reads together still produced one MCP request per task.\n\n| Detail reads | Reason |\n| ---: | --- |\n| 26 | The compact list included titles, labels, blockers, and comment counts, but omitted descriptions and comment bodies. The agent requested all details. Its response parser expected `task` where the server returned `record.task`. The parser failed after dispatch, and the agent had not retained the raw responses. |\n| 1 | Re-read KOMA-001 to inspect the response shape. |\n| 26 | Repeated the full batch with the corrected parser. |\n| 5 | Re-read the selected tasks immediately before updating them because `koma_update_task` replaces the entire labels array. This shortened the window for losing a concurrent label edit but did not eliminate it. |\n\n## Options to Evaluate\n\n1. **Agent-side improvement.** Inspect and retain one response first, then fetch the other 25 and retain their raw responses before parsing. This alone would have saved 27 detail reads. A selective review could save more by ruling out clearly broad tasks from their summaries and reading details only for plausible or ambiguous candidates.\n2. **Optional descriptions in the list.** Consider an opt-in field such as `include_descriptions` on `koma_list_tasks`. Preserve the compact default. All 26 tasks in this review had zero comments, so one richer list would have supplied all the review evidence. For tasks with comments, the existing count can guide selective detail reads.\n3. **Additive label updates.** Consider an operation such as `add_labels` that adds labels atomically, preserves other labels, and tolerates repeat requests. This could eliminate the five pre-update reads and protect concurrent additions. Existing callers may still need whole-array replacement.\n\n## Verification Scenario\n\nRepeat a review with 26 open tasks, zero comments, and five selected for labeling. With both server changes, the target is seven calls: one enriched list, five additive updates, and one filtered list to verify. Check that an unrelated label added concurrently survives. The API names above are proposals for design review.",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,9 +29,17 @@
       "body": "**Correction to the assumption above**: the CLI already has additive label flags (`koma update --add-label` / `--remove-label`). Only the MCP tool `koma_update_task` replaces the whole array, so decision 2 is about bringing MCP to parity with the CLI, reusing the same core path.",
       "created_at": "2026-12-05T16:30:27Z",
       "updated_at": "2026-12-05T16:30:27Z"
+    },
+    {
+      "id": "1a8d773a-1992-48bf-9a5f-564451911e0a",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in this release:\n\n1. `koma_list_tasks` takes `include_descriptions` (compact default unchanged).\n2. `koma_update_task` takes `add_labels` / `remove_labels`, applied inside the engine's write lock so a concurrently added label survives; mixing them with `labels` is rejected. The CLI's `--add-label` / `--remove-label` now use the same core path.\n3. `koma_get_task` takes `ids` for several tasks in one call (fails if any is missing).\n4. Tool descriptions state the response shapes (`record.task` for get, `task` for create/update/comment).\n\nCovered by `review_and_labeling_take_fewer_calls` in `mcp_core.rs`. The CLI binary needs republishing before agents see the new arguments.",
+      "created_at": "2026-12-05T17:08:01Z",
+      "updated_at": "2026-12-05T17:08:01Z"
     }
   ],
   "created_at": "2026-11-29T01:45:55Z",
-  "updated_at": "2026-12-05T16:30:27Z",
+  "updated_at": "2026-12-05T17:08:01Z",
   "closed_at": null
 }
