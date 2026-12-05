@@ -3,16 +3,12 @@ import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
-  BOARD_COLUMN_FLOOR,
   applyOptimisticBoardReorder,
-  clampColumnWidth,
   columnDropId,
-  columnWidthKey,
   computeBoardReorderPayload,
   groupOpenTasksByType,
   resolveDropStatus,
   resolveDropType,
-  withColumnWidth,
 } from "./boardMath"
 
 const PROJECT_CONFIG: ProjectConfig = {
@@ -191,25 +187,5 @@ describe("Type board grouping", () => {
     expect(resolveDropType(tasks, columnDropId("bug"))).toBe("bug")
     expect(resolveDropType(tasks, "uid-KOTO-001")).toBe("task")
     expect(resolveDropType(tasks, null)).toBeNull()
-  })
-})
-
-describe("column widths", () => {
-  it("keeps widths apart per grouping and never goes below the floor", () => {
-    expect(columnWidthKey("status", "Review")).toBe("status:review")
-    expect(columnWidthKey("type", "review")).toBe("type:review")
-    expect(clampColumnWidth(100)).toBe(BOARD_COLUMN_FLOOR)
-    expect(clampColumnWidth(640.4)).toBe(640)
-  })
-
-  it("sets and resets one column without touching other projects", () => {
-    const saved = { "proj-a": { "status:review": 500 }, "proj-b": { "type:bug": 400 } }
-    const widened = withColumnWidth(saved, "proj-a", "status:pending", 120)
-    expect(widened["proj-a"]).toEqual({ "status:review": 500, "status:pending": BOARD_COLUMN_FLOOR })
-    expect(widened["proj-b"]).toBe(saved["proj-b"])
-
-    const reset = withColumnWidth(saved, "proj-a", "status:review", null)
-    expect(reset["proj-a"]).toBeUndefined()
-    expect(saved["proj-a"]).toEqual({ "status:review": 500 })
   })
 })

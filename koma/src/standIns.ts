@@ -98,7 +98,6 @@ function initialSettings(): AppSettings {
     comment_author_name: "",
     project_order: [],
     board_type_view_projects: [],
-    board_column_widths: {},
     new_task_shortcut: "ctrl+shift+n",
   }
 }

@@ -2,12 +2,6 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
-## 0.1.28 - 2026-12-05
-
-### Added
-
-- KOMA-038. Resize board columns by dragging the edge between two columns. The width is a minimum: other columns share what is left, and the board scrolls once the columns no longer fit. Double-click the edge, or focus it and press Enter, to return the column to auto; arrow keys resize it from the keyboard. Widths are kept per project and per grouping on this PC.
-
 ## 0.1.27 - 2026-12-05
 
 ### Added
@@ -18,7 +12,7 @@ All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
 ### Added
 
-- KOMA-029. Agents need fewer MCP calls to review and label tasks: koma_list_tasks can include descriptions, koma_get_task reads several tasks at once, and koma_update_task adds or removes labels without replacing the others. Tool descriptions now state the response shapes.
+- KOMA-028. Clicking Projects in the sidebar opens a grid of project tiles with counts, last activity, Open Board, New Task and Configure. Configure opens the project's own settings page. Watched folders, pinning, initializing and unregistering projects moved there from Settings.
 
 ## 0.1.25 - 2026-12-05
 

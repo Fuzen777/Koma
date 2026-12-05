@@ -165,40 +165,6 @@ export function applyOptimisticBoardReorder(
 
 export type BoardGrouping = "status" | "type"
 
-/** The narrowest a board column can be, so its cards never break. */
-export const BOARD_COLUMN_FLOOR = 288
-/** How far one arrow key press moves a column edge. */
-export const COLUMN_RESIZE_STEP = 16
-
-/** Widths are kept apart per grouping, so a Status column and a Type column never share one. */
-export function columnWidthKey(grouping: BoardGrouping, columnId: string): string {
-  return `${grouping}:${columnId.toLowerCase()}`
-}
-
-export function clampColumnWidth(width: number): number {
-  return Math.max(BOARD_COLUMN_FLOOR, Math.round(width))
-}
-
-/** Returns the saved widths with one column's minimum width set, or removed when `width` is null. */
-export function withColumnWidth(
-  allWidths: Readonly<Record<string, Record<string, number>>>,
-  projectUid: string,
-  key: string,
-  width: number | null,
-): Record<string, Record<string, number>> {
-  const projectWidths = { ...(allWidths[projectUid] ?? {}) }
-  if (width === null) {
-    delete projectWidths[key]
-  } else {
-    projectWidths[key] = clampColumnWidth(width)
-  }
-  const next = { ...allWidths, [projectUid]: projectWidths }
-  if (Object.keys(projectWidths).length === 0) {
-    delete next[projectUid]
-  }
-  return next
-}
-
 /** Type column a drag would land in: the hovered type column itself, or the hovered card's type. */
 export function resolveDropType(
   tasks: ReadonlyArray<TaskRecord>,
