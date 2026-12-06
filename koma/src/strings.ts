@@ -733,6 +733,22 @@ export const strings = {
     writtenToastTitle: "AGENTS.md Updated",
     writeFailedTitle: "Could Not Write AGENTS.md",
     mcpBody: "Each MCP client stores its configuration differently; copy this into yours.",
+    cliPath: {
+      heading: "Command Line",
+      /** Each follows the command name, except `cli_not_found`. */
+      states: {
+        cli: "opens Koma's command-line tool.",
+        app: "opens the Koma app instead of the command-line tool, so agent and terminal commands do nothing.",
+        other: "opens another program instead of Koma's command-line tool.",
+        missing: "isn't on PATH yet, so terminals and agents can't run it.",
+        cli_not_found: "Koma's command-line tool wasn't found next to the app.",
+      },
+      addToPath: "Add to PATH",
+      hint: "Puts the command-line folder first in your user PATH. New terminals pick it up.",
+      addedToastTitle: "PATH Updated",
+      addedToastBody: "Open a new terminal to use it.",
+      addFailedTitle: "Could Not Update PATH",
+    },
     personalizeBody: "Pick how Koma looks and the name shown on your comments.",
     back: "Back",
     next: "Next",

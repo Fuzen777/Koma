@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import { AppearanceControls } from "../components/AppearanceControls"
+import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { CopyableCodeBlock } from "../components/CopyableCodeBlock"
 import { MCP_CONFIG_SNIPPET } from "../agentSetup"
@@ -320,6 +321,7 @@ export function SettingsView({
           </p>
         </div>
 
+        <CliPathRow />
         <CopyableCodeBlock
           title={strings.settings.mcpConfigHeading}
           content={MCP_CONFIG_SNIPPET}

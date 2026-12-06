@@ -19,6 +19,7 @@ import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
+import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
@@ -731,6 +732,7 @@ const STAND_IN_AGENTS_MD_SECTION = [
   "",
   "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
   "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
+  "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
   "<!-- koma:end -->",
 ].join("\n")
 
@@ -741,6 +743,21 @@ export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
     action: standInAgentsMdWritten.has(projectUid) ? "unchanged" : "append",
     section: STAND_IN_AGENTS_MD_SECTION,
   }
+}
+
+const STAND_IN_CLI_FOLDER = "D:\\Apps\\Koma\\cli"
+let standInCliOnPath = false
+
+/** The preview starts in the case Koma had to fix: `koma` opens the app. */
+export function standInCliPathStatus(): CliPathStatus {
+  return standInCliOnPath
+    ? { state: "cli", resolved: `${STAND_IN_CLI_FOLDER}\\koma.exe`, cli_folder: STAND_IN_CLI_FOLDER }
+    : { state: "app", resolved: "D:\\Apps\\Koma\\Koma.exe", cli_folder: STAND_IN_CLI_FOLDER }
+}
+
+export function standInAddCliToPath(): CliPathStatus {
+  standInCliOnPath = true
+  return standInCliPathStatus()
 }
 
 export function standInWriteAgentsMd(projectUid: string): AgentsMdPreview {

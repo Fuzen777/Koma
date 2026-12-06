@@ -11,6 +11,7 @@ use koma_core::checks::{
     Check, CheckSummary, CreateCheckInput, ImportChecksResult, OutstandingCheck, RecordRunInput,
     UpdateCheckInput,
 };
+use koma_core::cli_path::CliPathStatus;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::github::{GhStatus, GithubSyncReport, SystemGh};
@@ -690,6 +691,25 @@ pub async fn reveal_task_file(
             .engine
             .task_file_absolute_path(&id_or_alias, project_uid.as_deref(), &path)?;
     tauri_plugin_opener::reveal_item_in_dir(absolute).map_err(opener_error)
+}
+
+fn cli_path_error(message: String) -> CommandError {
+    CommandError {
+        code: "CLI_PATH_FAILED".to_string(),
+        message,
+    }
+}
+
+/// What `koma` runs in a new terminal: the command-line tool, the app, another program or nothing.
+#[tauri::command]
+pub async fn cli_path_status() -> Result<CliPathStatus, CommandError> {
+    crate::cli_path::status().map_err(cli_path_error)
+}
+
+/// Puts Koma's command-line tool first in the user PATH and returns the new status.
+#[tauri::command]
+pub async fn add_cli_to_path() -> Result<CliPathStatus, CommandError> {
+    crate::cli_path::add_cli_to_path().map_err(cli_path_error)
 }
 
 /// Opens a project's root folder in File Explorer.

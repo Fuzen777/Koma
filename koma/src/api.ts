@@ -19,6 +19,7 @@ import type { RecordRunInput } from "./bindings/RecordRunInput"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
+import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
@@ -78,6 +79,8 @@ import {
   standInRemoveProject,
   standInSetProjectArchived,
   standInPreviewAgentsMd,
+  standInCliPathStatus,
+  standInAddCliToPath,
   standInBuiltinTaxonomy,
   standInInheritanceReview,
   standInApplyInheritanceReview,
@@ -241,6 +244,22 @@ export async function writeAgentsMd(projectUid: string): Promise<AgentsMdPreview
     return standInWriteAgentsMd(projectUid)
   }
   return invoke<AgentsMdPreview>("write_agents_md", { projectUid })
+}
+
+/** What `koma` runs in a new terminal. */
+export async function cliPathStatus(): Promise<CliPathStatus> {
+  if (!isTauri()) {
+    return standInCliPathStatus()
+  }
+  return invoke<CliPathStatus>("cli_path_status")
+}
+
+/** Puts Koma's command-line tool first in the user PATH; returns the new status. */
+export async function addCliToPath(): Promise<CliPathStatus> {
+  if (!isTauri()) {
+    return standInAddCliToPath()
+  }
+  return invoke<CliPathStatus>("add_cli_to_path")
 }
 
 export async function setProjectArchived(

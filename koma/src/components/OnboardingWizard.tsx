@@ -13,6 +13,7 @@ import {
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { AppearanceControls } from "./AppearanceControls"
+import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { CopyableCodeBlock } from "./CopyableCodeBlock"
 import { ProjectIcon } from "./ProjectIcon"
@@ -212,6 +213,7 @@ export function OnboardingWizard({
                   ))}
                 </ul>
               )}
+              <CliPathRow />
               <p className="text-xs text-fg-muted">{strings.onboarding.mcpBody}</p>
               <CopyableCodeBlock
                 title={strings.settings.mcpConfigHeading}

@@ -2,6 +2,16 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.59 - 2026-12-06
+
+### Added
+
+- KOMA-077. The setup wizard's Agent Setup step and Settings → Agent and MCP Setup show a Command Line row: what `koma` runs in a new terminal (the command-line tool, the Koma app, another program, or nothing), with Add to PATH to put Koma's command-line folder first in the user PATH and take the app's folder out of it.
+
+### Changed
+
+- KOMA-077. Koma's section in a project's AGENTS.md now tells agents to change tasks, comments and checks only through Koma, never by editing `.tasks/` files by hand. Projects show Refreshes the Section until it is written again.
+
 ## 0.1.58 - 2026-12-06
 
 ### Added

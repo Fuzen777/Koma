@@ -48,6 +48,8 @@ import {
   removeProject,
   setProjectArchived,
   previewAgentsMd,
+  cliPathStatus,
+  addCliToPath,
   builtinTaxonomy,
   inheritanceReview,
   applyInheritanceReview,
@@ -547,6 +549,18 @@ export function useWriteAgentsMd() {
     onSuccess: (_, projectUid) => {
       void queryClient.invalidateQueries({ queryKey: ["agentsMd", projectUid] })
     },
+  })
+}
+
+export function useCliPathStatus() {
+  return useQuery({ queryKey: ["cliPath"], queryFn: cliPathStatus })
+}
+
+export function useAddCliToPath() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: addCliToPath,
+    onSuccess: (status) => queryClient.setQueryData(["cliPath"], status),
   })
 }
 

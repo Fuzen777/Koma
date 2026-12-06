@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-077",
+  "aliases": [],
+  "title": "Onboarding: CLI on PATH and Tasks Only Through Koma",
+  "description": "## Short Description\n\nTwo lessons from KOMA-073, asked by Fuzen for the setup wizard:\n\n1. **PATH**: in a shell, `koma` resolved to `D:\\Apps\\Fuzen\\Koma\\Koma.exe` (the desktop app, Windows ignores case) instead of `cli\\koma.exe`, so CLI calls silently did nothing. Onboarding should check what `koma` resolves to and help put the CLI folder on PATH.\n2. **AGENTS.md section**: add a line telling agents to change tasks only through Koma (MCP or CLI), never by editing `.tasks/` files by hand, since hand edits create sync divergences.\n\nPlan awaiting Fuzen's go.\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 66000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-073"
+  ],
+  "comments": [
+    {
+      "id": "889b1e08-46cb-45d2-9ed3-c0d6455c7f6e",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.59 (Fuzen approved option 2A).\n\n1. **AGENTS.md section**: new line, change tasks, comments and checks only through Koma (MCP or CLI), never by editing `.tasks/` files by hand.\n2. **Command Line row** (setup wizard Agent Setup step and Settings → Agent and MCP Setup): shows what `koma` runs in a new terminal (machine then user PATH from the registry, PATHEXT order): CLI, app, another program, nothing, or CLI not installed beside the app.\n3. **Add to PATH**: writes the user PATH as REG_EXPAND_SZ with the cli folder first and the app folder removed (other entries keep their %VAR% form), then broadcasts WM_SETTINGCHANGE. Path logic in `koma_core::cli_path` (unit tested); registry I/O in the Tauri shell (winreg, windows-sys, both already in the lockfile).\n4. **Verified**: Check.cmd passes; browser preview checked both states. Windows app check pending.",
+      "created_at": "2026-12-06T08:41:24Z",
+      "updated_at": "2026-12-06T08:41:24Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T08:41:24Z",
+  "changelog_entry": "Setup and Settings show what `koma` runs in a terminal and can put Koma's command-line tool first on PATH; Koma's AGENTS.md section now tells agents to change tasks only through Koma.",
+  "created_at": "2026-12-06T08:33:48Z",
+  "updated_at": "2026-12-06T08:41:24Z",
+  "closed_at": null
+}

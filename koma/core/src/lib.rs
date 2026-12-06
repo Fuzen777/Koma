@@ -3,6 +3,7 @@
 pub mod agents_md;
 pub mod changelog;
 pub mod checks;
+pub mod cli_path;
 pub mod config;
 pub mod db;
 pub mod engine;

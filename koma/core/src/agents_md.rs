@@ -19,7 +19,8 @@ pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 - Run `koma prime` (or `koma ready --json`) to inspect unblocked work.
 - Use the `koma` MCP server (`koma mcp`) for structured updates and comments.
 - Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.
-- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.";
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.";
 
 /// What writing Koma's section would do to a project's `AGENTS.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

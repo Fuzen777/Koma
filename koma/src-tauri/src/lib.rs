@@ -1,5 +1,6 @@
 //! Thin Tauri v2 desktop shell exposing `koma-core` to the React UI.
 
+mod cli_path;
 mod commands;
 mod events;
 
@@ -126,6 +127,8 @@ pub fn run() {
             commands::open_task_file,
             commands::reveal_task_file,
             commands::open_project_folder,
+            commands::cli_path_status,
+            commands::add_cli_to_path,
             commands::move_task,
             commands::list_templates,
             commands::upsert_global_template,

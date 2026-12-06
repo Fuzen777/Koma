@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "command-line-on-path",
+  "title": "Command Line on PATH",
+  "steps": "1. Open Settings → Agent and MCP Setup (or the setup wizard's Agent Setup step) and read the Command Line row.\n2. If it says `koma` opens the app, click Add to PATH.\n3. Open a new terminal and run `koma --help`.\n4. Open Agent Setup and refresh a project's AGENTS.md section.",
+  "expected": "Before the fix the row names D:\\Apps\\Fuzen\\Koma\\Koma.exe. After Add to PATH it shows a green check and the command-line tool; the new terminal prints the CLI help. The user PATH starts with the cli folder and no longer lists the app folder, and %VAR% entries still expand. The refreshed AGENTS.md section includes the line about changing tasks only through Koma.",
+  "tasks": [
+    "KOMA-077"
+  ],
+  "runs": [
+    {
+      "id": "731c2799-b1c6-417e-8021-1d00a99ce051",
+      "result": "partial",
+      "evidence": "0.1.59: core unit tests cover PATH resolution (case-insensitive Koma.exe match), classification, %VAR% expansion and the new user PATH. Browser preview: row shows the app warning with Add to PATH, then the green CLI state after clicking (stand-in). Registry write and new-terminal check pending in the Windows app.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T08:41:24Z"
+    }
+  ],
+  "created_at": "2026-12-06T08:41:15Z",
+  "updated_at": "2026-12-06T08:41:24Z"
+}
