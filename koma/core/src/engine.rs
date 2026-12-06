@@ -430,25 +430,14 @@ impl Engine {
         Ok(statuses
             .into_iter()
             .map(|status| {
-                let Some(preview) = status.preview.as_ref().filter(|p| p.action.is_outdated())
-                else {
+                if !status
+                    .preview
+                    .as_ref()
+                    .is_some_and(|p| p.action.is_outdated())
+                {
                     return status;
-                };
-                let notes = (!preview.custom_lines.is_empty()).then(|| {
-                    let existing = self
-                        .require_project(&status.project_uid)
-                        .ok()
-                        .and_then(|project| project.config.agent_notes)
-                        .unwrap_or_default();
-                    let mut lines: Vec<String> = existing
-                        .lines()
-                        .map(str::to_string)
-                        .filter(|line| !line.trim().is_empty())
-                        .collect();
-                    lines.extend(preview.custom_lines.iter().cloned());
-                    lines.join("\n")
-                });
-                let result = self.write_agents_md(&status.project_uid, notes);
+                }
+                let result = self.refresh_agents_md(&status.project_uid);
                 AgentsMdStatus {
                     error: result.as_ref().err().map(ToString::to_string),
                     preview: result.ok().or(status.preview),
@@ -456,6 +445,28 @@ impl Engine {
                 }
             })
             .collect())
+    }
+
+    /// Adds or refreshes one project's Koma section without losing anything: lines in the old
+    /// section that aren't Koma's own are appended to the project's agent notes first. The file
+    /// is backed up before it changes.
+    pub fn refresh_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        let preview = self.preview_agents_md(project_uid)?;
+        let notes = (!preview.custom_lines.is_empty()).then(|| {
+            let existing = self
+                .require_project(project_uid)
+                .ok()
+                .and_then(|project| project.config.agent_notes)
+                .unwrap_or_default();
+            existing
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .map(str::to_string)
+                .chain(preview.custom_lines.iter().cloned())
+                .collect::<Vec<_>>()
+                .join("\n")
+        });
+        self.write_agents_md(project_uid, notes)
     }
 
     /// Puts Koma's backup back as the project's `AGENTS.md`.

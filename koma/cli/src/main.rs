@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use koma_core::agents_md::AgentsMdAction;
 use koma_core::changelog::ChangelogRange;
 use koma_core::checks::{CheckResult, CreateCheckInput, RecordRunInput};
 use koma_core::config::{BuildKind, resolve_data_dir};
@@ -192,6 +193,14 @@ enum Command {
 
     /// Output compact project state, valid types/statuses, and workflow rules for AI agents.
     Prime,
+
+    /// Check Koma's section in the current project's AGENTS.md, or refresh it with `--write`.
+    AgentsMd {
+        /// Add or refresh the section. Lines in it that aren't Koma's own move into the
+        /// project's agent notes; Koma backs the file up first.
+        #[arg(long)]
+        write: bool,
+    },
 
     /// Start the stdio JSON-RPC 2.0 MCP server.
     Mcp,
@@ -560,6 +569,8 @@ struct PrimeProjectEntry {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     subprojects: Vec<SubprojectDef>,
     statuses: Vec<PrimeStatusEntry>,
+    /// The project's AGENTS.md has an older Koma section.
+    agents_md_outdated: bool,
 }
 
 #[derive(Serialize)]
@@ -962,6 +973,9 @@ fn build_prime_payload(
                     group: s.group,
                 })
                 .collect(),
+            agents_md_outdated: engine
+                .preview_agents_md(&summary.uid)
+                .is_ok_and(|preview| preview.action.is_outdated()),
         }
     });
 
@@ -996,6 +1010,9 @@ fn build_prime_payload(
             .iter()
             .map(|s| format!("{} ({:?})", s.id, s.group))
             .collect();
+        if active.agents_md_outdated {
+            text.push_str("Warning: this project's AGENTS.md has an out-of-date Koma section. Tell the user, who can refresh it in Koma (Settings, AGENTS.md) or with `koma agents-md --write`.\n");
+        }
         text.push_str(&format!("Valid Statuses: {}\n\n", status_list.join(", ")));
     } else {
         let visible: Vec<&ProjectSummary> = projects.iter().filter(|p| !p.is_archived).collect();
@@ -1640,6 +1657,21 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 }
             }
         }
+        Command::AgentsMd { write } => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let preview = if write {
+                engine.refresh_agents_md(&project.uid)?
+            } else {
+                engine.preview_agents_md(&project.uid)?
+            };
+            let human = format!(
+                "{}: {}",
+                preview.path,
+                agents_md_action_label(preview.action, write)
+            );
+            RenderedOutput::from_data(preview, human)
+        }
         Command::Prime => {
             let (engine, cwd) = open_engine()?;
             let (payload, human) = build_prime_payload(&engine, &cwd, project_flag)?;
@@ -1649,6 +1681,19 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let (engine, cwd) = open_engine()?;
             mcp_stdio::run(&engine, &cwd)?;
             Ok(RenderedOutput::Nothing)
+        }
+    }
+}
+
+/// What `koma agents-md` reports for a section's state.
+fn agents_md_action_label(action: AgentsMdAction, written: bool) -> &'static str {
+    match (action, written) {
+        (AgentsMdAction::Unchanged, true) => "written, up to date",
+        (AgentsMdAction::Unchanged, false) => "up to date",
+        (AgentsMdAction::Create, _) => "no AGENTS.md yet (`koma agents-md --write` creates it)",
+        (AgentsMdAction::Append, _) => "no Koma section yet (`koma agents-md --write` adds it)",
+        (AgentsMdAction::Update | AgentsMdAction::Replace, _) => {
+            "out of date (`koma agents-md --write` refreshes it)"
         }
     }
 }

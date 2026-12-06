@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.77 - 2026-12-06
+
+### Added
+
+- KOMA-086. `koma agents-md` reports whether the current project's AGENTS.md section is up to date, and `koma agents-md --write` refreshes it the same way as Update All. `koma prime` warns agents when the section is out of date.
+
 ## 0.1.76 - 2026-12-06
 
 ### Added

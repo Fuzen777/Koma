@@ -5,7 +5,7 @@
   "title": "AGENTS.md CLI Command and Prime Warning",
   "description": "`koma agents-md --check` / `--write` for the current project, and `koma prime` prints a one-line warning when the project's Koma section is out of date.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 71000.0,
@@ -14,9 +14,20 @@
   "related": [
     "KOMA-082"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "f0f9dc81-92f6-48c7-95e6-4839fc241311",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.77. New `koma agents-md [--write]` (honours `--project` and `--json`, returns the AgentsMdPreview). `--write` goes through the new `Engine::refresh_agents_md`, now also used by Update All: custom lines appended to Agent Notes, file backed up first. `koma prime` adds `agents_md_outdated` to the active project entry and prints a warning line telling the agent to tell the user. Ran `koma agents-md` and `koma prime` against the dev data; Check.cmd passes.",
+      "created_at": "2026-12-06T13:49:12Z",
+      "updated_at": "2026-12-06T13:49:12Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:49:11Z",
+  "changelog_entry": "`koma agents-md` reports whether the current project's AGENTS.md section is up to date, and `koma agents-md --write` refreshes it the same way as Update All. `koma prime` warns agents when the section is out of date.",
   "created_at": "2026-12-06T12:46:57Z",
-  "updated_at": "2026-12-06T12:46:57Z",
+  "updated_at": "2026-12-06T13:49:12Z",
   "closed_at": null
 }
