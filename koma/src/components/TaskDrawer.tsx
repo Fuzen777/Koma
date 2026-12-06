@@ -60,6 +60,7 @@ import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
+import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
 
@@ -761,43 +762,25 @@ function DrawerBody({
           </label>
 
           {task.blocked_by.length > 0 || blockers.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 sm:col-span-2">
+            <div className="flex flex-col gap-1 sm:col-span-2">
               {task.blocked_by.map((blockerId) => {
                 const preview = blockers.find(
                   (b) => b.id.toLowerCase() === blockerId.toLowerCase(),
                 )
                 return (
-                  <TaskReference
+                  <LinkedTaskRow
                     key={blockerId}
                     taskId={blockerId}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 text-[11px] text-danger"
-                  >
-                    <Ban className="size-2.5" aria-hidden="true" />
-                    <button
-                      type="button"
-                      onClick={() => onOpenTask(blockerId, null)}
-                      className="font-mono font-medium hover:underline"
-                    >
-                      <TaskId id={blockerId} />
-                    </button>
-                    {preview ? (
-                      <span className="max-w-44 truncate text-fg-secondary">
-                        {preview.title}
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={`${strings.actions.dismiss} ${blockerId}`}
-                      onClick={() =>
-                        void saveField({
-                          blocked_by: task.blocked_by.filter((id) => id !== blockerId),
-                        })
-                      }
-                      className="hover:text-fg"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  </TaskReference>
+                    title={preview?.title}
+                    tone="danger"
+                    icon={<Ban className="size-2.5" aria-hidden="true" />}
+                    onOpen={() => onOpenTask(blockerId, null)}
+                    onRemove={() =>
+                      void saveField({
+                        blocked_by: task.blocked_by.filter((id) => id !== blockerId),
+                      })
+                    }
+                  />
                 )
               })}
             </div>
@@ -816,41 +799,21 @@ function DrawerBody({
               onPick={(taskId) => void saveField({ related: [...ownRelated, taskId] })}
             />
             {relatedLinks.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-col gap-1">
                 {relatedLinks.map((link) => (
-                  <TaskReference
+                  <LinkedTaskRow
                     key={`${link.owner.internal_uid}:${link.id}`}
                     taskId={link.id}
                     projectUid={link.record?.project_uid ?? null}
                     record={link.record ?? undefined}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
-                  >
-                    <Link2 className="size-2.5" aria-hidden="true" />
-                    <button
-                      type="button"
-                      onClick={() => onOpenTask(link.id, link.record?.project_uid ?? null)}
-                      className="font-mono font-medium text-fg hover:underline"
-                    >
-                      <TaskId
-                        id={link.id}
-                        projectUid={link.record?.project_uid}
-                        tintPrefix={Boolean(
-                          link.record && link.record.project_uid !== record.project_uid,
-                        )}
-                      />
-                    </button>
-                    {link.record ? (
-                      <span className="max-w-44 truncate">{link.record.task.title}</span>
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={`${strings.actions.dismiss} ${link.id}`}
-                      onClick={() => void removeRelatedLink(link)}
-                      className="hover:text-fg"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  </TaskReference>
+                    title={link.record?.task.title}
+                    icon={<Link2 className="size-2.5" aria-hidden="true" />}
+                    tintPrefix={Boolean(
+                      link.record && link.record.project_uid !== record.project_uid,
+                    )}
+                    onOpen={() => onOpenTask(link.id, link.record?.project_uid ?? null)}
+                    onRemove={() => void removeRelatedLink(link)}
+                  />
                 ))}
               </div>
             ) : null}

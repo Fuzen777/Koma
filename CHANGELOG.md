@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.64 - 2026-12-06
+
+### Fixed
+
+- KOMA-070. Blockers and related tasks in the task drawer show as full-width rows, so long titles use the drawer's width instead of being cut short in a small box.
+
 ## 0.1.63 - 2026-12-06
 
 ### Added
