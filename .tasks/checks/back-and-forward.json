@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "back-and-forward",
+  "title": "Back and Forward",
+  "steps": "Visit Command Center, a project board, its List tab, then Settings. Use the title bar's Back arrow, Alt+Left, the mouse back button, then Forward / Alt+Right / mouse forward button.",
+  "expected": "Each step retraces the pages in order; the arrows are dimmed when there's nowhere to go; visiting a new page after going back clears Forward.",
+  "tasks": [
+    "KOMA-067"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T13:17:13Z",
+  "updated_at": "2026-12-06T13:17:13Z"
+}

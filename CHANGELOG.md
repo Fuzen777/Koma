@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.71 - 2026-12-06
+
+### Added
+
+- KOMA-067. Back and Forward arrows in the title bar move through the pages visited this session, as in a browser. Alt+Left, Alt+Right and the mouse's side buttons do the same.
+
 ## 0.1.70 - 2026-12-06
 
 ### Added

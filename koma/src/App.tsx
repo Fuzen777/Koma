@@ -19,14 +19,20 @@ import { TaskHoverProvider } from "./components/TaskReference"
 import { ToastProvider } from "./components/ToastStack"
 import { WindowTitleBar } from "./components/WindowTitleBar"
 import {
+  canGoBack,
+  canGoForward,
   createInitialNavigationState,
+  goBack,
+  goForward,
   PROJECT_VIEW_TABS,
+  recordNavigation,
   selectProjectRoute,
   selectSubprojectRoute,
   setSubprojectFilter,
   selectProjectSettingsRoute,
   selectProjectView,
   selectTopLevelRoute,
+  type NavigationState,
   type ProjectViewTab,
 } from "./navigation"
 import {
@@ -238,7 +244,46 @@ function ProjectWorkspace({
 
 function KomaShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [nav, setNav] = useState(createInitialNavigationState)
+  const [nav, setNavState] = useState(createInitialNavigationState)
+  // Every navigation goes through here so Back and Forward can retrace it.
+  const setNav = useCallback(
+    (update: (prev: NavigationState) => NavigationState) =>
+      setNavState((prev) => recordNavigation(prev, update(prev))),
+    [],
+  )
+  const navigateBack = useCallback(() => setNavState(goBack), [])
+  const navigateForward = useCallback(() => setNavState(goForward), [])
+
+  // Alt+Left / Alt+Right and the mouse's side buttons, as in a browser.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault()
+        navigateBack()
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault()
+        navigateForward()
+      }
+    }
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button === 3) {
+        event.preventDefault()
+        navigateBack()
+      } else if (event.button === 4) {
+        event.preventDefault()
+        navigateForward()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    window.addEventListener("mouseup", onMouseUp)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("mouseup", onMouseUp)
+    }
+  }, [navigateBack, navigateForward])
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0)
   const [modalSession, setModalSession] = useState<{
     id: number
@@ -539,6 +584,12 @@ function KomaShell() {
               : null
           }
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          history={{
+            canGoBack: canGoBack(nav),
+            canGoForward: canGoForward(nav),
+            onBack: navigateBack,
+            onForward: navigateForward,
+          }}
           onNewTask={openNewTask}
           onOpenSearch={openCommandPalette}
           onSetTheme={handleSetTheme}

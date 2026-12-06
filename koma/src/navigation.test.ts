@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
+  canGoBack,
+  canGoForward,
   createInitialNavigationState,
+  goBack,
+  goForward,
+  recordNavigation,
+  type NavigationState,
   isProjectActive,
   isProjectsSectionActive,
   selectProjectRoute,
@@ -50,5 +56,34 @@ describe("navigation state", () => {
       projectUid: "proj-a",
       section: "subprojects",
     })
+  })
+})
+
+describe("navigation history", () => {
+  it("goes back and forward like a browser and forgets Forward on a new page", () => {
+    const visit = (state: NavigationState, next: NavigationState) => recordNavigation(state, next)
+    let nav = createInitialNavigationState()
+    nav = visit(nav, selectProjectRoute(nav, "proj-a"))
+    nav = visit(nav, selectTopLevelRoute(nav, "settings"))
+    expect(canGoBack(nav)).toBe(true)
+    expect(canGoForward(nav)).toBe(false)
+
+    nav = goBack(nav)
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "board" })
+    nav = goBack(nav)
+    expect(nav.route.kind).toBe("command-center")
+    expect(canGoBack(nav)).toBe(false)
+
+    nav = goForward(nav)
+    expect(nav.route.kind).toBe("project")
+    expect(canGoForward(nav)).toBe(true)
+
+    nav = visit(nav, selectTopLevelRoute(nav, "templates"))
+    expect(canGoForward(nav)).toBe(false)
+    expect(goBack(nav).route.kind).toBe("project")
+
+    // Staying on the same page records nothing.
+    const same = visit(nav, selectTopLevelRoute(nav, "templates"))
+    expect(same.history?.back.length).toBe(nav.history?.back.length)
   })
 })

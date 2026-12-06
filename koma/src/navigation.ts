@@ -26,6 +26,67 @@ export interface NavigationState {
   tabByProject: Record<string, ProjectViewTab>
   /** Subproject each project's Board and List are filtered to (`none` = tasks without one). */
   subprojectByProject?: Record<string, string | null>
+  /** Pages visited this session, for Back and Forward. */
+  history?: NavigationHistory
+}
+
+export interface NavigationHistory {
+  back: Route[]
+  forward: Route[]
+}
+
+/** How many pages Back can return through. */
+export const HISTORY_LIMIT = 50
+
+function sameRoute(a: Route, b: Route): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * Applies a navigation and records it: when the page changes, the page left joins the Back list
+ * and the Forward list is cleared, as in a browser.
+ */
+export function recordNavigation(prev: NavigationState, next: NavigationState): NavigationState {
+  if (next === prev || sameRoute(prev.route, next.route)) {
+    return next
+  }
+  const back = [...(prev.history?.back ?? []), prev.route].slice(-HISTORY_LIMIT)
+  return { ...next, history: { back, forward: [] } }
+}
+
+export function canGoBack(state: NavigationState): boolean {
+  return (state.history?.back.length ?? 0) > 0
+}
+
+export function canGoForward(state: NavigationState): boolean {
+  return (state.history?.forward.length ?? 0) > 0
+}
+
+/** Returns to the previous page, keeping the current one for Forward. */
+export function goBack(state: NavigationState): NavigationState {
+  const back = state.history?.back ?? []
+  const target = back.at(-1)
+  if (!target) {
+    return state
+  }
+  return {
+    ...state,
+    route: target,
+    history: { back: back.slice(0, -1), forward: [state.route, ...(state.history?.forward ?? [])] },
+  }
+}
+
+/** Goes to the page left by Back. */
+export function goForward(state: NavigationState): NavigationState {
+  const [target, ...forward] = state.history?.forward ?? []
+  if (!target) {
+    return state
+  }
+  return {
+    ...state,
+    route: target,
+    history: { back: [...(state.history?.back ?? []), state.route], forward },
+  }
 }
 
 export function createInitialNavigationState(): NavigationState {

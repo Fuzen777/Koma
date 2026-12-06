@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, SunMoon } from "lucide-react"
+import { ArrowLeft, ArrowRight, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, SunMoon } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
 import { nextAlternateTheme } from "../colorScheme"
 import {
@@ -26,6 +26,13 @@ interface WindowTitleBarProps<TabId extends string> {
   /** Board / List / Parked / Archive while a project is open. */
   viewSwitcher: TitleBarViewSwitcher<TabId> | null
   onToggleSidebar: () => void
+  /** Back and Forward through the pages visited this session. */
+  history: {
+    canGoBack: boolean
+    canGoForward: boolean
+    onBack: () => void
+    onForward: () => void
+  }
   onNewTask: () => void
   onOpenSearch: () => void
   onSetTheme: (mode: ThemeMode) => void
@@ -69,6 +76,7 @@ export function WindowTitleBar<TabId extends string>({
   themeMode,
   viewSwitcher,
   onToggleSidebar,
+  history,
   onNewTask,
   onOpenSearch,
   onSetTheme,
@@ -134,6 +142,28 @@ export function WindowTitleBar<TabId extends string>({
             <PanelLeftClose className="size-4" aria-hidden="true" />
           )}
         </button>
+        <div className="flex shrink-0 items-center">
+          <button
+            type="button"
+            onClick={history.onBack}
+            disabled={!history.canGoBack}
+            aria-label={strings.titleBar.back}
+            title={strings.titleBar.back}
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={history.onForward}
+            disabled={!history.canGoForward}
+            aria-label={strings.titleBar.forward}
+            title={strings.titleBar.forward}
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
+          >
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </button>
+        </div>
 
         <div
           data-tauri-drag-region

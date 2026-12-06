@@ -5,15 +5,26 @@
   "title": "Previous/Next in the Title Bar to quickly navigate between pages.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 57000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b1bd0d74-c867-4b77-bf19-d50300f72238",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.71. navigation.ts gains a browser-style history (back/forward lists of routes, capped at 50, pure functions with tests). App routes every navigation through `recordNavigation`, so all existing call sites are covered; switching a project's tab counts as a page, a subproject filter does not. Title bar: Back/Forward icon buttons after the sidebar toggle, disabled when there's nowhere to go. Alt+Left/Right and mouse buttons 4/5 also work. Verified in the browser preview.",
+      "created_at": "2026-12-06T13:17:12Z",
+      "updated_at": "2026-12-06T13:17:12Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:17:12Z",
+  "changelog_entry": "Back and Forward arrows in the title bar move through the pages visited this session, as in a browser. Alt+Left, Alt+Right and the mouse's side buttons do the same.",
   "created_at": "2026-12-05T20:12:15Z",
-  "updated_at": "2026-12-05T20:12:15Z",
+  "updated_at": "2026-12-06T13:17:12Z",
   "closed_at": null
 }

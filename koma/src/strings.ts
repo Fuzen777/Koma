@@ -13,6 +13,8 @@ export const strings = {
 
   titleBar: {
     searchLabel: "Search…",
+    back: "Back (Alt+Left)",
+    forward: "Forward (Alt+Right)",
   },
 
   theme: {
