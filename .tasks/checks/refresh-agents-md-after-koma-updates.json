@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "refresh-agents-md-after-koma-updates",
+  "title": "Refresh AGENTS.md After Koma Updates",
+  "steps": "Tick Refresh After Koma Updates in Settings → AGENTS.md. Make a project's Koma section out of date, then install a newer Koma build and start it.",
+  "expected": "A toast says the sections were refreshed for the new version; the rows are Up to Date and each has a backup. Restarting the same version shows nothing new.",
+  "tasks": [
+    "KOMA-088"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T13:57:16Z",
+  "updated_at": "2026-12-06T13:57:16Z"
+}

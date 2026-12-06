@@ -1,7 +1,13 @@
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react"
 import { formatApiError } from "../api"
 import { countOutdatedAgentsMd } from "../agentsMdStatus"
-import { useAgentsMdStatusAll, useProjects, useUpdateAllAgentsMd } from "../queries"
+import {
+  useAgentsMdStatusAll,
+  usePatchSettings,
+  useProjects,
+  useSettings,
+  useUpdateAllAgentsMd,
+} from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { AgentsMdRow } from "./AgentsMdRow"
@@ -14,6 +20,8 @@ export function AgentsMdCard() {
   const { data: projects = [] } = useProjects()
   const { data: statuses } = useAgentsMdStatusAll()
   const updateAll = useUpdateAllAgentsMd()
+  const { data: settings } = useSettings()
+  const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
   const outdated = statuses ? countOutdatedAgentsMd(statuses) : 0
   const visibleProjects = projects.filter((project) => !project.is_archived)
@@ -82,6 +90,22 @@ export function AgentsMdCard() {
             <span>{strings.agentsMd.allUpToDate}</span>
           </p>
         )
+      ) : null}
+      {settings ? (
+        <label className="flex cursor-pointer items-start gap-2 text-xs text-fg">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={settings.auto_refresh_agents_md}
+            onChange={(event) =>
+              patchSettings.mutate({ auto_refresh_agents_md: event.target.checked })
+            }
+          />
+          <span className="flex flex-col">
+            <span className="font-medium">{strings.agentsMd.autoRefresh}</span>
+            <span className="text-[11px] text-fg-secondary">{strings.agentsMd.autoRefreshHint}</span>
+          </span>
+        </label>
       ) : null}
       {visibleProjects.length === 0 ? (
         <p className="text-xs text-fg-muted">{strings.onboarding.noProjectsYet}</p>

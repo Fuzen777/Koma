@@ -141,6 +141,8 @@ function initialSettings(): AppSettings {
     comment_author_name: "",
     project_order: [],
     top_pinned_projects: [],
+    auto_refresh_agents_md: false,
+    last_run_version: "",
     project_sort: "manual",
     board_type_view_projects: [],
     board_column_widths: {},

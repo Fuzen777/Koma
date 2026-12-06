@@ -25,6 +25,15 @@ comment_author_name: string,
  */
 project_order: Array<string>, 
 /**
+ * Refresh out-of-date Koma sections in every project's AGENTS.md (each backed up first) when
+ * Koma starts on a new version.
+ */
+auto_refresh_agents_md: boolean, 
+/**
+ * The Koma version that last ran, to notice an update. Empty before the first run.
+ */
+last_run_version: string, 
+/**
  * Projects kept at the top of the sidebar and the Projects page, whatever the sort.
  */
 top_pinned_projects: Array<string>, 

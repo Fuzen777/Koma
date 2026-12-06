@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.79 - 2026-12-06
+
+### Added
+
+- KOMA-088. Refresh After Koma Updates, in Settings → AGENTS.md: when Koma first starts on a new version, it refreshes every out-of-date Koma section (each file backed up first) and says so in a toast.
+
 ## 0.1.78 - 2026-12-06
 
 ### Added

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { formatApiError, previewAllAgentsMd, showMainWindow } from "./api"
-import { agentsMdErrors, countOutdatedAgentsMd } from "./agentsMdStatus"
+import { formatApiError, showMainWindow } from "./api"
+import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
@@ -371,43 +371,11 @@ function KomaShell() {
     }
   }, [projectsLoaded, projects.length])
 
-  // Once per start, in the background: warn when a project's AGENTS.md is out of date.
-  const agentsMdCheckedRef = useRef(false)
-  useEffect(() => {
-    if (!projectsLoaded || projects.length === 0 || agentsMdCheckedRef.current) {
-      return
-    }
-    agentsMdCheckedRef.current = true
-    void previewAllAgentsMd()
-      .then((statuses) => {
-        const errors = agentsMdErrors(statuses)
-        if (errors.length > 0) {
-          pushToast({ tone: "error", title: strings.agentsMd.checkFailedTitle, message: errors.join("\n") })
-        }
-        const outdated = countOutdatedAgentsMd(statuses)
-        if (outdated > 0) {
-          pushToast({
-            tone: "warning",
-            title: strings.agentsMd.outdatedToastTitle,
-            message: `${outdated} ${
-              outdated === 1 ? strings.agentsMd.outdatedOne : strings.agentsMd.outdatedMany
-            }`,
-            durationMs: 12000,
-            action: {
-              label: strings.agentsMd.review,
-              onClick: () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
-            },
-          })
-        }
-      })
-      .catch((error: unknown) =>
-        pushToast({
-          tone: "error",
-          title: strings.agentsMd.checkFailedTitle,
-          message: formatApiError(error),
-        }),
-      )
-  }, [projectsLoaded, projects.length, pushToast, setNav])
+  useStartupAgentsMdCheck({
+    projectsLoaded,
+    projectCount: projects.length,
+    onReview: () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
+  })
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 

@@ -1102,6 +1102,13 @@ pub struct AppSettings {
     /// Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
     #[serde(default)]
     pub project_order: Vec<String>,
+    /// Refresh out-of-date Koma sections in every project's AGENTS.md (each backed up first) when
+    /// Koma starts on a new version.
+    #[serde(default)]
+    pub auto_refresh_agents_md: bool,
+    /// The Koma version that last ran, to notice an update. Empty before the first run.
+    #[serde(default)]
+    pub last_run_version: String,
     /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
     #[serde(default)]
     pub top_pinned_projects: Vec<String>,
@@ -1166,6 +1173,8 @@ impl Default for AppSettings {
             comment_author_name: String::new(),
             project_order: Vec::new(),
             top_pinned_projects: Vec::new(),
+            auto_refresh_agents_md: false,
+            last_run_version: String::new(),
             project_sort: ProjectSort::default(),
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),

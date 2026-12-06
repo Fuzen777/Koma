@@ -5,7 +5,7 @@
   "title": "Refresh AGENTS.md After Koma Updates",
   "description": "Optional global setting: after Koma updates, refresh outdated Koma sections in every project's AGENTS.md automatically (with the backup from KOMA-082) and say what changed in a toast.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 73000.0,
@@ -14,9 +14,20 @@
   "related": [
     "KOMA-082"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "367ae050-8fd8-4124-a8d3-46f18b6a921f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.79. Global settings `auto_refresh_agents_md` (off by default) and `last_run_version`. The startup check moved into `useStartupAgentsMdCheck`: it records the running version; on the first start after an update (previous version known and different) with the setting on, it runs Update All (backups included) and shows a success toast with the count and Review; otherwise the out-of-date warning as before. First-ever run only records the version. Checkbox lives in Settings → AGENTS.md. Check.cmd passes; the regular startup toast re-verified in the browser preview.",
+      "created_at": "2026-12-06T13:57:16Z",
+      "updated_at": "2026-12-06T13:57:16Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:57:16Z",
+  "changelog_entry": "Refresh After Koma Updates, in Settings → AGENTS.md: when Koma first starts on a new version, it refreshes every out-of-date Koma section (each file backed up first) and says so in a toast.",
   "created_at": "2026-12-06T12:46:58Z",
-  "updated_at": "2026-12-06T12:46:58Z",
+  "updated_at": "2026-12-06T13:57:16Z",
   "closed_at": null
 }
