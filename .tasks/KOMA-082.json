@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-082",
+  "aliases": [],
+  "title": "AGENTS.md card changes",
+  "description": "## Short Description\n\n- Warn here directly if any is out of date (check when settings are opened and when the app opens, don’t do it on the main thread so this is done in the background without slowing down anything, toast if there is an error or an outdated file\n- Offer a one-click update all directly from there. Save a single backup of each AGENT.md in the app’s folder before applying so the user can recover if something goes wrong, offer that backup in the details view. A new apply will overwrite it. \n- Feel free to suggest more.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 68000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T12:12:48Z",
+  "updated_at": "2026-12-06T12:12:48Z",
+  "closed_at": null
+}

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.63 - 2026-12-06
+
+### Added
+
+- KOMA-081. When a task with outstanding manual checks moves to Done, the dialog recaps each check's steps and expected result and offers Mark Done & Validate Checks, which records a Passed run for each before the move. Mark Done Anyway is still there.
+
 ## 0.1.62 - 2026-12-06
 
 ### Added

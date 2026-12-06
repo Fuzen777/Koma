@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-070",
+  "aliases": [],
+  "title": "Long task names in related tasks appear weirdly",
+  "description": "The box is too small, so everything overflows.",
+  "type": "bug",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 60000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-05T20:17:10Z",
+  "updated_at": "2026-12-05T20:17:10Z",
+  "closed_at": null
+}

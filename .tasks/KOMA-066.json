@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-066",
+  "aliases": [],
+  "title": "Pin Projects in the Sidebar + Sort by last activity in the Sidebar & Projects Menu.",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 56000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-05T20:09:29Z",
+  "updated_at": "2026-12-05T20:09:29Z",
+  "closed_at": null
+}

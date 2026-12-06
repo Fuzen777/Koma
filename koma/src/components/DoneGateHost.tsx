@@ -1,15 +1,26 @@
 import { useEffect, useState } from "react"
-import { FlaskConical } from "lucide-react"
+import { FlaskConical, LoaderCircle } from "lucide-react"
+import { formatApiError, recordCheckRun } from "../api"
 import { setDoneGateHandler, type DoneGateRequest } from "../doneGate"
+import { useCheckMutation, useSettings } from "../queries"
 import { strings } from "../strings"
+import { useToast } from "../toast"
+import { MarkdownBody } from "./MarkdownBody"
 import { TaskId, TaskReference } from "./TaskReference"
 
-/** Asks before a task with outstanding manual checks moves to Done. Mounted once in App. */
+/**
+ * Asks before a task with outstanding manual checks moves to Done, recapping each check so the
+ * user knows what validating confirms. Mounted once in App.
+ */
 export function DoneGateHost() {
   const [pending, setPending] = useState<{
     request: DoneGateRequest
     resolve: (go: boolean) => void
   } | null>(null)
+  const [validating, setValidating] = useState(false)
+  const checkMutation = useCheckMutation()
+  const { data: settings } = useSettings()
+  const { pushToast } = useToast()
 
   useEffect(() => {
     setDoneGateHandler(
@@ -23,7 +34,7 @@ export function DoneGateHost() {
       return
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !validating) {
         event.stopPropagation()
         pending.resolve(false)
         setPending(null)
@@ -31,7 +42,7 @@ export function DoneGateHost() {
     }
     window.addEventListener("keydown", onKeyDown, true)
     return () => window.removeEventListener("keydown", onKeyDown, true)
-  }, [pending])
+  }, [pending, validating])
 
   if (!pending) {
     return null
@@ -40,17 +51,39 @@ export function DoneGateHost() {
     pending.resolve(go)
     setPending(null)
   }
+  const validateAndAnswer = async () => {
+    setValidating(true)
+    try {
+      await checkMutation.mutateAsync({
+        run: async () => {
+          for (const check of pending.request.checks) {
+            await recordCheckRun(pending.request.projectUid, check.id, {
+              result: "passed",
+              evidence: strings.checks.gateValidatedEvidence,
+              author: settings?.comment_author_name ?? "",
+              author_type: "human",
+            })
+          }
+        },
+      })
+      answer(true)
+    } catch (error) {
+      pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
+    } finally {
+      setValidating(false)
+    }
+  }
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={strings.checks.gateTitle}
-      onClick={() => answer(false)}
+      onClick={() => (validating ? undefined : answer(false))}
       className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-md flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
       >
         <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
           <FlaskConical className="size-4 text-warning" aria-hidden="true" />
@@ -62,26 +95,63 @@ export function DoneGateHost() {
           </TaskReference>{" "}
           — {pending.request.taskTitle}. {strings.checks.gateBody}
         </p>
-        <ul className="list-disc pl-5 text-sm text-fg">
-          {pending.request.checks.map((title) => (
-            <li key={title}>{title}</li>
+        <ul className="koma-scroll flex min-h-0 flex-col gap-2 overflow-y-auto">
+          {pending.request.checks.map((check) => (
+            <li
+              key={check.id}
+              className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2"
+            >
+              <span className="text-sm font-medium text-fg">{check.title}</span>
+              {check.steps.trim() ? (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-fg-muted">
+                    {strings.checks.stepsLabel}
+                  </span>
+                  <MarkdownBody content={check.steps} className="text-xs text-fg-secondary" />
+                </div>
+              ) : null}
+              {check.expected.trim() ? (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-fg-muted">
+                    {strings.checks.expectedLabel}
+                  </span>
+                  <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
+                </div>
+              ) : null}
+            </li>
           ))}
         </ul>
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button
             type="button"
+            disabled={validating}
             onClick={() => answer(false)}
-            className="h-8 rounded-lg px-3 text-sm font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            className="h-8 rounded-lg px-3 text-sm font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
           >
             {strings.actions.cancel}
           </button>
           <button
             type="button"
-            autoFocus
+            disabled={validating}
             onClick={() => answer(true)}
-            className="h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+            className="h-8 rounded-lg border border-line bg-input px-3 text-sm font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             {strings.checks.gateConfirm}
+          </button>
+          <button
+            type="button"
+            autoFocus
+            disabled={validating}
+            onClick={() => void validateAndAnswer()}
+            className="relative h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+          >
+            <span className={validating ? "invisible" : undefined}>{strings.checks.gateValidate}</span>
+            {validating ? (
+              <LoaderCircle
+                className="absolute inset-0 m-auto size-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
           </button>
         </div>
       </div>

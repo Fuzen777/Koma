@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-071",
+  "aliases": [],
+  "title": "All boards are scrollable, instead of having the columns being scrollable ; they scroll into empty space.",
+  "description": "",
+  "type": "bug",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 61000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "bug",
+  "created_at": "2026-12-05T20:17:30Z",
+  "updated_at": "2026-12-05T20:17:47Z",
+  "closed_at": null
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-083",
+  "aliases": [],
+  "title": "Diff Viewer for AGENTS.md Backups",
+  "description": "Compare a project's AGENTS.md backup (saved before each Koma write, see KOMA-082) with the current file in a diff viewer, before restoring it.\n",
+  "type": "feature",
+  "status": "in-consideration",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-082"
+  ],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T12:46:56Z",
+  "updated_at": "2026-12-06T12:46:56Z",
+  "closed_at": null
+}

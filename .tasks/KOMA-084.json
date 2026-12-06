@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-084",
+  "aliases": [],
+  "title": "AGENTS.md State in Project Settings",
+  "description": "Show the project's AGENTS.md state under Agent Notes in Project Settings, and offer to write the notes to AGENTS.md after they change.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 69000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-082"
+  ],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T12:46:57Z",
+  "updated_at": "2026-12-06T12:46:57Z",
+  "closed_at": null
+}

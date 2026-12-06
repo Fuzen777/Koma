@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-087",
+  "aliases": [],
+  "title": "Import AGENTS.md From CLAUDE.md",
+  "description": "Claude Code reads CLAUDE.md, not AGENTS.md. When a project has a CLAUDE.md that doesn't import AGENTS.md, offer to add an `@AGENTS.md` line.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 72000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-082"
+  ],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T12:46:58Z",
+  "updated_at": "2026-12-06T12:46:58Z",
+  "closed_at": null
+}

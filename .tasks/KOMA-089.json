@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-089",
+  "aliases": [],
+  "title": "Global AGENTS.md Addendum",
+  "description": "## Short Description\n\nSo the user can add custom instructions all at once.\n\n## Use Case\n\nChangelog style, comments style… so the AGENTS know how the user want to write them. In our case, comments use numbered lists, but someone else might prefer ### instead to name the points.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 74000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T12:48:55Z",
+  "updated_at": "2026-12-06T12:48:55Z",
+  "closed_at": null
+}

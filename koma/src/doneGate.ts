@@ -1,11 +1,20 @@
 /**
  * Review gate: moving a task to Done while a linked manual check has no human Passed run asks
- * first. It never blocks; the host component (mounted once in App) shows the question.
+ * first. It never blocks; the host component (mounted once in App) shows the question, and can
+ * record a human Passed run on each outstanding check before the move goes ahead.
  */
+export interface DoneGateCheck {
+  id: string
+  title: string
+  steps: string
+  expected: string
+}
+
 export interface DoneGateRequest {
+  projectUid: string
   taskId: string
   taskTitle: string
-  checks: string[]
+  checks: DoneGateCheck[]
 }
 
 type DoneGateHandler = (request: DoneGateRequest) => Promise<boolean>

@@ -5,10 +5,10 @@
   "title": "Per-Project Agent Notes in the AGENTS.md Section",
   "description": "## Short Description\n\nSome projects' AGENTS.md carry project-specific Koma instructions (e.g. Coding root: \"uses CODE as its prefix and holds loose tasks\"). Refreshing Koma's managed section must not lose them. Fuzen chose: a per-project Agent Notes field in Project Settings that Koma writes into its managed section on every refresh, and on the first refresh Koma offers to move custom lines it finds into that field.\n\nPlan details awaiting Fuzen's go in the thread.\n",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 6,
   "labels": [],
-  "order": 67000.0,
+  "order": 39000.0,
   "parent": null,
   "blocked_by": [],
   "related": [
@@ -28,6 +28,6 @@
   "review_since": "2026-12-06T09:11:50Z",
   "changelog_entry": "Projects can keep Agent Notes that Koma writes into its AGENTS.md section, and hand-written Koma sections are folded into them instead of being lost.",
   "created_at": "2026-12-06T09:04:55Z",
-  "updated_at": "2026-12-06T09:11:50Z",
-  "closed_at": null
+  "updated_at": "2026-12-06T09:38:06Z",
+  "closed_at": "2026-12-06T09:38:06Z"
 }

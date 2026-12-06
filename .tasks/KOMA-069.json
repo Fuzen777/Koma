@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-069",
+  "aliases": [],
+  "title": "Custom Board Statuses => Sort by chronological logic",
+  "description": "Triage => Pending => Current => Review… ",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 59000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-05T20:13:37Z",
+  "updated_at": "2026-12-05T20:13:37Z",
+  "closed_at": null
+}

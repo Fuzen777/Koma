@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-065",
+  "aliases": [],
+  "title": "It’s not obvious that \"Projects\" is clickable.",
+  "description": "Explore our options to make it more \"button-like\" ; currently it reads only as a header.",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 55000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "improvement",
+  "created_at": "2026-12-05T20:08:36Z",
+  "updated_at": "2026-12-05T20:08:36Z",
+  "closed_at": null
+}

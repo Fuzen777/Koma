@@ -54,3 +54,13 @@ title: AGENTS
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
 - Run `cargo build --release -p koma-cli` inside `koma/` to build the standalone release `koma.exe` CLI/MCP binary.
 - Bump the version together in `koma/package.json` and `[workspace.package]` of `koma/Cargo.toml`.
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.
+- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.
+- Log implementation notes with `koma_add_comment` (`author_type: "agent"`) instead of overwriting descriptions.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+<!-- koma:end -->

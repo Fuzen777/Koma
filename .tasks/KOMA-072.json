@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-072",
+  "aliases": [],
+  "title": "Make title fields grow as needed so they go multiline instead of scrolling horizontally - new tast already does it, edit doesn’t.",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 62000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-05T20:18:19Z",
+  "updated_at": "2026-12-05T20:18:19Z",
+  "closed_at": null
+}

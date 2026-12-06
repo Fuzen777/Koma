@@ -317,10 +317,20 @@ async function passesDoneGate(
   if (outstanding.length === 0) {
     return true
   }
+  const projectChecks = await listChecks(detail.record.project_uid).catch(() => [])
   return askDoneGate({
+    projectUid: detail.record.project_uid,
     taskId: detail.record.task.id,
     taskTitle: detail.record.task.title,
-    checks: outstanding.map((check) => check.title),
+    checks: outstanding.map((status) => {
+      const check = projectChecks.find((summary) => summary.check.id === status.check_id)?.check
+      return {
+        id: status.check_id,
+        title: status.title,
+        steps: check?.steps ?? "",
+        expected: check?.expected ?? "",
+      }
+    }),
   })
 }
 

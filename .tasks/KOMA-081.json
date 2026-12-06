@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-081",
+  "aliases": [],
+  "title": "Mark Done & Validate Tests when moving to done",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "quick-win"
+  ],
+  "order": 67000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "7a9ab38a-00dc-4a36-81da-61c2f9e0b2fb",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.63. The Done gate dialog now lists each outstanding check with its steps and expected result. New primary button Mark Done & Validate Checks records a human Passed run on each (evidence: \"Validated when marking the task Done.\") and then completes the move; Mark Done Anyway is secondary. npm run check passes.",
+      "created_at": "2026-12-06T12:49:01Z",
+      "updated_at": "2026-12-06T12:49:01Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T12:49:00Z",
+  "changelog_entry": "When a task with outstanding manual checks moves to Done, the dialog recaps each check's steps and expected result and offers Mark Done & Validate Checks, which records a Passed run for each before the move.",
+  "created_at": "2026-12-06T09:38:47Z",
+  "updated_at": "2026-12-06T12:49:01Z",
+  "closed_at": null
+}

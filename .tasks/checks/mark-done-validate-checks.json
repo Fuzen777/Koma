@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mark-done-validate-checks",
+  "title": "Mark Done & Validate Checks",
+  "steps": "1. Link a check to a task in Review that has no Passed run.\n2. Drag the task to Done.\n3. Click Mark Done & Validate Checks.",
+  "expected": "The dialog recaps each check's steps and expected result. Validating records a Passed run (yours) on each check, then the task lands in Done. Mark Done Anyway moves it without runs; Cancel leaves it in Review.",
+  "tasks": [
+    "KOMA-081"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T12:49:00Z",
+  "updated_at": "2026-12-06T12:49:00Z"
+}
