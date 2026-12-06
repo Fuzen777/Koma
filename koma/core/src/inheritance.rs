@@ -573,8 +573,8 @@ mod tests {
                 status("qa", StatusGroup::Active),
                 status("qa2", StatusGroup::Active),
             ],
-            hidden_statuses: vec!["later".to_string()],
-            hidden_labels: vec!["if-necessary".to_string()],
+            hidden_statuses: vec!["parked".to_string()],
+            hidden_labels: vec!["conditional".to_string()],
             board: BTreeMap::from([("done".to_string(), false)]),
             ..Default::default()
         };
@@ -589,14 +589,7 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "triage",
-                "pending",
-                "current",
-                "qa",
-                "qa2",
-                "review",
-                "done",
-                "in-consideration"
+                "triage", "pending", "current", "qa", "qa2", "review", "done"
             ]
         );
         assert!(

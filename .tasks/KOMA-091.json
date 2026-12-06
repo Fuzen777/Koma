@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-091",
+  "aliases": [],
+  "title": "Single Parked Status With Reason Labels",
+  "description": "One built-in parked status, **Parked**, replaces Later and In Consideration: the status says \"not now\", a label says why.\n\n- Built-in labels: Quick Win, Conditional (was If Necessary), Design, Agent Ready, Breaking Change, Maybe (was In Consideration), Later.\n- Upgrade: tasks in Later move to Parked with the Later label; tasks in In Consideration move to Parked with Maybe; If Necessary / Only If Proven Necessary become Conditional; the In Consideration label becomes Maybe.",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-057"
+  ],
+  "comments": [
+    {
+      "id": "d78c9f76-99c2-4f34-971e-ddfd56a73331",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.81 (user's picks: Maybe, Conditional, one Parked status, Later as a label).\n- Defaults: six statuses (`parked`, label Parked, replaces `later` and `in-consideration`); labels quick-win, conditional, maybe, later, design, agent-ready, breaking-change.\n- Upgrade, now version 2 of the built-in defaults: retired label IDs (`only-if-proven-necessary`, `if-necessary` → `conditional`, `in-consideration` → `maybe`) renamed in the global config, projects, overrides, templates and tasks; retired statuses replaced by Parked where the first one stood (global, every project, overrides, template default statuses, Custom board layouts), and their tasks move to Parked with the Later or Maybe label. Template replacement by same ID only happens in the first upgrade, so templates edited since 0.1.80 are kept.\n- MCP `why_deferred` description and the Parked view's empty state updated.\n- Tests: first upgrade (v0), second upgrade keeps edited templates, legacy project, task move end to end. Check.cmd passes.",
+      "created_at": "2026-12-06T20:57:29Z",
+      "updated_at": "2026-12-06T20:57:29Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T20:57:29Z",
+  "changelog_entry": "One built-in Parked status replaces Later and In Consideration: the status says \"not now\" and a label says why. Later and Maybe join the built-in labels, and If Necessary is now Conditional. Koma moves existing tasks over on its first start.",
+  "created_at": "2026-12-06T20:52:30Z",
+  "updated_at": "2026-12-06T20:57:29Z",
+  "closed_at": null
+}

@@ -11,7 +11,9 @@ use uuid::Uuid;
 use crate::agents_md::{
     AgentsMdPreview, AgentsMdStatus, preview_agents_md, restore_agents_md, write_agents_md,
 };
-use crate::builtin_defaults::{upgrade_project_config, upgrade_settings};
+use crate::builtin_defaults::{
+    RETIRED_LABELS, RETIRED_STATUSES, upgrade_project_config, upgrade_settings,
+};
 use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
@@ -26,10 +28,9 @@ use crate::inheritance::{
 };
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
-    LABEL_IF_NECESSARY, LABEL_ONLY_IF_PROVEN_NECESSARY, MoveTaskInput, MoveTaskResult,
-    ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup, SubprojectCounts, SyncState,
-    Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput,
-    validate_priority,
+    MoveTaskInput, MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary,
+    ReorderTaskInput, StatusGroup, SubprojectCounts, SyncState, Task, TaskDetail, TaskFilter,
+    TaskPreview, TaskRecord, Template, UpdateTaskInput, validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
@@ -66,9 +67,9 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Brings an older configuration up to Koma's current built-in defaults, once (KOMA-057): the
-    /// global configuration and templates, every reachable project, and tasks carrying the old
-    /// If Necessary label ID. See `builtin_defaults`.
+    /// Brings an older configuration up to Koma's current built-in defaults, once per change of
+    /// them (KOMA-057, KOMA-091): the global configuration and templates, every reachable project,
+    /// and tasks in a retired status or with a retired label. See `builtin_defaults`.
     pub fn upgrade_builtin_defaults(&self) -> KomaResult<()> {
         let mut settings = self.db.load_settings()?;
         if !upgrade_settings(&mut settings) {
@@ -83,21 +84,42 @@ impl Engine {
                 self.update_project_config(&stored.uid, config)?;
             }
         }
-        let renamed = self.list_tasks(TaskFilter {
-            label: Some(LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()),
-            include_archived: Some(true),
-            ..Default::default()
-        })?;
-        for record in renamed {
-            self.update_task(
-                &record.task.id,
-                Some(&record.project_uid),
-                UpdateTaskInput {
-                    add_labels: Some(vec![LABEL_IF_NECESSARY.to_string()]),
-                    remove_labels: Some(vec![LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()]),
-                    ..Default::default()
-                },
-            )?;
+        // Tasks in a retired parked status move to Parked, keeping the reason as a label.
+        for (old_status, reason) in RETIRED_STATUSES {
+            let parked = self.list_tasks(TaskFilter {
+                status: Some((*old_status).to_string()),
+                include_archived: Some(true),
+                ..Default::default()
+            })?;
+            for record in parked {
+                self.update_task(
+                    &record.task.id,
+                    Some(&record.project_uid),
+                    UpdateTaskInput {
+                        status: Some(PARKED_STATUS_ID.to_string()),
+                        add_labels: Some(vec![(*reason).to_string()]),
+                        ..Default::default()
+                    },
+                )?;
+            }
+        }
+        for (old_label, new_label) in RETIRED_LABELS {
+            let labelled = self.list_tasks(TaskFilter {
+                label: Some((*old_label).to_string()),
+                include_archived: Some(true),
+                ..Default::default()
+            })?;
+            for record in labelled {
+                self.update_task(
+                    &record.task.id,
+                    Some(&record.project_uid),
+                    UpdateTaskInput {
+                        add_labels: Some(vec![(*new_label).to_string()]),
+                        remove_labels: Some(vec![(*old_label).to_string()]),
+                        ..Default::default()
+                    },
+                )?;
+            }
         }
         self.save_settings(&settings)
     }
@@ -2101,27 +2123,65 @@ mod tests {
     }
 
     #[test]
-    fn upgrading_built_in_defaults_renames_the_old_if_necessary_label_on_tasks() {
+    fn upgrading_built_in_defaults_moves_tasks_off_retired_statuses_and_labels() {
         let temp = TempDir::new().unwrap();
         let (engine, p1, _) = make_two_projects(&temp);
-        let task = engine
-            .create_task(CreateTaskInput {
-                project_uid: p1.uid.clone(),
-                title: "Old label".to_string(),
-                labels: Some(vec![LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()]),
-                ..Default::default()
-            })
-            .unwrap();
+        // A project and tasks as Koma made them before KOMA-091.
+        let mut config = engine.require_project(&p1.uid).unwrap().config;
+        config.statuses.retain(|s| s.id != PARKED_STATUS_ID);
+        for (order, (id, label)) in [("later", "Later"), ("in-consideration", "In Consideration")]
+            .into_iter()
+            .enumerate()
+        {
+            config.statuses.push(crate::model::StatusDef {
+                id: id.to_string(),
+                label: label.to_string(),
+                group: StatusGroup::Parked,
+                visible_on_board: false,
+                order: 5 + order as u32,
+            });
+        }
+        engine.update_project_config(&p1.uid, config).unwrap();
+        let create = |title: &str, status: &str, labels: &[&str]| {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: p1.uid.clone(),
+                    title: title.to_string(),
+                    status: Some(status.to_string()),
+                    labels: Some(labels.iter().map(|l| l.to_string()).collect()),
+                    ..Default::default()
+                })
+                .unwrap()
+                .task
+                .id
+        };
+        let later = create("Later", "later", &[]);
+        let maybe = create("Maybe", "in-consideration", &["only-if-proven-necessary"]);
         let mut settings = engine.get_settings().unwrap();
-        settings.builtin_defaults_version = 0;
+        settings.builtin_defaults_version = 1;
         engine.save_settings(&settings).unwrap();
 
         engine.upgrade_builtin_defaults().unwrap();
-        let labels = engine.get_task(&task.task.id, None).unwrap().task.labels;
-        assert_eq!(labels, [LABEL_IF_NECESSARY]);
-        assert_eq!(
-            engine.get_settings().unwrap().builtin_defaults_version,
-            crate::builtin_defaults::BUILTIN_DEFAULTS_VERSION
+        let task = |id: &str| engine.get_task(id, None).unwrap().task;
+        assert_eq!(task(&later).status, PARKED_STATUS_ID);
+        assert_eq!(task(&later).labels, ["later"]);
+        assert_eq!(task(&maybe).status, PARKED_STATUS_ID);
+        let mut labels = task(&maybe).labels;
+        labels.sort();
+        assert_eq!(labels, ["conditional", "maybe"]);
+        let statuses: Vec<String> = engine
+            .require_project(&p1.uid)
+            .unwrap()
+            .config
+            .statuses
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        assert_eq!(statuses.last().map(String::as_str), Some(PARKED_STATUS_ID));
+        assert!(
+            !statuses
+                .iter()
+                .any(|s| s == "later" || s == "in-consideration")
         );
     }
 
@@ -2401,7 +2461,7 @@ mod tests {
                 &created.task.id,
                 None,
                 UpdateTaskInput {
-                    status: Some("later".to_string()),
+                    status: Some(PARKED_STATUS_ID.to_string()),
                     ..Default::default()
                 },
             )

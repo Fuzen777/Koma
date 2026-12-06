@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.81 - 2026-12-06
+
+### Changed
+
+- KOMA-091. One built-in Parked status replaces Later and In Consideration: the status says "not now" and a label says why. Later and Maybe (formerly the In Consideration label) join the built-in labels, and If Necessary is now Conditional. On its first start Koma moves tasks from Later and In Consideration to Parked with the Later or Maybe label, and renames the old labels, in every project.
+
 ## 0.1.80 - 2026-12-06
 
 ### Added

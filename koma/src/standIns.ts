@@ -53,14 +53,7 @@ function defaultStatuses(): StatusDef[] {
     { id: "current", label: "In Progress", group: "active", visible_on_board: true, order: 2 },
     { id: "review", label: "Review", group: "review", visible_on_board: true, order: 3 },
     { id: "done", label: "Done", group: "done", visible_on_board: true, order: 4 },
-    { id: "later", label: "Later", group: "parked", visible_on_board: false, order: 5 },
-    {
-      id: "in-consideration",
-      label: "In Consideration",
-      group: "parked",
-      visible_on_board: false,
-      order: 6,
-    },
+    { id: "parked", label: "Parked", group: "parked", visible_on_board: false, order: 5 },
   ]
 }
 
@@ -99,7 +92,9 @@ function defaultTypes(): TypeDef[] {
 function defaultLabels(): LabelDef[] {
   return [
     { id: "quick-win", label: "Quick Win" },
-    { id: "if-necessary", label: "If Necessary" },
+    { id: "conditional", label: "Conditional" },
+    { id: "maybe", label: "Maybe" },
+    { id: "later", label: "Later" },
     { id: "design", label: "Design" },
     { id: "agent-ready", label: "Agent Ready" },
     { id: "breaking-change", label: "Breaking Change" },
@@ -120,7 +115,7 @@ function initialSettings(): AppSettings {
     backdrop: "off",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
-    builtin_defaults_version: 1,
+    builtin_defaults_version: 2,
     global_templates: [
       {
         id: "bug-repro",
@@ -386,9 +381,9 @@ function initialTasks(): TaskRecord[] {
         title: "Explore spectrogram overlay mode for audiophile inspection",
         description: "Deferred until core playback stability and equalizer polish ship.",
         type: "feature",
-        status: "later",
+        status: "parked",
         priority: 3,
-        labels: ["if-necessary"],
+        labels: ["conditional", "later"],
         order: 1000,
         parent: null,
         blocked_by: [],
@@ -581,9 +576,9 @@ function initialTasks(): TaskRecord[] {
         title: "Evaluate slider presets for stamina regeneration rebalance",
         description: "Keep under consideration until multiplayer playtest feedback.",
         type: "task",
-        status: "in-consideration",
+        status: "parked",
         priority: 3,
-        labels: ["if-necessary"],
+        labels: ["conditional", "maybe"],
         order: 1000,
         parent: null,
         blocked_by: [],

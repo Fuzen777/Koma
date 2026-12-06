@@ -600,7 +600,7 @@ export const strings = {
     subtitle: "Ideas, later improvements, and items kept off the active Kanban board.",
     searchPlaceholder: "Filter Parked Tasks…",
     emptyTitle: "Nothing Parked Yet",
-    emptyBody: "Deferred tasks in Later or In Consideration will appear here.",
+    emptyBody: "Parked tasks will appear here, with the label that says why: Later, Maybe or Conditional.",
     emptyColumn: "No tasks in this parked group.",
     moveToStatusLabel: "Parked Group",
   },

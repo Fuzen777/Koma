@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "single-parked-status",
+  "title": "Single Parked Status",
+  "steps": "Start the new Koma once. Open the Parked view of the Koma project, the Global configuration and a project's settings.",
+  "expected": "One Parked status everywhere (no Later or In Consideration status). Formerly In Consideration tasks (e.g. KOMA-083) are Parked with Maybe; formerly Later tasks are Parked with Later. Labels: Quick Win, Conditional, Maybe, Later, Design, Agent Ready, Breaking Change, with no If Necessary or In Consideration left.",
+  "tasks": [
+    "KOMA-091"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T20:57:29Z",
+  "updated_at": "2026-12-06T20:57:29Z"
+}

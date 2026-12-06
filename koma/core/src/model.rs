@@ -37,14 +37,19 @@ pub const LABEL_QUICK_WIN: &str = "quick-win";
 pub const CONCERN_TYPE_ID: &str = "concern";
 /// Filter value matching tasks that belong to no subproject.
 pub const SUBPROJECT_NONE: &str = "none";
-pub const LABEL_IF_NECESSARY: &str = "if-necessary";
-/// The ID If Necessary had when it was called Only If Proven Necessary.
-pub const LABEL_ONLY_IF_PROVEN_NECESSARY: &str = "only-if-proven-necessary";
+/// Worth doing only once something proves it necessary (formerly If Necessary).
+pub const LABEL_CONDITIONAL: &str = "conditional";
+/// Not decided yet whether it is worth doing (formerly the In Consideration status and label).
+pub const LABEL_MAYBE: &str = "maybe";
+/// Decided, but not now (formerly the Later status).
+pub const LABEL_LATER: &str = "later";
 /// The task has open design decisions.
 pub const LABEL_DESIGN: &str = "design";
 /// Design is settled: an agent can pick the task up without a talk.
 pub const LABEL_AGENT_READY: &str = "agent-ready";
 pub const LABEL_BREAKING_CHANGE: &str = "breaking-change";
+/// The one built-in parked status: "not now"; a label says why.
+pub const PARKED_STATUS_ID: &str = "parked";
 
 /// Who authored a task comment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -437,7 +442,7 @@ pub fn default_types() -> Vec<TypeDef> {
     .collect()
 }
 
-/// Returns the 7 default statuses covering all 6 semantic groups.
+/// Returns the 6 default statuses, one per semantic group.
 pub fn default_statuses() -> Vec<StatusDef> {
     vec![
         StatusDef {
@@ -476,18 +481,11 @@ pub fn default_statuses() -> Vec<StatusDef> {
             order: 4,
         },
         StatusDef {
-            id: "later".to_string(),
-            label: "Later".to_string(),
+            id: PARKED_STATUS_ID.to_string(),
+            label: "Parked".to_string(),
             group: StatusGroup::Parked,
             visible_on_board: false,
             order: 5,
-        },
-        StatusDef {
-            id: "in-consideration".to_string(),
-            label: "In Consideration".to_string(),
-            group: StatusGroup::Parked,
-            visible_on_board: false,
-            order: 6,
         },
     ]
 }
@@ -496,7 +494,9 @@ pub fn default_statuses() -> Vec<StatusDef> {
 pub fn default_labels() -> Vec<LabelDef> {
     [
         (LABEL_QUICK_WIN, "Quick Win"),
-        (LABEL_IF_NECESSARY, "If Necessary"),
+        (LABEL_CONDITIONAL, "Conditional"),
+        (LABEL_MAYBE, "Maybe"),
+        (LABEL_LATER, "Later"),
         (LABEL_DESIGN, "Design"),
         (LABEL_AGENT_READY, "Agent Ready"),
         (LABEL_BREAKING_CHANGE, "Breaking Change"),
@@ -1383,7 +1383,7 @@ mod tests {
         assert_eq!(config.schema_version, CURRENT_SCHEMA_VERSION);
         assert_eq!(config.next_id, 1);
         assert_eq!(config.types.len(), 8);
-        assert_eq!(config.statuses.len(), 7);
+        assert_eq!(config.statuses.len(), 6);
         assert_eq!(
             config
                 .statuses
@@ -1398,7 +1398,7 @@ mod tests {
                 .iter()
                 .filter(|s| s.group == StatusGroup::Parked && !s.visible_on_board)
                 .count(),
-            2
+            1
         );
         assert!(config.labels.iter().any(|l| l.id == LABEL_QUICK_WIN));
     }

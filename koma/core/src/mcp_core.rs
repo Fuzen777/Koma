@@ -1035,7 +1035,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
                     "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
-                    "why_deferred": { "type": "string", "description": "When parking a task (moving it to a parked status such as Later): why it is deferred. Saved as a Deferred comment." },
+                    "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." }
                 },
                 "additionalProperties": false
