@@ -5,6 +5,7 @@ import { useAgentsMdPreview, useRestoreAgentsMdBackup, useWriteAgentsMd } from "
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { isAgentsMdOutdated } from "../agentsMdStatus"
+import { LineDiffView } from "./LineDiffView"
 import { ProjectIcon } from "./ProjectIcon"
 
 const secondaryButtonClass =
@@ -155,11 +156,14 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
               )}
             </div>
           ) : null}
-          {!upToDate ? (
+          {upToDate ? null : preview.current_section ? (
+            // An existing section: show what the write changes in it.
+            <LineDiffView before={preview.current_section} after={preview.section} />
+          ) : (
             <pre className="koma-scroll overflow-x-auto rounded-lg border border-line bg-card p-2.5 font-mono text-[11px] leading-relaxed text-fg-secondary">
               {preview.section}
             </pre>
-          ) : null}
+          )}
         </div>
       ) : null}
     </li>

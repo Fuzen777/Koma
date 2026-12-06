@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.76 - 2026-12-06
+
+### Added
+
+- KOMA-085. Show What It Writes compares the Koma section already in a project's AGENTS.md with the one Koma would write, line by line, instead of only showing the new text.
+
 ## 0.1.75 - 2026-12-06
 
 ### Added

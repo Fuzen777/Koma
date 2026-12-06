@@ -770,6 +770,9 @@ export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
       ? STAND_IN_AGENTS_MD_SECTION.replace("<!-- koma:end -->", `${notes}\n<!-- koma:end -->`)
       : STAND_IN_AGENTS_MD_SECTION,
     custom_lines: handWritten ? ["- Tsundoku tasks use the TSUN prefix, even for the Android app."] : [],
+    current_section: handWritten
+      ? "## Issue Tracking (Koma)\n\n- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.\n- Tsundoku tasks use the TSUN prefix, even for the Android app."
+      : undefined,
     backup_path: standInAgentsMdBackedUp.has(projectUid)
       ? `D:\\Dev\\koma\\data\\agents-md-backups\\${projectUid}.md`
       : undefined,

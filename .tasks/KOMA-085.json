@@ -5,7 +5,7 @@
   "title": "AGENTS.md Section Diff",
   "description": "In the AGENTS.md row details, show what changes between the current Koma section and the one Koma would write, instead of only the new text.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 70000.0,
@@ -14,9 +14,20 @@
   "related": [
     "KOMA-082"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "182c11eb-5319-4bc0-b220-52b3f5b81e98",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.76. `AgentsMdPreview.current_section` carries the section in the file now (marked or hand-written). New shared `lineDiff.ts` (LCS line diff, tested) and `LineDiffView` component, reusable for the backup diff viewer (KOMA-083). The row shows the diff when there is an existing section, else the new text as before. Note: lines moving to Agent Notes appear removed in the diff, since the notes box above shows where they go. Check.cmd passes; verified in the browser preview.",
+      "created_at": "2026-12-06T13:43:50Z",
+      "updated_at": "2026-12-06T13:43:50Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:43:49Z",
+  "changelog_entry": "Show What It Writes compares the Koma section already in a project's AGENTS.md with the one Koma would write, line by line, instead of only showing the new text.",
   "created_at": "2026-12-06T12:46:57Z",
-  "updated_at": "2026-12-06T12:46:57Z",
+  "updated_at": "2026-12-06T13:43:50Z",
   "closed_at": null
 }

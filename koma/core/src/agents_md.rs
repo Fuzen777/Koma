@@ -55,6 +55,10 @@ pub struct AgentsMdPreview {
     /// Lines in the section being replaced that are neither Koma's own nor the project's agent
     /// notes. Writing would drop them, so the app offers to move them into the notes first.
     pub custom_lines: Vec<String>,
+    /// The Koma section in the file now (marked or hand-written), to compare with `section`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub current_section: Option<String>,
     /// Koma's copy of the file from before its last write, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -155,6 +159,13 @@ fn custom_lines(replaced: &str, agent_notes: Option<&str>) -> Vec<String> {
         .collect()
 }
 
+/// The Koma section a file has now, marked or hand-written.
+fn current_section(content: &str) -> Option<String> {
+    find_section(content)
+        .or_else(|| find_hand_written_section(content))
+        .map(|(start, end)| content[start..end].trim_end().to_string())
+}
+
 struct Plan {
     action: AgentsMdAction,
     next: Option<String>,
@@ -234,6 +245,7 @@ pub fn preview_agents_md(
         action: plan.action,
         section: section_block(agent_notes),
         custom_lines: plan.custom_lines,
+        current_section: existing.as_deref().and_then(current_section),
         backup_path: None,
     })
 }
@@ -364,6 +376,14 @@ mod tests {
         write_agents_md(root, Some("- A note."), Some(&backup)).unwrap();
         assert_eq!(fs::read_to_string(&backup).unwrap(), before);
         assert!(AgentsMdAction::Update.is_outdated() && !AgentsMdAction::Append.is_outdated());
+
+        let preview = preview_agents_md(root, None).unwrap();
+        assert!(
+            preview
+                .current_section
+                .unwrap()
+                .ends_with("- A note.\n<!-- koma:end -->")
+        );
 
         restore_agents_md(root, &backup).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), before);

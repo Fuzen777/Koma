@@ -15,6 +15,10 @@ section: string,
  */
 custom_lines: Array<string>, 
 /**
+ * The Koma section in the file now (marked or hand-written), to compare with `section`.
+ */
+current_section?: string, 
+/**
  * Koma's copy of the file from before its last write, when there is one.
  */
 backup_path?: string, };
