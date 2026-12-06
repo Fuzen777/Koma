@@ -5,15 +5,26 @@
   "title": "\"Hide when Empty\" per column in custom boards",
   "description": "So the user can hide Triage if it’s empty for instance.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 58000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "15fec5ad-eabd-48d5-858c-8f758f75657b",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.68. `CustomBoardColumn` gains `hide_when_empty` (serde default, omitted when false, so existing layouts are unchanged). Each layout row in the Custom Board editors (Settings and Project Settings) has a Hide When Empty checkbox. The board leaves such columns out while their task count is 0, but shows them during a drag so they stay drop targets. Check.cmd passes (fmt, clippy, cargo tests, npm check).",
+      "created_at": "2026-12-06T13:07:31Z",
+      "updated_at": "2026-12-06T13:07:31Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:07:30Z",
+  "changelog_entry": "Custom board columns have a Hide When Empty option: the column is left out while it has no tasks (for instance an empty Triage), and comes back during a drag so it can still take a card.",
   "created_at": "2026-12-05T20:12:44Z",
-  "updated_at": "2026-12-05T20:12:44Z",
+  "updated_at": "2026-12-06T13:07:31Z",
   "closed_at": null
 }

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.68 - 2026-12-06
+
+### Added
+
+- KOMA-068. Custom board columns have a Hide When Empty option: the column is left out while it has no tasks (for instance an empty Triage), and comes back during a drag so it can still take a card.
+
 ## 0.1.67 - 2026-12-06
 
 ### Changed

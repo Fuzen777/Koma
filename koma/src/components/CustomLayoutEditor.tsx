@@ -66,6 +66,14 @@ function LayoutRow({
               : strings.customLayout.typeColumn}
           </span>
           <span className="truncate font-medium text-fg">{label}</span>
+          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={column.hide_when_empty ?? false}
+              onChange={(event) => onChange({ ...column, hide_when_empty: event.target.checked })}
+            />
+            {strings.customLayout.hideWhenEmpty}
+          </label>
         </div>
         {column.kind === "type" ? (
           <div className="flex flex-col gap-1">

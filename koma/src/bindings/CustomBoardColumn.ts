@@ -13,4 +13,8 @@ id: string,
  * Type columns only: the statuses shown, as sub-groups in this order. Empty shows every
  * open board status without sub-groups. Status columns claim their tasks first.
  */
-statuses: Array<string>, };
+statuses: Array<string>, 
+/**
+ * Hides the column while it has no tasks (it still shows during a drag, as a drop target).
+ */
+hide_when_empty?: boolean, };

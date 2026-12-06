@@ -986,6 +986,9 @@ pub struct CustomBoardColumn {
     /// open board status without sub-groups. Status columns claim their tasks first.
     #[serde(default)]
     pub statuses: Vec<String>,
+    /// Hides the column while it has no tasks (it still shows during a drag, as a drop target).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_when_empty: bool,
 }
 
 /// What the Board and List order tasks by.

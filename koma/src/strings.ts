@@ -712,6 +712,7 @@ export const strings = {
     statusesGroup: "Statuses",
     typesGroup: "Types",
     removeColumn: "Remove",
+    hideWhenEmpty: "Hide When Empty",
     emptyLayout: "No columns yet.",
     allOpenStatusesHint: "Shows every open status. Pick statuses to show only those, as sub-groups.",
     subGroupStatusesHint: "Shown as sub-groups, in this order.",

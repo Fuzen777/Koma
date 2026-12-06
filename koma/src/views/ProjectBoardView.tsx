@@ -157,6 +157,8 @@ interface RenderedColumn {
   subGroups: ColumnSubGroup[] | null
   totalCount: number
   hiddenDoneCount: number
+  /** Custom layout columns only: left out while empty, except during a drag. */
+  hideWhenEmpty?: boolean
 }
 
 /** A sub-group as shown inside one column. */
@@ -707,6 +709,11 @@ export function ProjectBoardView({
     if (grouping === "custom") {
       const custom = buildCustomBoard(customLayout, project.config, filteredTasks)
       const columns = custom.columns.map((content): RenderedColumn => {
+        const entry = customLayout.find(
+          (candidate) =>
+            candidate.kind === content.axis &&
+            candidate.id.toLowerCase() === content.valueId.toLowerCase(),
+        )
         const column: BoardColumnDef = {
           id: `${content.axis}:${content.valueId}`,
           axis: content.axis,
@@ -726,6 +733,7 @@ export function ProjectBoardView({
             : null,
           totalCount: content.tasks.length,
           hiddenDoneCount: partition.hiddenCount,
+          hideWhenEmpty: entry?.hide_when_empty ?? false,
         }
       })
       return { renderedColumns: columns, hiddenTasks: custom.hiddenTasks }
@@ -992,6 +1000,10 @@ export function ProjectBoardView({
         : null
 
   const isDragging = activeTaskId !== null || activeSubGroup !== null
+  // Hide When Empty columns come back during a drag so they can take a card.
+  const shownColumns = renderedColumns.filter(
+    (rendered) => !rendered.hideWhenEmpty || rendered.totalCount > 0 || isDragging,
+  )
   const subAxis = boardAxis === null ? null : otherAxis(boardAxis)
 
   return (
@@ -1139,7 +1151,7 @@ export function ProjectBoardView({
           onDragEnd={(event) => void handleDragEnd(event)}
         >
           <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-2">
-            {renderedColumns.map((rendered, columnIndex) => {
+            {shownColumns.map((rendered, columnIndex) => {
               const { column } = rendered
               const widthKey = columnWidthKey(grouping, column.id)
               return (
@@ -1169,7 +1181,7 @@ export function ProjectBoardView({
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
                   onToggleSubGroup={toggleSubGroupCollapsed}
                   minWidth={columnMinWidth(widthKey)}
-                  isLastColumn={columnIndex === renderedColumns.length - 1}
+                  isLastColumn={columnIndex === shownColumns.length - 1}
                   onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
                   onCommitWidth={(width) => saveColumnWidth(widthKey, width)}
                 />
