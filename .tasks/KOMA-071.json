@@ -5,15 +5,26 @@
   "title": "All boards are scrollable, instead of having the columns being scrollable ; they scroll into empty space.",
   "description": "",
   "type": "bug",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 61000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "eaafbd69-877b-4ba9-ae50-c28c3d2725b4",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.66. Cause: the board's horizontal scroller (`overflow-x: auto`) implicitly made `overflow-y` auto too, and column bodies had `min-h-24`, so whenever columns couldn't fit (short window, sub-groups) the whole board scrolled vertically into empty space. Fix: the board is `overflow-y-hidden`, columns are `min-h-0`, and column bodies can shrink and scroll themselves. I couldn't reproduce the exact case from the screenshot-less report in the browser preview; verified at a 900×300 viewport that the board no longer scrolls and columns shrink. Please confirm in the real app.",
+      "created_at": "2026-12-06T13:01:10Z",
+      "updated_at": "2026-12-06T13:01:10Z"
+    }
+  ],
   "template": "bug",
+  "review_since": "2026-12-06T13:01:10Z",
+  "changelog_entry": "Boards no longer scroll as a whole into empty space: each column keeps to the window's height and scrolls its own cards.",
   "created_at": "2026-12-05T20:17:30Z",
-  "updated_at": "2026-12-05T20:17:47Z",
+  "updated_at": "2026-12-06T13:01:10Z",
   "closed_at": null
 }

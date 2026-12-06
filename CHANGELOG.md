@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.66 - 2026-12-06
+
+### Fixed
+
+- KOMA-071. Boards no longer scroll as a whole into empty space: each column keeps to the window's height and scrolls its own cards.
+
 ## 0.1.65 - 2026-12-06
 
 ### Changed

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "columns-scroll-not-the-board",
+  "title": "Columns Scroll, Not the Board",
+  "steps": "Open a project board with a column holding many tasks (Status, Type with sub-groups, and Custom). Scroll with the wheel over the column and over empty board space; make the window short.",
+  "expected": "Only the column's cards scroll; the board itself never scrolls vertically into empty space.",
+  "tasks": [
+    "KOMA-071"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T13:01:11Z",
+  "updated_at": "2026-12-06T13:01:11Z"
+}

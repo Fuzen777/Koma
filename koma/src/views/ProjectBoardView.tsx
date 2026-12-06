@@ -425,7 +425,7 @@ function BoardColumn({
         event.preventDefault()
         onOpenColumnMenu({ x: event.clientX, y: event.clientY })
       }}
-      className={`relative flex h-full min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
+      className={`relative flex h-full min-h-0 min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
           ? "border-accent-border bg-accent-soft/40"
           : "border-line bg-card/60"
@@ -456,7 +456,7 @@ function BoardColumn({
 
       <div
         ref={subGroups ? undefined : setNodeRef}
-        className="koma-scroll flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
+        className="koma-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
       >
         {visibleSubGroups ? (
           visibleSubGroups.length === 0 ? (
@@ -1138,7 +1138,7 @@ export function ProjectBoardView({
           onDragCancel={clearDrag}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
-          <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+          <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-2">
             {renderedColumns.map((rendered, columnIndex) => {
               const { column } = rendered
               const widthKey = columnWidthKey(grouping, column.id)
