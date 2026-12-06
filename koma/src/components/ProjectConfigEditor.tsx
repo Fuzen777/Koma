@@ -22,6 +22,8 @@ import { ChangelogSettings } from "./ChangelogSettings"
 import { GithubSettings } from "./GithubSettings"
 import { AgentNotesEditor } from "./AgentNotesEditor"
 import { AgentsMdRow } from "./AgentsMdRow"
+import { NewTaskDefaultsFields } from "./NewTaskDefaultsFields"
+import { newTaskDefaults } from "../newTaskDefaults"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 
@@ -47,6 +49,8 @@ export function ProjectConfigEditor({
   const { pushToast } = useToast()
 
   const mergedTemplates = [...globalTemplates, ...config.templates]
+  // What an unset New Task Status / Type gives this project: the global setting or Koma's default.
+  const inheritedNewTask = newTaskDefaults(config, null, settings)
 
   // Edits made in quick succession build on the latest one, not on a config still being saved.
   const latestRef = useRef(config)
@@ -191,6 +195,24 @@ export function ProjectConfigEditor({
             ))}
           </select>
         </label>
+
+        <div className="sm:col-span-2">
+          <NewTaskDefaultsFields
+            statuses={config.statuses}
+            types={config.types}
+            value={{ status: config.new_task_status ?? null, type: config.new_task_type ?? null }}
+            inherited={{
+              status: inheritedNewTask.status?.label ?? "",
+              type: inheritedNewTask.type?.label ?? "",
+            }}
+            onChange={(next) =>
+              patch({
+                ...("status" in next ? { new_task_status: next.status ?? undefined } : {}),
+                ...("type" in next ? { new_task_type: next.type ?? undefined } : {}),
+              })
+            }
+          />
+        </div>
 
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">

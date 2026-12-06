@@ -91,6 +91,16 @@ global_fingerprint_history: Array<string>,
  */
 default_template?: string, 
 /**
+ * Status a new task gets when neither the request, its template nor its project sets one.
+ * Unset means Pending.
+ */
+new_task_status?: string, 
+/**
+ * Type a new task gets when neither the request, its template nor its project sets one.
+ * Unset means Feature.
+ */
+new_task_type?: string, 
+/**
  * Board view (Group By, sub-groups, Sort By) for projects whose view was never changed.
  * A project that has its own view keeps it when this changes.
  */

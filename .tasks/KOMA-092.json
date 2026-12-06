@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-092",
+  "aliases": [],
+  "title": "New Task Status and Type Defaults",
+  "description": "A template's \"Inherit Default\" status and type fell back to a hard-coded first Triage status and first type, set nowhere in the app.\n\n- New setting, global with a project override: New Task Status (default Pending) and New Task Type (default Feature).\n- Built-in type order: Feature, Bug, Improvement, then the rest.\n- Template pickers name what Inherit Default gives.",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-057"
+  ],
+  "comments": [
+    {
+      "id": "bc3d2935-328d-4ffc-8e5e-a1d6cfc3baba",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.82.\n- Settings: `AppSettings.new_task_status/new_task_type` (global) and `ProjectConfig.new_task_status/new_task_type` (project override, omitted from project.json when unset). Resolution in `model::new_task_defaults` (core) and its mirror `newTaskDefaults.ts`: project → global → Pending/Feature → first Pending status / first type. Used by create_task (app, CLI, MCP), the New Task draft and the stand-ins.\n- UI: shared `NewTaskDefaultsFields` in Global configuration → Defaults for Projects and in Project Settings (\"Global (Pending)\" option for unset). Template pickers say \"New Task Default (Pending)\" / \"(Feature)\" instead of \"Inherit Default\".\n- Type order: built-ins are Feature, Bug, Improvement, Task, Chore, Docs, Idea, Concern; built-in defaults version 3 reorders existing global and project type lists (built-ins first, own types after) and the global templates once.\n- Tests for both resolvers; Check.cmd passes; verified in the browser preview.",
+      "created_at": "2026-12-06T21:08:58Z",
+      "updated_at": "2026-12-06T21:08:58Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T21:08:58Z",
+  "changelog_entry": "New Task Status and New Task Type, set in the Global configuration with an override per project, decide what a new task gets when its template sets nothing (Pending and Feature until you choose). The built-in types now start with Feature, Bug and Improvement.",
+  "created_at": "2026-12-06T21:03:27Z",
+  "updated_at": "2026-12-06T21:08:58Z",
+  "closed_at": null
+}

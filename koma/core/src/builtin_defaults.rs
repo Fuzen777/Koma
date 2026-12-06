@@ -17,14 +17,15 @@ use crate::model::{
 ///
 /// 1: KOMA-057 (In Progress, eight types, five labels, a template per type).
 /// 2: KOMA-091 (one Parked status; Maybe, Conditional and Later labels).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 2;
+/// 3: KOMA-092 (types and templates start with Feature, Bug, Improvement).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 3;
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
 pub fn default_global_templates() -> Vec<Template> {
     let sections: [(&str, &str, &[&str]); 8] = [
-        ("bug", "Bug", &["Steps to Reproduce", "Expected", "Actual"]),
         ("feature", "Feature", &["Goal", "Behavior", "Out of Scope"]),
+        ("bug", "Bug", &["Steps to Reproduce", "Expected", "Actual"]),
         ("improvement", "Improvement", &["Current", "Proposed"]),
         (
             "concern",
@@ -245,6 +246,26 @@ fn adopt_all(
     changed
 }
 
+/// Puts built-in items first, in Koma's order; the user's own keep their order after them.
+fn sort_builtins_first<T: Identified>(items: &mut [T], builtin_ids: &[String]) -> bool {
+    let rank = |item: &T| {
+        builtin_ids
+            .iter()
+            .position(|id| same(id, item.id()))
+            .unwrap_or(builtin_ids.len())
+    };
+    let before: Vec<String> = items.iter().map(|item| item.id().to_string()).collect();
+    items.sort_by_key(|item| rank(item));
+    items
+        .iter()
+        .map(Identified::id)
+        .ne(before.iter().map(String::as_str))
+}
+
+fn builtin_type_ids() -> Vec<String> {
+    default_types().into_iter().map(|t| t.id).collect()
+}
+
 /// Upgrades a template's labels and status to the current built-ins.
 fn upgrade_template(template: &mut Template) -> bool {
     let mut changed = rename_label_ids(&mut template.default_labels);
@@ -303,6 +324,14 @@ pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
     );
     for template in &mut settings.global_templates {
         upgrade_template(template);
+    }
+    if from < 3 {
+        sort_builtins_first(&mut global.types, &builtin_type_ids());
+        let template_ids: Vec<String> = default_global_templates()
+            .into_iter()
+            .map(|t| t.id)
+            .collect();
+        sort_builtins_first(&mut settings.global_templates, &template_ids);
     }
     retire_layout_statuses(&mut settings.board_custom_layout);
     for prefs in settings
@@ -369,6 +398,7 @@ pub fn upgrade_project_config(config: &mut ProjectConfig) -> bool {
                 &mut config.labels,
                 false,
             );
+            changed |= sort_builtins_first(&mut config.types, &builtin_type_ids());
         }
     }
     changed

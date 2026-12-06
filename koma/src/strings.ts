@@ -523,7 +523,7 @@ export const strings = {
     defaultUpdatedToastTitle: "Project Default Updated",
     saveFailedTitle: "Failed to Save Template",
     selectTemplatePrompt: "Select a template on the left or create a new one.",
-    noDefaultChoice: "Inherit Default",
+    noDefaultChoice: "New Task Default",
   },
 
   commandCenter: {
@@ -923,6 +923,10 @@ export const strings = {
     defaultTemplateLabel: "Default Template",
     noDefaultTemplate: "None",
     defaultTemplateUsesGlobal: "Global Default",
+    newTaskStatusLabel: "New Task Status",
+    newTaskTypeLabel: "New Task Type",
+    newTaskDefaultsHint: "For a new task whose template sets no status or type.",
+    usesGlobalChoice: "Global",
     statusesHeading: "Statuses and Board Columns",
     statusLabelHeader: "Status Name",
     statusGroupHeader: "Semantic Group",

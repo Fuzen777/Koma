@@ -1,7 +1,8 @@
 import { findSubproject } from "./subprojects"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { Template } from "./bindings/Template"
-import { findStatusIdByGroup } from "./taskUtils"
+import type { AppSettings } from "./bindings/AppSettings"
+import { newTaskDefaults } from "./newTaskDefaults"
 
 export const PRIORITY_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 
@@ -41,6 +42,8 @@ export function buildInitialNewTaskDraft(
   preferredTemplateId: string | null = null,
   /** Global default template, for projects without a default of their own. */
   globalDefaultTemplateId: string | null = null,
+  /** Global New Task Status and Type, for projects without their own. */
+  globalNewTask: Partial<Pick<AppSettings, "new_task_status" | "new_task_type">> | null = null,
 ): NewTaskDraft {
   if (!project) {
     return {
@@ -49,8 +52,8 @@ export function buildInitialNewTaskDraft(
       title: "",
       description: "",
       lastAppliedBody: "",
-      taskType: "task",
-      status: "triage",
+      taskType: "feature",
+      status: "pending",
       priority: 5,
       labels: [],
       parent: "",
@@ -69,16 +72,14 @@ export function buildInitialNewTaskDraft(
     findById(project.config.default_template) ??
     findById(globalDefaultTemplateId)
 
+  const fallback = newTaskDefaults(project.config, project.config, globalNewTask)
   const defaultType =
     defaultTemplate?.default_type &&
     project.config.types.some((t) => t.id === defaultTemplate.default_type)
       ? defaultTemplate.default_type
-      : (project.config.types[0]?.id ?? "task")
+      : (fallback.type?.id ?? "feature")
 
-  const fallbackStatus =
-    findStatusIdByGroup(project.config, "triage") ??
-    project.config.statuses[0]?.id ??
-    "triage"
+  const fallbackStatus = fallback.status?.id ?? "pending"
   const defaultStatus =
     defaultTemplate?.default_status &&
     project.config.statuses.some((s) => s.id === defaultTemplate.default_status)

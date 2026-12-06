@@ -16,7 +16,17 @@ export type ProjectConfig = { schema_version: number, name: string, prefix: stri
 /**
  * Template for follow-ups to done tasks; wins over the global one. Left out of the file when unset.
  */
-follow_up_template?: string, types: Array<TypeDef>, statuses: Array<StatusDef>, labels: Array<LabelDef>, templates: Array<Template>, 
+follow_up_template?: string, 
+/**
+ * Status a new task gets when neither the request nor its template sets one; wins over the
+ * global setting. Left out of the file when unset.
+ */
+new_task_status?: string, 
+/**
+ * Type a new task gets when neither the request nor its template sets one; wins over the
+ * global setting. Left out of the file when unset.
+ */
+new_task_type?: string, types: Array<TypeDef>, statuses: Array<StatusDef>, labels: Array<LabelDef>, templates: Array<Template>, 
 /**
  * Parts of the project a task can belong to; omitted from the file when empty.
  */

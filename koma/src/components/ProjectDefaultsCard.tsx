@@ -8,6 +8,8 @@ import { strings } from "../strings"
 import { useToast } from "../toast"
 import { SegmentedControl } from "./SegmentedControl"
 import { SortControl } from "./SortControl"
+import { NewTaskDefaultsFields } from "./NewTaskDefaultsFields"
+import { newTaskDefaults } from "../newTaskDefaults"
 
 /**
  * Global defaults for projects that have not chosen their own (KOMA-055): the template New Task
@@ -19,6 +21,7 @@ export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
   const view: BoardViewPrefs = settings.default_board_view ?? EMPTY_BOARD_VIEW_PREFS
   const grouping: BoardGrouping = view.group_by ?? "status"
   const axis = grouping === "custom" ? null : grouping
+  const fallback = newTaskDefaults(settings.global_taxonomy, null, settings)
 
   const save = (patch: Partial<AppSettings>) =>
     patchSettings.mutate(patch, {
@@ -56,6 +59,23 @@ export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
           ))}
         </select>
       </label>
+
+      <div className="max-w-sm">
+        <NewTaskDefaultsFields
+          statuses={settings.global_taxonomy.statuses}
+          types={settings.global_taxonomy.types}
+          value={{
+            status: fallback.status?.id ?? null,
+            type: fallback.type?.id ?? null,
+          }}
+          onChange={(next) =>
+            save({
+              ...("status" in next ? { new_task_status: next.status ?? undefined } : {}),
+              ...("type" in next ? { new_task_type: next.type ?? undefined } : {}),
+            })
+          }
+        />
+      </div>
 
       <div className="flex flex-col gap-2">
         <span className="text-xs font-medium text-fg-secondary">

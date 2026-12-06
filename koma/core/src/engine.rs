@@ -905,24 +905,18 @@ impl Engine {
         }
         let template_ref = template.as_ref().map(|t| t.id.clone());
 
+        let (fallback_status, fallback_type) =
+            crate::model::new_task_defaults(&config, &self.db.load_settings()?);
         let raw_type = input
             .task_type
             .or_else(|| template.as_ref().and_then(|t| t.default_type.clone()))
-            .unwrap_or_else(|| config.types[0].id.clone());
+            .unwrap_or(fallback_type);
         let task_type = resolve_type_id(&config, &raw_type)?;
 
         let raw_status = input
             .status
             .or_else(|| template.as_ref().and_then(|t| t.default_status.clone()))
-            .unwrap_or_else(|| {
-                config
-                    .statuses
-                    .iter()
-                    .find(|s| s.group == StatusGroup::Triage)
-                    .or_else(|| config.statuses.first())
-                    .map(|s| s.id.clone())
-                    .unwrap_or_else(|| "triage".to_string())
-            });
+            .unwrap_or(fallback_status);
         let (status, status_group) = resolve_status_def(&config, &raw_status)?;
 
         let priority = input

@@ -195,6 +195,16 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub follow_up_template: Option<String>,
+    /// Status a new task gets when neither the request nor its template sets one; wins over the
+    /// global setting. Left out of the file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub new_task_status: Option<String>,
+    /// Type a new task gets when neither the request nor its template sets one; wins over the
+    /// global setting. Left out of the file when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub new_task_type: Option<String>,
     pub types: Vec<TypeDef>,
     pub statuses: Vec<StatusDef>,
     pub labels: Vec<LabelDef>,
@@ -261,6 +271,8 @@ impl ProjectConfig {
             next_id: 1,
             default_template: None,
             follow_up_template: None,
+            new_task_status: None,
+            new_task_type: None,
             types: default_types(),
             statuses: default_statuses(),
             labels: default_labels(),
@@ -425,8 +437,8 @@ pub fn validate_priority(priority: u8) -> KomaResult<()> {
 /// Returns the default task type definitions seeded into newly initialized projects.
 pub fn default_types() -> Vec<TypeDef> {
     [
-        ("bug", "Bug"),
         ("feature", "Feature"),
+        ("bug", "Bug"),
         ("improvement", "Improvement"),
         ("task", "Task"),
         ("chore", "Chore"),
@@ -440,6 +452,49 @@ pub fn default_types() -> Vec<TypeDef> {
         label: label.to_string(),
     })
     .collect()
+}
+
+/// Status a new task gets when nothing else sets one.
+pub const DEFAULT_NEW_TASK_STATUS: &str = "pending";
+/// Type a new task gets when nothing else sets one.
+pub const DEFAULT_NEW_TASK_TYPE: &str = "feature";
+
+/// The status and type a new task gets when neither the request nor its template sets them: the
+/// project's choice, else the global one, else Pending and Feature; a choice the project doesn't
+/// have falls through to its first Pending status and first type.
+pub fn new_task_defaults(config: &ProjectConfig, settings: &AppSettings) -> (String, String) {
+    let status = [
+        config.new_task_status.as_deref(),
+        settings.new_task_status.as_deref(),
+        Some(DEFAULT_NEW_TASK_STATUS),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|id| {
+        config
+            .statuses
+            .iter()
+            .find(|s| s.id.eq_ignore_ascii_case(id))
+    })
+    .or_else(|| {
+        config
+            .statuses
+            .iter()
+            .find(|s| s.group == StatusGroup::Pending)
+    })
+    .or_else(|| config.statuses.first())
+    .map_or_else(|| DEFAULT_NEW_TASK_STATUS.to_string(), |s| s.id.clone());
+    let task_type = [
+        config.new_task_type.as_deref(),
+        settings.new_task_type.as_deref(),
+        Some(DEFAULT_NEW_TASK_TYPE),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|id| config.types.iter().find(|t| t.id.eq_ignore_ascii_case(id)))
+    .or_else(|| config.types.first())
+    .map_or_else(|| DEFAULT_NEW_TASK_TYPE.to_string(), |t| t.id.clone());
+    (status, task_type)
 }
 
 /// Returns the 6 default statuses, one per semantic group.
@@ -1163,6 +1218,16 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub default_template: Option<String>,
+    /// Status a new task gets when neither the request, its template nor its project sets one.
+    /// Unset means Pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub new_task_status: Option<String>,
+    /// Type a new task gets when neither the request, its template nor its project sets one.
+    /// Unset means Feature.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub new_task_type: Option<String>,
     /// Board view (Group By, sub-groups, Sort By) for projects whose view was never changed.
     /// A project that has its own view keeps it when this changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1199,6 +1264,8 @@ impl Default for AppSettings {
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
+            new_task_status: None,
+            new_task_type: None,
             default_board_view: None,
         }
     }
@@ -1376,6 +1443,29 @@ pub struct WatchEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_tasks_default_to_pending_and_feature_unless_a_setting_says_otherwise() {
+        let mut config = ProjectConfig::default_for("Kotodama", "KOTO").unwrap();
+        let mut settings = AppSettings::default();
+        assert_eq!(
+            new_task_defaults(&config, &settings),
+            ("pending".to_string(), "feature".to_string())
+        );
+        settings.new_task_status = Some("triage".to_string());
+        settings.new_task_type = Some("bug".to_string());
+        assert_eq!(
+            new_task_defaults(&config, &settings),
+            ("triage".to_string(), "bug".to_string())
+        );
+        config.new_task_type = Some("task".to_string());
+        // A status the project doesn't have falls through to the next choice.
+        config.new_task_status = Some("missing".to_string());
+        assert_eq!(
+            new_task_defaults(&config, &settings),
+            ("triage".to_string(), "task".to_string())
+        );
+    }
 
     #[test]
     fn default_project_config_seeds_expected_taxonomies() {

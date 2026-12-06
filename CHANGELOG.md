@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.82 - 2026-12-06
+
+### Added
+
+- KOMA-092. New Task Status and New Task Type, set in the Global configuration with an override per project, decide what a new task gets when its template sets nothing (Pending and Feature until you choose). Templates' New Task Default option names what it gives. The built-in types now start with Feature, Bug and Improvement, and existing lists are reordered once.
+
 ## 0.1.81 - 2026-12-06
 
 ### Changed

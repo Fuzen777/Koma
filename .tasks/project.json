@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Koma",
   "prefix": "KOMA",
-  "next_id": 92,
+  "next_id": 93,
   "default_template": "feature",
   "types": [
     {
@@ -75,18 +75,11 @@
       "order": 4
     },
     {
-      "id": "later",
-      "label": "Later",
+      "id": "parked",
+      "label": "Parked",
       "group": "parked",
       "visible_on_board": false,
       "order": 5
-    },
-    {
-      "id": "in-consideration",
-      "label": "In Consideration",
-      "group": "parked",
-      "visible_on_board": false,
-      "order": 6
     }
   ],
   "labels": [
@@ -103,16 +96,20 @@
       "label": "Agent Ready"
     },
     {
-      "id": "if-necessary",
-      "label": "If Necessary"
+      "id": "conditional",
+      "label": "Conditional"
     },
     {
-      "id": "in-consideration",
-      "label": "In Consideration"
+      "id": "maybe",
+      "label": "Maybe"
     },
     {
       "id": "breaking-change",
       "label": "Breaking Change"
+    },
+    {
+      "id": "later",
+      "label": "Later"
     }
   ],
   "templates": []

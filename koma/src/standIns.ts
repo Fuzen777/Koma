@@ -45,6 +45,7 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
+import { newTaskDefaults } from "./newTaskDefaults"
 
 function defaultStatuses(): StatusDef[] {
   return [
@@ -1183,7 +1184,8 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
   proj.next_id += 1
   proj.config.next_id = proj.next_id
 
-  const statusId = input.status ?? "triage"
+  const statusId =
+    input.status ?? newTaskDefaults(proj.config, proj.config, store.settings).status?.id ?? "pending"
   const group: StatusGroup =
     proj.config.statuses.find((s) => s.id === statusId)?.group ?? "triage"
   const now = nowIso()
@@ -1200,7 +1202,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       aliases: [],
       title: input.title,
       description: fromTemplate.description,
-      type: input.type ?? proj.config.types[0]?.id ?? "task",
+      type: input.type ?? newTaskDefaults(proj.config, proj.config, store.settings).type?.id ?? "feature",
       status: statusId,
       priority: input.priority ?? 5,
       labels: input.labels ?? [],

@@ -619,7 +619,7 @@ mod tests {
             ..Default::default()
         };
         let (_, types, _) = resolve_taxonomy(&global, &overrides);
-        assert_eq!(types[0].label, "Defect");
+        assert_eq!(types[1].label, "Defect");
         assert_eq!(types.len(), default_types().len());
     }
 

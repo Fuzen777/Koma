@@ -107,6 +107,7 @@ export function NewTaskModal({
       initialTemplates,
       initialTemplateId,
       settings?.default_template ?? null,
+      settings,
     )
     return keepOverrides({
       ...initialDraft,
@@ -169,7 +170,13 @@ export function NewTaskModal({
     setPendingTemplateConfirm({ open: false, targetId: null })
     setDraft(
       keepOverrides(
-        buildInitialNewTaskDraft(nextProj, nextTemplates, null, settings?.default_template ?? null),
+        buildInitialNewTaskDraft(
+          nextProj,
+          nextTemplates,
+          null,
+          settings?.default_template ?? null,
+          settings,
+        ),
       ),
     )
   }

@@ -30,6 +30,7 @@ import { strings } from "../strings"
 import { projectSubprojects } from "../subprojects"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { moveTemplate } from "../templateOrder"
+import { newTaskDefaults } from "../newTaskDefaults"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 
@@ -260,6 +261,11 @@ function TemplateEditorCard({
   const global = settings?.global_taxonomy
   const availableTypes = project?.config.types ?? global?.types ?? []
   const availableStatuses = project?.config.statuses ?? global?.statuses ?? []
+  const fallback = newTaskDefaults(
+    { statuses: availableStatuses, types: availableTypes },
+    project?.config,
+    settings,
+  )
   const extraLabels = (project?.config.labels ?? global?.labels ?? []).filter(
     (l) => l.id.toLowerCase() !== QUICK_WIN_LABEL,
   )
@@ -395,7 +401,9 @@ function TemplateEditorCard({
               }
               className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
             >
-              <option value="">{strings.templatesView.noDefaultChoice}</option>
+              <option value="">
+                {`${strings.templatesView.noDefaultChoice} (${fallback.type?.label ?? ""})`}
+              </option>
               {availableTypes.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -418,7 +426,9 @@ function TemplateEditorCard({
               }
               className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
             >
-              <option value="">{strings.templatesView.noDefaultChoice}</option>
+              <option value="">
+                {`${strings.templatesView.noDefaultChoice} (${fallback.status?.label ?? ""})`}
+              </option>
               {availableStatuses.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.label}

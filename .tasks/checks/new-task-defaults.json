@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "new-task-defaults",
+  "title": "New Task Defaults",
+  "steps": "1. Open New Task with no default template: status and type.\n2. Change New Task Status/Type in Global configuration → Defaults for Projects, then override them in one project's settings.\n3. Open a template whose status is New Task Default.",
+  "expected": "1. Pending and Feature.\n2. New tasks follow the global choice, and the project's own choice in that project.\n3. The option reads New Task Default (…) with what it gives. Type lists start with Feature, Bug, Improvement.",
+  "tasks": [
+    "KOMA-092"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T21:08:59Z",
+  "updated_at": "2026-12-06T21:08:59Z"
+}
