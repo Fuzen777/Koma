@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.65 - 2026-12-06
+
+### Changed
+
+- KOMA-072. The title in the task drawer wraps onto several lines as it grows, like the New Task title, instead of scrolling sideways. Enter saves it.
+
 ## 0.1.64 - 2026-12-06
 
 ### Fixed

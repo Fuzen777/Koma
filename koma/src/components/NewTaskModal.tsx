@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { AlertTriangle, Eye, Pencil, Plus, X, Zap } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -26,6 +26,7 @@ import { isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
+import { useAutoGrow } from "../useAutoGrow"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -118,14 +119,7 @@ export function NewTaskModal({
   const formRef = useRef<HTMLFormElement | null>(null)
 
   // Grow the title field with its content so long titles stay fully visible.
-  useLayoutEffect(() => {
-    const field = titleRef.current
-    if (!field) {
-      return
-    }
-    field.style.height = "auto"
-    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
-  }, [draft.title])
+  useAutoGrow(titleRef, draft.title)
 
   const selectedProject =
     projects.find((p) => p.uid === draft.projectUid) ?? projects[0]

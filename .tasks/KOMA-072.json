@@ -5,15 +5,26 @@
   "title": "Make title fields grow as needed so they go multiline instead of scrolling horizontally - new tast already does it, edit doesn’t.",
   "description": "",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 62000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6a19e139-6854-444b-9903-93e219c05a9f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.65. The drawer title is now an auto-growing textarea (line breaks stripped, Enter blurs and saves). The grow logic moved into a shared useAutoGrow hook used by both the drawer and the New Task modal; it also refits when the field's width changes (drawer resize). Verified in the browser preview with a three-line title.",
+      "created_at": "2026-12-06T12:56:21Z",
+      "updated_at": "2026-12-06T12:56:21Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T12:56:20Z",
+  "changelog_entry": "The title in the task drawer wraps onto several lines as it grows, like the New Task title, instead of scrolling sideways. Enter saves it.",
   "created_at": "2026-12-05T20:18:19Z",
-  "updated_at": "2026-12-05T20:18:19Z",
+  "updated_at": "2026-12-06T12:56:21Z",
   "closed_at": null
 }

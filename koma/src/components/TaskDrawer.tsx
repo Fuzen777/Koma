@@ -63,6 +63,7 @@ import { PrioritySlider } from "./PrioritySlider"
 import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
+import { useAutoGrow } from "../useAutoGrow"
 
 interface TaskDrawerProps {
   taskId: string
@@ -101,6 +102,8 @@ function DrawerBody({
 
   const [prevRemoteTitle, setPrevRemoteTitle] = useState(task.title)
   const [titleDraft, setTitleDraft] = useState(task.title)
+  const titleRef = useRef<HTMLTextAreaElement | null>(null)
+  useAutoGrow(titleRef, titleDraft)
   const [titleFocused, setTitleFocused] = useState(false)
 
   const [prevRemoteDesc, setPrevRemoteDesc] = useState(task.description)
@@ -601,14 +604,21 @@ function DrawerBody({
       ) : null}
 
       <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
-        <input
-          type="text"
+        <textarea
+          ref={titleRef}
+          rows={1}
           value={titleDraft}
           onFocus={() => setTitleFocused(true)}
           onBlur={handleTitleBlur}
-          onChange={(event) => handleTitleChange(event.target.value)}
+          onChange={(event) => handleTitleChange(event.target.value.replace(/\r?\n/g, " "))}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
+          }}
           placeholder={strings.taskDrawer.titlePlaceholder}
-          className="w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg font-semibold text-fg transition-colors hover:border-line focus:border-line-strong focus:bg-input"
+          className="w-full shrink-0 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg leading-7 font-semibold text-fg transition-colors hover:border-line focus:border-line-strong focus:bg-input"
         />
 
         <div className="grid gap-3 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2">
