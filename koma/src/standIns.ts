@@ -19,6 +19,7 @@ import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
+import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -769,6 +770,9 @@ export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
       ? STAND_IN_AGENTS_MD_SECTION.replace("<!-- koma:end -->", `${notes}\n<!-- koma:end -->`)
       : STAND_IN_AGENTS_MD_SECTION,
     custom_lines: handWritten ? ["- Tsundoku tasks use the TSUN prefix, even for the Android app."] : [],
+    backup_path: standInAgentsMdBackedUp.has(projectUid)
+      ? `D:\\Dev\\koma\\data\\agents-md-backups\\${projectUid}.md`
+      : undefined,
   }
 }
 
@@ -793,6 +797,38 @@ export function standInWriteAgentsMd(projectUid: string, agentNotes?: string): A
     project.config.agent_notes = agentNotes.trim() || undefined
   }
   standInAgentsMdWritten.add(projectUid)
+  standInAgentsMdBackedUp.add(projectUid)
+  return standInPreviewAgentsMd(projectUid)
+}
+
+const standInAgentsMdBackedUp = new Set<string>()
+
+export function standInPreviewAllAgentsMd(): AgentsMdStatus[] {
+  return store.projects
+    .filter((project) => !project.is_archived)
+    .map((project) => ({
+      project_uid: project.uid,
+      project_name: project.name,
+      preview: standInPreviewAgentsMd(project.uid),
+    }))
+}
+
+export function standInUpdateAllAgentsMd(): AgentsMdStatus[] {
+  for (const status of standInPreviewAllAgentsMd()) {
+    const preview = status.preview
+    if (preview && (preview.action === "update" || preview.action === "replace")) {
+      const notes = [
+        store.projects.find((p) => p.uid === status.project_uid)?.config.agent_notes?.trim(),
+        ...preview.custom_lines,
+      ]
+      standInWriteAgentsMd(status.project_uid, notes.filter(Boolean).join("\n"))
+    }
+  }
+  return standInPreviewAllAgentsMd()
+}
+
+export function standInRestoreAgentsMdBackup(projectUid: string): AgentsMdPreview {
+  standInAgentsMdWritten.delete(projectUid)
   return standInPreviewAgentsMd(projectUid)
 }
 

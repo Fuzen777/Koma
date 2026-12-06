@@ -13,4 +13,8 @@ section: string,
  * Lines in the section being replaced that are neither Koma's own nor the project's agent
  * notes. Writing would drop them, so the app offers to move them into the notes first.
  */
-custom_lines: Array<string>, };
+custom_lines: Array<string>, 
+/**
+ * Koma's copy of the file from before its last write, when there is one.
+ */
+backup_path?: string, };

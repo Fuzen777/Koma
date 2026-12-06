@@ -48,6 +48,9 @@ import {
   removeProject,
   setProjectArchived,
   previewAgentsMd,
+  previewAllAgentsMd,
+  restoreAgentsMdBackup,
+  updateAllAgentsMd,
   cliPathStatus,
   addCliToPath,
   builtinTaxonomy,
@@ -557,12 +560,43 @@ export function useWriteAgentsMd() {
   return useMutation({
     mutationFn: (args: { projectUid: string; agentNotes?: string }) =>
       writeAgentsMd(args.projectUid, args.agentNotes),
-    onSuccess: (_, { projectUid, agentNotes }) => {
-      void queryClient.invalidateQueries({ queryKey: ["agentsMd", projectUid] })
+    onSuccess: (_, { agentNotes }) => {
+      // Also refreshes the all-projects check in Settings.
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
       if (agentNotes !== undefined) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       }
     },
+  })
+}
+
+/** Every project's AGENTS.md state; checked again whenever a view showing it mounts. */
+export function useAgentsMdStatusAll(enabled = true) {
+  return useQuery({
+    queryKey: ["agentsMd", "all"],
+    queryFn: previewAllAgentsMd,
+    enabled,
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+export function useUpdateAllAgentsMd() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updateAllAgentsMd,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useRestoreAgentsMdBackup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: restoreAgentsMdBackup,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["agentsMd"] }),
   })
 }
 

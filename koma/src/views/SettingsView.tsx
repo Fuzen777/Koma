@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Sparkles } from "lucide-react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
+import { AgentsMdCard } from "../components/AgentsMdCard"
 import { AppearanceControls } from "../components/AppearanceControls"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
@@ -326,21 +327,7 @@ export function SettingsView({
           title={strings.settings.mcpConfigHeading}
           content={MCP_CONFIG_SNIPPET}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3.5">
-          <div>
-            <p className="text-xs font-medium text-fg-secondary">
-              {strings.settings.agentsSnippetHeading}
-            </p>
-            <p className="mt-0.5 text-[11px] text-fg-muted">{strings.onboarding.agentsMdSettingsHint}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenOnboarding("agents")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-          >
-            {strings.onboarding.addToAgentsMd}
-          </button>
-        </div>
+        <AgentsMdCard />
       </section>
     </div>
   )

@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use chrono::Utc;
 use uuid::Uuid;
 
-use crate::agents_md::{AgentsMdPreview, preview_agents_md, write_agents_md};
+use crate::agents_md::{
+    AgentsMdPreview, AgentsMdStatus, preview_agents_md, restore_agents_md, write_agents_md,
+};
 use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
@@ -39,6 +41,9 @@ const WATCHED_SCAN_MAX_DEPTH: usize = 4;
 /// Single source of coordination over `.tasks/` files and the SQLite mirror (`koma.db`).
 pub struct Engine {
     pub(crate) db: Arc<Database>,
+    /// Folder holding `koma.db`, where Koma keeps its own files (AGENTS.md backups). None in
+    /// memory.
+    pub(crate) data_dir: Option<PathBuf>,
     pub(crate) self_writes: Arc<SelfWriteGuard>,
     pub(crate) io_lock: Mutex<()>,
 }
@@ -48,6 +53,7 @@ impl Engine {
     pub fn open(db_path: &Path) -> KomaResult<Self> {
         Ok(Self {
             db: Arc::new(Database::open(db_path)?),
+            data_dir: db_path.parent().map(Path::to_path_buf),
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
         })
@@ -57,6 +63,7 @@ impl Engine {
     pub fn open_in_memory() -> KomaResult<Self> {
         Ok(Self {
             db: Arc::new(Database::open_in_memory()?),
+            data_dir: None,
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
         })
@@ -371,13 +378,105 @@ impl Engine {
         Ok(PathBuf::from(self.require_project(project_uid)?.path))
     }
 
+    /// Where Koma keeps its copy of a project's `AGENTS.md` from before its last write.
+    fn agents_md_backup_path(&self, project_uid: &str) -> Option<PathBuf> {
+        self.data_dir.as_ref().map(|dir| {
+            dir.join("agents-md-backups")
+                .join(format!("{project_uid}.md"))
+        })
+    }
+
+    fn with_backup(&self, project_uid: &str, mut preview: AgentsMdPreview) -> AgentsMdPreview {
+        preview.backup_path = self
+            .agents_md_backup_path(project_uid)
+            .filter(|path| path.is_file())
+            .map(|path| path.to_string_lossy().to_string());
+        preview
+    }
+
     /// Shows what adding Koma's section, with the project's agent notes, to its `AGENTS.md` would do.
     pub fn preview_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
         let project = self.require_project(project_uid)?;
-        preview_agents_md(
+        let preview = preview_agents_md(
             Path::new(&project.path),
             project.config.agent_notes.as_deref(),
-        )
+        )?;
+        Ok(self.with_backup(project_uid, preview))
+    }
+
+    /// Checks every tracked, unarchived project's `AGENTS.md`. A project that can't be read
+    /// reports its error instead of failing the whole check.
+    pub fn preview_all_agents_md(&self) -> KomaResult<Vec<AgentsMdStatus>> {
+        Ok(self
+            .list_projects_summary()?
+            .into_iter()
+            .filter(|project| !project.is_archived)
+            .map(|project| {
+                let result = self.preview_agents_md(&project.uid);
+                AgentsMdStatus {
+                    project_uid: project.uid,
+                    project_name: project.name,
+                    error: result.as_ref().err().map(ToString::to_string),
+                    preview: result.ok(),
+                }
+            })
+            .collect())
+    }
+
+    /// Refreshes every out-of-date Koma section. Lines found in a section that aren't Koma's own
+    /// move into the project's agent notes first, so nothing is lost; each file is backed up.
+    pub fn update_all_agents_md(&self) -> KomaResult<Vec<AgentsMdStatus>> {
+        let statuses = self.preview_all_agents_md()?;
+        Ok(statuses
+            .into_iter()
+            .map(|status| {
+                let Some(preview) = status.preview.as_ref().filter(|p| p.action.is_outdated())
+                else {
+                    return status;
+                };
+                let notes = (!preview.custom_lines.is_empty()).then(|| {
+                    let existing = self
+                        .require_project(&status.project_uid)
+                        .ok()
+                        .and_then(|project| project.config.agent_notes)
+                        .unwrap_or_default();
+                    let mut lines: Vec<String> = existing
+                        .lines()
+                        .map(str::to_string)
+                        .filter(|line| !line.trim().is_empty())
+                        .collect();
+                    lines.extend(preview.custom_lines.iter().cloned());
+                    lines.join("\n")
+                });
+                let result = self.write_agents_md(&status.project_uid, notes);
+                AgentsMdStatus {
+                    error: result.as_ref().err().map(ToString::to_string),
+                    preview: result.ok().or(status.preview),
+                    ..status
+                }
+            })
+            .collect())
+    }
+
+    /// Puts Koma's backup back as the project's `AGENTS.md`.
+    pub fn restore_agents_md_backup(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        let project = self.require_project(project_uid)?;
+        let backup = self
+            .agents_md_backup_path(project_uid)
+            .filter(|path| path.is_file())
+            .ok_or_else(|| {
+                KomaError::NotFound(format!("No AGENTS.md backup for '{}'", project.name))
+            })?;
+        restore_agents_md(Path::new(&project.path), &backup)?;
+        self.preview_agents_md(project_uid)
+    }
+
+    /// The backup's path, for opening it.
+    pub fn agents_md_backup_file(&self, project_uid: &str) -> KomaResult<PathBuf> {
+        self.require_project(project_uid)?;
+        self.agents_md_backup_path(project_uid)
+            .filter(|path| path.is_file())
+            .ok_or_else(|| KomaError::NotFound("No AGENTS.md backup yet".to_string()))
     }
 
     /// Adds or refreshes Koma's section in the project's `AGENTS.md` (created when missing). When
@@ -396,10 +495,13 @@ impl Engine {
             self.update_project_config(project_uid, config)?;
             project = self.require_project(project_uid)?;
         }
-        write_agents_md(
+        let backup = self.agents_md_backup_path(project_uid);
+        let preview = write_agents_md(
             Path::new(&project.path),
             project.config.agent_notes.as_deref(),
-        )
+            backup.as_deref(),
+        )?;
+        Ok(self.with_backup(project_uid, preview))
     }
 
     /// Archives or restores a project. Archiving only hides it in the app and in "all projects"

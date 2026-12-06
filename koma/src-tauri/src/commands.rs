@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use koma_core::AppMeta;
-use koma_core::agents_md::AgentsMdPreview;
+use koma_core::agents_md::{AgentsMdPreview, AgentsMdStatus};
 use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
 use koma_core::checks::{
     Check, CheckSummary, CreateCheckInput, ImportChecksResult, OutstandingCheck, RecordRunInput,
@@ -222,6 +222,42 @@ pub async fn preview_agents_md(
         .engine
         .preview_agents_md(&project_uid)
         .map_err(Into::into)
+}
+
+/// Checks every project's AGENTS.md; runs off the UI thread like every async command.
+#[tauri::command]
+pub async fn preview_all_agents_md(
+    state: State<'_, AppState>,
+) -> Result<Vec<AgentsMdStatus>, CommandError> {
+    state.engine.preview_all_agents_md().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_all_agents_md(
+    state: State<'_, AppState>,
+) -> Result<Vec<AgentsMdStatus>, CommandError> {
+    state.engine.update_all_agents_md().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn restore_agents_md_backup(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<AgentsMdPreview, CommandError> {
+    state
+        .engine
+        .restore_agents_md_backup(&project_uid)
+        .map_err(Into::into)
+}
+
+/// Opens Koma's backup of a project's AGENTS.md in the default editor.
+#[tauri::command]
+pub async fn open_agents_md_backup(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<(), CommandError> {
+    let path = state.engine.agents_md_backup_file(&project_uid)?;
+    tauri_plugin_opener::open_path(path, None::<&str>).map_err(opener_error)
 }
 
 #[tauri::command]

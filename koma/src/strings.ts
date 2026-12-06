@@ -296,6 +296,28 @@ export const strings = {
     failedTitle: "Could Not Update Files",
   },
 
+  agentsMd: {
+    heading: "AGENTS.md",
+    hint: "Koma's section in each project's AGENTS.md tells agents how to use Koma. Checked when Koma starts and when Settings opens.",
+    allUpToDate: "Every Koma section is up to date.",
+    outdatedOne: "Koma section is out of date.",
+    outdatedMany: "Koma sections are out of date.",
+    updateAll: "Update All",
+    updatedAllTitle: "AGENTS.md Files Updated",
+    updatedAllBody: "Each file was backed up first.",
+    checkFailedTitle: "Could Not Check AGENTS.md",
+    outdatedToastTitle: "AGENTS.md Out of Date",
+    review: "Review",
+    details: "Details",
+    backupHint: "Backup from before Koma's last write:",
+    openBackup: "Open Backup",
+    restoreBackup: "Restore Backup",
+    confirmRestore: "Replace AGENTS.md With the Backup",
+    restoredTitle: "AGENTS.md Restored",
+    restoreFailedTitle: "Could Not Restore AGENTS.md",
+    openFailedTitle: "Could Not Open the Backup",
+  },
+
   agentNotes: {
     heading: "Agent Notes",
     hint: "Project-specific instructions for agents, in Markdown. Koma writes them at the end of its section in this project's AGENTS.md; refresh the section from Agent Setup to apply a change.",
@@ -748,8 +770,6 @@ export const strings = {
     trackedCount: "Tracked Projects",
     noProjectsYet: "No projects yet.",
     agentsBody: "Koma can add its section to each project's AGENTS.md so agents know how to use it. Check what it will write first.",
-    agentsMdSettingsHint: "Add or refresh Koma's section in a project's AGENTS.md.",
-    addToAgentsMd: "Add to AGENTS.md…",
     agentsMdActions: {
       create: "Creates AGENTS.md",
       append: "Adds a section",
@@ -942,7 +962,6 @@ export const strings = {
     agentSetupHeading: "Agent and MCP Setup",
     agentSetupSubtitle: "Use the same SQLite mirror and .tasks/ files safely from Claude Code, Codex, or scripts.",
     mcpConfigHeading: "MCP Client Config (koma mcp)",
-    agentsSnippetHeading: "Project AGENTS.md Instructions",
     copySnippet: "Copy",
     copiedSnippet: "Copied",
 

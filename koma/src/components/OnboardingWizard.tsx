@@ -4,117 +4,16 @@ import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { MCP_CONFIG_SNIPPET } from "../agentSetup"
 import { ONBOARDING_STEPS, type OnboardingStep } from "../onboarding"
-import {
-  useAgentsMdPreview,
-  useSaveSettings,
-  useSettings,
-  useWriteAgentsMd,
-} from "../queries"
+import { useSaveSettings, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { AgentsMdRow } from "./AgentsMdRow"
 import { AppearanceControls } from "./AppearanceControls"
 import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { CopyableCodeBlock } from "./CopyableCodeBlock"
 import { ProjectIcon } from "./ProjectIcon"
 import { ProjectSourceActions } from "./ProjectSourceActions"
-
-const secondaryButtonClass =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-
-/** One project's AGENTS.md row: what Koma would do, the exact text, and the write action. */
-function AgentsMdRow({ project }: { project: ProjectSummary }) {
-  const { data: preview } = useAgentsMdPreview(project.uid)
-  const writeAgentsMd = useWriteAgentsMd()
-  const { pushToast } = useToast()
-  const [showSection, setShowSection] = useState(false)
-  const customLines = preview?.custom_lines ?? []
-  const hasCustomLines = customLines.length > 0
-  // Existing notes plus the lines the refresh would otherwise drop, editable before writing.
-  const [notesDraft, setNotesDraft] = useState<string | null>(null)
-  const suggestedNotes = [project.config.agent_notes?.trim(), ...customLines]
-    .filter(Boolean)
-    .join("\n")
-  const notes = notesDraft ?? suggestedNotes
-
-  const handleWrite = async () => {
-    try {
-      const result = await writeAgentsMd.mutateAsync({
-        projectUid: project.uid,
-        agentNotes: hasCustomLines ? notes : undefined,
-      })
-      setNotesDraft(null)
-      setShowSection(false)
-      pushToast({ tone: "success", title: strings.onboarding.writtenToastTitle, message: result.path })
-    } catch (error) {
-      pushToast({
-        tone: "error",
-        title: strings.onboarding.writeFailedTitle,
-        message: formatApiError(error),
-      })
-    }
-  }
-
-  const upToDate = preview?.action === "unchanged"
-
-  return (
-    <li className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-3 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2">
-          <ProjectIcon config={project.config} />
-          <span className="truncate text-xs font-medium text-fg">{project.name}</span>
-          {preview ? (
-            <span className={`text-[11px] ${upToDate ? "text-success" : "text-fg-muted"}`}>
-              {strings.onboarding.agentsMdActions[preview.action]}
-            </span>
-          ) : null}
-        </span>
-        {preview && !upToDate ? (
-          <span className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-expanded={showSection}
-              onClick={() => setShowSection((open) => !open)}
-              className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
-            >
-              {showSection ? strings.onboarding.hideSection : strings.onboarding.showSection}
-            </button>
-            {showSection ? (
-              <button
-                type="button"
-                disabled={writeAgentsMd.isPending}
-                onClick={() => void handleWrite()}
-                className={secondaryButtonClass}
-              >
-                {hasCustomLines ? strings.onboarding.moveAndWrite : strings.onboarding.writeSection}
-              </button>
-            ) : null}
-          </span>
-        ) : null}
-      </div>
-      {showSection && hasCustomLines ? (
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-secondary">{strings.agentNotes.heading}</span>
-          <span className="text-[11px] text-fg-muted">{strings.onboarding.customLinesBody}</span>
-          <textarea
-            rows={Math.min(8, notes.split("\n").length + 1)}
-            value={notes}
-            onChange={(event) => setNotesDraft(event.target.value)}
-            className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-2.5 font-mono text-[11px] leading-relaxed text-fg"
-          />
-        </label>
-      ) : null}
-      {showSection && preview ? (
-        <div className="flex flex-col gap-1">
-          <span className="font-mono text-[11px] break-all text-fg-muted">{preview.path}</span>
-          <pre className="koma-scroll overflow-x-auto rounded-lg border border-line bg-card p-2.5 font-mono text-[11px] leading-relaxed text-fg-secondary">
-            {preview.section}
-          </pre>
-        </div>
-      ) : null}
-    </li>
-  )
-}
 
 /**
  * First-run setup in three skippable steps: add projects, agent setup, personalize. Reopened from

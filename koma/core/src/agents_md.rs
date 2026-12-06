@@ -22,6 +22,11 @@ pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 - Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
 - Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.";
 
+/// Lines Koma once wrote in its section but no longer does. They are recognized as Koma's own,
+/// so a refresh drops them instead of offering them as the project's agent notes. When a line of
+/// `AGENTS_MD_SECTION_BODY` is reworded or removed, add its old text here.
+const RETIRED_SECTION_LINES: &[&str] = &[];
+
 /// What writing Koma's section would do to a project's `AGENTS.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -50,6 +55,33 @@ pub struct AgentsMdPreview {
     /// Lines in the section being replaced that are neither Koma's own nor the project's agent
     /// notes. Writing would drop them, so the app offers to move them into the notes first.
     pub custom_lines: Vec<String>,
+    /// Koma's copy of the file from before its last write, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub backup_path: Option<String>,
+}
+
+impl AgentsMdAction {
+    /// An existing Koma section (marked or hand-written) differs from the current one: the file
+    /// is out of date. A project without a section yet is not.
+    pub fn is_outdated(self) -> bool {
+        matches!(self, Self::Update | Self::Replace)
+    }
+}
+
+/// One project's `AGENTS.md` state, for checking every project at once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgentsMdStatus {
+    pub project_uid: String,
+    pub project_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub preview: Option<AgentsMdPreview>,
+    /// Why the file could not be read or written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error: Option<String>,
 }
 
 const SECTION_HEADING: &str = "## Issue Tracking (Koma)";
@@ -104,6 +136,7 @@ fn find_hand_written_section(content: &str) -> Option<(usize, usize)> {
 fn custom_lines(replaced: &str, agent_notes: Option<&str>) -> Vec<String> {
     let known: Vec<&str> = AGENTS_MD_SECTION_BODY
         .lines()
+        .chain(RETIRED_SECTION_LINES.iter().copied())
         .chain(agent_notes.unwrap_or("").lines())
         .map(str::trim)
         .filter(|line| !line.is_empty())
@@ -201,21 +234,37 @@ pub fn preview_agents_md(
         action: plan.action,
         section: section_block(agent_notes),
         custom_lines: plan.custom_lines,
+        backup_path: None,
     })
 }
 
 /// Creates `AGENTS.md`, appends Koma's section, or replaces an older or hand-written one.
-/// Everything outside that section is left as it was.
+/// Everything outside that section is left as it was. When `backup` is given and the file
+/// changes, its previous content is saved there first (replacing an older backup).
 pub fn write_agents_md(
     project_root: &Path,
     agent_notes: Option<&str>,
+    backup: Option<&Path>,
 ) -> KomaResult<AgentsMdPreview> {
     let path = agents_md_path(project_root);
     let existing = read_existing(&path)?;
     if let Some(content) = plan(existing.as_deref(), agent_notes).next {
+        if let (Some(backup), Some(previous)) = (backup, existing.as_deref()) {
+            if let Some(parent) = backup.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(backup, previous)?;
+        }
         fs::write(&path, content)?;
     }
     preview_agents_md(project_root, agent_notes)
+}
+
+/// Puts a backup back as the project's `AGENTS.md`. The backup is kept.
+pub fn restore_agents_md(project_root: &Path, backup: &Path) -> KomaResult<()> {
+    let content = fs::read_to_string(backup)?;
+    fs::write(agents_md_path(project_root), content)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -232,7 +281,7 @@ mod tests {
             preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Create
         );
-        write_agents_md(root, None).unwrap();
+        write_agents_md(root, None, None).unwrap();
         assert_eq!(
             preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Unchanged
@@ -244,7 +293,7 @@ mod tests {
             preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Append
         );
-        write_agents_md(root, None).unwrap();
+        write_agents_md(root, None, None).unwrap();
         let appended = fs::read_to_string(&path).unwrap();
         assert!(appended.starts_with("# Rules\n\nKeep this.\n\n<!-- koma:start -->"));
 
@@ -254,7 +303,7 @@ mod tests {
             preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Update
         );
-        write_agents_md(root, None).unwrap();
+        write_agents_md(root, None, None).unwrap();
         let updated = fs::read_to_string(&path).unwrap();
         assert!(updated.contains("koma prime") && !updated.contains("old-command"));
         assert!(updated.starts_with("# Rules\n\nKeep this.\n\n"));
@@ -277,7 +326,7 @@ mod tests {
         );
 
         let notes = "- The root uses CODE as its prefix.";
-        let written = write_agents_md(root, Some(notes)).unwrap();
+        let written = write_agents_md(root, Some(notes), None).unwrap();
         assert_eq!(written.action, AgentsMdAction::Unchanged);
         assert!(written.custom_lines.is_empty());
         let content = fs::read_to_string(&path).unwrap();
@@ -296,5 +345,28 @@ mod tests {
             preview_agents_md(root, Some(notes)).unwrap().custom_lines,
             vec!["- Added by hand."]
         );
+    }
+
+    #[test]
+    fn backs_up_before_writing_and_restores() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let backup = temp.path().join("backups").join("project.md");
+        let path = root.join(AGENTS_MD_FILE);
+
+        // Nothing to back up when the file is created, or when nothing changes.
+        write_agents_md(root, None, Some(&backup)).unwrap();
+        assert!(!backup.exists());
+        write_agents_md(root, None, Some(&backup)).unwrap();
+        assert!(!backup.exists());
+
+        let before = fs::read_to_string(&path).unwrap();
+        write_agents_md(root, Some("- A note."), Some(&backup)).unwrap();
+        assert_eq!(fs::read_to_string(&backup).unwrap(), before);
+        assert!(AgentsMdAction::Update.is_outdated() && !AgentsMdAction::Append.is_outdated());
+
+        restore_agents_md(root, &backup).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        assert!(backup.exists());
     }
 }

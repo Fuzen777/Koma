@@ -19,6 +19,7 @@ import type { RecordRunInput } from "./bindings/RecordRunInput"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
+import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
@@ -79,6 +80,9 @@ import {
   standInRemoveProject,
   standInSetProjectArchived,
   standInPreviewAgentsMd,
+  standInPreviewAllAgentsMd,
+  standInRestoreAgentsMdBackup,
+  standInUpdateAllAgentsMd,
   standInCliPathStatus,
   standInAddCliToPath,
   standInBuiltinTaxonomy,
@@ -237,6 +241,37 @@ export async function previewAgentsMd(projectUid: string): Promise<AgentsMdPrevi
     return standInPreviewAgentsMd(projectUid)
   }
   return invoke<AgentsMdPreview>("preview_agents_md", { projectUid })
+}
+
+/** Checks every project's AGENTS.md, off the UI thread. */
+export async function previewAllAgentsMd(): Promise<AgentsMdStatus[]> {
+  if (!isTauri()) {
+    return standInPreviewAllAgentsMd()
+  }
+  return invoke<AgentsMdStatus[]>("preview_all_agents_md")
+}
+
+/** Refreshes every out-of-date Koma section, backing up each file first. */
+export async function updateAllAgentsMd(): Promise<AgentsMdStatus[]> {
+  if (!isTauri()) {
+    return standInUpdateAllAgentsMd()
+  }
+  return invoke<AgentsMdStatus[]>("update_all_agents_md")
+}
+
+export async function restoreAgentsMdBackup(projectUid: string): Promise<AgentsMdPreview> {
+  if (!isTauri()) {
+    return standInRestoreAgentsMdBackup(projectUid)
+  }
+  return invoke<AgentsMdPreview>("restore_agents_md_backup", { projectUid })
+}
+
+export async function openAgentsMdBackup(projectUid: string): Promise<void> {
+  if (!isTauri()) {
+    console.info(`Open AGENTS.md backup of ${projectUid}`)
+    return
+  }
+  await invoke<void>("open_agents_md_backup", { projectUid })
 }
 
 /** Writes Koma's section; `agentNotes`, when given, first becomes the project's agent notes. */

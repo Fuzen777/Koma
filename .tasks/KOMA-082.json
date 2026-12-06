@@ -5,15 +5,26 @@
   "title": "AGENTS.md card changes",
   "description": "## Short Description\n\n- Warn here directly if any is out of date (check when settings are opened and when the app opens, don’t do it on the main thread so this is done in the background without slowing down anything, toast if there is an error or an outdated file\n- Offer a one-click update all directly from there. Save a single backup of each AGENT.md in the app’s folder before applying so the user can recover if something goes wrong, offer that backup in the details view. A new apply will overwrite it. \n- Feel free to suggest more.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 68000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4148e0ff-bd3e-41fb-a84f-4c67d2262b8f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.74.\n- Core: `preview_all_agents_md` (per-project status, an unreadable file reports its error instead of failing all), `update_all_agents_md` (only Update/Replace = out of date; projects without a section stay opt-in; custom lines are appended to Agent Notes first), backups at `<data dir>/agents-md-backups/<project uid>.md` written before any change (one per project, replaced each write), `restore_agents_md_backup`, `open_agents_md_backup`. `RETIRED_SECTION_LINES` lets a future rewording of Koma's lines stay recognized as Koma's own (all past bodies are subsets of the current one, checked in git history).\n- UI: AgentsMdRow moved to its own component (shared with the setup wizard), with Details → Open Backup / Restore Backup (inline danger confirm). Settings → Agent and MCP Setup has the AGENTS.md card: summary, Update All, every project's row; it re-checks on each open. App start: background check (async Tauri command, off the UI thread), warning toast with Review → Settings, or an error toast.\n- Follow-ups split out: KOMA-083 (backup diff viewer, in consideration), KOMA-084 to 088.\n- Check.cmd passes; verified start toast, Update All and backup actions in the browser preview.",
+      "created_at": "2026-12-06T13:37:52Z",
+      "updated_at": "2026-12-06T13:37:52Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:37:52Z",
+  "changelog_entry": "Settings lists every project's AGENTS.md state, checked in the background when Koma starts and when Settings opens, with a toast when a Koma section is out of date. Update All refreshes them in one click. Koma backs up each AGENTS.md before writing it, and a row's Details can open or restore that backup.",
   "created_at": "2026-12-06T12:12:48Z",
-  "updated_at": "2026-12-06T12:12:48Z",
+  "updated_at": "2026-12-06T13:37:52Z",
   "closed_at": null
 }

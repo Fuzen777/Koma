@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.74 - 2026-12-06
+
+### Added
+
+- KOMA-082. Settings lists every project's AGENTS.md state, checked in the background when Koma starts and when Settings opens, with a toast when a Koma section is out of date. Update All refreshes them in one click. Koma backs up each AGENTS.md before writing it, and a row's Details can open or restore that backup.
+
 ## 0.1.73 - 2026-12-06
 
 ### Added
