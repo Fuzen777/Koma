@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from "react"
 import {
   Archive,
   ArchiveRestore,
+  CheckCircle2,
   FolderOpen,
   Globe,
   GripVertical,
@@ -21,7 +22,11 @@ import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
 import { getProjectColor } from "../projectColor"
 import { useProjectSources } from "../projectSources"
-import { getProjectGroupCounts } from "../projectStats"
+import {
+  getNonEmptyGroups,
+  getProjectGroupCounts,
+  type ProjectGroupKey,
+} from "../projectStats"
 import {
   useRemoveProject,
   useSaveSettings,
@@ -49,7 +54,71 @@ interface ProjectsViewProps {
 
 type ProjectsTab = "active" | "archive"
 
-const GROUP_KEYS = ["triage", "pending", "active", "review"] as const
+/** Pill and bar colors per status group; full class names so Tailwind emits them. */
+const GROUP_PILL_CLASS: Record<ProjectGroupKey, string> = {
+  triage: "border-group-triage-border bg-group-triage-soft text-group-triage",
+  pending: "border-group-pending-border bg-group-pending-soft text-group-pending",
+  active: "border-group-active-border bg-group-active-soft text-group-active",
+  review: "border-group-review-border bg-group-review-soft text-group-review",
+}
+
+const GROUP_BAR_CLASS: Record<ProjectGroupKey, string> = {
+  triage: "bg-group-triage",
+  pending: "bg-group-pending",
+  active: "bg-group-active",
+  review: "bg-group-review",
+}
+
+/** Open tasks as colored pills over a thin segmented bar, or an All Clear line when nothing is open. */
+function ProjectGroupSummary({ project, hasTasks }: { project: ProjectSummary; hasTasks: boolean }) {
+  const groups = getNonEmptyGroups(getProjectGroupCounts(project))
+  if (groups.length === 0) {
+    return (
+      <div className="flex min-h-7 items-center gap-2 text-xs">
+        {hasTasks ? (
+          <>
+            <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+            <span className="font-medium text-success">{strings.projectsPage.allClear}</span>
+            <span className="truncate text-fg-muted">{strings.projectsPage.allClearHint}</span>
+          </>
+        ) : (
+          <span className="text-fg-muted">{strings.projectsPage.noActivity}</span>
+        )}
+      </div>
+    )
+  }
+  const total = groups.reduce((sum, group) => sum + group.count, 0)
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-7 flex-wrap items-center gap-1.5">
+        {groups.map(({ key, count }) => (
+          <span
+            key={key}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 ${GROUP_PILL_CLASS[key]}`}
+          >
+            <span className="tabular-nums text-sm font-semibold">{count}</span>
+            <span className="text-[11px]">{strings.projectsPage.groupCounts[key]}</span>
+          </span>
+        ))}
+      </div>
+      <div
+        role="img"
+        aria-label={`${strings.projectsPage.groupBarLabel}: ${groups
+          .map(({ key, count }) => `${count} ${strings.projectsPage.groupCounts[key]}`)
+          .join(", ")}`}
+        className="flex h-1 gap-0.5 overflow-hidden rounded-full opacity-60"
+      >
+        {groups.map(({ key, count }) => (
+          <span
+            key={key}
+            className={GROUP_BAR_CLASS[key]}
+            style={{ width: `${(count / total) * 100}%` }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const iconButtonClass =
   "flex size-7 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-input hover:text-fg"
@@ -79,7 +148,6 @@ function ProjectTileCard({
   actions: TileAction[]
   footerEnd?: ReactNode
 }) {
-  const counts = getProjectGroupCounts(project)
   const heading = (
     <>
       <span className="flex max-w-full items-center gap-2">
@@ -115,25 +183,13 @@ function ProjectTileCard({
         )}
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5">
-        {GROUP_KEYS.map((key) => (
-          <div
-            key={key}
-            className="flex flex-col items-start rounded-lg border border-line bg-surface px-2 py-1.5"
-          >
-            <span className="tabular-nums text-sm font-semibold text-fg">{counts[key]}</span>
-            <span className="text-[11px] text-fg-muted">
-              {strings.projectsPage.groupCounts[key]}
-            </span>
-          </div>
-        ))}
-      </div>
+      <ProjectGroupSummary project={project} hasTasks={lastActivity !== undefined} />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="mt-auto flex items-center justify-between gap-2">
         <span className="tabular-nums text-xs text-fg-muted">
           {lastActivity
             ? `${strings.projectsPage.lastActivity} ${formatShortDate(lastActivity)}`
-            : strings.projectsPage.noActivity}
+            : null}
         </span>
         <div className="flex items-center gap-0.5">
           {actions.map((action) => (

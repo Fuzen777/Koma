@@ -5,7 +5,7 @@
   "title": "The \"All Projects\" page is too austere, nothing pops.",
   "description": "## Current\n\nEverything uses the same colors, an item with 0 in it shows the same way as one with items ; review (which is almost done) appears the same way as pending/triage which is \"not started\"\n\n## Proposed\n\nShowing a category that is empty carries no useful information for the user - we should only display categories that have something to tell. \n\nLikewise, a project that has 0 across the board should say so, Nothing waiting, nothing to review - that’s a positive thing. 0 everywhere is information overload.\n\nColors would be a huge plus too.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "design"
@@ -13,14 +13,25 @@
   "order": 1000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "27122744-584f-4fe6-91bc-ae0bf3c819a8",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.83. Tiles show only non-empty status groups as colored pills (new `--color-group-*` tokens: Triage amber, Pending neutral, Active blue, Review teal) over a thin 60%-opacity segmented bar; nothing open shows a green All Clear line. Footer pinned to the tile bottom so rows align. Group colors documented in DESIGN.md. Check: All Projects Tile Status Pills.",
+      "created_at": "2026-12-06T21:15:46Z",
+      "updated_at": "2026-12-06T21:15:46Z"
+    }
+  ],
   "template": "improvement",
+  "review_since": "2026-12-06T21:15:47Z",
+  "changelog_entry": "Project tiles on the All Projects page show only the status groups that hold tasks, as colored pills over a thin segmented bar, and All Clear when nothing is open.",
   "files": [
     {
       "path": ".tasks/files/KOMA-090/Screenshot 2026-12-06 214313.png"
     }
   ],
   "created_at": "2026-12-06T20:44:09Z",
-  "updated_at": "2026-12-06T21:04:52Z",
+  "updated_at": "2026-12-06T21:15:47Z",
   "closed_at": null
 }

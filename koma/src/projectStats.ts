@@ -18,3 +18,21 @@ export function getProjectGroupCounts(project: ProjectSummary): ProjectGroupCoun
     review: project.review_count,
   }
 }
+
+export type ProjectGroupKey = keyof ProjectGroupCounts
+
+/** Pipeline order shared by the tile pills and the segmented bar. */
+export const PROJECT_GROUP_KEYS: ReadonlyArray<ProjectGroupKey> = ["triage", "pending", "active", "review"]
+
+export interface ProjectGroupEntry {
+  key: ProjectGroupKey
+  count: number
+}
+
+/** Only the groups that hold tasks, in pipeline order; empty groups carry no information. */
+export function getNonEmptyGroups(counts: ProjectGroupCounts): ProjectGroupEntry[] {
+  return PROJECT_GROUP_KEYS.filter((key) => counts[key] > 0).map((key) => ({
+    key,
+    count: counts[key],
+  }))
+}

@@ -38,6 +38,14 @@ type: Agent Instructions
 
 ---
 
+## Status-Group Colors
+
+- Koma gives the four open status groups a meaning-bearing hue, as `--color-group-<group>` tokens (with `-soft` and `-border` shades) in `koma/src/index.css`: Triage amber (needs sorting), Pending neutral (waiting, not started), Active blue (in progress), Review teal (almost done).
+- Green is not a group color: it stays Success, and marks a project with nothing open as All Clear.
+- Today they color the All Projects tiles: a pill per non-empty group (status-color recipe: tinted fill, colored text, 30% border) and a thin segmented bar at 60% opacity as a quiet at-a-glance hint. Empty groups are hidden.
+
+---
+
 ## Task References
 
 - Every task reference uses the shared task-reference component and shows the hover card. This covers ID chips, title rows, cards, picker rows and mentions.

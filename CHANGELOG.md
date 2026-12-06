@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.83 - 2026-12-06
+
+### Changed
+
+- KOMA-090. Project tiles on the All Projects page show only the status groups that hold tasks, as colored pills (Triage amber, Pending gray, Active blue, Review teal) over a thin segmented bar of the same colors. A project with no open tasks shows All Clear instead of four zeros.
+
 ## 0.1.82 - 2026-12-06
 
 ### Added

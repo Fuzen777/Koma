@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "all-projects-tile-status-pills",
+  "title": "All Projects Tile Status Pills",
+  "steps": "1. Open All Projects in Dark and in Light theme.\n2. Look at a project with tasks in several groups, one with only one group, and one with no open tasks (and, if available, one with no tasks at all).",
+  "expected": "Only non-empty groups show, as pills colored Triage amber, Pending gray, Active blue, Review teal, with a thin matching segmented bar under them. A project with nothing open shows a green All Clear line; one with no tasks shows \"No tasks yet\". Footers align at the bottom of each row of tiles.",
+  "tasks": [
+    "KOMA-090"
+  ],
+  "runs": [
+    {
+      "id": "32606f98-af5f-4323-98db-12fe767392c9",
+      "result": "partial",
+      "evidence": "Browser preview (stand-in data, dark theme): pills and segmented bar render with the right colors, empty groups hidden. All Clear and light theme not exercised by stand-in data. Scripts\\Check.cmd passed.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T21:15:46Z"
+    }
+  ],
+  "created_at": "2026-12-06T21:15:40Z",
+  "updated_at": "2026-12-06T21:15:46Z"
+}
