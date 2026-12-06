@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "subproject-counters",
+  "title": "Subproject Counters",
+  "steps": "1. In Settings → Preferences → Sidebar Badges, turn on Triage, Pending, Active and Review.\n2. Look at a project with subprojects in the sidebar.\n3. Move a task that belongs to a subproject to another status.",
+  "expected": "Each subproject row shows badges for its own open tasks, in the same style as the project row; tasks without a subproject only count on the project. Zero counts are hidden, and the badges update as soon as the task moves.",
+  "tasks": [
+    "KOMA-076"
+  ],
+  "runs": [
+    {
+      "id": "cb3aa730-368b-4725-ace5-a4bfc191d713",
+      "result": "partial",
+      "evidence": "0.1.60: core test checks per-subproject counts in the project summary (whole-project task counted in neither); vitest covers subproject badges. Browser preview: Kotodama's Desktop App shows its Review badge, Android App none. Live update in the Windows app pending.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T08:50:33Z"
+    }
+  ],
+  "created_at": "2026-12-06T08:50:33Z",
+  "updated_at": "2026-12-06T08:50:33Z"
+}

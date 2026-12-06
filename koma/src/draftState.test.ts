@@ -43,6 +43,7 @@ const SAMPLE_PROJECT: ProjectSummary = {
   next_id: 2,
   is_pinned: false,
   is_archived: false,
+  subproject_counts: [],
   last_activity: null,
   inheritance: "legacy",
   last_branch: "main",

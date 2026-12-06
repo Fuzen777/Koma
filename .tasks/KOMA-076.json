@@ -5,7 +5,7 @@
   "title": "Subproject Counters in the Sidebar",
   "description": "## Short Description\n\nSubproject rows in the sidebar show the same count badges as project rows (following Settings → Sidebar Badges, zero counts hidden). Asked by Fuzen as a follow-up to KOMA-073.\n\n## Open Choice\n\n- A (recommended): koma-core adds per-subproject counts to each project summary, live and exposed to CLI/MCP.\n- B: the window counts them from the task list it already loads.\n\nAwaiting Fuzen's go.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 65000.0,
@@ -14,9 +14,20 @@
   "related": [
     "KOMA-073"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ca6737f0-05e6-41c5-8dda-1112e61d67c0",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.60 with option A (Fuzen's choice).\n\n1. **Core**: `ProjectSummary.subproject_counts` lists each configured subproject's Triage, Pending, Active and Review counts (IDs matched case-insensitively; tasks without a subproject count in none). CLI and MCP project listings carry it.\n2. **Sidebar**: subproject rows show the same badges as projects, following Settings → Sidebar Badges; badge markup shared in one `SidebarBadges` component.\n3. **Verified**: Check.cmd passes; browser preview checked. Windows app check pending.",
+      "created_at": "2026-12-06T08:50:34Z",
+      "updated_at": "2026-12-06T08:50:34Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T08:50:34Z",
+  "changelog_entry": "Subprojects in the sidebar show count badges like their project.",
   "created_at": "2026-12-06T08:30:24Z",
-  "updated_at": "2026-12-06T08:30:24Z",
+  "updated_at": "2026-12-06T08:50:34Z",
   "closed_at": null
 }

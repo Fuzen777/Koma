@@ -28,7 +28,7 @@ import {
 } from "../navigation"
 import { strings } from "../strings"
 import { useSettings } from "../queries"
-import { getSidebarBadges } from "../sidebarBadges"
+import { getSidebarBadges, getSubprojectBadges, type SidebarBadge } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
@@ -59,6 +59,27 @@ interface SidebarProps {
 }
 
 type MenuPoint = { x: number; y: number }
+
+/** Count badges beside a project or subproject; Review stands out, the rest stay quiet. */
+function SidebarBadges({ badges }: { badges: SidebarBadge[] }) {
+  return (
+    <>
+      {badges.map(({ group, count }) => (
+        <span
+          key={group}
+          title={`${count} ${strings.sidebar.badgeTitles[group]}`}
+          className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium ${
+            group === "review"
+              ? "bg-accent-fill text-on-accent"
+              : "border border-line bg-input text-fg-secondary"
+          }`}
+        >
+          {count}
+        </span>
+      ))}
+    </>
+  )
+}
 
 function SidebarProjectButton({
   project,
@@ -129,19 +150,7 @@ function SidebarProjectButton({
                   {project.divergence_count}
                 </span>
               ) : null}
-              {getSidebarBadges(project, badgeGroups).map(({ group, count }) => (
-                <span
-                  key={group}
-                  title={`${count} ${strings.sidebar.badgeTitles[group]}`}
-                  className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium ${
-                    group === "review"
-                      ? "bg-accent-fill text-on-accent"
-                      : "border border-line bg-input text-fg-secondary"
-                  }`}
-                >
-                  {count}
-                </span>
-              ))}
+              <SidebarBadges badges={getSidebarBadges(project, badgeGroups)} />
             </span>
           ) : null}
         </button>
@@ -179,7 +188,7 @@ function SidebarProjectButton({
                 }}
                 aria-current={isCurrent ? "page" : undefined}
                 title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
-                className={`relative flex h-7 items-center gap-2 rounded-md px-2.5 text-xs transition-colors ${
+                className={`relative flex h-7 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
                   isCurrent
                     ? "bg-active font-medium text-fg"
                     : "text-fg-secondary hover:bg-input hover:text-fg"
@@ -191,11 +200,16 @@ function SidebarProjectButton({
                     className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
                   />
                 ) : null}
-                <Boxes
-                  className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{sub.name}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <Boxes
+                    className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{sub.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <SidebarBadges badges={getSubprojectBadges(project, sub.id, badgeGroups)} />
+                </span>
               </button>
             )
           })}

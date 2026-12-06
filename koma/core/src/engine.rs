@@ -24,8 +24,8 @@ use crate::inheritance::{
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
     MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup,
-    SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput,
-    validate_priority,
+    SubprojectCounts, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template,
+    UpdateTaskInput, validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
@@ -1648,8 +1648,33 @@ impl Engine {
         let mut triage_count = 0_u32;
         let mut active_count = 0_u32;
         let mut divergence_count = 0_u32;
+        let mut subproject_counts: Vec<SubprojectCounts> = project
+            .config
+            .subprojects
+            .iter()
+            .map(|sub| SubprojectCounts {
+                subproject: sub.id.clone(),
+                triage: 0,
+                pending: 0,
+                active: 0,
+                review: 0,
+            })
+            .collect();
 
         for row in &rows {
+            if let Some(counts) = row.task.subproject.as_deref().and_then(|id| {
+                subproject_counts
+                    .iter_mut()
+                    .find(|counts| counts.subproject.eq_ignore_ascii_case(id))
+            }) {
+                match row.status_group {
+                    StatusGroup::Triage => counts.triage += 1,
+                    StatusGroup::Pending => counts.pending += 1,
+                    StatusGroup::Active => counts.active += 1,
+                    StatusGroup::Review => counts.review += 1,
+                    StatusGroup::Done | StatusGroup::Parked => {}
+                }
+            }
             match row.status_group {
                 StatusGroup::Triage => {
                     open_count += 1;
@@ -1716,6 +1741,7 @@ impl Engine {
             triage_count,
             active_count,
             divergence_count,
+            subproject_counts,
             last_activity: rows
                 .iter()
                 .map(|row| row.task.updated_at.clone())
@@ -2485,6 +2511,25 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
+
+        // Each subproject counts its own open tasks; the whole-project task counts in neither.
+        let summary = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == koto.uid)
+            .unwrap();
+        let open_in = |id: &str| {
+            summary
+                .subproject_counts
+                .iter()
+                .find(|c| c.subproject == id)
+                .map(|c| c.triage + c.pending + c.active + c.review)
+        };
+        assert_eq!(summary.subproject_counts.len(), 2);
+        assert_eq!(open_in("android"), Some(1));
+        assert_eq!(open_in("script"), Some(1));
+        assert_eq!(summary.open_count, 3);
 
         let detail = engine
             .get_task_detail(&from_template.task.id, None)

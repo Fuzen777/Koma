@@ -1178,10 +1178,24 @@ pub struct ProjectSummary {
     pub triage_count: u32,
     pub active_count: u32,
     pub divergence_count: u32,
+    /// Open-task counts for each of the project's subprojects, in the project's order.
+    pub subproject_counts: Vec<SubprojectCounts>,
     /// Latest `updated_at` among the project's tasks, if it has any.
     pub last_activity: Option<String>,
     /// How the project follows the global configuration on this PC.
     pub inheritance: InheritanceState,
+}
+
+/// Open-task counts per status group for one subproject.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SubprojectCounts {
+    /// The subproject's ID, as in the project's `subprojects`.
+    pub subproject: String,
+    pub triage: u32,
+    pub pending: u32,
+    pub active: u32,
+    pub review: u32,
 }
 
 /// Full task record paired with mirror/project metadata.

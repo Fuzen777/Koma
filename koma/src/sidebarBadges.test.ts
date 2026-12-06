@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
-import { getSidebarBadges } from "./sidebarBadges"
+import { getSidebarBadges, getSubprojectBadges } from "./sidebarBadges"
 
 const project = {
   open_count: 6,
   triage_count: 2,
   active_count: 0,
   review_count: 1,
+  subproject_counts: [{ subproject: "android", triage: 1, pending: 0, active: 2, review: 0 }],
 } as ProjectSummary
 
 describe("sidebar badges", () => {
@@ -21,5 +22,13 @@ describe("sidebar badges", () => {
   it("shows only the chosen groups", () => {
     expect(getSidebarBadges(project, ["review"])).toEqual([{ group: "review", count: 1 }])
     expect(getSidebarBadges(project, [])).toEqual([])
+  })
+
+  it("gives subprojects the same badges from their own counts", () => {
+    expect(getSubprojectBadges(project, "Android", ["triage", "active", "review"])).toEqual([
+      { group: "triage", count: 1 },
+      { group: "active", count: 2 },
+    ])
+    expect(getSubprojectBadges(project, "script", ["triage"])).toEqual([])
   })
 })

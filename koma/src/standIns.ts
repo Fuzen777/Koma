@@ -193,6 +193,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 0,
       divergence_count: 0,
+    subproject_counts: [],
     last_activity: null,
     },
     {
@@ -211,6 +212,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 1,
       divergence_count: 0,
+    subproject_counts: [],
     last_activity: null,
     },
     {
@@ -229,6 +231,7 @@ function initialProjects(): ProjectSummary[] {
       triage_count: 1,
       active_count: 1,
       divergence_count: 1,
+      subproject_counts: [],
       last_activity: null,
     },
   ]
@@ -606,6 +609,17 @@ function recalculateProjectCounts(): void {
     proj.triage_count = owned.filter((t) => t.status_group === "triage").length
     proj.active_count = owned.filter((t) => t.status_group === "active").length
     proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
+    proj.subproject_counts = (proj.config.subprojects ?? []).map((sub) => {
+      const mine = owned.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase())
+      const inGroup = (group: string) => mine.filter((t) => t.status_group === group).length
+      return {
+        subproject: sub.id,
+        triage: inGroup("triage"),
+        pending: inGroup("pending"),
+        active: inGroup("active"),
+        review: inGroup("review"),
+      }
+    })
     proj.last_activity = owned.reduce<string | null>(
       (latest, t) =>
         latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
@@ -677,6 +691,7 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     triage_count: 0,
     active_count: 0,
     divergence_count: 0,
+    subproject_counts: [],
     last_activity: null,
   }
   store.projects.push(proj)

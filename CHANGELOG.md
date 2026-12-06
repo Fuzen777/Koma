@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.60 - 2026-12-06
+
+### Added
+
+- KOMA-076. Subprojects in the sidebar show count badges like their project, for the groups chosen in Settings → Preferences → Sidebar Badges. Project summaries from the CLI and MCP list each subproject's Triage, Pending, Active and Review counts.
+
 ## 0.1.59 - 2026-12-06
 
 ### Added
