@@ -42,4 +42,13 @@ describe("navigation state", () => {
     expect(isProjectsSectionActive(nav.route)).toBe(true)
     expect(isProjectActive(nav.route, "proj-a")).toBe(false)
   })
+
+  it("can open a project's settings at its Subprojects section", () => {
+    const nav = selectProjectSettingsRoute(createInitialNavigationState(), "proj-a", "subprojects")
+    expect(nav.route).toEqual({
+      kind: "project-settings",
+      projectUid: "proj-a",
+      section: "subprojects",
+    })
+  })
 })

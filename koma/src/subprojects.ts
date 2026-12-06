@@ -1,6 +1,9 @@
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { SubprojectDef } from "./bindings/SubprojectDef"
 
+/** DOM ID of the Subprojects section in a project's settings, for scrolling to it. */
+export const SUBPROJECTS_SECTION_ID = "project-settings-subprojects"
+
 /** Filter value matching tasks that belong to no subproject. */
 export const SUBPROJECT_NONE = "none"
 

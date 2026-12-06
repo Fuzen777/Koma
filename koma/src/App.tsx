@@ -247,6 +247,7 @@ function KomaShell() {
     projectUid: string | null
     parent?: string | null
     templateId?: string | null
+    subproject?: string | null
   } | null>(null)
   const [paletteSession, setPaletteSession] = useState<number | null>(null)
   const [drawerTarget, setDrawerTarget] = useState<{
@@ -333,12 +334,13 @@ function KomaShell() {
     [],
   )
 
-  const openNewTaskInProject = useCallback((projectUid: string) => {
+  const openNewTaskInProject = useCallback((projectUid: string, subprojectId?: string) => {
     setModalSession((prev) => ({
       id: (prev?.id ?? 0) + 1,
       statusOverride: null,
       typeOverride: null,
       projectUid,
+      subproject: subprojectId ?? null,
     }))
   }, [])
 
@@ -564,6 +566,10 @@ function KomaShell() {
             onRescanProjects={handleRescanProjects}
             onReorderProjects={handleReorderProjects}
             onArchiveProject={(project) => handleArchiveProject(project, true)}
+            onNewTaskInProject={openNewTaskInProject}
+            onOpenProjectSettings={(uid, section) =>
+              setNav((prev) => selectProjectSettingsRoute(prev, uid, section))
+            }
           />
 
           <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
@@ -603,6 +609,7 @@ function KomaShell() {
             ) : route.kind === "project-settings" ? (
               <ProjectSettingsView
                 project={settingsProject}
+                section={route.section}
                 onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
               />
             ) : (
@@ -644,6 +651,7 @@ function KomaShell() {
             typeOverride={modalSession.typeOverride}
             initialParent={modalSession.parent ?? null}
             initialTemplateId={modalSession.templateId ?? null}
+            initialSubproject={modalSession.subproject ?? null}
             allTasks={allTasks}
             defaultProjectUid={
               modalSession.projectUid ??

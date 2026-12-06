@@ -47,6 +47,33 @@ export const strings = {
     divergenceBadgeTitle: "Sync Divergences Detected",
   },
 
+  projectMenu: {
+    newTask: "New Task…",
+    newSubproject: "New Subproject…",
+    projectSettings: "Project Settings",
+    revealInExplorer: "Reveal in Explorer",
+    copyPath: "Copy Path",
+    copyPrefix: "Copy Prefix",
+    copiedPathTitle: "Path Copied",
+    copiedPrefixTitle: "Prefix Copied",
+    copyFailedTitle: "Could Not Copy",
+    revealFailedTitle: "Could Not Open the Project Folder",
+    renameSubproject: "Rename…",
+    subprojectSettings: "Subproject Settings",
+  },
+
+  subprojectDialog: {
+    createTitle: "New Subproject",
+    editTitle: "Edit Subproject",
+    nameLabel: "Name",
+    folderLabel: "Folder",
+    folderPlaceholder: "Optional, e.g. apps/android",
+    folderHint: "Relative to the project folder. Given to agents with the task.",
+    create: "Create",
+    save: "Save",
+    saveFailedTitle: "Could Not Save the Subproject",
+  },
+
   actions: {
     newTask: "New Task",
     dismiss: "Dismiss",

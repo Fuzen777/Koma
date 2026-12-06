@@ -13,7 +13,7 @@ import {
 import { useCreateTask, useSettings } from "../queries"
 import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
-import { projectSubprojects } from "../subprojects"
+import { findSubproject, projectSubprojects } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
@@ -39,6 +39,8 @@ interface NewTaskModalProps {
   initialParent?: string | null
   /** Template to start from instead of the project default. */
   initialTemplateId?: string | null
+  /** Subproject to preselect, when it belongs to the starting project. */
+  initialSubproject?: string | null
   onClose: () => void
   onCreated: (record: TaskRecord) => void
 }
@@ -62,6 +64,7 @@ export function NewTaskModal({
   typeOverride = null,
   initialParent = null,
   initialTemplateId = null,
+  initialSubproject = null,
   onClose,
   onCreated,
 }: NewTaskModalProps) {
@@ -92,17 +95,20 @@ export function NewTaskModal({
     }
   }
 
-  const [draft, setDraft] = useState<NewTaskDraft>(() =>
-    keepOverrides({
-      ...buildInitialNewTaskDraft(
-        initialProject,
-        initialTemplates,
-        initialTemplateId,
-        settings?.default_template ?? null,
-      ),
+  const [draft, setDraft] = useState<NewTaskDraft>(() => {
+    const initialDraft = buildInitialNewTaskDraft(
+      initialProject,
+      initialTemplates,
+      initialTemplateId,
+      settings?.default_template ?? null,
+    )
+    return keepOverrides({
+      ...initialDraft,
       parent: initialParent ?? "",
-    }),
-  )
+      subproject:
+        findSubproject(initialProject?.config, initialSubproject)?.id ?? initialDraft.subproject,
+    })
+  })
   const [pendingTemplateConfirm, setPendingTemplateConfirm] = useState<{
     open: boolean
     targetId: string | null

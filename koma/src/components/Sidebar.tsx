@@ -5,22 +5,36 @@ import {
   Boxes,
   ChevronDown,
   ChevronRight,
+  Copy,
   FileText,
+  FolderOpen,
   LayoutDashboard,
   LayoutGrid,
+  PackagePlus,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Settings,
 } from "lucide-react"
+import { formatApiError, openProjectFolder } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import { isProjectActive, isProjectsSectionActive, type Route } from "../navigation"
+import type { SubprojectDef } from "../bindings/SubprojectDef"
+import {
+  isProjectActive,
+  isProjectsSectionActive,
+  type ProjectSettingsSection,
+  type Route,
+} from "../navigation"
 import { strings } from "../strings"
 import { useSettings } from "../queries"
 import { getSidebarBadges } from "../sidebarBadges"
+import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
-import { ContextMenu } from "./ContextMenu"
+import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon } from "./ProjectIcon"
 import { SortableList } from "./SortableList"
+import { SubprojectDialog } from "./SubprojectDialog"
 
 interface SidebarProps {
   collapsed: boolean
@@ -40,7 +54,11 @@ interface SidebarProps {
   onRescanProjects: () => void
   onReorderProjects: (activeUid: string, overUid: string) => void
   onArchiveProject: (project: ProjectSummary) => void
+  onNewTaskInProject: (projectUid: string, subprojectId?: string) => void
+  onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
 }
+
+type MenuPoint = { x: number; y: number }
 
 function SidebarProjectButton({
   project,
@@ -50,6 +68,7 @@ function SidebarProjectButton({
   onSelect,
   onSelectSubproject,
   onOpenMenu,
+  onOpenSubprojectMenu,
 }: {
   project: ProjectSummary
   active: boolean
@@ -57,7 +76,8 @@ function SidebarProjectButton({
   collapsed: boolean
   onSelect: () => void
   onSelectSubproject: (subprojectId: string) => void
-  onOpenMenu: (point: { x: number; y: number }) => void
+  onOpenMenu: (point: MenuPoint) => void
+  onOpenSubprojectMenu: (subproject: SubprojectDef, point: MenuPoint) => void
 }) {
   const { data: settings } = useSettings()
   const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
@@ -153,6 +173,10 @@ function SidebarProjectButton({
                 key={sub.id}
                 type="button"
                 onClick={() => onSelectSubproject(sub.id)}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  onOpenSubprojectMenu(sub, { x: event.clientX, y: event.clientY })
+                }}
                 aria-current={isCurrent ? "page" : undefined}
                 title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
                 className={`relative flex h-7 items-center gap-2 rounded-md px-2.5 text-xs transition-colors ${
@@ -198,12 +222,143 @@ export function Sidebar({
   onRescanProjects,
   onReorderProjects,
   onArchiveProject,
+  onNewTaskInProject,
+  onOpenProjectSettings,
 }: SidebarProps) {
   const [projectMenu, setProjectMenu] = useState<{
     project: ProjectSummary
+    /** Set when the menu was opened on one of the project's subprojects. */
+    subproject: SubprojectDef | null
     x: number
     y: number
   } | null>(null)
+  const [subprojectDialog, setSubprojectDialog] = useState<{
+    project: ProjectSummary
+    subproject: SubprojectDef | null
+  } | null>(null)
+  const { pushToast } = useToast()
+
+  const copyText = (text: string, copiedTitle: string) => {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => pushToast({ tone: "success", title: copiedTitle, message: text }))
+      .catch((error: unknown) =>
+        pushToast({
+          tone: "error",
+          title: strings.projectMenu.copyFailedTitle,
+          message: formatApiError(error),
+        }),
+      )
+  }
+
+  const revealProject = (project: ProjectSummary) => {
+    openProjectFolder(project.uid).catch((error: unknown) =>
+      pushToast({
+        tone: "error",
+        title: strings.projectMenu.revealFailedTitle,
+        message: formatApiError(error),
+      }),
+    )
+  }
+
+  const projectMenuGroups = (project: ProjectSummary): ContextMenuGroup[] => [
+    {
+      id: "create",
+      items: [
+        {
+          id: "new-task",
+          label: strings.projectMenu.newTask,
+          icon: <Plus className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onNewTaskInProject(project.uid),
+        },
+        {
+          id: "new-subproject",
+          label: strings.projectMenu.newSubproject,
+          icon: <PackagePlus className="size-3.5" aria-hidden="true" />,
+          onSelect: () => setSubprojectDialog({ project, subproject: null }),
+        },
+      ],
+    },
+    {
+      id: "open",
+      items: [
+        {
+          id: "settings",
+          label: strings.projectMenu.projectSettings,
+          icon: <Settings className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onOpenProjectSettings(project.uid),
+        },
+        {
+          id: "reveal",
+          label: strings.projectMenu.revealInExplorer,
+          icon: <FolderOpen className="size-3.5" aria-hidden="true" />,
+          onSelect: () => revealProject(project),
+        },
+      ],
+    },
+    {
+      id: "copy",
+      items: [
+        {
+          id: "copy-path",
+          label: strings.projectMenu.copyPath,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () => copyText(project.path, strings.projectMenu.copiedPathTitle),
+        },
+        {
+          id: "copy-prefix",
+          label: strings.projectMenu.copyPrefix,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () => copyText(project.prefix, strings.projectMenu.copiedPrefixTitle),
+        },
+      ],
+    },
+    {
+      id: "archive",
+      items: [
+        {
+          id: "archive",
+          label: strings.projectsPage.archiveProject,
+          icon: <Archive className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onArchiveProject(project),
+        },
+      ],
+    },
+  ]
+
+  const subprojectMenuGroups = (
+    project: ProjectSummary,
+    subproject: SubprojectDef,
+  ): ContextMenuGroup[] => [
+    {
+      id: "subproject",
+      items: [
+        {
+          id: "new-task",
+          label: strings.projectMenu.newTask,
+          icon: <Plus className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onNewTaskInProject(project.uid, subproject.id),
+        },
+        {
+          id: "rename",
+          label: strings.projectMenu.renameSubproject,
+          icon: <Pencil className="size-3.5" aria-hidden="true" />,
+          onSelect: () => setSubprojectDialog({ project, subproject }),
+        },
+      ],
+    },
+    {
+      id: "settings",
+      items: [
+        {
+          id: "settings",
+          label: strings.projectMenu.subprojectSettings,
+          icon: <Settings className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onOpenProjectSettings(project.uid, "subprojects"),
+        },
+      ],
+    },
+  ]
   const isCommandCenter = route.kind === "command-center"
   const isTemplates = route.kind === "templates"
   const isSettings = route.kind === "settings"
@@ -343,7 +498,10 @@ export function Sidebar({
                   collapsed={collapsed}
                   onSelect={() => onSelectProject(project.uid)}
                   onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
-                  onOpenMenu={(point) => setProjectMenu({ project, ...point })}
+                  onOpenMenu={(point) => setProjectMenu({ project, subproject: null, ...point })}
+                  onOpenSubprojectMenu={(subproject, point) =>
+                    setProjectMenu({ project, subproject, ...point })
+                  }
                 />
               ))}
             </SortableList>
@@ -410,19 +568,24 @@ export function Sidebar({
           x={projectMenu.x}
           y={projectMenu.y}
           onClose={() => setProjectMenu(null)}
-          groups={[
-            {
-              id: "project",
-              items: [
-                {
-                  id: "archive",
-                  label: strings.projectsPage.archiveProject,
-                  icon: <Archive className="size-3.5" aria-hidden="true" />,
-                  onSelect: () => onArchiveProject(projectMenu.project),
-                },
-              ],
-            },
-          ]}
+          groups={
+            projectMenu.subproject
+              ? subprojectMenuGroups(projectMenu.project, projectMenu.subproject)
+              : projectMenuGroups(projectMenu.project)
+          }
+        />
+      ) : null}
+
+      {subprojectDialog ? (
+        <SubprojectDialog
+          project={subprojectDialog.project}
+          subproject={subprojectDialog.subproject}
+          onClose={() => setSubprojectDialog(null)}
+          onSaved={(saved) => {
+            if (!subprojectDialog.subproject) {
+              onSelectSubproject(subprojectDialog.project.uid, saved.id)
+            }
+          }}
         />
       ) : null}
     </aside>

@@ -366,6 +366,11 @@ impl Engine {
         self.list_projects_summary()
     }
 
+    /// The project's root folder, for opening it in File Explorer.
+    pub fn project_folder(&self, project_uid: &str) -> KomaResult<PathBuf> {
+        Ok(PathBuf::from(self.require_project(project_uid)?.path))
+    }
+
     /// Shows what adding Koma's section to the project's `AGENTS.md` would do.
     pub fn preview_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
         let project = self.require_project(project_uid)?;

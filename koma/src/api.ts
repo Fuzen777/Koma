@@ -622,6 +622,15 @@ export async function revealTaskFile(
   await invoke<void>("reveal_task_file", { idOrAlias, projectUid, path })
 }
 
+/** Opens a project's root folder in File Explorer (the browser preview only logs it). */
+export async function openProjectFolder(projectUid: string): Promise<void> {
+  if (!isTauri()) {
+    console.info(`Open project folder ${projectUid}`)
+    return
+  }
+  await invoke<void>("open_project_folder", { projectUid })
+}
+
 /** Asks for one file, starting in `defaultPath`; the browser preview asks for a typed path. */
 export async function pickFile(title: string, defaultPath?: string): Promise<string | null> {
   if (!isTauri()) {

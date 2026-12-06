@@ -3,7 +3,7 @@ import { Plus } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { strings } from "../strings"
-import { projectSubprojects, subprojectIdFromName } from "../subprojects"
+import { projectSubprojects, SUBPROJECTS_SECTION_ID, subprojectIdFromName } from "../subprojects"
 import { CommitTextInput } from "./CommitTextInput"
 
 /** Project settings section listing subprojects: name, folder and agent description, all autosaved. */
@@ -34,7 +34,7 @@ export function SubprojectsEditor({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div id={SUBPROJECTS_SECTION_ID} className="flex scroll-mt-6 flex-col gap-2">
       <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
         {strings.subprojects.heading}
       </h3>

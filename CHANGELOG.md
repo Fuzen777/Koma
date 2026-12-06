@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.58 - 2026-12-06
+
+### Added
+
+- KOMA-073. A project's right-click menu in the sidebar now offers New Task…, New Subproject…, Project Settings, Reveal in Explorer, Copy Path and Copy Prefix, above Archive Project. New Subproject opens a small dialog (name and optional folder) and selects the new subproject once created. Right-clicking a subproject offers New Task… (with the subproject preselected), Rename… and Subproject Settings, which opens the project's settings at its Subprojects section.
+
 ## 0.1.57 - 2026-12-05
 
 ### Changed

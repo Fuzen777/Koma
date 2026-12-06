@@ -1,11 +1,14 @@
 export type ProjectViewTab = "board" | "list" | "concerns" | "checks" | "parked" | "archive"
 
+/** A section of a project's settings page that a route can scroll to. */
+export type ProjectSettingsSection = "subprojects"
+
 export type Route =
   | { kind: "command-center" }
   | { kind: "project"; projectUid: string; tab: ProjectViewTab }
   | { kind: "projects" }
   | { kind: "global-settings" }
-  | { kind: "project-settings"; projectUid: string }
+  | { kind: "project-settings"; projectUid: string; section?: ProjectSettingsSection }
   | { kind: "templates" }
   | { kind: "settings" }
 
@@ -104,13 +107,17 @@ export function selectTopLevelRoute(
   }
 }
 
+/** Opens a project's settings, scrolled to `section` when one is given. */
 export function selectProjectSettingsRoute(
   state: NavigationState,
   projectUid: string,
+  section?: ProjectSettingsSection,
 ): NavigationState {
   return {
     ...state,
-    route: { kind: "project-settings", projectUid },
+    route: section
+      ? { kind: "project-settings", projectUid, section }
+      : { kind: "project-settings", projectUid },
   }
 }
 

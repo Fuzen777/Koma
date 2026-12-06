@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { formatApiError } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { ProjectSettingsSection } from "../navigation"
 import { customLayoutOptions } from "../boardMath"
 import { withBoardViewPrefs } from "../boardViewPrefs"
 import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
@@ -10,20 +11,34 @@ import { ProjectConfigEditor } from "../components/ProjectConfigEditor"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { usePatchSettings, useRemoveProject, useSettings } from "../queries"
 import { strings } from "../strings"
+import { SUBPROJECTS_SECTION_ID } from "../subprojects"
 import { useToast } from "../toast"
 
 interface ProjectSettingsViewProps {
   project: ProjectSummary | null
+  /** Section to scroll to when the page opens. */
+  section?: ProjectSettingsSection
   onBack: () => void
 }
 
+const SECTION_IDS: Record<ProjectSettingsSection, string> = {
+  subprojects: SUBPROJECTS_SECTION_ID,
+}
+
 /** One project's configuration page, reached from the Projects page. */
-export function ProjectSettingsView({ project, onBack }: ProjectSettingsViewProps) {
+export function ProjectSettingsView({ project, section, onBack }: ProjectSettingsViewProps) {
   const { data: settings } = useSettings()
   const removeProject = useRemoveProject()
   const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
   const [confirmingUnregister, setConfirmingUnregister] = useState(false)
+  const projectUid = project?.uid
+
+  useEffect(() => {
+    if (section && projectUid) {
+      document.getElementById(SECTION_IDS[section])?.scrollIntoView({ block: "start" })
+    }
+  }, [section, projectUid])
 
   const backLink = (
     <button

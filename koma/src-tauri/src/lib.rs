@@ -125,6 +125,7 @@ pub fn run() {
             commands::task_has_files_folder,
             commands::open_task_file,
             commands::reveal_task_file,
+            commands::open_project_folder,
             commands::move_task,
             commands::list_templates,
             commands::upsert_global_template,

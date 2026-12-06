@@ -692,6 +692,16 @@ pub async fn reveal_task_file(
     tauri_plugin_opener::reveal_item_in_dir(absolute).map_err(opener_error)
 }
 
+/// Opens a project's root folder in File Explorer.
+#[tauri::command]
+pub async fn open_project_folder(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<(), CommandError> {
+    let folder = state.engine.project_folder(&project_uid)?;
+    tauri_plugin_opener::open_path(folder, None::<&str>).map_err(opener_error)
+}
+
 #[tauri::command]
 pub async fn move_task(
     state: State<'_, AppState>,

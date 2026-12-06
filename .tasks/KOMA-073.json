@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-073",
+  "aliases": [],
+  "title": "RMB on Project ⇒ Create Subproject",
+  "description": "## Short Description\n\nMore convenient than going through the whole Projects screen. Also suggest more options we can add to that RMB menu.\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 63000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "c0fba2eb-02e0-411c-b81c-59add7eb0ad4",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.58.\n\n1. **Project menu** (sidebar right-click): New Task…, New Subproject… | Project Settings, Reveal in Explorer | Copy Path, Copy Prefix | Archive Project.\n2. **New Subproject…**: small dialog (Name, optional Folder); the new subproject is selected, which opens its filtered board.\n3. **Subproject menu**: New Task… (subproject preselected), Rename… (same dialog, name and folder), Subproject Settings (project settings scrolled to Subprojects).\n4. **Reveal in Explorer**: new `open_project_folder` desktop command, resolving the folder from the project UID.\n5. **Verified**: Check.cmd passes; browser preview checked the menus, dialog, preselection and scroll. Windows app check pending (Reveal in Explorer, clipboard).",
+      "created_at": "2026-12-06T08:15:56Z",
+      "updated_at": "2026-12-06T08:15:56Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T08:16:10Z",
+  "changelog_entry": "Right-click a project in the sidebar to create a subproject, start a task, open its settings or folder, or copy its path or prefix; right-click a subproject to start a task in it, rename it or open its settings.",
+  "created_at": "2026-12-06T08:02:23Z",
+  "updated_at": "2026-12-06T08:16:10Z",
+  "closed_at": null
+}
