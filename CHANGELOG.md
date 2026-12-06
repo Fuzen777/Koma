@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.61 - 2026-12-06
+
+### Fixed
+
+- KOMA-078. The Set Up Koma dialog is opaque again in Light mode, with the same backdrop as Koma's other dialogs, instead of letting the page show through it.
+
 ## 0.1.60 - 2026-12-06
 
 ### Added

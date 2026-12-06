@@ -5,7 +5,8 @@
   "steps": "Open Settings → Run Setup Again…. Add a project, preview and write AGENTS.md for a project with and without an AGENTS.md, check the file, then change the theme and comment name. Start Koma with no projects; the wizard opens once.",
   "expected": "",
   "tasks": [
-    "KOMA-024"
+    "KOMA-024",
+    "KOMA-078"
   ],
   "runs": [
     {
@@ -15,8 +16,16 @@
       "author": "TESTING.md",
       "author_type": "agent",
       "ran_at": "2026-12-05T18:51:30Z"
+    },
+    {
+      "id": "5309269c-c789-468a-a256-bc4149d1d7e2",
+      "result": "partial",
+      "evidence": "0.1.61 (KOMA-078): browser preview in Light mode, Settings → Run Setup Again… → Agent Setup: the dialog is opaque (bg-bg, line-strong border) over the shared backdrop token. Windows app check pending.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T09:00:18Z"
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-06T09:00:18Z"
 }

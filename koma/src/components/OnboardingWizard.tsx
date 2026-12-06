@@ -132,12 +132,12 @@ export function OnboardingWizard({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-6">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-6">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={strings.onboarding.title}
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-line bg-surface shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div className="flex items-center gap-3">

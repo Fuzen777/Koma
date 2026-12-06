@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-078",
+  "aliases": [],
+  "title": "Set Up Koma Modal Renders Transparent",
+  "description": "## Short Description\n\nReported by Fuzen in 0.1.60: Settings → Run Setup Again… opens the Set Up Koma modal semi-transparent, as if it didn't finish rendering. The Settings page shows through it and the backdrop washes the page out instead of darkening it. Seen on the Agent Setup step, with Backdrop Off.\n",
+  "type": "bug",
+  "status": "review",
+  "priority": 7,
+  "labels": [],
+  "order": 65000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-077"
+  ],
+  "comments": [
+    {
+      "id": "f843c7c2-5394-433f-a4c6-f21212490ba2",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Fixed in 0.1.61.\n\n1. **Cause**: the wizard was the only dialog using the `surface` token as its background. `surface` is a translucent layer meant for areas sunk into the window (black at 3.5% in Light), so in Light mode the dialog was almost see-through. It also used a hard-coded `bg-black/60` backdrop. This dates from the wizard's creation; KOMA-077 did not cause it.\n2. **Fix**: the dialog now matches the other modals: `bg-bg`, `border-line-strong`, `overflow-hidden`, and the `bg-backdrop` token.\n3. **Verified**: Check.cmd passes; browser preview in Light mode. Windows app check pending.",
+      "created_at": "2026-12-06T09:00:18Z",
+      "updated_at": "2026-12-06T09:00:18Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T09:00:18Z",
+  "changelog_entry": "The Set Up Koma dialog is opaque again in Light mode.",
+  "created_at": "2026-12-06T08:57:56Z",
+  "updated_at": "2026-12-06T09:00:18Z",
+  "closed_at": null
+}
