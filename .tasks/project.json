@@ -6,12 +6,12 @@
   "default_template": "feature",
   "types": [
     {
-      "id": "bug",
-      "label": "Bug"
-    },
-    {
       "id": "feature",
       "label": "Feature"
+    },
+    {
+      "id": "bug",
+      "label": "Bug"
     },
     {
       "id": "improvement",
@@ -26,16 +26,16 @@
       "label": "Chore"
     },
     {
-      "id": "concern",
-      "label": "Concern"
-    },
-    {
       "id": "docs",
       "label": "Docs"
     },
     {
       "id": "idea",
       "label": "Idea"
+    },
+    {
+      "id": "concern",
+      "label": "Concern"
     }
   ],
   "statuses": [
