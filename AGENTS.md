@@ -24,6 +24,7 @@ title: AGENTS
 - Never print logs or debug banners to stdout when running `koma mcp`; stdout carries JSON-RPC 2.0 frames only and all diagnostics must go to stderr.
 - Keep all source code inside `koma/`; meta documentation and `Scripts/` live at the project root.
 - Never read or write `%LocalAppData%\io.github.fuzen777.koma` during dev or automated tests; use `D:\Dev\koma\data` (via `KOMA_DATA_DIR`) or `tempfile::TempDir`.
+- Never start work that has no Koma task: create one first (through the `koma` MCP server or `koma create`), even for a follow-up asked in chat, so every change leaves a trace. Log progress and the outcome on that task.
 - Every implementation phase updates [FEATURES.md](./FEATURES.md) for shipped user-facing capabilities, records visual/real-app checks in the project's checks library (`.tasks/checks/`, through `koma check` or the `koma_create_check` / `koma_record_check_run` MCP tools; agent runs are evidence, a person's Passed run in the app verifies), and records Semantic Versioning entries in [CHANGELOG.md](./CHANGELOG.md).
 
 ---

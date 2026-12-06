@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-076",
+  "aliases": [],
+  "title": "Subproject Counters in the Sidebar",
+  "description": "## Short Description\n\nSubproject rows in the sidebar show the same count badges as project rows (following Settings → Sidebar Badges, zero counts hidden). Asked by Fuzen as a follow-up to KOMA-073.\n\n## Open Choice\n\n- A (recommended): koma-core adds per-subproject counts to each project summary, live and exposed to CLI/MCP.\n- B: the window counts them from the task list it already loads.\n\nAwaiting Fuzen's go.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 65000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-073"
+  ],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-06T08:30:24Z",
+  "updated_at": "2026-12-06T08:30:24Z",
+  "closed_at": null
+}
