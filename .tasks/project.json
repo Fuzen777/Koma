@@ -28,6 +28,14 @@
     {
       "id": "concern",
       "label": "Concern"
+    },
+    {
+      "id": "docs",
+      "label": "Docs"
+    },
+    {
+      "id": "idea",
+      "label": "Idea"
     }
   ],
   "statuses": [
@@ -47,7 +55,7 @@
     },
     {
       "id": "current",
-      "label": "Current",
+      "label": "In Progress",
       "group": "active",
       "visible_on_board": true,
       "order": 2
@@ -101,6 +109,10 @@
     {
       "id": "in-consideration",
       "label": "In Consideration"
+    },
+    {
+      "id": "breaking-change",
+      "label": "Breaking Change"
     }
   ],
   "templates": []
