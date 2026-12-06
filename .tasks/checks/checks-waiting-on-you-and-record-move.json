@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "checks-waiting-on-you-and-record-move",
+  "title": "Checks Waiting on You and Record & Move",
+  "steps": "1. In a project, link two checks to a task and move the task to Review.\n2. Look at the sidebar and the Checks tab, then open the Checks tab.\n3. On the first card, Run → Failed with evidence → Record & Send Back. Open the task.\n4. Move the task back to Review. Run the first check → Passed → Record & Mark Done.\n5. In the dialog, Cancel; then Run the second check → Passed → Record & Mark Done.",
+  "expected": "2: an amber flask count beside the project and on the Checks tab; Waiting on You cards show the task, its In Review Since date, steps, and the latest agent run. 3: the task moves to the New Task Status with a \"Sent Back by Check\" comment carrying the evidence, and a Sent Back toast names it. 4: the Done dialog lists only the second check. 5: the task moves to Done with a Marked Done toast, and the counts disappear.",
+  "tasks": [
+    "KOMA-094"
+  ],
+  "runs": [
+    {
+      "id": "389b7ee8-0fad-494b-a27e-f829971e8186",
+      "result": "passed",
+      "evidence": "Browser preview (stand-ins), Kotodama: Waiting on You card, amber sidebar and tab counts shown; Failed → Record & Send Back moved KOTO-001 to Pending with the \"Sent Back by Check\" comment and a toast; Passed → Record & Mark Done with a second check waiting opened the Done dialog listing only that check. Scripts\\Check.cmd passes. Not run in the Tauri app.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T22:41:20Z"
+    }
+  ],
+  "created_at": "2026-12-06T22:41:14Z",
+  "updated_at": "2026-12-06T22:41:20Z"
+}

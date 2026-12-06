@@ -32,7 +32,9 @@ import {
   type Route,
 } from "../navigation"
 import { strings } from "../strings"
-import { useSettings } from "../queries"
+import { useOutstandingChecks, useSettings } from "../queries"
+import { waitingCountsByProject } from "../checkRunActions"
+import { WaitingChecksBadge } from "./WaitingChecksBadge"
 import { getSidebarBadges, getSubprojectBadges, type SidebarBadge } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
@@ -153,6 +155,8 @@ function SidebarProjectButton({
 }) {
   const { data: settings } = useSettings()
   const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
+  const { data: outstanding = [] } = useOutstandingChecks()
+  const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const [subprojectsOpen, setSubprojectsOpen] = useState(true)
   const subprojects = collapsed ? [] : (project.config.subprojects ?? [])
@@ -201,6 +205,7 @@ function SidebarProjectButton({
                   {project.divergence_count}
                 </span>
               ) : null}
+              <WaitingChecksBadge count={waitingChecks} />
               <SidebarBadges badges={getSidebarBadges(project, badgeGroups)} />
             </span>
           ) : null}

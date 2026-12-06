@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.84 - 2026-12-06
+
+### Changed
+
+- KOMA-094. Checks waiting on you stand out: an amber flask count beside the project in the sidebar and on its Checks tab, and a Waiting on You section at the top of the Checks page with a card per check (the tasks it holds in Review and since when, its steps and expected result, the latest agent run, and Run). Recording a run on a check that gates tasks in Review can now also move them: Record & Mark Done (through the Done dialog, which still asks when another check is waiting on the task) or Record & Send Back, which returns them to the project's New Task Status with the result and evidence as a comment. Passed makes Mark Done the main button and Failed makes Send Back the main one.
+
 ## 0.1.83 - 2026-12-06
 
 ### Changed

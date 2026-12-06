@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-094",
+  "aliases": [],
+  "title": "Checks Page Redesign",
+  "description": "## Goal\n\nMake checks waiting on the user (a linked task in Review with no human Passed run since it entered Review) hard to miss, and let recording a run move the gated tasks in the same step.\n\n## Behavior\n\n### Attention\n\n1. **Sidebar:** each project row with waiting checks shows an amber flask with a count, beside its existing badges. Derived from the cross-project outstanding checks query (no Rust change).\n2. **Project tab bar:** the Checks tab shows a count pill, amber while anything is waiting.\n3. **Checks page:** split into two sections.\n   - 3-1 *Waiting on You:* cards for waiting checks, showing the gated tasks, how long each has been in Review, the latest agent evidence, and Run as the obvious action. Hidden when nothing is waiting.\n   - 3-2 *All Checks:* the library, as today's compact list.\n\n### Run Form (Checks page and task drawer)\n\n4. **Record Run** stays as a secondary button that only records.\n5. When the check gates tasks in Review, two more actions appear for every result (Passed, Partial, Failed):\n   - 5-1 **Record & Mark Done:** records the run, then moves each gated task to Done through the existing Done gate, which asks if that task still has other waiting checks.\n   - 5-2 **Record & Send Back:** records the run, moves each gated task to the project's New Task Status, and posts the run's result and evidence as a comment on each task.\n   - 5-3 The primary one follows the result: Mark Done for Passed, Send Back for Failed; for Partial both stay secondary.\n6. From the Checks page the move acts on all gated tasks; from the task drawer, on that task only. The toast names each moved task.\n\n## Out of Scope\n\n- Failed or Partial last runs do not count as waiting on their own (no task in Review means nothing waits).\n- Editing checks, run form layout and evidence display beyond the above.",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 76000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-035"
+  ],
+  "comments": [
+    {
+      "id": "7e58f904-b772-4dab-b14c-a3fad18bc681",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.84. Run form (shared by the Checks page and drawer) gains Record & Mark Done / Record & Send Back when the check gates tasks in Review; Mark Done goes through the existing Done gate after the run is recorded, so it only asks about the remaining checks. Waiting counts derive from the outstanding-checks query on the frontend (no Rust change). Verified in the browser preview; see check checks-waiting-on-you-and-record-move.",
+      "created_at": "2026-12-06T22:41:20Z",
+      "updated_at": "2026-12-06T22:41:20Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-06T22:41:21Z",
+  "changelog_entry": "Checks waiting on you stand out (sidebar and tab counts, a Waiting on You section), and a run can also mark its tasks Done or send them back.",
+  "created_at": "2026-12-06T22:15:21Z",
+  "updated_at": "2026-12-06T22:41:21Z",
+  "closed_at": null
+}

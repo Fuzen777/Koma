@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, SunMoon } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
 import { nextAlternateTheme } from "../colorScheme"
@@ -13,7 +13,7 @@ import { strings } from "../strings"
 
 export interface TitleBarViewSwitcher<TabId extends string> {
   label: string
-  tabs: ReadonlyArray<{ id: TabId; label: string }>
+  tabs: ReadonlyArray<{ id: TabId; label: string; badge?: ReactNode }>
   active: TabId
   onSelect: (tab: TabId) => void
 }
@@ -200,13 +200,14 @@ export function WindowTitleBar<TabId extends string>({
                     role="tab"
                     aria-selected={selected}
                     onClick={() => viewSwitcher.onSelect(tab.id)}
-                    className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
                       selected
                         ? "bg-active text-fg"
                         : "text-fg-secondary hover:bg-input-hover hover:text-fg"
                     }`}
                   >
                     {tab.label}
+                    {tab.badge}
                   </button>
                 )
               })}

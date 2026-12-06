@@ -1,43 +1,138 @@
 import { useState } from "react"
+import { LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
-import { recordCheckRun, formatApiError } from "../api"
-import { useCheckMutation, useSettings } from "../queries"
+import { addComment, formatApiError, recordCheckRun } from "../api"
+import { suggestedMove, sentBackComment, type CheckRunMove } from "../checkRunActions"
+import { newTaskDefaults } from "../newTaskDefaults"
+import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
+import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
 import { SegmentedControl } from "./SegmentedControl"
 
-/** Records a human run of a check: result and evidence. */
+const resultLabels: Record<CheckResult, string> = {
+  passed: strings.checks.passed,
+  partial: strings.checks.partial,
+  failed: strings.checks.failed,
+}
+
+const secondaryButton =
+  "relative h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+const primaryButton =
+  "relative h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+
+/**
+ * Records a human run of a check: result and evidence. When the check gates tasks in Review, it
+ * can also mark them Done (through the Done gate, which asks about any other waiting check) or
+ * send them back to the project's New Task Status with the run as a comment.
+ */
 export function CheckRunForm({
   projectUid,
   checkId,
+  checkTitle,
+  gatedTaskIds = [],
   onDone,
 }: {
   projectUid: string
   checkId: string
+  checkTitle: string
+  /** Tasks in Review this check still holds back from Done. */
+  gatedTaskIds?: ReadonlyArray<string>
   onDone: () => void
 }) {
   const [result, setResult] = useState<CheckResult>("passed")
   const [evidence, setEvidence] = useState("")
+  const [inFlight, setInFlight] = useState<CheckRunMove | null>(null)
   const mutation = useCheckMutation()
+  const updateTask = useUpdateTask()
   const { data: settings } = useSettings()
+  const { data: projects = [] } = useProjects()
   const { pushToast } = useToast()
+  const config = projects.find((project) => project.uid === projectUid)?.config
+  const author = settings?.comment_author_name ?? ""
 
-  const save = async () => {
+  const fail = (error: unknown) =>
+    pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
+
+  const moveGatedTasks = async (move: CheckRunMove): Promise<string[]> => {
+    if (!config || move === "none") {
+      return []
+    }
+    const targetStatus =
+      move === "done"
+        ? findStatusIdByGroup(config, "done")
+        : (newTaskDefaults(config, config, settings).status?.id ?? null)
+    if (!targetStatus) {
+      return []
+    }
+    const moved: string[] = []
+    for (const taskId of gatedTaskIds) {
+      const record = await updateTask.mutateAsync({
+        idOrAlias: taskId,
+        projectUid,
+        input: { status: targetStatus },
+      })
+      if (move === "back") {
+        await addComment(taskId, projectUid, {
+          author,
+          author_type: "human",
+          body: sentBackComment(
+            strings.checks.sentBackCommentHeading,
+            checkTitle,
+            resultLabels[result],
+            evidence,
+          ),
+        })
+        moved.push(taskId)
+      } else if (record.status_group === "done") {
+        moved.push(taskId)
+      }
+    }
+    return moved
+  }
+
+  const save = async (move: CheckRunMove) => {
+    setInFlight(move)
     try {
       await mutation.mutateAsync({
         run: () =>
-          recordCheckRun(projectUid, checkId, {
-            result,
-            evidence,
-            author: settings?.comment_author_name ?? "",
-            author_type: "human",
-          }),
+          recordCheckRun(projectUid, checkId, { result, evidence, author, author_type: "human" }),
       })
+      const moved = await moveGatedTasks(move)
+      if (moved.length > 0) {
+        pushToast({
+          tone: "success",
+          title: move === "done" ? strings.checks.movedDoneTitle : strings.checks.sentBackTitle,
+          message: moved.join(", "),
+        })
+      }
       onDone()
     } catch (error) {
-      pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
+      fail(error)
+    } finally {
+      setInFlight(null)
     }
   }
+
+  // Alone, Record Run is the main action. Beside the moves, the result picks the main one, and
+  // Partial, which can lean either way, leaves all three equal.
+  const suggested = suggestedMove(result)
+  const primary: CheckRunMove | null =
+    gatedTaskIds.length === 0 ? "none" : suggested === "none" ? null : suggested
+  const button = (move: CheckRunMove, label: string) => (
+    <button
+      key={move}
+      type="button"
+      disabled={inFlight !== null}
+      onClick={() => void save(move)}
+      className={move === primary ? primaryButton : secondaryButton}
+    >
+      <span className={inFlight === move ? "invisible" : undefined}>{label}</span>
+      {inFlight === move ? (
+        <LoaderCircle className="absolute inset-0 m-auto size-3.5 animate-spin" aria-hidden="true" />
+      ) : null}
+    </button>
+  )
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
@@ -60,22 +155,22 @@ export function CheckRunForm({
         onChange={(event) => setEvidence(event.target.value)}
         className="resize-y rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
       />
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
+          disabled={inFlight !== null}
           onClick={onDone}
-          className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
         >
           {strings.actions.cancel}
         </button>
-        <button
-          type="button"
-          disabled={mutation.isPending}
-          onClick={() => void save()}
-          className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-        >
-          {strings.checks.recordRun}
-        </button>
+        {gatedTaskIds.length > 0
+          ? [
+              button("none", strings.checks.recordRun),
+              button("back", strings.checks.recordAndSendBack),
+              button("done", strings.checks.recordAndMarkDone),
+            ]
+          : button("none", strings.checks.recordRun)}
       </div>
     </div>
   )

@@ -39,6 +39,7 @@ import {
 } from "./navigation"
 import {
   useKomaEventSync,
+  useOutstandingChecks,
   useProjectSyncStatus,
   useProjects,
   useReorderProjects,
@@ -69,6 +70,8 @@ import { GlobalSettingsView } from "./views/GlobalSettingsView"
 import { DoneGateHost } from "./components/DoneGateHost"
 import { useGithubAutoSync } from "./githubSync"
 import { ChecksView } from "./views/ChecksView"
+import { waitingCountsByProject } from "./checkRunActions"
+import { WaitingChecksBadge } from "./components/WaitingChecksBadge"
 import { ConcernsView } from "./views/ConcernsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
@@ -486,6 +489,9 @@ function KomaShell() {
 
   useGlobalShortcuts(shortcutHandlers, newTaskShortcut)
 
+  const { data: outstandingChecks = [] } = useOutstandingChecks()
+  const waitingChecks = useMemo(() => waitingCountsByProject(outstandingChecks), [outstandingChecks])
+
   const totalReviewCount = useMemo(
     () => visibleProjects.reduce((sum, proj) => sum + proj.review_count, 0),
     [visibleProjects],
@@ -618,7 +624,14 @@ function KomaShell() {
             route.kind === "project" && selectedProject
               ? {
                   label: selectedProject.name,
-                  tabs: PROJECT_VIEW_TABS.map((tab) => ({ id: tab, label: projectTabLabel(tab) })),
+                  tabs: PROJECT_VIEW_TABS.map((tab) => ({
+                    id: tab,
+                    label: projectTabLabel(tab),
+                    badge:
+                      tab === "checks" ? (
+                        <WaitingChecksBadge count={waitingChecks.get(selectedProject.uid) ?? 0} />
+                      ) : undefined,
+                  })),
                   active: route.tab,
                   onSelect: (tab) => setNav((prev) => selectProjectView(prev, tab)),
                 }
