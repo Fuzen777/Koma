@@ -5,6 +5,9 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
+
 use crate::db::{StoredProject, StoredTask};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
@@ -109,6 +112,26 @@ pub fn new_file_name(raw: &str) -> KomaResult<String> {
     })
 }
 
+/// `name`, or `name (2)`, `name (3)`… when a file with that name is already in `dir`.
+fn unused_file_name(dir: &Path, name: &str) -> String {
+    if !dir.join(name).exists() {
+        return name.to_string();
+    }
+    let path = Path::new(name);
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let extension = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    (2..)
+        .map(|n| format!("{stem} ({n}){extension}"))
+        .find(|candidate| !dir.join(candidate).exists())
+        .unwrap_or_else(|| name.to_string())
+}
+
 /// Finds every file named `file_name` in the project, skipping build and dependency folders.
 fn find_files_named(project_root: &Path, file_name: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -205,10 +228,25 @@ impl Engine {
                 let name = new_file_name(name)?;
                 let dir = task_files_dir(&root, &row.task.id);
                 fs::create_dir_all(&dir)?;
-                let file = dir.join(&name);
-                if !file.exists() {
-                    fs::write(&file, "")?;
-                }
+                let name = match input.content_base64.as_deref() {
+                    Some(encoded) => {
+                        let bytes = BASE64.decode(encoded.trim()).map_err(|error| {
+                            KomaError::Validation(format!(
+                                "File contents are not valid base64: {error}"
+                            ))
+                        })?;
+                        let name = unused_file_name(&dir, &name);
+                        fs::write(dir.join(&name), bytes)?;
+                        name
+                    }
+                    None => {
+                        let file = dir.join(&name);
+                        if !file.exists() {
+                            fs::write(&file, "")?;
+                        }
+                        name
+                    }
+                };
                 format!("{}/{name}", task_files_folder(&row.task.id))
             }
             _ => {
@@ -522,6 +560,39 @@ mod tests {
             ".tasks/files/KOTO-001/pattern.md"
         );
         assert!(koto_root.join(".tasks/files/KOTO-001/pattern.md").is_file());
+
+        // Pasted contents are written as given and never replace a file with the same name.
+        let paste = |name: &str, base64: &str| {
+            engine
+                .add_task_file(
+                    &task.task.id,
+                    None,
+                    AddTaskFileInput {
+                        new_file: Some(name.to_string()),
+                        content_base64: Some(base64.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        };
+        paste("shot.png", "AAEC");
+        let second = paste("shot.png", "AwQ=");
+        assert_eq!(
+            second.task.files.last().unwrap().path,
+            ".tasks/files/KOTO-001/shot (2).png"
+        );
+        let folder = koto_root.join(".tasks/files/KOTO-001");
+        assert_eq!(fs::read(folder.join("shot.png")).unwrap(), [0, 1, 2]);
+        assert_eq!(fs::read(folder.join("shot (2).png")).unwrap(), [3, 4]);
+        for name in ["shot.png", "shot (2).png"] {
+            engine
+                .remove_task_file(
+                    &task.task.id,
+                    None,
+                    &format!(".tasks/files/KOTO-001/{name}"),
+                )
+                .unwrap();
+        }
 
         // A moved file with a unique name is relinked silently; a deleted one shows as missing.
         fs::create_dir_all(koto_root.join("notes")).unwrap();

@@ -5,15 +5,26 @@
   "title": "Link File ⇒ Paste Current + Link File from the New Task modal.",
   "description": "## Short Description\n\nCurrently, we can only link by editing.\n\n## Use Case\n\nIf I took a screenshot and want to use it as file. (e.g. evidence of a bug, or if an image is more useful than a description.)\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 66000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7b9f7845-89b7-45f7-8ff8-bb89fa70c0ed",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.73. Storage: pasted files go to the existing `.tasks/files/<ID>/` task folder (instead of the `.tasks/attachments/` I first proposed, to reuse what Link File / New File already use and what moves with the task). Core: `AddTaskFileInput.content_base64` writes the bytes with `new_file`, adding \" (2)\" etc. instead of overwriting; tested. UI: shared `pastedFiles.ts` (naming: `Screenshot 2026-12-06 132501.png` for generic image pastes, real names kept) and `PasteFileButton`. Drawer: Paste button + Ctrl+V anywhere in the open task with files on the clipboard (text pastes normally). New Task dialog: Files section with Paste and Link File…, a pending list, Ctrl+V anywhere in the form; files attach right after creation (a failing one gets its own error toast). Paste button reads images via the async clipboard API; files copied in Explorer arrive through Ctrl+V. Verified with a synthetic paste in the browser preview; Check.cmd passes.",
+      "created_at": "2026-12-06T13:29:27Z",
+      "updated_at": "2026-12-06T13:29:27Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:29:27Z",
+  "changelog_entry": "Paste a screenshot or files copied in Explorer into a task: Paste in the Files section, or Ctrl+V anywhere in the open task, saves them in the task's own folder and links them. The New Task dialog has a Files section too, to paste or link files before the task exists.",
   "created_at": "2026-12-06T08:59:28Z",
-  "updated_at": "2026-12-06T08:59:28Z",
+  "updated_at": "2026-12-06T13:29:27Z",
   "closed_at": null
 }

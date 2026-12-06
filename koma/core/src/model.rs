@@ -589,6 +589,11 @@ pub struct AddTaskFileInput {
     #[serde(default)]
     #[ts(optional)]
     pub new_file: Option<String>,
+    /// Contents for `new_file`, base64-encoded (a pasted screenshot or file). The new file then
+    /// never replaces an existing one: a number is added to its name instead.
+    #[serde(default)]
+    #[ts(optional)]
+    pub content_base64: Option<String>,
     #[serde(default)]
     #[ts(optional)]
     pub title: Option<String>,

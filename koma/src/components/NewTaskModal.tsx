@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { AlertTriangle, Eye, Pencil, Plus, X, Zap } from "lucide-react"
-import { formatApiError } from "../api"
+import { AlertTriangle, Eye, FileText, Link2, Pencil, Plus, X, Zap } from "lucide-react"
+import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import type { Template } from "../bindings/Template"
@@ -10,7 +10,7 @@ import {
   evaluateTemplateSwitch,
   type NewTaskDraft,
 } from "../draftState"
-import { useCreateTask, useSettings } from "../queries"
+import { useCreateTask, useSettings, useTaskFileMutation } from "../queries"
 import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
 import { findSubproject, projectSubprojects } from "../subprojects"
@@ -27,6 +27,8 @@ import { PrioritySlider } from "./PrioritySlider"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
 import { useAutoGrow } from "../useAutoGrow"
+import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
+import { PasteFileButton } from "./PasteFileButton"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -57,6 +59,9 @@ function withKeyHint(label: string, keyLabel: string | null): string {
   return keyLabel ? `${label} (${keyLabel})` : label
 }
 
+
+const fileButtonClass =
+  "inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
 export function NewTaskModal({
   projects,
   allTasks,
@@ -115,6 +120,20 @@ export function NewTaskModal({
     targetId: string | null
   }>({ open: false, targetId: null })
   const [previewMode, setPreviewMode] = useState(false)
+  // Files linked or pasted before the task exists; attached right after it is created.
+  const [pendingFiles, setPendingFiles] = useState<PendingTaskFile[]>([])
+  const fileMutation = useTaskFileMutation()
+  const addPasted = async (pasted: File[]) => {
+    const pending = await pendingFromFiles(pasted)
+    setPendingFiles((prev) => [...prev, ...pending])
+  }
+  const linkExistingFile = async () => {
+    const picked = await pickFile(strings.taskFiles.linkDialogTitle, selectedProject?.path)
+    if (picked) {
+      const name = picked.split(/[\\/]/).pop() ?? picked
+      setPendingFiles((prev) => [...prev, { key: `link-${picked}`, name, input: { path: picked } }])
+    }
+  }
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
 
@@ -243,12 +262,26 @@ export function NewTaskModal({
         related: draft.related,
         subproject: draft.subproject ?? undefined,
       })
+      let withFiles = created
+      for (const pending of pendingFiles) {
+        try {
+          withFiles = await fileMutation.mutateAsync({
+            run: () => addTaskFile(created.task.id, created.project_uid, pending.input),
+          })
+        } catch (error) {
+          pushToast({
+            tone: "error",
+            title: strings.taskFiles.failedTitle,
+            message: `${pending.name}: ${formatApiError(error)}`,
+          })
+        }
+      }
       pushToast({
         tone: "success",
         title: strings.newTaskModal.createdToastTitle,
         message: `${created.task.id} — ${created.task.title}`,
       })
-      onCreated(created)
+      onCreated(withFiles)
     } catch (error) {
       pushToast({
         tone: "error",
@@ -297,6 +330,13 @@ export function NewTaskModal({
           <form
             ref={formRef}
             onSubmit={(e) => void handleSubmit(e)}
+            onPaste={(event) => {
+              const pasted = filesFromPaste(event.clipboardData)
+              if (pasted.length > 0) {
+                event.preventDefault()
+                void addPasted(pasted)
+              }
+            }}
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
@@ -680,6 +720,53 @@ export function NewTaskModal({
                     placeholder={strings.newTaskModal.descriptionPlaceholder}
                   />
                 )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-fg-secondary">
+                    {strings.taskFiles.heading}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <PasteFileButton
+                      onFiles={(pasted) => void addPasted(pasted)}
+                      className={fileButtonClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void linkExistingFile()}
+                      className={fileButtonClass}
+                    >
+                      <Link2 className="size-3.5" aria-hidden="true" />
+                      <span>{strings.taskFiles.linkFile}</span>
+                    </button>
+                  </div>
+                </div>
+                {pendingFiles.length > 0 ? (
+                  <ul className="flex flex-col gap-1">
+                    {pendingFiles.map((pending) => (
+                      <li
+                        key={pending.key}
+                        className="flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
+                      >
+                        <FileText className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{pending.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`${strings.taskFiles.remove}: ${pending.name}`}
+                          title={strings.taskFiles.remove}
+                          onClick={() =>
+                            setPendingFiles((prev) => prev.filter((p) => p.key !== pending.key))
+                          }
+                          className="shrink-0 text-fg-muted hover:text-fg"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="text-[11px] text-fg-muted">{strings.taskFiles.pendingHint}</p>
               </div>
             </div>
 

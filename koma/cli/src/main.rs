@@ -1517,6 +1517,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         Some(&existing.project_uid),
                         AddTaskFileInput {
                             new_file: Some(name),
+                            content_base64: None,
                             title,
                             ..Default::default()
                         },

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AlertTriangle, ExternalLink, FilePlus, FileText, FolderOpen, Link2, X } from "lucide-react"
 import {
   addTaskFile,
@@ -14,6 +14,8 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { useTaskFileMutation } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { filesFromPaste, pendingFromFiles } from "../pastedFiles"
+import { PasteFileButton } from "./PasteFileButton"
 
 const fileName = (path: string) => path.split("/").pop() ?? path
 
@@ -68,6 +70,32 @@ export function TaskFilesSection({
       }
     })
 
+  /** Saves pasted files in the task's own folder and links them. */
+  const attachPasted = (pasted: File[]) =>
+    run(async () => {
+      for (const pending of await pendingFromFiles(pasted)) {
+        await mutation.mutateAsync({ run: () => addTaskFile(taskId, projectUid, pending.input) })
+      }
+    })
+
+  // Ctrl+V anywhere in the open task (a description included) attaches pasted files; text pastes
+  // as usual. A dialog above that handles the paste itself marks it handled first.
+  const attachPastedRef = useRef(attachPasted)
+  useEffect(() => {
+    attachPastedRef.current = attachPasted
+  })
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const pasted = filesFromPaste(event.clipboardData)
+      if (!event.defaultPrevented && pasted.length > 0) {
+        event.preventDefault()
+        void attachPastedRef.current(pasted)
+      }
+    }
+    window.addEventListener("paste", onPaste)
+    return () => window.removeEventListener("paste", onPaste)
+  }, [])
+
   const createFile = () => {
     const name = newFileName?.trim()
     setNewFileName(null)
@@ -86,6 +114,10 @@ export function TaskFilesSection({
           {strings.taskFiles.heading}
         </h2>
         <div className="flex items-center gap-1.5">
+          <PasteFileButton
+            onFiles={(pasted) => void attachPasted(pasted)}
+            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          />
           <button
             type="button"
             onClick={() => void linkExisting()}

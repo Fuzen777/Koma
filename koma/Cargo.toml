@@ -4,12 +4,13 @@ resolver = "3"
 
 # The version is bumped together with package.json, which tauri.conf.json reads (see AGENTS.md).
 [workspace.package]
-version = "0.1.72"
+version = "0.1.73"
 edition = "2024"
 authors = ["Fuzen777"]
 license = "MIT"
 
 [workspace.dependencies]
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "7"
 notify = "8"

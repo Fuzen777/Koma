@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
 chrono.workspace = true
 dirs.workspace = true
 notify.workspace = true

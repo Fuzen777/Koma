@@ -867,6 +867,7 @@ fn dispatch_tool(
                 AddTaskFileInput {
                     path: args.path,
                     new_file: args.new_file,
+                    content_base64: None,
                     title: args.title,
                 },
             )?;

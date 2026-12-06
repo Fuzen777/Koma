@@ -11,4 +11,9 @@ path?: string,
 /**
  * Name of a new file created in the task's own folder; `.md` is added when it has no extension.
  */
-new_file?: string, title?: string, };
+new_file?: string, 
+/**
+ * Contents for `new_file`, base64-encoded (a pasted screenshot or file). The new file then
+ * never replaces an existing one: a number is added to its name instead.
+ */
+content_base64?: string, title?: string, };

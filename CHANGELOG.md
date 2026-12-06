@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.73 - 2026-12-06
+
+### Added
+
+- KOMA-079. Paste a screenshot or files copied in Explorer into a task: Paste in the Files section, or Ctrl+V anywhere in the open task, saves them in the task's own folder and links them. The New Task dialog has a Files section too, to paste or link files before the task exists.
+
 ## 0.1.72 - 2026-12-06
 
 ### Added
