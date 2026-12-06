@@ -62,6 +62,14 @@ export const strings = {
     revealFailedTitle: "Could Not Open the Project Folder",
     renameSubproject: "Rename…",
     subprojectSettings: "Subproject Settings",
+    pinToTop: "Pin to Top",
+    unpin: "Unpin",
+  },
+  projectSort: {
+    label: "Sort Projects",
+    manual: "Manual",
+    lastActivity: "Last Activity",
+    sortByLastActivity: "Sort by Last Activity",
   },
 
   subprojectDialog: {

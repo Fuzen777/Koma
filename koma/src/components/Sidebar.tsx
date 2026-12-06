@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import {
   type LucideIcon,
   AlertTriangle,
@@ -9,9 +9,12 @@ import {
   Copy,
   FileText,
   FolderOpen,
+  History,
   LayoutDashboard,
   LayoutGrid,
   PackagePlus,
+  Pin,
+  PinOff,
   Pencil,
   Plus,
   RefreshCw,
@@ -19,6 +22,7 @@ import {
   Settings,
 } from "lucide-react"
 import { formatApiError, openProjectFolder } from "../api"
+import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import {
@@ -54,6 +58,11 @@ interface SidebarProps {
   onSelectSettings: () => void
   onRescanProjects: () => void
   onReorderProjects: (activeUid: string, overUid: string) => void
+  /** Projects kept at the top; a line separates them from the rest. */
+  pinnedProjectUids: ReadonlyArray<string>
+  projectSort: ProjectSort
+  onTogglePinned: (projectUid: string) => void
+  onSetProjectSort: (sort: ProjectSort) => void
   onArchiveProject: (project: ProjectSummary) => void
   onNewTaskInProject: (projectUid: string, subprojectId?: string) => void
   onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
@@ -277,6 +286,10 @@ export function Sidebar({
   onSelectSettings,
   onRescanProjects,
   onReorderProjects,
+  pinnedProjectUids,
+  projectSort,
+  onTogglePinned,
+  onSetProjectSort,
   onArchiveProject,
   onNewTaskInProject,
   onOpenProjectSettings,
@@ -338,6 +351,18 @@ export function Sidebar({
     {
       id: "open",
       items: [
+        {
+          id: "pin",
+          label: pinnedProjectUids.includes(project.uid)
+            ? strings.projectMenu.unpin
+            : strings.projectMenu.pinToTop,
+          icon: pinnedProjectUids.includes(project.uid) ? (
+            <PinOff className="size-3.5" aria-hidden="true" />
+          ) : (
+            <Pin className="size-3.5" aria-hidden="true" />
+          ),
+          onSelect: () => onTogglePinned(project.uid),
+        },
         {
           id: "settings",
           label: strings.projectMenu.projectSettings,
@@ -483,6 +508,22 @@ export function Sidebar({
               </h2>
               <button
                 type="button"
+                aria-pressed={projectSort === "last_activity"}
+                aria-label={strings.projectSort.sortByLastActivity}
+                title={strings.projectSort.sortByLastActivity}
+                onClick={() =>
+                  onSetProjectSort(projectSort === "last_activity" ? "manual" : "last_activity")
+                }
+                className={`flex size-6 items-center justify-center rounded transition-colors ${
+                  projectSort === "last_activity"
+                    ? "bg-active text-fg"
+                    : "text-fg-muted hover:bg-input hover:text-fg"
+                }`}
+              >
+                <History className="size-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 onClick={onRescanProjects}
                 disabled={isRescanning}
                 aria-label={strings.sidebar.rescanProjects}
@@ -505,22 +546,30 @@ export function Sidebar({
             <SortableList
               itemIds={projects.map((project) => project.uid)}
               withKeyboard={false}
+              disabled={projectSort !== "manual"}
               onReorder={onReorderProjects}
             >
-              {projects.map((project) => (
-                <SidebarProjectButton
-                  key={project.uid}
-                  project={project}
-                  active={isProjectActive(route, project.uid)}
-                  activeSubproject={subprojectByProject?.[project.uid] ?? null}
-                  collapsed={collapsed}
-                  onSelect={() => onSelectProject(project.uid)}
-                  onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
-                  onOpenMenu={(point) => setProjectMenu({ project, subproject: null, ...point })}
-                  onOpenSubprojectMenu={(subproject, point) =>
-                    setProjectMenu({ project, subproject, ...point })
-                  }
-                />
+              {projects.map((project, index) => (
+                <Fragment key={project.uid}>
+                  {index > 0 &&
+                  pinnedProjectUids.includes(projects[index - 1].uid) &&
+                  !pinnedProjectUids.includes(project.uid) ? (
+                    <div aria-hidden="true" className="mx-2 my-1 border-t border-line" />
+                  ) : null}
+                  <SidebarProjectButton
+                    key={project.uid}
+                    project={project}
+                    active={isProjectActive(route, project.uid)}
+                    activeSubproject={subprojectByProject?.[project.uid] ?? null}
+                    collapsed={collapsed}
+                    onSelect={() => onSelectProject(project.uid)}
+                    onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
+                    onOpenMenu={(point) => setProjectMenu({ project, subproject: null, ...point })}
+                    onOpenSubprojectMenu={(subproject, point) =>
+                      setProjectMenu({ project, subproject, ...point })
+                    }
+                  />
+                </Fragment>
               ))}
             </SortableList>
           </div>

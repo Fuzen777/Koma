@@ -1,3 +1,4 @@
+import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 
 /**
@@ -20,6 +21,37 @@ export function orderProjects(
       return rankA - rankB || a.incomingIndex - b.incomingIndex
     })
     .map((entry) => entry.project)
+}
+
+/**
+ * The order the sidebar and the Projects page show: the saved manual order, or most recent
+ * activity first (projects without tasks last), with pinned projects always on top.
+ */
+export function arrangeProjects(
+  projects: ReadonlyArray<ProjectSummary>,
+  options: {
+    savedOrder: ReadonlyArray<string> | undefined
+    sort: ProjectSort | undefined
+    pinned: ReadonlyArray<string> | undefined
+  },
+): ProjectSummary[] {
+  const manual = orderProjects(projects, options.savedOrder)
+  const sorted =
+    options.sort === "last_activity"
+      ? manual
+          .map((project, index) => ({ project, index }))
+          .sort(
+            (a, b) =>
+              (b.project.last_activity ?? "").localeCompare(a.project.last_activity ?? "") ||
+              a.index - b.index,
+          )
+          .map((entry) => entry.project)
+      : manual
+  const pinned = new Set(options.pinned ?? [])
+  return [
+    ...sorted.filter((project) => pinned.has(project.uid)),
+    ...sorted.filter((project) => !pinned.has(project.uid)),
+  ]
 }
 
 /** Moves `activeUid` to the position of `overUid` and returns the full new UID order. */

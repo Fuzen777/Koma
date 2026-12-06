@@ -6,11 +6,14 @@ import {
   Globe,
   GripVertical,
   Kanban,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   Settings2,
 } from "lucide-react"
 import { formatApiError } from "../api"
+import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { ProjectSourceActions } from "../components/ProjectSourceActions"
@@ -38,6 +41,10 @@ interface ProjectsViewProps {
   onReorderProjects: (activeUid: string, overUid: string) => void
   onSetArchived: (project: ProjectSummary, archived: boolean) => void
   onOpenGlobal: () => void
+  pinnedProjectUids: ReadonlyArray<string>
+  projectSort: ProjectSort
+  onTogglePinned: (projectUid: string) => void
+  onSetProjectSort: (sort: ProjectSort) => void
 }
 
 type ProjectsTab = "active" | "archive"
@@ -164,6 +171,9 @@ function ActiveProjectTile({
   onNewTask,
   onConfigure,
   onArchive,
+  pinned,
+  onTogglePinned,
+  draggable,
 }: {
   project: ProjectSummary
   lastActivity: string | undefined
@@ -171,6 +181,10 @@ function ActiveProjectTile({
   onNewTask: () => void
   onConfigure: () => void
   onArchive: () => void
+  pinned: boolean
+  onTogglePinned: () => void
+  /** False while the page follows a sort: the drag handle hides. */
+  draggable: boolean
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   return (
@@ -184,17 +198,29 @@ function ActiveProjectTile({
         lastActivity={lastActivity}
         onOpenBoard={onOpenBoard}
         dragHandle={
-          <button
-            type="button"
-            {...handleProps}
-            aria-label={`${strings.projectOrder.dragHandle}: ${project.name}`}
-            title={strings.projectOrder.dragHandle}
-            className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
-          >
-            <GripVertical className="size-3.5" aria-hidden="true" />
-          </button>
+          draggable ? (
+            <button
+              type="button"
+              {...handleProps}
+              aria-label={`${strings.projectOrder.dragHandle}: ${project.name}`}
+              title={strings.projectOrder.dragHandle}
+              className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+            >
+              <GripVertical className="size-3.5" aria-hidden="true" />
+            </button>
+          ) : undefined
         }
         actions={[
+          {
+            id: "pin",
+            label: pinned ? strings.projectMenu.unpin : strings.projectMenu.pinToTop,
+            icon: pinned ? (
+              <PinOff className="size-4" aria-hidden="true" />
+            ) : (
+              <Pin className="size-4" aria-hidden="true" />
+            ),
+            onClick: onTogglePinned,
+          },
           {
             id: "board",
             label: strings.projectsPage.openBoard,
@@ -294,6 +320,10 @@ export function ProjectsView({
   onReorderProjects,
   onSetArchived,
   onOpenGlobal,
+  pinnedProjectUids,
+  projectSort,
+  onTogglePinned,
+  onSetProjectSort,
 }: ProjectsViewProps) {
   const [tab, setTab] = useState<ProjectsTab>("active")
   const activeProjects = projects.filter((proj) => !proj.is_archived)
@@ -346,19 +376,31 @@ export function ProjectsView({
           }
         />
 
-      <SegmentedControl
-        label={strings.projectsPage.tabsLabel}
-        hideLabel
-        options={(["active", "archive"] as const).map((value) => ({
-          value,
-          label: `${strings.projectsPage.tabs[value]} (${
-            value === "active" ? activeProjects.length : archivedProjects.length
-          })`,
-        }))}
-        value={tab}
-        onChange={setTab}
-        className="text-xs"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl
+          label={strings.projectsPage.tabsLabel}
+          hideLabel
+          options={(["active", "archive"] as const).map((value) => ({
+            value,
+            label: `${strings.projectsPage.tabs[value]} (${
+              value === "active" ? activeProjects.length : archivedProjects.length
+            })`,
+          }))}
+          value={tab}
+          onChange={setTab}
+          className="text-xs"
+        />
+        <SegmentedControl
+          label={strings.projectSort.label}
+          options={[
+            { value: "manual" as const, label: strings.projectSort.manual },
+            { value: "last_activity" as const, label: strings.projectSort.lastActivity },
+          ]}
+          value={projectSort}
+          onChange={onSetProjectSort}
+          className="text-xs text-fg-muted"
+        />
+      </div>
 
       {tab === "active" ? (
         activeProjects.length === 0 ? (
@@ -389,6 +431,7 @@ export function ProjectsView({
               itemIds={activeProjects.map((proj) => proj.uid)}
               withKeyboard
               layout="grid"
+              disabled={projectSort !== "manual"}
               onReorder={onReorderProjects}
             >
               {activeProjects.map((proj) => (
@@ -400,6 +443,9 @@ export function ProjectsView({
                   onNewTask={() => onNewTask(proj.uid)}
                   onConfigure={() => onConfigure(proj.uid)}
                   onArchive={() => onSetArchived(proj, true)}
+                  pinned={pinnedProjectUids.includes(proj.uid)}
+                  onTogglePinned={() => onTogglePinned(proj.uid)}
+                  draggable={projectSort === "manual"}
                 />
               ))}
             </SortableList>

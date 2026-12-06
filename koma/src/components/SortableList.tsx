@@ -23,6 +23,8 @@ interface SortableListProps {
   /** `grid` lets items move in both directions (Projects page tiles). Defaults to a vertical list. */
   layout?: "vertical" | "grid"
   onReorder: (activeUid: string, overUid: string) => void
+  /** Turns dragging off, e.g. while the list follows a sort instead of the manual order. */
+  disabled?: boolean
   children: ReactNode
 }
 
@@ -32,6 +34,7 @@ export function SortableList({
   withKeyboard,
   layout = "vertical",
   onReorder,
+  disabled = false,
   children,
 }: SortableListProps) {
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -53,7 +56,10 @@ export function SortableList({
       modifiers={layout === "vertical" ? [restrictToVerticalAxis] : []}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext items={itemIds} strategy={layout === "vertical" ? verticalListSortingStrategy : rectSortingStrategy}>
+      <SortableContext
+        items={itemIds}
+        disabled={disabled}
+        strategy={layout === "vertical" ? verticalListSortingStrategy : rectSortingStrategy}>
         {children}
       </SortableContext>
     </DndContext>

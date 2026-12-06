@@ -933,6 +933,18 @@ pub struct MoveTaskResult {
     pub warnings: Vec<String>,
 }
 
+/// How the sidebar and the Projects page order projects (pinned projects always come first).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProjectSort {
+    /// The order set by dragging.
+    #[default]
+    Manual,
+    /// Most recently changed task first.
+    LastActivity,
+}
+
 /// App color theme: follow Windows, or force dark or light.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -1085,6 +1097,12 @@ pub struct AppSettings {
     /// Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
     #[serde(default)]
     pub project_order: Vec<String>,
+    /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
+    #[serde(default)]
+    pub top_pinned_projects: Vec<String>,
+    /// How the sidebar and the Projects page order projects.
+    #[serde(default)]
+    pub project_sort: ProjectSort,
     /// Project UIDs whose board is grouped by type instead of status (a personal view choice).
     #[serde(default)]
     pub board_type_view_projects: Vec<String>,
@@ -1142,6 +1160,8 @@ impl Default for AppSettings {
             card_title_lines: DEFAULT_CARD_TITLE_LINES,
             comment_author_name: String::new(),
             project_order: Vec::new(),
+            top_pinned_projects: Vec::new(),
+            project_sort: ProjectSort::default(),
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
             board_views: BTreeMap::new(),

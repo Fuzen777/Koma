@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.72 - 2026-12-06
+
+### Added
+
+- KOMA-066. Pin to Top, in a project's right-click menu and on its Projects page tile, keeps the project above the others. The sidebar and the Projects page can sort projects by Last Activity instead of the manual order (the clock button in the sidebar, or Sort Projects on the Projects page).
+
 ## 0.1.71 - 2026-12-06
 
 ### Added

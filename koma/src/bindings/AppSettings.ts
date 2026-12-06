@@ -3,6 +3,7 @@ import type { BackdropMode } from "./BackdropMode";
 import type { BoardViewPrefs } from "./BoardViewPrefs";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
 import type { GlobalTaxonomy } from "./GlobalTaxonomy";
+import type { ProjectSort } from "./ProjectSort";
 import type { StatusGroup } from "./StatusGroup";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
@@ -23,6 +24,14 @@ comment_author_name: string,
  * Project UIDs in the order the sidebar and pickers show them; unlisted projects follow.
  */
 project_order: Array<string>, 
+/**
+ * Projects kept at the top of the sidebar and the Projects page, whatever the sort.
+ */
+top_pinned_projects: Array<string>, 
+/**
+ * How the sidebar and the Projects page order projects.
+ */
+project_sort: ProjectSort, 
 /**
  * Project UIDs whose board is grouped by type instead of status (a personal view choice).
  */

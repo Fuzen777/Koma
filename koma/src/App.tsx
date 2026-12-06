@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { formatApiError, showMainWindow } from "./api"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
+import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { TaskRecord } from "./bindings/TaskRecord"
@@ -49,7 +50,7 @@ import {
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
 import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
 import { getProjectColor } from "./projectColor"
-import { moveProjectUid, orderProjects } from "./projectOrder"
+import { arrangeProjects, moveProjectUid, orderProjects } from "./projectOrder"
 import {
   formatShortcutLabel,
   normalizeNewTaskShortcut,
@@ -323,6 +324,39 @@ function KomaShell() {
     [unorderedProjects, settings?.project_order],
   )
   const reorderProjects = useReorderProjects()
+  // The sidebar and the Projects page follow the chosen sort, with pinned projects on top;
+  // pickers and search keep the manual order.
+  const projectSort = settings?.project_sort ?? "manual"
+  const pinnedProjectUids = useMemo(
+    () => settings?.top_pinned_projects ?? [],
+    [settings?.top_pinned_projects],
+  )
+  const arrangedProjects = useMemo(
+    () =>
+      arrangeProjects(unorderedProjects, {
+        savedOrder: settings?.project_order,
+        sort: projectSort,
+        pinned: pinnedProjectUids,
+      }),
+    [unorderedProjects, settings?.project_order, projectSort, pinnedProjectUids],
+  )
+  const visibleArrangedProjects = useMemo(
+    () => arrangedProjects.filter((proj) => !proj.is_archived),
+    [arrangedProjects],
+  )
+  const toggleProjectPinned = useCallback(
+    (projectUid: string) =>
+      patchSettings.mutate({
+        top_pinned_projects: pinnedProjectUids.includes(projectUid)
+          ? pinnedProjectUids.filter((uid) => uid !== projectUid)
+          : [...pinnedProjectUids, projectUid],
+      }),
+    [patchSettings, pinnedProjectUids],
+  )
+  const setProjectSort = useCallback(
+    (sort: ProjectSort) => patchSettings.mutate({ project_sort: sort }),
+    [patchSettings],
+  )
   const setProjectArchived = useSetProjectArchived()
   // Archived projects stay reachable from the Projects page and by direct links only.
   const visibleProjects = useMemo(() => projects.filter((proj) => !proj.is_archived), [projects])
@@ -599,7 +633,11 @@ function KomaShell() {
           <Sidebar
             collapsed={sidebarCollapsed}
             route={nav.route}
-            projects={visibleProjects}
+            projects={visibleArrangedProjects}
+            pinnedProjectUids={pinnedProjectUids}
+            projectSort={projectSort}
+            onTogglePinned={toggleProjectPinned}
+            onSetProjectSort={setProjectSort}
             totalReviewCount={totalReviewCount}
             isRescanning={scanRoots.isPending}
             onOpenSearch={openCommandPalette}
@@ -645,7 +683,11 @@ function KomaShell() {
               <SettingsView onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")} />
             ) : route.kind === "projects" ? (
               <ProjectsView
-                projects={projects}
+                projects={arrangedProjects}
+                pinnedProjectUids={pinnedProjectUids}
+                projectSort={projectSort}
+                onTogglePinned={toggleProjectPinned}
+                onSetProjectSort={setProjectSort}
                 onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
                 onNewTask={openNewTaskInProject}
                 onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}

@@ -139,6 +139,8 @@ function initialSettings(): AppSettings {
     card_title_lines: 4,
     comment_author_name: "",
     project_order: [],
+    top_pinned_projects: [],
+    project_sort: "manual",
     board_type_view_projects: [],
     board_column_widths: {},
     board_views: {},

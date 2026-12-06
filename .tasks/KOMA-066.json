@@ -5,15 +5,26 @@
   "title": "Pin Projects in the Sidebar + Sort by last activity in the Sidebar & Projects Menu.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 56000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "0010c2d7-362b-488c-a28a-a16899e8c917",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.72. Two global settings: `top_pinned_projects` (named apart from the existing `pinned_projects`, which tracks a single project folder) and `project_sort` (Manual | Last Activity). `arrangeProjects` applies the manual order, then optionally sorts by `last_activity` (no tasks last), then puts pinned projects first; used by the sidebar and the Projects page only (pickers and search keep the manual order). Sidebar: Pin to Top / Unpin in the project menu, a line under the pinned group, and a clock toggle beside Rescan. Projects page: Sort Projects segmented control and a pin button per tile. Dragging is disabled (handle hidden on tiles) while sorted by Last Activity. Verified in the browser preview; Check.cmd passes.",
+      "created_at": "2026-12-06T13:23:26Z",
+      "updated_at": "2026-12-06T13:23:26Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:23:26Z",
+  "changelog_entry": "Pin to Top, in a project's right-click menu and on its Projects page tile, keeps the project above the others. The sidebar and the Projects page can sort projects by Last Activity instead of the manual order.",
   "created_at": "2026-12-05T20:09:29Z",
-  "updated_at": "2026-12-05T20:09:29Z",
+  "updated_at": "2026-12-06T13:23:26Z",
   "closed_at": null
 }
