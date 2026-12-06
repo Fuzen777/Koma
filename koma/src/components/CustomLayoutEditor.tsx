@@ -129,7 +129,11 @@ export function CustomLayoutEditor({
   onChange: (next: CustomBoardColumn[]) => void
 }) {
   const used = new Set(layout.map(columnKey))
-  const addableStatuses = statuses.filter((status) => !used.has(`status:${status.id.toLowerCase()}`))
+  // `statuses` come most advanced first (the sub-group order); Add Column lists them in workflow
+  // order instead, Triage first.
+  const addableStatuses = statuses
+    .filter((status) => !used.has(`status:${status.id.toLowerCase()}`))
+    .reverse()
   const addableTypes = types.filter((taskType) => !used.has(`type:${taskType.id.toLowerCase()}`))
 
   const handleReorder = (activeKey: string, overKey: string) => {

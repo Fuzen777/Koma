@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.67 - 2026-12-06
+
+### Changed
+
+- KOMA-069. The Add Column list of a Custom board lists statuses in workflow order (Triage, Pending, Current, Review…) instead of most advanced first.
+
 ## 0.1.66 - 2026-12-06
 
 ### Fixed

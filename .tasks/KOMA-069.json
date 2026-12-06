@@ -5,15 +5,26 @@
   "title": "Custom Board Statuses => Sort by chronological logic",
   "description": "Triage => Pending => Current => Review… ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 59000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d8db42ce-33de-47b0-924c-a80b4248b6ae",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.67. Per the user's clarification this is about the Add Column dropdown. customLayoutOptions returns statuses most advanced first (the sub-group order); the dropdown now lists them reversed, in workflow order. Sub-group toggles in each Type column keep their order. Applies to both the global Custom Board card and Project Settings.",
+      "created_at": "2026-12-06T13:03:24Z",
+      "updated_at": "2026-12-06T13:03:24Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:03:23Z",
+  "changelog_entry": "The Add Column list of a Custom board lists statuses in workflow order (Triage, Pending, Current, Review…) instead of most advanced first.",
   "created_at": "2026-12-05T20:13:37Z",
-  "updated_at": "2026-12-05T20:13:37Z",
+  "updated_at": "2026-12-06T13:03:24Z",
   "closed_at": null
 }
