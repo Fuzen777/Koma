@@ -37,7 +37,14 @@ pub const LABEL_QUICK_WIN: &str = "quick-win";
 pub const CONCERN_TYPE_ID: &str = "concern";
 /// Filter value matching tasks that belong to no subproject.
 pub const SUBPROJECT_NONE: &str = "none";
+pub const LABEL_IF_NECESSARY: &str = "if-necessary";
+/// The ID If Necessary had when it was called Only If Proven Necessary.
 pub const LABEL_ONLY_IF_PROVEN_NECESSARY: &str = "only-if-proven-necessary";
+/// The task has open design decisions.
+pub const LABEL_DESIGN: &str = "design";
+/// Design is settled: an agent can pick the task up without a talk.
+pub const LABEL_AGENT_READY: &str = "agent-ready";
+pub const LABEL_BREAKING_CHANGE: &str = "breaking-change";
 
 /// Who authored a task comment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -412,24 +419,22 @@ pub fn validate_priority(priority: u8) -> KomaResult<()> {
 
 /// Returns the default task type definitions seeded into newly initialized projects.
 pub fn default_types() -> Vec<TypeDef> {
-    vec![
-        TypeDef {
-            id: "bug".to_string(),
-            label: "Bug".to_string(),
-        },
-        TypeDef {
-            id: "feature".to_string(),
-            label: "Feature".to_string(),
-        },
-        TypeDef {
-            id: "improvement".to_string(),
-            label: "Improvement".to_string(),
-        },
-        TypeDef {
-            id: "task".to_string(),
-            label: "Task".to_string(),
-        },
+    [
+        ("bug", "Bug"),
+        ("feature", "Feature"),
+        ("improvement", "Improvement"),
+        ("task", "Task"),
+        ("chore", "Chore"),
+        ("docs", "Docs"),
+        ("idea", "Idea"),
+        ("concern", "Concern"),
     ]
+    .into_iter()
+    .map(|(id, label)| TypeDef {
+        id: id.to_string(),
+        label: label.to_string(),
+    })
+    .collect()
 }
 
 /// Returns the 7 default statuses covering all 6 semantic groups.
@@ -451,7 +456,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
         },
         StatusDef {
             id: "current".to_string(),
-            label: "Current".to_string(),
+            label: "In Progress".to_string(),
             group: StatusGroup::Active,
             visible_on_board: true,
             order: 2,
@@ -489,16 +494,19 @@ pub fn default_statuses() -> Vec<StatusDef> {
 
 /// Returns the built-in labels seeded into newly initialized projects.
 pub fn default_labels() -> Vec<LabelDef> {
-    vec![
-        LabelDef {
-            id: LABEL_QUICK_WIN.to_string(),
-            label: "Quick Win".to_string(),
-        },
-        LabelDef {
-            id: LABEL_ONLY_IF_PROVEN_NECESSARY.to_string(),
-            label: "Only If Proven Necessary".to_string(),
-        },
+    [
+        (LABEL_QUICK_WIN, "Quick Win"),
+        (LABEL_IF_NECESSARY, "If Necessary"),
+        (LABEL_DESIGN, "Design"),
+        (LABEL_AGENT_READY, "Agent Ready"),
+        (LABEL_BREAKING_CHANGE, "Breaking Change"),
     ]
+    .into_iter()
+    .map(|(id, label)| LabelDef {
+        id: id.to_string(),
+        label: label.to_string(),
+    })
+    .collect()
 }
 
 /// Agent-estimated size of a task, smallest first. Not numeric so it never reads as a second priority.
@@ -1090,6 +1098,10 @@ pub struct AppSettings {
     pub watched_roots: Vec<String>,
     pub pinned_projects: Vec<String>,
     pub global_templates: Vec<Template>,
+    /// Which set of Koma's built-in defaults this PC's configuration has been brought up to; older
+    /// configurations are upgraded once (see `builtin_defaults`). Missing means before any.
+    #[serde(default)]
+    pub builtin_defaults_version: u32,
     pub done_board_days: u32,
     pub done_board_limit: u32,
     #[serde(default = "default_new_task_shortcut")]
@@ -1165,7 +1177,8 @@ impl Default for AppSettings {
             theme: ThemeMode::default(),
             watched_roots: Vec::new(),
             pinned_projects: Vec::new(),
-            global_templates: Vec::new(),
+            global_templates: crate::builtin_defaults::default_global_templates(),
+            builtin_defaults_version: crate::builtin_defaults::BUILTIN_DEFAULTS_VERSION,
             done_board_days: DEFAULT_DONE_BOARD_DAYS,
             done_board_limit: DEFAULT_DONE_BOARD_LIMIT,
             new_task_shortcut: default_new_task_shortcut(),
@@ -1369,7 +1382,7 @@ mod tests {
         let config = ProjectConfig::default_for("Kotodama", "KOTO").expect("valid default config");
         assert_eq!(config.schema_version, CURRENT_SCHEMA_VERSION);
         assert_eq!(config.next_id, 1);
-        assert_eq!(config.types.len(), 4);
+        assert_eq!(config.types.len(), 8);
         assert_eq!(config.statuses.len(), 7);
         assert_eq!(
             config

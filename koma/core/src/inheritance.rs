@@ -574,7 +574,7 @@ mod tests {
                 status("qa2", StatusGroup::Active),
             ],
             hidden_statuses: vec!["later".to_string()],
-            hidden_labels: vec!["only-if-proven-necessary".to_string()],
+            hidden_labels: vec!["if-necessary".to_string()],
             board: BTreeMap::from([("done".to_string(), false)]),
             ..Default::default()
         };
@@ -612,7 +612,7 @@ mod tests {
                 .unwrap()
                 .visible_on_board
         );
-        assert_eq!(labels.len(), 1);
+        assert_eq!(labels.len(), default_labels().len() - 1);
     }
 
     #[test]
@@ -636,8 +636,8 @@ mod tests {
         let mut config = ProjectConfig::default_for("Kotodama", "KOTO").unwrap();
         config.types.retain(|t| t.id != "task");
         config.types.push(TypeDef {
-            id: "chore".to_string(),
-            label: "Chore".to_string(),
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
         });
         config.labels[0].label = "Easy".to_string();
         config

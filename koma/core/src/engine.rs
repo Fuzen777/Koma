@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::agents_md::{
     AgentsMdPreview, AgentsMdStatus, preview_agents_md, restore_agents_md, write_agents_md,
 };
+use crate::builtin_defaults::{upgrade_project_config, upgrade_settings};
 use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
@@ -25,9 +26,10 @@ use crate::inheritance::{
 };
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
-    MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup,
-    SubprojectCounts, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template,
-    UpdateTaskInput, validate_priority,
+    LABEL_IF_NECESSARY, LABEL_ONLY_IF_PROVEN_NECESSARY, MoveTaskInput, MoveTaskResult,
+    ProjectConfig, ProjectSummary, ReorderTaskInput, StatusGroup, SubprojectCounts, SyncState,
+    Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord, Template, UpdateTaskInput,
+    validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
@@ -51,12 +53,53 @@ pub struct Engine {
 impl Engine {
     /// Opens an `Engine` backed by a persistent `koma.db` file.
     pub fn open(db_path: &Path) -> KomaResult<Self> {
-        Ok(Self {
+        let engine = Self {
             db: Arc::new(Database::open(db_path)?),
             data_dir: db_path.parent().map(Path::to_path_buf),
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
-        })
+        };
+        // A failed upgrade never stops Koma from opening; it is tried again next time.
+        if let Err(error) = engine.upgrade_builtin_defaults() {
+            eprintln!("warning: could not upgrade Koma's built-in defaults: {error}");
+        }
+        Ok(engine)
+    }
+
+    /// Brings an older configuration up to Koma's current built-in defaults, once (KOMA-057): the
+    /// global configuration and templates, every reachable project, and tasks carrying the old
+    /// If Necessary label ID. See `builtin_defaults`.
+    pub fn upgrade_builtin_defaults(&self) -> KomaResult<()> {
+        let mut settings = self.db.load_settings()?;
+        if !upgrade_settings(&mut settings) {
+            return Ok(());
+        }
+        for stored in self.db.list_projects()? {
+            if !Path::new(&stored.path).join(TASKS_DIR_NAME).is_dir() {
+                continue;
+            }
+            let mut config = stored.config.clone();
+            if upgrade_project_config(&mut config) {
+                self.update_project_config(&stored.uid, config)?;
+            }
+        }
+        let renamed = self.list_tasks(TaskFilter {
+            label: Some(LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()),
+            include_archived: Some(true),
+            ..Default::default()
+        })?;
+        for record in renamed {
+            self.update_task(
+                &record.task.id,
+                Some(&record.project_uid),
+                UpdateTaskInput {
+                    add_labels: Some(vec![LABEL_IF_NECESSARY.to_string()]),
+                    remove_labels: Some(vec![LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()]),
+                    ..Default::default()
+                },
+            )?;
+        }
+        self.save_settings(&settings)
     }
 
     /// Opens an isolated in-memory `Engine` for unit and integration tests.
@@ -2058,6 +2101,31 @@ mod tests {
     }
 
     #[test]
+    fn upgrading_built_in_defaults_renames_the_old_if_necessary_label_on_tasks() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Old label".to_string(),
+                labels: Some(vec![LABEL_ONLY_IF_PROVEN_NECESSARY.to_string()]),
+                ..Default::default()
+            })
+            .unwrap();
+        let mut settings = engine.get_settings().unwrap();
+        settings.builtin_defaults_version = 0;
+        engine.save_settings(&settings).unwrap();
+
+        engine.upgrade_builtin_defaults().unwrap();
+        let labels = engine.get_task(&task.task.id, None).unwrap().task.labels;
+        assert_eq!(labels, [LABEL_IF_NECESSARY]);
+        assert_eq!(
+            engine.get_settings().unwrap().builtin_defaults_version,
+            crate::builtin_defaults::BUILTIN_DEFAULTS_VERSION
+        );
+    }
+
+    #[test]
     fn a_global_change_reaches_following_projects_and_skips_unreviewed_ones() {
         let temp = TempDir::new().unwrap();
         let (engine, p1, p2) = make_two_projects(&temp);
@@ -2075,16 +2143,16 @@ mod tests {
 
         let mut settings = engine.get_settings().unwrap();
         settings.global_taxonomy.types.push(TypeDef {
-            id: "chore".to_string(),
-            label: "Chore".to_string(),
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
         });
         engine.save_settings(&settings).unwrap();
 
         let on_disk = read_project_config(&Path::new(&p1.path).join(TASKS_DIR_NAME)).unwrap();
-        assert!(on_disk.types.iter().any(|t| t.id == "chore"));
+        assert!(on_disk.types.iter().any(|t| t.id == "spike"));
         assert!(on_disk.overrides.is_some());
         let untouched = read_project_config(&Path::new(&p2.path).join(TASKS_DIR_NAME)).unwrap();
-        assert!(!untouched.types.iter().any(|t| t.id == "chore"));
+        assert!(!untouched.types.iter().any(|t| t.id == "spike"));
         let summaries = engine.list_projects_summary().unwrap();
         assert!(
             summaries
@@ -2195,7 +2263,14 @@ mod tests {
             .upsert_project_template(&p1.uid, template("ZETA", "Zeta (Project)"))
             .unwrap();
 
-        let names = |list: Vec<Template>| list.into_iter().map(|t| t.name).collect::<Vec<_>>();
+        // Koma's built-in templates come first; added ones follow in the order they were added.
+        let builtin_count = crate::builtin_defaults::default_global_templates().len();
+        let names = |list: Vec<Template>| {
+            list.into_iter()
+                .skip(builtin_count)
+                .map(|t| t.name)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(
             names(engine.list_templates(None).unwrap()),
             ["Zeta", "Alpha"]
@@ -2741,12 +2816,6 @@ mod tests {
         let koto = engine
             .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
             .unwrap();
-        let mut config = koto.config.clone();
-        config.types.push(TypeDef {
-            id: "concern".to_string(),
-            label: "Concern".to_string(),
-        });
-        engine.update_project_config(&koto.uid, config).unwrap();
         for (title, task_type) in [("Work", "task"), ("Library path may vanish", "concern")] {
             engine
                 .create_task(CreateTaskInput {

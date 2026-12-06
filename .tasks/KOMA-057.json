@@ -5,11 +5,9 @@
   "title": "Review Default Status, Types…",
   "description": "So the app comes as ready-to-use as possible and customization only exists to fit non-standard workflows. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 9,
-  "labels": [
-    "design"
-  ],
+  "labels": [],
   "order": 47000.0,
   "parent": null,
   "blocked_by": [],
@@ -21,9 +19,19 @@
       "body": "## Design Decisions (2026-12-05)\n\n### Statuses\n\n1. **Rename** Current to **In Progress**. The other six stay: Triage, Pending, Review, Done, and the two parked ones hidden from the board (Later, In Consideration).\n\n### Types\n\n2. **Eight default types**: Bug, Feature, Improvement, Task, plus four new ones:\n   - 2-1. **Concern**: not yet a task, but might become one if the concern turns into an issue (see @KOMA-033).\n   - 2-2. **Chore**: maintenance with no user-visible change.\n   - 2-3. **Docs**: documentation-only work.\n   - 2-4. **Idea**: not yet decided to be worth building.\n\n### Labels\n\n3. **Five default labels**:\n   - 3-1. Quick Win (unchanged).\n   - 3-2. **If Necessary**, renamed from Only If Proven Necessary.\n   - 3-3. **Design**: the task has open design decisions (named \"Design\", not \"Needs Design\").\n   - 3-4. **Agent Ready**: design is settled; an agent can pick the task up without a talk.\n   - 3-5. **Breaking Change**.\n\n### Templates\n\n4. **One template per type** ships with a fresh install.\n\n**Current state**: defaults are defined in `core/src/model.rs:245-333`.\n\n**To confirm when picking this up** (proposal, not discussed): Bug (Steps, Expected, Actual), Feature (Goal, Behavior, Out of Scope), Improvement (Current, Proposed), Concern (Observation, Why It Matters, Trigger to Act), Idea (Idea, Why), and blank templates for Task, Chore and Docs.\n\n**Assumed, not discussed**: the new defaults apply to newly initialized projects; existing projects are not rewritten here, and how they pick the changes up is decided with the global-configuration work (@KOMA-061, @KOMA-016); the status ID `current` stays and only its label changes; built-in colors for the new types and labels are chosen with @KOMA-002.",
       "created_at": "2026-12-05T16:03:48Z",
       "updated_at": "2026-12-05T16:03:48Z"
+    },
+    {
+      "id": "a745b756-0a6b-44f3-8ea0-7c4abf8e68cc",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.80, with the user's choices 1-A (templates as proposed) and 2-A plus \"my fix ⇒ the built-in one\".\n- Defaults (`model.rs`): status `current` labelled In Progress (ID unchanged); types bug, feature, improvement, task, chore, docs, idea, concern; labels quick-win, **if-necessary** (new ID, matching the label the user had created by hand in the Koma project), design, agent-ready, breaking-change.\n- `builtin_defaults.rs`: `default_global_templates()` (one per type, ID = type ID; section ones use Enforce Structure and Discard Untouched Body) and a one-time upgrade gated by `AppSettings.builtin_defaults_version` (fresh installs start at 1). Matched by ID: missing built-ins added; same-ID items take the built-in label, and same-ID global templates are replaced by the built-in template (the user's own Feature/Bug/Improvement templates included, as asked); `only-if-proven-necessary` renamed to `if-necessary` (dropped where both exist). Projects with their own lists (all of them today) get the same fix plus the missing types and labels; following projects drop their own copies of built-ins. Tasks carrying the old label ID are relabelled.\n- Runs from `Engine::open` (app and CLI), once; a failure is logged to stderr and retried next start.\n- Templates view: global templates now offer the global configuration's types, statuses and labels instead of a hard-coded list.\n- Tests: upgrade of settings and of a legacy project, task relabel end to end, updated default-count tests. Check.cmd passes.",
+      "created_at": "2026-12-06T20:21:42Z",
+      "updated_at": "2026-12-06T20:21:42Z"
     }
   ],
+  "review_since": "2026-12-06T20:21:42Z",
+  "changelog_entry": "New built-in defaults: the Current status is now In Progress; Chore, Docs, Idea and Concern join the built-in types; Design, Agent Ready and Breaking Change join Quick Win and If Necessary as built-in labels; each type has a built-in template. Koma upgrades the existing configuration and every project once on its first start.",
   "created_at": "2026-12-04T10:06:25Z",
-  "updated_at": "2026-12-05T16:03:48Z",
+  "updated_at": "2026-12-06T20:21:42Z",
   "closed_at": null
 }

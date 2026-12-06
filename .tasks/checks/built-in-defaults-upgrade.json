@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "built-in-defaults-upgrade",
+  "title": "Built-In Defaults Upgrade",
+  "steps": "Start the new Koma once. Open the Global configuration, Templates, and the Koma project's settings.",
+  "expected": "Global: In Progress; types include Chore, Docs, Idea, Concern; labels Quick Win, If Necessary, Design, Agent Ready, Breaking Change (no Only If Proven Necessary, no duplicates). Templates: one per type with the agreed sections. Every project shows the same types and labels plus its own extras (Koma keeps In Consideration). New Bug task shows the Steps to Reproduce / Expected / Actual form.",
+  "tasks": [
+    "KOMA-057"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T20:21:43Z",
+  "updated_at": "2026-12-06T20:21:43Z"
+}

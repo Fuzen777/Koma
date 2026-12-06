@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.80 - 2026-12-06
+
+### Added
+
+- KOMA-057. New built-in defaults: the Current status is now In Progress; Chore, Docs, Idea and Concern join the built-in types; Design, Agent Ready and Breaking Change join Quick Win and If Necessary (renamed from Only If Proven Necessary) as built-in labels; and each type has a built-in template, with sections for Bug, Feature, Improvement, Concern and Idea. On its first start Koma upgrades the existing configuration and every project once, matched by ID: missing built-ins are added and items with a built-in's ID take the built-in version.
+
 ## 0.1.79 - 2026-12-06
 
 ### Added

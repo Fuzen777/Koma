@@ -15,7 +15,12 @@ export type AppSettings = { backdrop: BackdropMode,
 /**
  * Color theme override; Auto follows the Windows app theme.
  */
-theme?: ThemeMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, 
+theme?: ThemeMode, watched_roots: Array<string>, pinned_projects: Array<string>, global_templates: Array<Template>, 
+/**
+ * Which set of Koma's built-in defaults this PC's configuration has been brought up to; older
+ * configurations are upgraded once (see `builtin_defaults`). Missing means before any.
+ */
+builtin_defaults_version: number, done_board_days: number, done_board_limit: number, new_task_shortcut: string, card_title_lines: number, 
 /**
  * Author name for comments written in the desktop app; empty uses the generic "Human".
  */

@@ -255,20 +255,14 @@ function TemplateEditorCard({
     }
   }
 
-  const availableTypes = project?.config.types ?? [
-    { id: "bug", label: "Bug" },
-    { id: "feature", label: "Feature" },
-    { id: "improvement", label: "Improvement" },
-    { id: "task", label: "Task" },
-  ]
-  const availableStatuses = project?.config.statuses ?? [
-    { id: "triage", label: "Triage" },
-    { id: "pending", label: "Pending" },
-    { id: "current", label: "Current" },
-    { id: "review", label: "Review" },
-  ]
-  const extraLabels =
-    project?.config.labels.filter((l) => l.id.toLowerCase() !== QUICK_WIN_LABEL) ?? []
+  // A global template offers the global configuration's statuses, types and labels.
+  const { data: settings } = useSettings()
+  const global = settings?.global_taxonomy
+  const availableTypes = project?.config.types ?? global?.types ?? []
+  const availableStatuses = project?.config.statuses ?? global?.statuses ?? []
+  const extraLabels = (project?.config.labels ?? global?.labels ?? []).filter(
+    (l) => l.id.toLowerCase() !== QUICK_WIN_LABEL,
+  )
   const isQuickWin = hasActiveQuickWin(draft.default_labels)
 
   return (

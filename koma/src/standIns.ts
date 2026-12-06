@@ -50,7 +50,7 @@ function defaultStatuses(): StatusDef[] {
   return [
     { id: "triage", label: "Triage", group: "triage", visible_on_board: true, order: 0 },
     { id: "pending", label: "Pending", group: "pending", visible_on_board: true, order: 1 },
-    { id: "current", label: "Current", group: "active", visible_on_board: true, order: 2 },
+    { id: "current", label: "In Progress", group: "active", visible_on_board: true, order: 2 },
     { id: "review", label: "Review", group: "review", visible_on_board: true, order: 3 },
     { id: "done", label: "Done", group: "done", visible_on_board: true, order: 4 },
     { id: "later", label: "Later", group: "parked", visible_on_board: false, order: 5 },
@@ -89,13 +89,20 @@ function defaultTypes(): TypeDef[] {
     { id: "feature", label: "Feature" },
     { id: "improvement", label: "Improvement" },
     { id: "task", label: "Task" },
+    { id: "chore", label: "Chore" },
+    { id: "docs", label: "Docs" },
+    { id: "idea", label: "Idea" },
+    { id: "concern", label: "Concern" },
   ]
 }
 
 function defaultLabels(): LabelDef[] {
   return [
     { id: "quick-win", label: "Quick Win" },
-    { id: "only-if-proven-necessary", label: "Only If Proven Necessary" },
+    { id: "if-necessary", label: "If Necessary" },
+    { id: "design", label: "Design" },
+    { id: "agent-ready", label: "Agent Ready" },
+    { id: "breaking-change", label: "Breaking Change" },
   ]
 }
 
@@ -113,6 +120,7 @@ function initialSettings(): AppSettings {
     backdrop: "off",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
+    builtin_defaults_version: 1,
     global_templates: [
       {
         id: "bug-repro",
@@ -380,7 +388,7 @@ function initialTasks(): TaskRecord[] {
         type: "feature",
         status: "later",
         priority: 3,
-        labels: ["only-if-proven-necessary"],
+        labels: ["if-necessary"],
         order: 1000,
         parent: null,
         blocked_by: [],
@@ -575,7 +583,7 @@ function initialTasks(): TaskRecord[] {
         type: "task",
         status: "in-consideration",
         priority: 3,
-        labels: ["only-if-proven-necessary"],
+        labels: ["if-necessary"],
         order: 1000,
         parent: null,
         blocked_by: [],
