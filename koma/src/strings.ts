@@ -32,7 +32,7 @@ export const strings = {
     searchShortcut: "Ctrl+K",
     commandCenter: "Command Center",
     projectsHeading: "Projects",
-    openProjectsPage: "Open Projects Page",
+    allProjects: "All Projects",
     rescanProjects: "Rescan Projects",
     noProjects: "No tracked projects yet.",
     templates: "Templates",

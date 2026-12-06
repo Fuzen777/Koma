@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
+  type LucideIcon,
   AlertTriangle,
   Archive,
   Boxes,
@@ -61,6 +62,47 @@ interface SidebarProps {
 type MenuPoint = { x: number; y: number }
 
 /** Count badges beside a project or subproject; Review stands out, the rest stay quiet. */
+/** A top-level sidebar destination (Command Center, All Projects): icon, label, current marker. */
+function SidebarNavItem({
+  label,
+  icon: Icon,
+  active,
+  collapsed,
+  onClick,
+  badge,
+}: {
+  label: string
+  icon: LucideIcon
+  active: boolean
+  collapsed: boolean
+  onClick: () => void
+  badge?: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      title={label}
+      className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
+        collapsed ? "justify-center px-0" : "justify-between px-2.5"
+      } ${active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input hover:text-fg"}`}
+    >
+      {active ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+        />
+      ) : null}
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`} aria-hidden="true" />
+        {!collapsed ? <span className="truncate">{label}</span> : null}
+      </span>
+      {!collapsed ? badge : null}
+    </button>
+  )
+}
+
 function SidebarBadges({ badges }: { badges: SidebarBadge[] }) {
   return (
     <>
@@ -407,63 +449,38 @@ export function Sidebar({
         </button>
 
         <nav className="mt-1 flex flex-col gap-0.5">
-          <button
-            type="button"
+          <SidebarNavItem
+            label={strings.sidebar.commandCenter}
+            icon={LayoutDashboard}
+            active={isCommandCenter}
+            collapsed={collapsed}
             onClick={onSelectCommandCenter}
-            aria-current={isCommandCenter ? "page" : undefined}
-            title={strings.sidebar.commandCenter}
-            className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
-              collapsed ? "justify-center px-0" : "justify-between px-2.5"
-            } ${
-              isCommandCenter
-                ? "bg-active text-fg"
-                : "text-fg-secondary hover:bg-input hover:text-fg"
-            }`}
-          >
-            {isCommandCenter ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-              />
-            ) : null}
-            <span className="flex min-w-0 items-center gap-2">
-              <LayoutDashboard
-                className={`size-4 shrink-0 ${
-                  isCommandCenter ? "text-fg" : "text-fg-muted"
-                }`}
-                aria-hidden="true"
-              />
-              {!collapsed ? (
-                <span className="truncate">{strings.sidebar.commandCenter}</span>
-              ) : null}
-            </span>
-            {!collapsed && totalReviewCount > 0 ? (
-              <span
-                title={strings.sidebar.reviewBadgeTitle}
-                className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
-              >
-                {totalReviewCount}
-              </span>
-            ) : null}
-          </button>
+            badge={
+              totalReviewCount > 0 ? (
+                <span
+                  title={strings.sidebar.reviewBadgeTitle}
+                  className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+                >
+                  {totalReviewCount}
+                </span>
+              ) : null
+            }
+          />
+          <SidebarNavItem
+            label={strings.sidebar.allProjects}
+            icon={LayoutGrid}
+            active={isProjectsPage}
+            collapsed={collapsed}
+            onClick={onSelectProjects}
+          />
         </nav>
 
         <div className="mt-3 flex min-h-0 flex-1 flex-col">
           {!collapsed ? (
             <div className="mb-1 flex items-center justify-between gap-1">
-              <button
-                type="button"
-                onClick={onSelectProjects}
-                aria-current={isProjectsPage ? "page" : undefined}
-                title={strings.sidebar.openProjectsPage}
-                className={`flex h-6 min-w-0 flex-1 items-center rounded px-2 text-left text-[11px] font-semibold tracking-wide uppercase transition-colors ${
-                  isProjectsPage
-                    ? "bg-active text-fg"
-                    : "text-fg-muted hover:bg-input hover:text-fg"
-                }`}
-              >
+              <h2 className="flex h-6 min-w-0 flex-1 items-center px-2 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
                 {strings.sidebar.projectsHeading}
-              </button>
+              </h2>
               <button
                 type="button"
                 onClick={onRescanProjects}
@@ -478,20 +495,7 @@ export function Sidebar({
                 />
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onSelectProjects}
-              aria-current={isProjectsPage ? "page" : undefined}
-              aria-label={strings.sidebar.openProjectsPage}
-              title={strings.sidebar.openProjectsPage}
-              className={`mb-1 flex h-8 items-center justify-center rounded-md transition-colors ${
-                isProjectsPage ? "bg-active text-fg" : "text-fg-muted hover:bg-input hover:text-fg"
-              }`}
-            >
-              <LayoutGrid className="size-4" aria-hidden="true" />
-            </button>
-          )}
+          ) : null}
 
           <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             {projects.length === 0 && !collapsed ? (

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.69 - 2026-12-06
+
+### Changed
+
+- KOMA-065. The sidebar has an All Projects item under Command Center that opens the Projects page; the PROJECTS heading above the project list is a plain heading again.
+
 ## 0.1.68 - 2026-12-06
 
 ### Added

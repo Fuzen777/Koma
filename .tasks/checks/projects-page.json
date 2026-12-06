@@ -5,7 +5,8 @@
   "steps": "Click Projects in the sidebar (also collapsed). Reorder tiles, use New Task and Configure on a tile, then go back. Settings shows only app preferences.",
   "expected": "",
   "tasks": [
-    "KOMA-028"
+    "KOMA-028",
+    "KOMA-065"
   ],
   "runs": [
     {
@@ -18,5 +19,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-06T13:09:22Z"
 }
