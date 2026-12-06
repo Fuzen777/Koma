@@ -3,4 +3,4 @@
 /**
  * What writing Koma's section would do to a project's `AGENTS.md`.
  */
-export type AgentsMdAction = "create" | "append" | "update" | "unchanged";
+export type AgentsMdAction = "create" | "append" | "replace" | "update" | "unchanged";

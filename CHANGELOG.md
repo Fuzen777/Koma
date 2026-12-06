@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.62 - 2026-12-06
+
+### Added
+
+- KOMA-080. Agent Notes in Project Settings: project-specific instructions that Koma writes at the end of its section in the project's AGENTS.md on every refresh. When Agent Setup finds a hand-written Issue Tracking (Koma) section, or lines added by hand inside Koma's section, it shows Replaces a Hand-Written Section and offers those lines as the project's Agent Notes (editable) before writing, so nothing is lost and the file keeps a single Koma section.
+
 ## 0.1.61 - 2026-12-06
 
 ### Fixed

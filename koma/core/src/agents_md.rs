@@ -31,6 +31,8 @@ pub enum AgentsMdAction {
     Create,
     /// The file exists without a Koma section: the section would be appended.
     Append,
+    /// The file has a hand-written Koma section without markers: it would be replaced.
+    Replace,
     /// The file has an older Koma section: it would be replaced.
     Update,
     /// The file already has the current section.
@@ -45,10 +47,26 @@ pub struct AgentsMdPreview {
     pub action: AgentsMdAction,
     /// The exact block Koma would write, markers included.
     pub section: String,
+    /// Lines in the section being replaced that are neither Koma's own nor the project's agent
+    /// notes. Writing would drop them, so the app offers to move them into the notes first.
+    pub custom_lines: Vec<String>,
 }
 
-fn section_block() -> String {
-    format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n{SECTION_END}")
+const SECTION_HEADING: &str = "## Issue Tracking (Koma)";
+
+/// The block Koma writes: its instructions, then the project's agent notes, if any.
+pub fn section_block(agent_notes: Option<&str>) -> String {
+    let notes = agent_notes.map(str::trim).filter(|notes| !notes.is_empty());
+    match notes {
+        // Bullet notes continue Koma's list; anything else starts its own paragraph.
+        Some(notes) if notes.starts_with("- ") || notes.starts_with("* ") => {
+            format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n{notes}\n{SECTION_END}")
+        }
+        Some(notes) => {
+            format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n\n{notes}\n{SECTION_END}")
+        }
+        None => format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n{SECTION_END}"),
+    }
 }
 
 fn agents_md_path(project_root: &Path) -> PathBuf {
@@ -62,30 +80,102 @@ fn find_section(content: &str) -> Option<(usize, usize)> {
     Some((start, end_marker + SECTION_END.len()))
 }
 
-fn plan(content: Option<&str>) -> (AgentsMdAction, Option<String>) {
-    let block = section_block();
-    match content {
-        None => (AgentsMdAction::Create, Some(format!("{block}\n"))),
-        Some(text) => match find_section(text) {
-            Some((start, end)) if text[start..end] == block => (AgentsMdAction::Unchanged, None),
-            Some((start, end)) => (
-                AgentsMdAction::Update,
-                Some(format!("{}{block}{}", &text[..start], &text[end..])),
-            ),
-            None => {
-                let separator = if text.is_empty() || text.ends_with("\n\n") {
-                    ""
-                } else if text.ends_with('\n') {
-                    "\n"
-                } else {
-                    "\n\n"
-                };
-                (
-                    AgentsMdAction::Append,
-                    Some(format!("{text}{separator}{block}\n")),
-                )
+/// Byte range of a hand-written `## Issue Tracking (Koma)` section: from its heading to the next
+/// heading of the same or a higher level, or the end of the file.
+fn find_hand_written_section(content: &str) -> Option<(usize, usize)> {
+    let mut offset = 0;
+    let mut start = None;
+    for line in content.split_inclusive('\n') {
+        let trimmed = line.trim();
+        match start {
+            None if trimmed.eq_ignore_ascii_case(SECTION_HEADING) => start = Some(offset),
+            Some(begin) if trimmed.starts_with("# ") || trimmed.starts_with("## ") => {
+                return Some((begin, offset));
             }
-        },
+            _ => {}
+        }
+        offset += line.len();
+    }
+    start.map(|begin| (begin, content.len()))
+}
+
+/// Lines of `replaced` that Koma would not write back: not markers, the heading, Koma's own
+/// instructions or the project's notes.
+fn custom_lines(replaced: &str, agent_notes: Option<&str>) -> Vec<String> {
+    let known: Vec<&str> = AGENTS_MD_SECTION_BODY
+        .lines()
+        .chain(agent_notes.unwrap_or("").lines())
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    replaced
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            !line.is_empty()
+                && *line != SECTION_START
+                && *line != SECTION_END
+                && !line.eq_ignore_ascii_case(SECTION_HEADING)
+                && !known.contains(line)
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+struct Plan {
+    action: AgentsMdAction,
+    next: Option<String>,
+    custom_lines: Vec<String>,
+}
+
+fn plan(content: Option<&str>, agent_notes: Option<&str>) -> Plan {
+    let block = section_block(agent_notes);
+    let Some(text) = content else {
+        return Plan {
+            action: AgentsMdAction::Create,
+            next: Some(format!("{block}\n")),
+            custom_lines: Vec::new(),
+        };
+    };
+    if let Some((start, end)) = find_section(text) {
+        if text[start..end] == block {
+            return Plan {
+                action: AgentsMdAction::Unchanged,
+                next: None,
+                custom_lines: Vec::new(),
+            };
+        }
+        return Plan {
+            action: AgentsMdAction::Update,
+            next: Some(format!("{}{block}{}", &text[..start], &text[end..])),
+            custom_lines: custom_lines(&text[start..end], agent_notes),
+        };
+    }
+    if let Some((start, end)) = find_hand_written_section(text) {
+        // Keep the blank line that separated the old section from what follows it.
+        let rest = &text[end..];
+        let separator = if rest.is_empty() { "\n" } else { "\n\n" };
+        return Plan {
+            action: AgentsMdAction::Replace,
+            next: Some(format!(
+                "{}{block}{separator}{}",
+                &text[..start],
+                rest.trim_start_matches(['\r', '\n'])
+            )),
+            custom_lines: custom_lines(&text[start..end], agent_notes),
+        };
+    }
+    let separator = if text.is_empty() || text.ends_with("\n\n") {
+        ""
+    } else if text.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    Plan {
+        action: AgentsMdAction::Append,
+        next: Some(format!("{text}{separator}{block}\n")),
+        custom_lines: Vec::new(),
     }
 }
 
@@ -97,28 +187,35 @@ fn read_existing(path: &Path) -> KomaResult<Option<String>> {
     }
 }
 
-/// Shows what writing Koma's section to `<project_root>/AGENTS.md` would do, without writing.
-pub fn preview_agents_md(project_root: &Path) -> KomaResult<AgentsMdPreview> {
+/// Shows what writing Koma's section (with `agent_notes`) to `<project_root>/AGENTS.md` would do,
+/// without writing.
+pub fn preview_agents_md(
+    project_root: &Path,
+    agent_notes: Option<&str>,
+) -> KomaResult<AgentsMdPreview> {
     let path = agents_md_path(project_root);
     let existing = read_existing(&path)?;
-    let (action, _) = plan(existing.as_deref());
+    let plan = plan(existing.as_deref(), agent_notes);
     Ok(AgentsMdPreview {
         path: path.to_string_lossy().to_string(),
-        action,
-        section: section_block(),
+        action: plan.action,
+        section: section_block(agent_notes),
+        custom_lines: plan.custom_lines,
     })
 }
 
-/// Creates `AGENTS.md`, appends Koma's section, or refreshes an older one. Everything outside the
-/// section's markers is left as it was.
-pub fn write_agents_md(project_root: &Path) -> KomaResult<AgentsMdPreview> {
+/// Creates `AGENTS.md`, appends Koma's section, or replaces an older or hand-written one.
+/// Everything outside that section is left as it was.
+pub fn write_agents_md(
+    project_root: &Path,
+    agent_notes: Option<&str>,
+) -> KomaResult<AgentsMdPreview> {
     let path = agents_md_path(project_root);
     let existing = read_existing(&path)?;
-    let (_, next) = plan(existing.as_deref());
-    if let Some(content) = next {
+    if let Some(content) = plan(existing.as_deref(), agent_notes).next {
         fs::write(&path, content)?;
     }
-    preview_agents_md(project_root)
+    preview_agents_md(project_root, agent_notes)
 }
 
 #[cfg(test)]
@@ -132,35 +229,72 @@ mod tests {
         let temp = TempDir::new().unwrap();
         let root = temp.path();
         assert_eq!(
-            preview_agents_md(root).unwrap().action,
+            preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Create
         );
-        write_agents_md(root).unwrap();
+        write_agents_md(root, None).unwrap();
         assert_eq!(
-            preview_agents_md(root).unwrap().action,
+            preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Unchanged
         );
 
         let path = root.join(AGENTS_MD_FILE);
         fs::write(&path, "# Rules\n\nKeep this.").unwrap();
         assert_eq!(
-            preview_agents_md(root).unwrap().action,
+            preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Append
         );
-        write_agents_md(root).unwrap();
+        write_agents_md(root, None).unwrap();
         let appended = fs::read_to_string(&path).unwrap();
         assert!(appended.starts_with("# Rules\n\nKeep this.\n\n<!-- koma:start -->"));
 
         let stale = appended.replace("koma prime", "koma old-command");
         fs::write(&path, format!("{stale}\nAfter the section.\n")).unwrap();
         assert_eq!(
-            preview_agents_md(root).unwrap().action,
+            preview_agents_md(root, None).unwrap().action,
             AgentsMdAction::Update
         );
-        write_agents_md(root).unwrap();
+        write_agents_md(root, None).unwrap();
         let updated = fs::read_to_string(&path).unwrap();
         assert!(updated.contains("koma prime") && !updated.contains("old-command"));
         assert!(updated.starts_with("# Rules\n\nKeep this.\n\n"));
         assert!(updated.ends_with("<!-- koma:end -->\n\nAfter the section.\n"));
+    }
+
+    #[test]
+    fn writes_agent_notes_and_replaces_a_hand_written_section() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let path = root.join(AGENTS_MD_FILE);
+        let hand_written = "# Rules\n\n## Issue Tracking (Koma)\n\n- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.\n- The root uses CODE as its prefix.\n\n## Other\n\nKeep this.\n";
+        fs::write(&path, hand_written).unwrap();
+
+        let preview = preview_agents_md(root, None).unwrap();
+        assert_eq!(preview.action, AgentsMdAction::Replace);
+        assert_eq!(
+            preview.custom_lines,
+            vec!["- The root uses CODE as its prefix."]
+        );
+
+        let notes = "- The root uses CODE as its prefix.";
+        let written = write_agents_md(root, Some(notes)).unwrap();
+        assert_eq!(written.action, AgentsMdAction::Unchanged);
+        assert!(written.custom_lines.is_empty());
+        let content = fs::read_to_string(&path).unwrap();
+        assert!(content.starts_with("# Rules\n\n<!-- koma:start -->\n## Issue Tracking (Koma)"));
+        assert!(content.contains("by hand, as that causes sync divergences.\n- The root uses CODE as its prefix.\n<!-- koma:end -->\n\n## Other\n\nKeep this.\n"));
+        assert_eq!(content.matches("## Issue Tracking (Koma)").count(), 1);
+
+        // Changing the notes makes the section stale; a hand edit inside it is reported.
+        assert_eq!(
+            preview_agents_md(root, None).unwrap().action,
+            AgentsMdAction::Update
+        );
+        let edited = content.replace("<!-- koma:end -->", "- Added by hand.\n<!-- koma:end -->");
+        fs::write(&path, edited).unwrap();
+        assert_eq!(
+            preview_agents_md(root, Some(notes)).unwrap().custom_lines,
+            vec!["- Added by hand."]
+        );
     }
 }

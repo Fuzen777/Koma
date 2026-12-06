@@ -42,6 +42,11 @@ version_source?: VersionSource,
  */
 changelog_publishes?: Array<ChangelogPublish>, 
 /**
+ * Project-specific instructions for agents, in Markdown, written at the end of Koma's
+ * section in the project's `AGENTS.md`; omitted when unset.
+ */
+agent_notes?: string, 
+/**
  * How this project follows the global configuration (KOMA-061). Absent until the project is
  * reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
  */

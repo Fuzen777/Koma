@@ -212,6 +212,11 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<ChangelogPublish>>")]
     pub changelog_publishes: Vec<ChangelogPublish>,
+    /// Project-specific instructions for agents, in Markdown, written at the end of Koma's
+    /// section in the project's `AGENTS.md`; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub agent_notes: Option<String>,
     /// How this project follows the global configuration (KOMA-061). Absent until the project is
     /// reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -254,6 +259,7 @@ impl ProjectConfig {
             github: None,
             version_source: None,
             changelog_publishes: Vec::new(),
+            agent_notes: None,
             overrides: None,
         };
         config.validate()?;

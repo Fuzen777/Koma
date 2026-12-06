@@ -228,10 +228,11 @@ pub async fn preview_agents_md(
 pub async fn write_agents_md(
     state: State<'_, AppState>,
     project_uid: String,
+    agent_notes: Option<String>,
 ) -> Result<AgentsMdPreview, CommandError> {
     state
         .engine
-        .write_agents_md(&project_uid)
+        .write_agents_md(&project_uid, agent_notes)
         .map_err(Into::into)
 }
 

@@ -371,16 +371,35 @@ impl Engine {
         Ok(PathBuf::from(self.require_project(project_uid)?.path))
     }
 
-    /// Shows what adding Koma's section to the project's `AGENTS.md` would do.
+    /// Shows what adding Koma's section, with the project's agent notes, to its `AGENTS.md` would do.
     pub fn preview_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
         let project = self.require_project(project_uid)?;
-        preview_agents_md(Path::new(&project.path))
+        preview_agents_md(
+            Path::new(&project.path),
+            project.config.agent_notes.as_deref(),
+        )
     }
 
-    /// Adds or refreshes Koma's section in the project's `AGENTS.md` (created when missing).
-    pub fn write_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
-        let project = self.require_project(project_uid)?;
-        write_agents_md(Path::new(&project.path))
+    /// Adds or refreshes Koma's section in the project's `AGENTS.md` (created when missing). When
+    /// `agent_notes` is given, it first becomes the project's agent notes (empty clears them), so
+    /// lines found in the replaced section can be kept.
+    pub fn write_agents_md(
+        &self,
+        project_uid: &str,
+        agent_notes: Option<String>,
+    ) -> KomaResult<AgentsMdPreview> {
+        let mut project = self.require_project(project_uid)?;
+        if let Some(notes) = agent_notes {
+            let mut config = project.config.clone();
+            let trimmed = notes.trim();
+            config.agent_notes = (!trimmed.is_empty()).then(|| trimmed.to_string());
+            self.update_project_config(project_uid, config)?;
+            project = self.require_project(project_uid)?;
+        }
+        write_agents_md(
+            Path::new(&project.path),
+            project.config.agent_notes.as_deref(),
+        )
     }
 
     /// Archives or restores a project. Archiving only hides it in the app and in "all projects"

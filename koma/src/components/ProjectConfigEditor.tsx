@@ -20,6 +20,7 @@ import { InheritanceReview } from "./InheritanceReview"
 import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { ChangelogSettings } from "./ChangelogSettings"
 import { GithubSettings } from "./GithubSettings"
+import { AgentNotesEditor } from "./AgentNotesEditor"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 
@@ -220,6 +221,11 @@ export function ProjectConfigEditor({
       <ChangelogSettings
         project={project}
         onSave={(versionSource) => patch({ version_source: versionSource })}
+      />
+
+      <AgentNotesEditor
+        value={config.agent_notes ?? ""}
+        onSave={(notes) => patch({ agent_notes: notes || undefined })}
       />
 
       <SubprojectsEditor

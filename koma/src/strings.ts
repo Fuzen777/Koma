@@ -279,6 +279,12 @@ export const strings = {
     failedTitle: "Could Not Update Files",
   },
 
+  agentNotes: {
+    heading: "Agent Notes",
+    hint: "Project-specific instructions for agents, in Markdown. Koma writes them at the end of its section in this project's AGENTS.md; refresh the section from Agent Setup to apply a change.",
+    placeholder: "- This folder uses CODE as its prefix and holds loose tasks.",
+  },
+
   subprojects: {
     label: "Subproject",
     heading: "Subprojects",
@@ -724,12 +730,15 @@ export const strings = {
     agentsMdActions: {
       create: "Creates AGENTS.md",
       append: "Adds a section",
+      replace: "Replaces a hand-written section",
       update: "Refreshes the section",
       unchanged: "Up to Date",
     },
     showSection: "Show What It Writes",
     hideSection: "Hide",
     writeSection: "Write to AGENTS.md",
+    customLinesBody: "These lines aren't Koma's own. They move to this project's Agent Notes, so the section keeps them on every refresh.",
+    moveAndWrite: "Move to Agent Notes and Write",
     writtenToastTitle: "AGENTS.md Updated",
     writeFailedTitle: "Could Not Write AGENTS.md",
     mcpBody: "Each MCP client stores its configuration differently; copy this into yours.",

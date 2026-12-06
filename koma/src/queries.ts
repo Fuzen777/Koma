@@ -545,9 +545,13 @@ export function useAgentsMdPreview(projectUid: string, enabled = true) {
 export function useWriteAgentsMd() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (projectUid: string) => writeAgentsMd(projectUid),
-    onSuccess: (_, projectUid) => {
+    mutationFn: (args: { projectUid: string; agentNotes?: string }) =>
+      writeAgentsMd(args.projectUid, args.agentNotes),
+    onSuccess: (_, { projectUid, agentNotes }) => {
       void queryClient.invalidateQueries({ queryKey: ["agentsMd", projectUid] })
+      if (agentNotes !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      }
     },
   })
 }

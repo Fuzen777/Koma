@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-080",
+  "aliases": [],
+  "title": "Per-Project Agent Notes in the AGENTS.md Section",
+  "description": "## Short Description\n\nSome projects' AGENTS.md carry project-specific Koma instructions (e.g. Coding root: \"uses CODE as its prefix and holds loose tasks\"). Refreshing Koma's managed section must not lose them. Fuzen chose: a per-project Agent Notes field in Project Settings that Koma writes into its managed section on every refresh, and on the first refresh Koma offers to move custom lines it finds into that field.\n\nPlan details awaiting Fuzen's go in the thread.\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 6,
+  "labels": [],
+  "order": 67000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-077"
+  ],
+  "comments": [
+    {
+      "id": "c1755c74-c128-4964-a2c5-a55a9b448b7a",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.62 (Fuzen's go on the plan).\n\n1. **Storage**: `agent_notes` (Markdown) in `project.json`, project only, edited in Project Settings → Agent Notes (saves on blur, Escape reverts).\n2. **Section**: Koma writes the notes after its standard bullets inside the markers (bullet notes continue the list, other text gets its own paragraph). Changing the notes marks the section as Refreshes the Section.\n3. **Migration**: a new `replace` action for a hand-written `## Issue Tracking (Koma)` section without markers (up to the next `#`/`##` heading). `custom_lines` lists lines in the replaced section that are neither Koma's nor the current notes (also for hand edits inside the managed block). Agent Setup then shows an editable Agent Notes box prefilled with existing notes plus those lines, and Move to Agent Notes and Write saves the notes and writes in one call (`write_agents_md(project, agent_notes)`).\n4. **Verified**: Check.cmd passes (new core test); browser preview checked. Real-file check pending.",
+      "created_at": "2026-12-06T09:11:50Z",
+      "updated_at": "2026-12-06T09:11:50Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-06T09:11:50Z",
+  "changelog_entry": "Projects can keep Agent Notes that Koma writes into its AGENTS.md section, and hand-written Koma sections are folded into them instead of being lost.",
+  "created_at": "2026-12-06T09:04:55Z",
+  "updated_at": "2026-12-06T09:11:50Z",
+  "closed_at": null
+}

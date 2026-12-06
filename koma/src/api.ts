@@ -239,11 +239,15 @@ export async function previewAgentsMd(projectUid: string): Promise<AgentsMdPrevi
   return invoke<AgentsMdPreview>("preview_agents_md", { projectUid })
 }
 
-export async function writeAgentsMd(projectUid: string): Promise<AgentsMdPreview> {
+/** Writes Koma's section; `agentNotes`, when given, first becomes the project's agent notes. */
+export async function writeAgentsMd(
+  projectUid: string,
+  agentNotes?: string,
+): Promise<AgentsMdPreview> {
   if (!isTauri()) {
-    return standInWriteAgentsMd(projectUid)
+    return standInWriteAgentsMd(projectUid, agentNotes)
   }
-  return invoke<AgentsMdPreview>("write_agents_md", { projectUid })
+  return invoke<AgentsMdPreview>("write_agents_md", { projectUid, agentNotes: agentNotes ?? null })
 }
 
 /** What `koma` runs in a new terminal. */

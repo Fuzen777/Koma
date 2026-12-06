@@ -8,4 +8,9 @@ export type AgentsMdPreview = { path: string, action: AgentsMdAction,
 /**
  * The exact block Koma would write, markers included.
  */
-section: string, };
+section: string, 
+/**
+ * Lines in the section being replaced that are neither Koma's own nor the project's agent
+ * notes. Writing would drop them, so the app offers to move them into the notes first.
+ */
+custom_lines: Array<string>, };

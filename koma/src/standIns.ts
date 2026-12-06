@@ -751,12 +751,22 @@ const STAND_IN_AGENTS_MD_SECTION = [
   "<!-- koma:end -->",
 ].join("\n")
 
+/** Tsundoku starts with a hand-written Koma section holding one line of its own. */
+function standInHasHandWrittenSection(projectUid: string): boolean {
+  return projectUid === TSUN_UID && !standInAgentsMdWritten.has(projectUid)
+}
+
 export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
   const project = store.projects.find((p) => p.uid === projectUid)
+  const notes = project?.config.agent_notes?.trim()
+  const handWritten = standInHasHandWrittenSection(projectUid)
   return {
     path: `${project?.path ?? ""}\\AGENTS.md`,
-    action: standInAgentsMdWritten.has(projectUid) ? "unchanged" : "append",
-    section: STAND_IN_AGENTS_MD_SECTION,
+    action: handWritten ? "replace" : standInAgentsMdWritten.has(projectUid) ? "unchanged" : "append",
+    section: notes
+      ? STAND_IN_AGENTS_MD_SECTION.replace("<!-- koma:end -->", `${notes}\n<!-- koma:end -->`)
+      : STAND_IN_AGENTS_MD_SECTION,
+    custom_lines: handWritten ? ["- Tsundoku tasks use the TSUN prefix, even for the Android app."] : [],
   }
 }
 
@@ -775,7 +785,11 @@ export function standInAddCliToPath(): CliPathStatus {
   return standInCliPathStatus()
 }
 
-export function standInWriteAgentsMd(projectUid: string): AgentsMdPreview {
+export function standInWriteAgentsMd(projectUid: string, agentNotes?: string): AgentsMdPreview {
+  const project = store.projects.find((p) => p.uid === projectUid)
+  if (project && agentNotes !== undefined) {
+    project.config.agent_notes = agentNotes.trim() || undefined
+  }
   standInAgentsMdWritten.add(projectUid)
   return standInPreviewAgentsMd(projectUid)
 }

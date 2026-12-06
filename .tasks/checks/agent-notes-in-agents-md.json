@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "agent-notes-in-agents-md",
+  "title": "Agent Notes in AGENTS.md",
+  "steps": "1. Open Settings → Run Setup Again… → Agent Setup and find the Coding root project (its AGENTS.md has a hand-written Issue Tracking (Koma) section with the CODE line).\n2. Click Show What It Writes, check the Agent Notes box holds the CODE line, then Move to Agent Notes and Write.\n3. Open that AGENTS.md and the project's Project Settings.\n4. Edit the Agent Notes there, then refresh the section from Agent Setup.",
+  "expected": "The row says Replaces a hand-written section. After writing, AGENTS.md has one Koma section between the koma markers, ending with the CODE line, and the rest of the file is unchanged. Project Settings → Agent Notes shows the line. After editing the notes, the row shows Refreshes the section, and writing puts the new notes in the file.",
+  "tasks": [
+    "KOMA-080"
+  ],
+  "runs": [
+    {
+      "id": "26bde8f4-bfb8-4834-9557-721df507f090",
+      "result": "partial",
+      "evidence": "0.1.62: core test replaces a hand-written section, keeps the rest of the file, writes the notes inside the markers, and reports hand edits inside the block. Browser preview: Tsundoku stand-in shows Replaces a hand-written section with its custom line prefilled; Move to Agent Notes and Write leaves it Up to Date and the line appears in Project Settings → Agent Notes. Real file check pending.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-06T09:11:50Z"
+    }
+  ],
+  "created_at": "2026-12-06T09:11:49Z",
+  "updated_at": "2026-12-06T09:11:50Z"
+}
