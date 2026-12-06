@@ -5,15 +5,26 @@
   "title": "Task that differ between the app and repo : one-click \"sync latest\"",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 63000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "249302a1-541f-40ee-822b-41f46b8dbe50",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.70. New `ProjectSyncDirection::Latest` in koma-core: App Newer → push, Repo Newer / Untracked → pull, Conflict → the side with the later `updated_at` wins (equal or unparseable → left for review), Missing on Disk and Deleted in App → left for review. The per-task decision moved into one `bulk_sync_action` function shared by all three directions (Push/Pull behaviour unchanged). UI: Sync Latest button (no confirm, it's the one-click ask) on the banner and in the dialog footer, through a shared `useSyncLatest` hook; the toast reports pushed/pulled and how many are left. CLI: `koma sync --direction latest`. Unit + end-to-end test added; Check.cmd passes. Duplicate KOMA-075 deleted.",
+      "created_at": "2026-12-06T13:14:49Z",
+      "updated_at": "2026-12-06T13:14:49Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:14:48Z",
+  "changelog_entry": "Sync Latest, on the divergence banner and in the Review Divergences dialog, resolves every differing task in one click by keeping whichever side changed most recently. Deletions and tasks missing on disk stay for review.",
   "created_at": "2026-12-06T08:19:30Z",
-  "updated_at": "2026-12-06T08:19:30Z",
+  "updated_at": "2026-12-06T13:14:49Z",
   "closed_at": null
 }

@@ -1,8 +1,9 @@
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, History } from "lucide-react"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "../bindings/ProjectSyncDirection"
 import type { ProjectSyncStatus } from "../bindings/ProjectSyncStatus"
 import { strings } from "../strings"
+import { useSyncLatest } from "../useSyncLatest"
 
 interface DivergenceBannerProps {
   project: ProjectSummary
@@ -17,6 +18,7 @@ export function DivergenceBanner({
   onReview,
   onRequestBulkSync,
 }: DivergenceBannerProps) {
+  const { syncLatest, isSyncing } = useSyncLatest(project)
   const divergenceCount = syncStatus?.divergences.length ?? project.divergence_count
   const parseWarningCount = syncStatus?.parse_warnings.length ?? 0
 
@@ -58,6 +60,16 @@ export function DivergenceBanner({
         </button>
         {divergenceCount > 0 ? (
           <>
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => void syncLatest()}
+              title={strings.divergence.syncLatestHint}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+            >
+              <History className="size-3" aria-hidden="true" />
+              <span>{strings.divergence.syncLatest}</span>
+            </button>
             <button
               type="button"
               onClick={() => onRequestBulkSync("push_app_to_repo")}

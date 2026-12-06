@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.70 - 2026-12-06
+
+### Added
+
+- KOMA-074. Sync Latest, on the divergence banner and in the Review Divergences dialog, resolves every differing task in one click by keeping whichever side changed most recently. Deletions and tasks missing on disk stay for review. The CLI takes `koma sync --direction latest`.
+
 ## 0.1.69 - 2026-12-06
 
 ### Changed

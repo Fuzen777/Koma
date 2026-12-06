@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "sync-latest",
+  "title": "Sync Latest",
+  "steps": "Edit one task's JSON in .tasks/ by hand and another task in the app while Koma is closed or the watcher can't merge (to get divergences). Click Sync Latest on the banner.",
+  "expected": "Each task keeps its most recently changed side; the toast shows pushed/pulled counts and how many are left (deletions, missing on disk). The banner disappears when nothing is left.",
+  "tasks": [
+    "KOMA-074"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T13:14:49Z",
+  "updated_at": "2026-12-06T13:14:49Z"
+}

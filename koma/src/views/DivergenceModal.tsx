@@ -5,6 +5,7 @@ import {
   ArrowUpFromLine,
   CheckCircle2,
   GitBranch,
+  History,
   RefreshCw,
   X,
 } from "lucide-react"
@@ -21,6 +22,7 @@ import { strings } from "../strings"
 import { TaskId } from "../components/TaskReference"
 import { formatSyncStateLabel, summarizeBulkSyncImpact } from "../syncUtils"
 import { useToast } from "../toast"
+import { useSyncLatest } from "../useSyncLatest"
 
 interface DivergenceModalProps {
   project: ProjectSummary
@@ -36,6 +38,7 @@ export function DivergenceModal({
   const { data: syncStatus, isFetching, refetch } = useProjectSyncStatus(project.uid)
   const resolveTaskSync = useResolveTaskSync()
   const resolveProjectSync = useResolveProjectSync()
+  const { syncLatest, isSyncing: isSyncingLatest } = useSyncLatest(project)
   const { pushToast } = useToast()
 
   const [confirmDirection, setConfirmDirection] = useState<ProjectSyncDirection | null>(
@@ -282,6 +285,22 @@ export function DivergenceModal({
           <div className="flex flex-wrap items-center gap-2">
             {divergences.length > 0 ? (
               <>
+                <button
+                  type="button"
+                  disabled={isSyncingLatest}
+                  onClick={() =>
+                    void syncLatest().then((summary) => {
+                      if (summary?.remaining_divergences === 0) {
+                        onClose()
+                      }
+                    })
+                  }
+                  title={strings.divergence.syncLatestHint}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+                >
+                  <History className="size-3.5" aria-hidden="true" />
+                  <span>{strings.divergence.syncLatest}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDirection("push_app_to_repo")}

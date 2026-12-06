@@ -284,62 +284,46 @@ impl Engine {
                 let db_row = self
                     .db
                     .find_task_by_id_or_alias(&div.task_id, Some(&project.uid))?;
+                let disk = find_disk_task_by_key(&tasks_dir, &lookup_key)?;
 
-                match direction {
-                    ProjectSyncDirection::PushAppToRepo => match div.sync_state {
-                        SyncState::DivergedAppNewer
-                        | SyncState::DivergedConflict
-                        | SyncState::MissingOnDisk
-                        | SyncState::DivergedRepoNewer => {
-                            if let Some(row) = db_row {
-                                self.push_row_to_disk(
-                                    &project,
-                                    &tasks_dir,
-                                    &row,
-                                    current_branch.as_deref(),
-                                )?;
-                                pushed_count += 1;
+                match bulk_sync_action(direction, div.sync_state, db_row.as_ref(), disk.as_ref()) {
+                    BulkSyncAction::Push => {
+                        if let Some(row) = db_row {
+                            self.push_row_to_disk(
+                                &project,
+                                &tasks_dir,
+                                &row,
+                                current_branch.as_deref(),
+                            )?;
+                            pushed_count += 1;
+                        }
+                    }
+                    BulkSyncAction::Pull => {
+                        if let Some((disk_path, (disk_task, disk_hash))) = disk {
+                            self.db.delete_tombstone(&project.uid, &lookup_key)?;
+                            self.pull_disk_into_db(
+                                &project,
+                                &disk_path,
+                                &disk_task,
+                                &disk_hash,
+                                db_row.as_ref(),
+                                current_branch.as_deref(),
+                            )?;
+                            pulled_count += 1;
+                        } else {
+                            let _ = &mut removed_db_count;
+                        }
+                    }
+                    BulkSyncAction::DeleteFile => {
+                        if let Some((disk_path, _)) = disk {
+                            self.self_writes.record_write(&disk_path);
+                            if disk_path.exists() {
+                                fs::remove_file(&disk_path)?;
+                                deleted_files_count += 1;
                             }
                         }
-                        SyncState::DivergedDeletedInApp => {
-                            if let Some((disk_path, _)) =
-                                find_disk_task_by_key(&tasks_dir, &lookup_key)?
-                            {
-                                self.self_writes.record_write(&disk_path);
-                                if disk_path.exists() {
-                                    fs::remove_file(&disk_path)?;
-                                    deleted_files_count += 1;
-                                }
-                            }
-                        }
-                        SyncState::UntrackedOnDisk | SyncState::Synced => {}
-                    },
-                    ProjectSyncDirection::PullRepoToApp => match div.sync_state {
-                        SyncState::UntrackedOnDisk
-                        | SyncState::DivergedRepoNewer
-                        | SyncState::DivergedConflict
-                        | SyncState::DivergedDeletedInApp
-                        | SyncState::DivergedAppNewer => {
-                            if let Some((disk_path, (disk_task, disk_hash))) =
-                                find_disk_task_by_key(&tasks_dir, &lookup_key)?
-                            {
-                                self.db.delete_tombstone(&project.uid, &lookup_key)?;
-                                self.pull_disk_into_db(
-                                    &project,
-                                    &disk_path,
-                                    &disk_task,
-                                    &disk_hash,
-                                    db_row.as_ref(),
-                                    current_branch.as_deref(),
-                                )?;
-                                pulled_count += 1;
-                            } else {
-                                let _ = &mut removed_db_count;
-                            }
-                        }
-                        // MissingOnDisk DB rows stay intact on Pull so branch switches never lose tasks silently.
-                        SyncState::MissingOnDisk | SyncState::Synced => {}
-                    },
+                    }
+                    BulkSyncAction::Skip => {}
                 }
             }
         }
@@ -422,6 +406,55 @@ impl Engine {
     }
 }
 
+/// What a whole-project sync does with one divergent task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BulkSyncAction {
+    Push,
+    Pull,
+    DeleteFile,
+    Skip,
+}
+
+fn bulk_sync_action(
+    direction: ProjectSyncDirection,
+    state: SyncState,
+    db_row: Option<&StoredTask>,
+    disk: Option<&(std::path::PathBuf, (Task, String))>,
+) -> BulkSyncAction {
+    use BulkSyncAction::{DeleteFile, Pull, Push, Skip};
+    match (direction, state) {
+        (_, SyncState::Synced) => Skip,
+        (ProjectSyncDirection::PushAppToRepo, SyncState::DivergedDeletedInApp) => DeleteFile,
+        (ProjectSyncDirection::PushAppToRepo, SyncState::UntrackedOnDisk) => Skip,
+        (ProjectSyncDirection::PushAppToRepo, _) => Push,
+        // MissingOnDisk DB rows stay intact on Pull so branch switches never lose tasks silently.
+        (ProjectSyncDirection::PullRepoToApp, SyncState::MissingOnDisk) => Skip,
+        (ProjectSyncDirection::PullRepoToApp, _) => Pull,
+        (ProjectSyncDirection::Latest, SyncState::DivergedAppNewer) => Push,
+        (
+            ProjectSyncDirection::Latest,
+            SyncState::DivergedRepoNewer | SyncState::UntrackedOnDisk,
+        ) => Pull,
+        (ProjectSyncDirection::Latest, SyncState::DivergedConflict) => {
+            let app_time = db_row.and_then(|row| parse_time(&row.task.updated_at));
+            let repo_time = disk.and_then(|(_, (task, _))| parse_time(&task.updated_at));
+            match (app_time, repo_time) {
+                (Some(app), Some(repo)) if app > repo => Push,
+                (Some(app), Some(repo)) if repo > app => Pull,
+                _ => Skip,
+            }
+        }
+        (
+            ProjectSyncDirection::Latest,
+            SyncState::MissingOnDisk | SyncState::DivergedDeletedInApp,
+        ) => Skip,
+    }
+}
+
+fn parse_time(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    chrono::DateTime::parse_from_rfc3339(value).ok()
+}
+
 fn classify_present_pair(db_hash: &str, disk_hash: &str, baseline: Option<&str>) -> SyncState {
     if db_hash == disk_hash {
         return SyncState::Synced;
@@ -468,6 +501,84 @@ mod tests {
         let engine = Engine::open(&temp.path().join("koma.db")).unwrap();
         let proj = engine.init_project(&repo, "Kotodama", "KOTO").unwrap();
         (engine, proj, repo)
+    }
+
+    #[test]
+    fn latest_keeps_the_newest_side_and_leaves_deletions() {
+        let temp = TempDir::new().unwrap();
+        let (engine, proj, repo) = setup_git_project(&temp);
+        let tasks_dir = repo.join(TASKS_DIR_NAME);
+        let created = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Task".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        let row = engine
+            .db
+            .find_task_by_id_or_alias(&created.task.id, Some(&proj.uid))
+            .unwrap()
+            .unwrap();
+        let disk_path = task_file_path(&tasks_dir, &created.task.id);
+        let with_time = |time: &str| {
+            let mut task = row.task.clone();
+            task.updated_at = time.to_string();
+            task
+        };
+        let disk_at = |time: &str| (disk_path.clone(), (with_time(time), String::new()));
+        let mut app_row = row.clone();
+        app_row.task = with_time("2026-01-02T00:00:00Z");
+        let latest = ProjectSyncDirection::Latest;
+
+        let older_disk = disk_at("2026-01-01T00:00:00Z");
+        let newer_disk = disk_at("2026-01-03T00:00:00Z");
+        let conflict = SyncState::DivergedConflict;
+        assert_eq!(
+            bulk_sync_action(latest, conflict, Some(&app_row), Some(&older_disk)),
+            BulkSyncAction::Push
+        );
+        assert_eq!(
+            bulk_sync_action(latest, conflict, Some(&app_row), Some(&newer_disk)),
+            BulkSyncAction::Pull
+        );
+        let same_disk = disk_at("2026-01-02T00:00:00Z");
+        assert_eq!(
+            bulk_sync_action(latest, conflict, Some(&app_row), Some(&same_disk)),
+            BulkSyncAction::Skip
+        );
+        assert_eq!(
+            bulk_sync_action(latest, SyncState::DivergedAppNewer, Some(&app_row), None),
+            BulkSyncAction::Push
+        );
+        assert_eq!(
+            bulk_sync_action(latest, SyncState::UntrackedOnDisk, None, Some(&newer_disk)),
+            BulkSyncAction::Pull
+        );
+        for state in [SyncState::MissingOnDisk, SyncState::DivergedDeletedInApp] {
+            assert_eq!(
+                bulk_sync_action(latest, state, Some(&app_row), None),
+                BulkSyncAction::Skip
+            );
+        }
+
+        // End to end: an external edit is pulled.
+        let mut edited = created.task.clone();
+        edited.title = "Edited on disk".to_string();
+        fs::write(&disk_path, canonical_task_json(&edited).unwrap()).unwrap();
+        let summary = engine.resolve_project_sync(&proj.uid, latest).unwrap();
+        assert_eq!(
+            (summary.pulled_count, summary.remaining_divergences),
+            (1, 0)
+        );
+        assert_eq!(
+            engine
+                .get_task(&created.task.id, Some(&proj.uid))
+                .unwrap()
+                .task
+                .title,
+            "Edited on disk"
+        );
     }
 
     #[test]

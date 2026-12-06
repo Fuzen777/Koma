@@ -1260,6 +1260,9 @@ pub struct ProjectSyncStatus {
 pub enum ProjectSyncDirection {
     PushAppToRepo,
     PullRepoToApp,
+    /// Each task keeps whichever side changed most recently (its `updated_at` breaks conflicts).
+    /// Deletions and tasks missing on disk are left for review.
+    Latest,
 }
 
 /// Per-task conflict resolution choice.

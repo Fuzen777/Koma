@@ -3,4 +3,4 @@
 /**
  * Whole-project sync direction for resolving divergence.
  */
-export type ProjectSyncDirection = "push_app_to_repo" | "pull_repo_to_app";
+export type ProjectSyncDirection = "push_app_to_repo" | "pull_repo_to_app" | "latest";

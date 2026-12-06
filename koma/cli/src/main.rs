@@ -171,7 +171,7 @@ enum Command {
 
     /// Resolve repo/SQLite divergences at project or task granularity.
     Sync {
-        /// Whole-project sync direction (`push` or `pull`).
+        /// Whole-project sync direction (`push`, `pull`, or `latest`: the newest side of each task).
         #[arg(long, value_enum)]
         direction: Option<CliSyncDirection>,
 
@@ -481,6 +481,7 @@ impl From<CliAuthorType> for AuthorType {
 enum CliSyncDirection {
     Push,
     Pull,
+    Latest,
 }
 
 impl From<CliSyncDirection> for ProjectSyncDirection {
@@ -488,6 +489,7 @@ impl From<CliSyncDirection> for ProjectSyncDirection {
         match value {
             CliSyncDirection::Push => Self::PushAppToRepo,
             CliSyncDirection::Pull => Self::PullRepoToApp,
+            CliSyncDirection::Latest => Self::Latest,
         }
     }
 }
@@ -1600,7 +1602,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             } else {
                 let dir = direction.ok_or_else(|| {
                     KomaError::Validation(
-                        "Specify --direction <push|pull> or --task <ID> --keep <app|repo>"
+                        "Specify --direction <push|pull|latest> or --task <ID> --keep <app|repo>"
                             .to_string(),
                     )
                 })?;
