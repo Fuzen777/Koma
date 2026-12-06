@@ -316,6 +316,10 @@ export const strings = {
     restoredTitle: "AGENTS.md Restored",
     restoreFailedTitle: "Could Not Restore AGENTS.md",
     openFailedTitle: "Could Not Open the Backup",
+    claudeMdNotImported: "CLAUDE.md doesn't import AGENTS.md, so Claude Code never reads Koma's section.",
+    linkClaudeMd: "Add @AGENTS.md to CLAUDE.md",
+    claudeMdLinkedTitle: "CLAUDE.md Now Imports AGENTS.md",
+    linkFailedTitle: "Could Not Update CLAUDE.md",
   },
 
   agentNotes: {

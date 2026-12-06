@@ -773,6 +773,12 @@ export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
     current_section: handWritten
       ? "## Issue Tracking (Koma)\n\n- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.\n- Tsundoku tasks use the TSUN prefix, even for the Android app."
       : undefined,
+    claude_md:
+      projectUid === TSUN_UID
+        ? standInClaudeMdLinked.has(projectUid)
+          ? "imported"
+          : "not_imported"
+        : undefined,
     backup_path: standInAgentsMdBackedUp.has(projectUid)
       ? `D:\\Dev\\koma\\data\\agents-md-backups\\${projectUid}.md`
       : undefined,
@@ -828,6 +834,13 @@ export function standInUpdateAllAgentsMd(): AgentsMdStatus[] {
     }
   }
   return standInPreviewAllAgentsMd()
+}
+
+const standInClaudeMdLinked = new Set<string>()
+
+export function standInLinkClaudeMd(projectUid: string): AgentsMdPreview {
+  standInClaudeMdLinked.add(projectUid)
+  return standInPreviewAgentsMd(projectUid)
 }
 
 export function standInRestoreAgentsMdBackup(projectUid: string): AgentsMdPreview {

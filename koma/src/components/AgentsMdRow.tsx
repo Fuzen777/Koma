@@ -1,7 +1,12 @@
 import { useState } from "react"
 import { formatApiError, openAgentsMdBackup } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import { useAgentsMdPreview, useRestoreAgentsMdBackup, useWriteAgentsMd } from "../queries"
+import {
+  useAgentsMdPreview,
+  useLinkClaudeMd,
+  useRestoreAgentsMdBackup,
+  useWriteAgentsMd,
+} from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { isAgentsMdOutdated } from "../agentsMdStatus"
@@ -19,6 +24,7 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
   const { data: preview } = useAgentsMdPreview(project.uid)
   const writeAgentsMd = useWriteAgentsMd()
   const restoreBackup = useRestoreAgentsMdBackup()
+  const linkClaudeMd = useLinkClaudeMd()
   const { pushToast } = useToast()
   const [showSection, setShowSection] = useState(false)
   const [confirmingRestore, setConfirmingRestore] = useState(false)
@@ -55,6 +61,15 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
       pushToast({ tone: "success", title: strings.agentsMd.restoredTitle, message: result.path })
     } catch (error) {
       reportError(strings.agentsMd.restoreFailedTitle, error)
+    }
+  }
+
+  const handleLinkClaudeMd = async () => {
+    try {
+      await linkClaudeMd.mutateAsync(project.uid)
+      pushToast({ tone: "success", title: strings.agentsMd.claudeMdLinkedTitle })
+    } catch (error) {
+      reportError(strings.agentsMd.linkFailedTitle, error)
     }
   }
 
@@ -105,6 +120,19 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
           </span>
         ) : null}
       </div>
+      {preview?.claude_md === "not_imported" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] text-warning">{strings.agentsMd.claudeMdNotImported}</span>
+          <button
+            type="button"
+            disabled={linkClaudeMd.isPending}
+            onClick={() => void handleLinkClaudeMd()}
+            className={secondaryButtonClass}
+          >
+            {strings.agentsMd.linkClaudeMd}
+          </button>
+        </div>
+      ) : null}
       {showSection && hasCustomLines && !upToDate ? (
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">{strings.agentNotes.heading}</span>

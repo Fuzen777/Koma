@@ -80,6 +80,7 @@ import {
   standInRemoveProject,
   standInSetProjectArchived,
   standInPreviewAgentsMd,
+  standInLinkClaudeMd,
   standInPreviewAllAgentsMd,
   standInRestoreAgentsMdBackup,
   standInUpdateAllAgentsMd,
@@ -264,6 +265,14 @@ export async function restoreAgentsMdBackup(projectUid: string): Promise<AgentsM
     return standInRestoreAgentsMdBackup(projectUid)
   }
   return invoke<AgentsMdPreview>("restore_agents_md_backup", { projectUid })
+}
+
+/** Adds `@AGENTS.md` to the project's CLAUDE.md so Claude Code reads Koma's section. */
+export async function linkClaudeMd(projectUid: string): Promise<AgentsMdPreview> {
+  if (!isTauri()) {
+    return standInLinkClaudeMd(projectUid)
+  }
+  return invoke<AgentsMdPreview>("link_claude_md", { projectUid })
 }
 
 export async function openAgentsMdBackup(projectUid: string): Promise<void> {

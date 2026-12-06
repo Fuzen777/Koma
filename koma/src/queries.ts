@@ -49,6 +49,7 @@ import {
   setProjectArchived,
   previewAgentsMd,
   previewAllAgentsMd,
+  linkClaudeMd,
   restoreAgentsMdBackup,
   updateAllAgentsMd,
   cliPathStatus,
@@ -589,6 +590,14 @@ export function useUpdateAllAgentsMd() {
       void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
+  })
+}
+
+export function useLinkClaudeMd() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: linkClaudeMd,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["agentsMd"] }),
   })
 }
 

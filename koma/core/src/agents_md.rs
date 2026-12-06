@@ -10,6 +10,9 @@ use ts_rs::TS;
 use crate::error::KomaResult;
 
 pub const AGENTS_MD_FILE: &str = "AGENTS.md";
+/// Claude Code reads this file, not AGENTS.md; an `@AGENTS.md` line imports it.
+pub const CLAUDE_MD_FILE: &str = "CLAUDE.md";
+const CLAUDE_MD_IMPORT: &str = "@AGENTS.md";
 const SECTION_START: &str = "<!-- koma:start -->";
 const SECTION_END: &str = "<!-- koma:end -->";
 
@@ -59,10 +62,70 @@ pub struct AgentsMdPreview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub current_section: Option<String>,
+    /// Whether the project's CLAUDE.md reads AGENTS.md; absent when there is no CLAUDE.md.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub claude_md: Option<ClaudeMdLink>,
     /// Koma's copy of the file from before its last write, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub backup_path: Option<String>,
+}
+
+/// How a project's CLAUDE.md relates to its AGENTS.md.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ClaudeMdLink {
+    /// CLAUDE.md has an `@AGENTS.md` import line, so Claude Code reads Koma's section.
+    Imported,
+    /// CLAUDE.md doesn't import AGENTS.md: Claude Code never sees Koma's section.
+    NotImported,
+}
+
+fn claude_md_path(project_root: &Path) -> PathBuf {
+    project_root.join(CLAUDE_MD_FILE)
+}
+
+fn imports_agents_md(content: &str) -> bool {
+    content.lines().any(|line| {
+        let line = line.trim();
+        line.eq_ignore_ascii_case(CLAUDE_MD_IMPORT) || line.eq_ignore_ascii_case("@./AGENTS.md")
+    })
+}
+
+/// Whether the project's CLAUDE.md imports AGENTS.md; None without a CLAUDE.md.
+pub fn claude_md_link(project_root: &Path) -> KomaResult<Option<ClaudeMdLink>> {
+    Ok(
+        read_existing(&claude_md_path(project_root))?.map(|content| {
+            if imports_agents_md(&content) {
+                ClaudeMdLink::Imported
+            } else {
+                ClaudeMdLink::NotImported
+            }
+        }),
+    )
+}
+
+/// Adds an `@AGENTS.md` import at the end of the project's CLAUDE.md (left alone when it already
+/// has one or doesn't exist).
+pub fn link_claude_md(project_root: &Path) -> KomaResult<()> {
+    let path = claude_md_path(project_root);
+    let Some(content) = read_existing(&path)? else {
+        return Ok(());
+    };
+    if imports_agents_md(&content) {
+        return Ok(());
+    }
+    let separator = if content.is_empty() || content.ends_with("\n\n") {
+        ""
+    } else if content.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    fs::write(&path, format!("{content}{separator}{CLAUDE_MD_IMPORT}\n"))?;
+    Ok(())
 }
 
 impl AgentsMdAction {
@@ -246,6 +309,7 @@ pub fn preview_agents_md(
         section: section_block(agent_notes),
         custom_lines: plan.custom_lines,
         current_section: existing.as_deref().and_then(current_section),
+        claude_md: claude_md_link(project_root)?,
         backup_path: None,
     })
 }
@@ -388,5 +452,25 @@ mod tests {
         restore_agents_md(root, &backup).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
         assert!(backup.exists());
+    }
+
+    #[test]
+    fn links_claude_md_to_agents_md_once() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        assert_eq!(claude_md_link(root).unwrap(), None);
+        let path = root.join(CLAUDE_MD_FILE);
+        fs::write(&path, "# Project\n").unwrap();
+        assert_eq!(
+            claude_md_link(root).unwrap(),
+            Some(ClaudeMdLink::NotImported)
+        );
+        link_claude_md(root).unwrap();
+        link_claude_md(root).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "# Project\n\n@AGENTS.md\n"
+        );
+        assert_eq!(claude_md_link(root).unwrap(), Some(ClaudeMdLink::Imported));
     }
 }

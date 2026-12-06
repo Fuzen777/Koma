@@ -92,6 +92,7 @@ pub fn run() {
             commands::update_all_agents_md,
             commands::restore_agents_md_backup,
             commands::open_agents_md_backup,
+            commands::link_claude_md,
             commands::scan_watched_roots,
             commands::update_project_config,
             commands::list_tasks,

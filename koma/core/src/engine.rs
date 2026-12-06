@@ -482,6 +482,13 @@ impl Engine {
         self.preview_agents_md(project_uid)
     }
 
+    /// Adds an `@AGENTS.md` import to the project's CLAUDE.md, so Claude Code reads Koma's section.
+    pub fn link_claude_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        let project = self.require_project(project_uid)?;
+        crate::agents_md::link_claude_md(Path::new(&project.path))?;
+        self.preview_agents_md(project_uid)
+    }
+
     /// The backup's path, for opening it.
     pub fn agents_md_backup_file(&self, project_uid: &str) -> KomaResult<PathBuf> {
         self.require_project(project_uid)?;

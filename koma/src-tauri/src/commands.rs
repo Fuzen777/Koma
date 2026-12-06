@@ -250,6 +250,17 @@ pub async fn restore_agents_md_backup(
         .map_err(Into::into)
 }
 
+#[tauri::command]
+pub async fn link_claude_md(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<AgentsMdPreview, CommandError> {
+    state
+        .engine
+        .link_claude_md(&project_uid)
+        .map_err(Into::into)
+}
+
 /// Opens Koma's backup of a project's AGENTS.md in the default editor.
 #[tauri::command]
 pub async fn open_agents_md_backup(

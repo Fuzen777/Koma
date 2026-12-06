@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.78 - 2026-12-06
+
+### Added
+
+- KOMA-087. When a project's CLAUDE.md doesn't import AGENTS.md, so Claude Code never reads Koma's section, its AGENTS.md row says so and can add the `@AGENTS.md` line in one click.
+
 ## 0.1.77 - 2026-12-06
 
 ### Added
