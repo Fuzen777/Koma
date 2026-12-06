@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.75 - 2026-12-06
+
+### Added
+
+- KOMA-084. Project Settings shows the project's AGENTS.md state under Agent Notes: after a notes change it reads out of date and offers to write the section, with the same details and backup as Settings.
+
 ## 0.1.74 - 2026-12-06
 
 ### Added

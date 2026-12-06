@@ -635,6 +635,8 @@ export function useUpdateProjectConfig() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
+      // Agent notes are part of the AGENTS.md section.
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
     },
   })
 }

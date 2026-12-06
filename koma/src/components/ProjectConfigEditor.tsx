@@ -21,6 +21,7 @@ import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { ChangelogSettings } from "./ChangelogSettings"
 import { GithubSettings } from "./GithubSettings"
 import { AgentNotesEditor } from "./AgentNotesEditor"
+import { AgentsMdRow } from "./AgentsMdRow"
 import { SubprojectsEditor } from "./SubprojectsEditor"
 import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 
@@ -223,10 +224,16 @@ export function ProjectConfigEditor({
         onSave={(versionSource) => patch({ version_source: versionSource })}
       />
 
-      <AgentNotesEditor
-        value={config.agent_notes ?? ""}
-        onSave={(notes) => patch({ agent_notes: notes || undefined })}
-      />
+      <div className="flex flex-col gap-2">
+        <AgentNotesEditor
+          value={config.agent_notes ?? ""}
+          onSave={(notes) => patch({ agent_notes: notes || undefined })}
+        />
+        {/* The project's AGENTS.md state: a notes change shows here as out of date, ready to write. */}
+        <ul>
+          <AgentsMdRow project={project} />
+        </ul>
+      </div>
 
       <SubprojectsEditor
         config={config}

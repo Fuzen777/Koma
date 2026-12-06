@@ -5,7 +5,7 @@
   "title": "AGENTS.md State in Project Settings",
   "description": "Show the project's AGENTS.md state under Agent Notes in Project Settings, and offer to write the notes to AGENTS.md after they change.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 69000.0,
@@ -14,9 +14,20 @@
   "related": [
     "KOMA-082"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2e060597-dcdb-4640-b167-6e4a4086dbea",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.75. Reuses the shared AgentsMdRow under the Agent Notes field in Project Settings; saving the project config now also invalidates the AGENTS.md queries, so a notes change shows the row as out of date (warning color) with Show What It Writes → Write. The Agent Notes hint points to it instead of Agent Setup. Verified in the browser preview; npm run check passes.",
+      "created_at": "2026-12-06T13:39:38Z",
+      "updated_at": "2026-12-06T13:39:38Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-06T13:39:38Z",
+  "changelog_entry": "Project Settings shows the project's AGENTS.md state under Agent Notes: after a notes change it reads out of date and offers to write the section, with the same details and backup as Settings.",
   "created_at": "2026-12-06T12:46:57Z",
-  "updated_at": "2026-12-06T12:46:57Z",
+  "updated_at": "2026-12-06T13:39:38Z",
   "closed_at": null
 }

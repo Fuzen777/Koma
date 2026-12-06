@@ -320,7 +320,7 @@ export const strings = {
 
   agentNotes: {
     heading: "Agent Notes",
-    hint: "Project-specific instructions for agents, in Markdown. Koma writes them at the end of its section in this project's AGENTS.md; refresh the section from Agent Setup to apply a change.",
+    hint: "Project-specific instructions for agents, in Markdown. Koma writes them at the end of its section in this project's AGENTS.md; write the section below to apply a change.",
     placeholder: "- This folder uses CODE as its prefix and holds loose tasks.",
   },
 
