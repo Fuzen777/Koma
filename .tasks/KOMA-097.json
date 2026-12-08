@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-097",
+  "aliases": [],
+  "title": "File Count in MCP Task Summaries",
+  "description": "An agent in another project missed a screenshot attached to a task: `koma_list_tasks` summaries carry `comment_count` but nothing about attached files, so a description saying \"in the screenshot\" had no visible attachment behind it and the agent never called `koma_get_task`.\n\nAdd `file_count` to `McpTaskSummary` (used by `koma_list_tasks` and `koma_ready_tasks`), next to `comment_count`, and make the tool descriptions say that tasks with files or comments should be fetched with `koma_get_task`.",
+  "type": "improvement",
+  "status": "review",
+  "priority": 6,
+  "labels": [],
+  "order": 76000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "03124462-281b-4da7-83b5-9512d2ac8fed",
+      "author": "agent",
+      "author_type": "agent",
+      "body": "Added `file_count` (task.files.len()) to `McpTaskSummary`, documented it in the koma_list_tasks shape, and added the hint to fetch tasks with file_count or comment_count above 0 via koma_get_task (tool and include_descriptions descriptions). New unit test `summaries_count_attached_files` covers list and ready. Scripts\\Check.cmd passes. Shipped in 0.1.87.",
+      "created_at": "2026-12-08T15:12:34Z",
+      "updated_at": "2026-12-08T15:12:34Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "review_since": "2026-12-08T15:12:34Z",
+  "changelog_entry": "MCP task summaries (`koma_list_tasks`, `koma_ready_tasks`) now carry a `file_count` next to `comment_count`, and the tool descriptions tell agents to fetch tasks with attachments or comments through `koma_get_task`.",
+  "created_at": "2026-12-08T15:09:22Z",
+  "updated_at": "2026-12-08T15:12:34Z",
+  "closed_at": null
+}

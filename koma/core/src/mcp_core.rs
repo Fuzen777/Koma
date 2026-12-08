@@ -117,6 +117,8 @@ pub struct McpTaskSummary {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub related: Vec<String>,
     pub comment_count: usize,
+    /// Attached files; their paths need `koma_get_task`.
+    pub file_count: usize,
     pub sync_state: SyncState,
     pub updated_at: String,
     /// Markdown description, present only when the caller asked for `include_descriptions`.
@@ -145,6 +147,7 @@ impl From<TaskRecord> for McpTaskSummary {
             blocked_by: record.task.blocked_by,
             related: record.task.related,
             comment_count: record.task.comments.len(),
+            file_count: record.task.files.len(),
             sync_state: record.sync_state,
             updated_at: record.task.updated_at,
             description: None,
@@ -1071,7 +1074,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_tasks",
-            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?, effort?, subproject?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
+            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, file_count, sync_state, updated_at, description?, effort?, subproject?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task. Tasks with file_count or comment_count above 0 need koma_get_task for their attached files and comments.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1084,7 +1087,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
                     "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
                     "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." },
-                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Comment bodies still need koma_get_task (use comment_count to decide)." },
+                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Attached files and comment bodies still need koma_get_task (use file_count and comment_count to decide)." },
                     "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." },
                     "subproject": { "type": "string", "description": "Subproject ID (see subprojects in koma_list_projects), or none for tasks without one." }
                 },
@@ -1782,6 +1785,35 @@ mod tests {
             )["isError"],
             true
         );
+    }
+
+    #[test]
+    fn summaries_count_attached_files() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "With screenshot" }),
+        );
+        let before = tool_payload(&tool_call(&engine, &proj, "koma_list_tasks", json!({})));
+        assert_eq!(before[0]["file_count"], 0);
+
+        tool_call(
+            &engine,
+            &proj,
+            "koma_attach_file",
+            json!({ "id": "KOTO-001", "new_file": "notes.md" }),
+        );
+        let listed = tool_payload(&tool_call(&engine, &proj, "koma_list_tasks", json!({})));
+        assert_eq!(listed[0]["file_count"], 1);
+        let ready = tool_payload(&tool_call(&engine, &proj, "koma_ready_tasks", json!({})));
+        assert_eq!(ready[0]["file_count"], 1);
     }
 
     #[test]

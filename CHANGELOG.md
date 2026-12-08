@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.87 - 2026-12-08
+
+### Changed
+
+- KOMA-097. `koma_list_tasks` and `koma_ready_tasks` summaries now carry a `file_count` next to `comment_count`, and their tool descriptions tell agents to fetch tasks with attachments or comments through `koma_get_task`, so attached screenshots and files are no longer missed.
+
 ## 0.1.86 - 2026-12-08
 
 ### Added
