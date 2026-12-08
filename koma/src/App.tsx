@@ -210,7 +210,13 @@ function ProjectWorkspace({
           onClearOnlyTasks={() => setListOnly(null)}
         />
       ) : activeTab === "checks" ? (
-        <ChecksView project={project} tasks={tasks} onSelectTask={onSelectTask} />
+        <ChecksView
+          key={project.uid}
+          project={project}
+          tasks={tasks}
+          searchFocusTrigger={searchFocusTrigger}
+          onSelectTask={onSelectTask}
+        />
       ) : activeTab === "concerns" ? (
         <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
       ) : activeTab === "parked" ? (

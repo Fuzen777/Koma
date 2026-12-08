@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.88 - 2026-12-08
+
+### Added
+
+- KOMA-098. The Checks page can now filter by run status (All Statuses, Not Passed, Failed, Partial, Never Run, Passed), linked-task state (All Tasks, Needs Review, Active Tasks, Done Tasks, No Linked Tasks), and search text (`Ctrl+/`), and group checks into collapsible sections by Status or Linked Tasks.
+
 ## 0.1.87 - 2026-12-08
 
 ### Changed

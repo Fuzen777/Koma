@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "checks-page-groups-and-filters",
+  "title": "Checks Page Groups and Filters",
+  "steps": "1. Open a project's Checks tab in Dark and Light themes.\n2. Filter by Status (Not Passed, Failed, Partial, Never Run, Passed) and by Linked Tasks (Needs Review, Active Tasks, Done Tasks, No Linked Tasks), plus type in the search box (`Ctrl+/`), then click Clear Filters.\n3. Switch Group By between None, Status, and Tasks, and collapse/expand a group.\n4. Combine Linked Tasks = Needs Review with Group By = Status, then switch to Board and back to Checks.",
+  "expected": "2. Only matching checks appear with the filtered count; Waiting on You steps aside while filtering and returns when cleared; Needs Review shows only checks still waiting on a human Passed run for Review, while Active Tasks includes open-task checks and hides Done-only checks.\n3. Non-empty groups appear in order with colored status/task headers and counts, and collapse/expand cleanly.\n4. Combining both dimensions works smoothly, and switching tabs within the session keeps the project's Checks grouping and filters.",
+  "tasks": [
+    "KOMA-098"
+  ],
+  "runs": [
+    {
+      "id": "13d94982-b580-403a-b51d-c31f1ef7fcaf",
+      "result": "partial",
+      "evidence": "0.1.88: Added Checks filtering (status including Not Passed, linked-task state Needs Review/Active/Done/Unlinked, and search with Ctrl+/) and collapsible grouping (None, Status, Tasks) in ChecksView with unit tests in checksFilter.test.ts. Scripts\\Check.cmd passed (all Rust and frontend checks). Real-app visual check pending.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T22:44:37Z"
+    }
+  ],
+  "created_at": "2026-12-08T22:44:14Z",
+  "updated_at": "2026-12-08T22:44:37Z"
+}

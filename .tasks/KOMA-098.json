@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-098",
+  "aliases": [],
+  "title": "Checks ⇒ Groups & Filters",
+  "description": "## Current\n\n## Proposed\n\n- Group by status (none, passed, failed…) \n- Filters (e.g. none, passed, failed…) \nAnd a different dimension for active vs done related tasks. (So we can have it only show checks that still need doing for review.)\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 76000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "184122bd-d709-4001-92b7-06ac0770860e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Effort: S (pure frontend filtering/grouping module with unit tests plus ChecksView toolbar and collapsible group sections).\n\nImplemented in 0.1.88:\n- Added two orthogonal filter dimensions on the Checks page: run status (`All Statuses`, `Not Passed`, `Failed`, `Partial`, `Never Run`, `Passed`) and linked-task state (`All Tasks`, `Needs Review`, `Active Tasks`, `Done Tasks`, `No Linked Tasks`), alongside `Ctrl+/`-wired text search and per-project session persistence.\n- Added collapsible `Group By` (`None`, `Status`, `Tasks`) with colored status/task headers and counts, keeping `Waiting on You` at the top when unfiltered and showing a clear empty-filter state when no checks match.\n- Verified with `Scripts\\Check.cmd` (all Rust formatting, Clippy, workspace tests, TypeScript check, ESLint, and Vitest checks including `checksFilter.test.ts` passed). Added manual check `checks-page-groups-and-filters` with partial agent evidence.",
+      "created_at": "2026-12-08T22:44:57Z",
+      "updated_at": "2026-12-08T22:44:57Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "review_since": "2026-12-08T22:45:12Z",
+  "changelog_entry": "The Checks page now supports filtering by run status, linked-task state (including Needs Review vs Active vs Done), and text search, and grouping into collapsible Status or Tasks sections.",
+  "created_at": "2026-12-08T22:32:48Z",
+  "updated_at": "2026-12-08T22:45:12Z",
+  "closed_at": null
+}
