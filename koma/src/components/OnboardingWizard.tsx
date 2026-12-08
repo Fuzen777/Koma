@@ -12,6 +12,7 @@ import { AppearanceControls } from "./AppearanceControls"
 import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { CopyableCodeBlock } from "./CopyableCodeBlock"
+import { McpTrustTips } from "./McpTrustTips"
 import { ProjectIcon } from "./ProjectIcon"
 import { ProjectSourceActions } from "./ProjectSourceActions"
 
@@ -142,6 +143,7 @@ export function OnboardingWizard({
                 title={strings.settings.mcpConfigHeading}
                 content={MCP_CONFIG_SNIPPET}
               />
+              <McpTrustTips />
             </>
           ) : null}
 

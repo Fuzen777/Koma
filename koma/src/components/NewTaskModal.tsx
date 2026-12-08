@@ -305,15 +305,11 @@ export function NewTaskModal({
     ) ?? []
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={strings.newTaskModal.title}
-      onClick={onClose}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
-    >
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4">
       <div
-        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={strings.newTaskModal.title}
         className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">

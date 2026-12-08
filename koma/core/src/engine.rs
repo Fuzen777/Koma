@@ -1093,7 +1093,21 @@ impl Engine {
 
     /// Queries tasks matching `filter` using SQLite and FTS5.
     /// Without a project filter, archived projects are left out.
-    pub fn list_tasks(&self, filter: TaskFilter) -> KomaResult<Vec<TaskRecord>> {
+    pub fn list_tasks(&self, mut filter: TaskFilter) -> KomaResult<Vec<TaskRecord>> {
+        if let Some(ref uid) = filter.project_uid
+            && let Some(project) = self.db.find_project(uid)?
+        {
+            if let Some(ref status) = filter.status
+                && let Ok((id, _)) = resolve_status_def(&project.config, status)
+            {
+                filter.status = Some(id);
+            }
+            if let Some(ref task_type) = filter.task_type
+                && let Ok(id) = resolve_type_id(&project.config, task_type)
+            {
+                filter.task_type = Some(id);
+            }
+        }
         let archived = if filter.project_uid.is_none() {
             self.archived_project_uids()?
         } else {
@@ -1951,17 +1965,81 @@ impl Engine {
     }
 }
 
-pub(crate) fn resolve_type_id(config: &ProjectConfig, input: &str) -> KomaResult<String> {
+/// Normalizes a status or type token for forgiving lookup by lowercasing and collapsing
+/// whitespace, hyphens, and underscores into single spaces (`in_progress` == `In Progress`).
+fn normalize_taxonomy_token(value: &str) -> String {
+    value
+        .split(|c: char| c.is_whitespace() || c == '-' || c == '_')
+        .filter(|part| !part.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn resolve_taxonomy_item<'a, T>(
+    items: &'a [T],
+    input: &str,
+    id_of: fn(&T) -> &str,
+    label_of: fn(&T) -> &str,
+) -> Option<&'a T> {
     let trimmed = input.trim();
-    config
-        .types
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(found) = items
         .iter()
-        .find(|t| t.id.eq_ignore_ascii_case(trimmed) || t.label.eq_ignore_ascii_case(trimmed))
+        .find(|item| id_of(item).eq_ignore_ascii_case(trimmed))
+    {
+        return Some(found);
+    }
+    if let Some(found) = items
+        .iter()
+        .find(|item| label_of(item).eq_ignore_ascii_case(trimmed))
+    {
+        return Some(found);
+    }
+    let normalized = normalize_taxonomy_token(trimmed);
+    if normalized.is_empty() {
+        return None;
+    }
+    items
+        .iter()
+        .find(|item| normalize_taxonomy_token(id_of(item)) == normalized)
+        .or_else(|| {
+            items
+                .iter()
+                .find(|item| normalize_taxonomy_token(label_of(item)) == normalized)
+        })
+}
+
+fn format_valid_taxonomy_options<T>(
+    items: &[T],
+    id_of: fn(&T) -> &str,
+    label_of: fn(&T) -> &str,
+) -> String {
+    items
+        .iter()
+        .map(|item| {
+            let id = id_of(item);
+            let label = label_of(item);
+            if id.eq_ignore_ascii_case(label) {
+                id.to_string()
+            } else {
+                format!("{id} ({label})")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(crate) fn resolve_type_id(config: &ProjectConfig, input: &str) -> KomaResult<String> {
+    resolve_taxonomy_item(&config.types, input, |t| &t.id, |t| &t.label)
         .map(|t| t.id.clone())
         .ok_or_else(|| {
             KomaError::Validation(format!(
-                "Task type '{input}' is not defined in project '{}'",
-                config.name
+                "Task type '{input}' is not defined in project '{}'. Valid types: {}",
+                config.name,
+                format_valid_taxonomy_options(&config.types, |t| &t.id, |t| &t.label)
             ))
         })
 }
@@ -1984,16 +2062,13 @@ pub(crate) fn resolve_status_def(
     config: &ProjectConfig,
     input: &str,
 ) -> KomaResult<(String, StatusGroup)> {
-    let trimmed = input.trim();
-    config
-        .statuses
-        .iter()
-        .find(|s| s.id.eq_ignore_ascii_case(trimmed) || s.label.eq_ignore_ascii_case(trimmed))
+    resolve_taxonomy_item(&config.statuses, input, |s| &s.id, |s| &s.label)
         .map(|s| (s.id.clone(), s.group))
         .ok_or_else(|| {
             KomaError::Validation(format!(
-                "Status '{input}' is not defined in project '{}'",
-                config.name
+                "Status '{input}' is not defined in project '{}'. Valid statuses: {}",
+                config.name,
+                format_valid_taxonomy_options(&config.statuses, |s| &s.id, |s| &s.label)
             ))
         })
 }
@@ -2883,5 +2958,69 @@ mod tests {
         let ready = engine.ready_tasks(Some(&koto.uid), None).unwrap();
         assert_eq!(ready.len(), 1);
         assert_eq!(ready[0].task.title, "Work");
+    }
+
+    #[test]
+    fn status_and_type_resolution_matches_labels_and_separators() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let mut koto = engine
+            .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
+            .unwrap();
+        koto.config.types.push(TypeDef {
+            id: "tech-debt".to_string(),
+            label: "Tech Debt".to_string(),
+        });
+        let koto = engine
+            .update_project_config(&koto.uid, koto.config)
+            .unwrap();
+
+        let created = engine
+            .create_task(CreateTaskInput {
+                project_uid: koto.uid.clone(),
+                title: "Clean up legacy adapter".to_string(),
+                task_type: Some("tech_debt".to_string()),
+                status: Some("in_progress".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(created.task.task_type, "tech-debt");
+        assert_eq!(created.task.status, "current");
+        assert_eq!(created.status_group, StatusGroup::Active);
+
+        for variant in ["current", "In Progress", "in_progress", "in-progress"] {
+            let updated = engine
+                .update_task(
+                    &created.task.id,
+                    Some(&koto.uid),
+                    UpdateTaskInput {
+                        status: Some(variant.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(updated.task.status, "current");
+            assert_eq!(updated.status_group, StatusGroup::Active);
+
+            let filtered = engine
+                .list_tasks(TaskFilter {
+                    project_uid: Some(koto.uid.clone()),
+                    status: Some(variant.to_string()),
+                    task_type: Some("Tech Debt".to_string()),
+                    ..Default::default()
+                })
+                .unwrap();
+            assert_eq!(filtered.len(), 1);
+            assert_eq!(filtered[0].task.id, created.task.id);
+        }
+
+        for variant in ["feature", "Feature", "tech_debt", "tech-debt", "Tech Debt"] {
+            assert!(resolve_type_id(&koto.config, variant).is_ok());
+        }
+
+        let err = resolve_status_def(&koto.config, "bogus").unwrap_err();
+        let message = err.to_string();
+        assert!(message.contains("Valid statuses:"), "{message}");
+        assert!(message.contains("current (In Progress)"), "{message}");
     }
 }

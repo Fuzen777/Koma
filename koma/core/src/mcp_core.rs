@@ -21,6 +21,30 @@ const PARSE_ERROR_CODE: i64 = -32700;
 const INVALID_PARAMS_CODE: i64 = -32602;
 const METHOD_NOT_FOUND_CODE: i64 = -32601;
 
+/// Canonical ordered list of every MCP tool advertised by `koma mcp`.
+pub const MCP_TOOL_NAMES: &[&str] = &[
+    "koma_prime",
+    "koma_list_projects",
+    "koma_list_tasks",
+    "koma_ready_tasks",
+    "koma_get_task",
+    "koma_create_task",
+    "koma_update_task",
+    "koma_add_comment",
+    "koma_move_task",
+    "koma_delete_task",
+    "koma_list_checks",
+    "koma_create_check",
+    "koma_link_check",
+    "koma_record_check_run",
+    "koma_changelog",
+    "koma_find_duplicates",
+    "koma_attach_file",
+    "koma_detach_file",
+    "koma_sync_status",
+    "koma_list_templates",
+];
+
 /// Incoming JSON-RPC 2.0 request or notification.
 #[derive(Debug, Clone, Deserialize)]
 pub struct JsonRpcRequest {
@@ -374,6 +398,12 @@ struct UpdateTaskArgs {
     why_deferred: Option<String>,
     #[serde(default)]
     trigger: Option<String>,
+    #[serde(default)]
+    comment: Option<String>,
+    #[serde(default)]
+    comment_author: Option<String>,
+    #[serde(default)]
+    comment_author_type: Option<AuthorType>,
 }
 
 fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
@@ -416,6 +446,15 @@ struct DeleteTaskArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct InitialCheckRunArgs {
+    result: CheckResult,
+    #[serde(default)]
+    evidence: String,
+    #[serde(default)]
+    author: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct CreateCheckArgs {
     title: String,
     #[serde(default)]
@@ -426,6 +465,8 @@ struct CreateCheckArgs {
     expected: Option<String>,
     #[serde(default)]
     tasks: Option<Vec<String>>,
+    #[serde(default)]
+    run: Option<InitialCheckRunArgs>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -546,6 +587,18 @@ fn resolve_explicit_project_uid(
     }
 }
 
+fn resolve_comment_author(author: Option<&str>, author_type: AuthorType) -> String {
+    let default_author = match author_type {
+        AuthorType::Human => "human",
+        AuthorType::Agent => "agent",
+    };
+    author
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(default_author)
+        .to_string()
+}
+
 fn dispatch_tool(
     engine: &Engine,
     default_cwd: &Path,
@@ -553,6 +606,16 @@ fn dispatch_tool(
     arguments: Value,
 ) -> KomaResult<Value> {
     match name {
+        "koma_prime" => {
+            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let project = args
+                .project
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let (payload, _) = crate::prime::build_prime(engine, default_cwd, project)?;
+            Ok(serde_json::to_value(payload)?)
+        }
         "koma_list_projects" => {
             let args: ListProjectsArgs = parse_tool_args(arguments)?;
             let mut projects = engine.list_projects_summary()?;
@@ -675,6 +738,13 @@ fn dispatch_tool(
         }
         "koma_update_task" => {
             let args: UpdateTaskArgs = parse_tool_args(arguments)?;
+            if let Some(ref body) = args.comment
+                && body.trim().is_empty()
+            {
+                return Err(KomaError::Validation(
+                    "Comment body cannot be empty".to_string(),
+                ));
+            }
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let before = engine.get_task(&args.id, project_uid.as_deref())?;
@@ -721,6 +791,21 @@ fn dispatch_tool(
             } else {
                 updated
             };
+            let updated = if let Some(body) = args.comment {
+                let author_type = args.comment_author_type.unwrap_or(AuthorType::Agent);
+                let author = resolve_comment_author(args.comment_author.as_deref(), author_type);
+                engine.add_comment(
+                    &updated.task.id,
+                    Some(&updated.project_uid),
+                    AddCommentInput {
+                        author,
+                        author_type,
+                        body,
+                    },
+                )?
+            } else {
+                updated
+            };
             let mut value = with_structure_warnings(engine, &updated)?;
             if updated.status_group == StatusGroup::Done
                 && before.status_group != StatusGroup::Done
@@ -735,17 +820,7 @@ fn dispatch_tool(
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let author_type = args.author_type.unwrap_or(AuthorType::Agent);
-            let default_author = match author_type {
-                AuthorType::Human => "human",
-                AuthorType::Agent => "agent",
-            };
-            let author = args
-                .author
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or(default_author)
-                .to_string();
+            let author = resolve_comment_author(args.author.as_deref(), author_type);
             let updated = engine.add_comment(
                 &args.id,
                 project_uid.as_deref(),
@@ -803,6 +878,20 @@ fn dispatch_tool(
                     tasks: args.tasks,
                 },
             )?;
+            let check = if let Some(run) = args.run {
+                engine.record_check_run(
+                    &project,
+                    &check.id,
+                    RecordRunInput {
+                        result: run.result,
+                        evidence: run.evidence,
+                        author: run.author.unwrap_or_default(),
+                        author_type: AuthorType::Agent,
+                    },
+                )?
+            } else {
+                check
+            };
             Ok(serde_json::to_value(check)?)
         }
         "koma_link_check" => {
@@ -926,12 +1015,52 @@ fn with_structure_warnings(engine: &Engine, record: &TaskRecord) -> KomaResult<V
     Ok(value)
 }
 
+fn read_only_annotations() -> Value {
+    json!({
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+    })
+}
+
+fn local_write_annotations(idempotent: bool) -> Value {
+    json!({
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": idempotent,
+        "openWorldHint": false
+    })
+}
+
+fn destructive_annotations(idempotent: bool) -> Value {
+    json!({
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": idempotent,
+        "openWorldHint": false
+    })
+}
+
 /// Returns JSON Schema tool definitions advertised by `tools/list`.
 pub fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
+            "name": "koma_prime",
+            "description": "Return compact project context (valid status IDs/labels/groups, valid task types, subprojects, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI.",
+            "annotations": read_only_annotations(),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
             "name": "koma_list_projects",
             "description": "List tracked Koma projects with ID prefixes and open/review/divergence counts. Archived projects are left out unless include_archived is true; they can still be used when named explicitly.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -943,13 +1072,14 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_list_tasks",
             "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, sync_state, updated_at, description?, effort?, subproject?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' to span all projects)." },
-                    "status": { "type": "string", "description": "Project status ID filter." },
+                    "status": { "type": "string", "description": "Project status ID or label (e.g. current, In Progress, or in_progress)." },
                     "group": { "type": "string", "enum": ["triage", "pending", "active", "review", "done", "parked"] },
-                    "type": { "type": "string", "description": "Task type ID (e.g. bug, feature, improvement, task)." },
+                    "type": { "type": "string", "description": "Task type ID or label (e.g. bug, feature, improvement, task)." },
                     "label": { "type": "string", "description": "Exact label ID filter." },
                     "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
                     "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
@@ -964,6 +1094,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_ready_tasks",
             "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Concerns (type 'concern': observations to watch, not work) are left out; list them with koma_list_tasks type=concern. Same summary shape as koma_list_tasks.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -977,6 +1108,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_get_task",
             "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, files?: [{path, title, absolute_path, exists}]}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -990,6 +1122,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_create_task",
             "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. When open tasks look alike, the response carries similar_tasks [{id, title, project_name, status, status_group, score}]: check them and delete or link the new task instead of keeping a duplicate. Returns the task record {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {...}}; the task fields are under task.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
@@ -997,8 +1130,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "title": { "type": "string", "description": "Concise task title." },
                     "project": { "type": "string", "description": "Target project UID, name, or prefix (defaults to CWD project)." },
                     "description": { "type": "string", "description": "Markdown task description." },
-                    "type": { "type": "string", "description": "Task type ID." },
-                    "status": { "type": "string", "description": "Initial status ID." },
+                    "type": { "type": "string", "description": "Task type ID or label (e.g. feature, bug, improvement)." },
+                    "status": { "type": "string", "description": "Initial status ID or label (e.g. pending, current, or In Progress)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Priority rating 1..=10 (10 = Highest)." },
                     "labels": { "type": "array", "items": { "type": "string" } },
                     "template": { "type": "string", "description": "Explicit template ID override." },
@@ -1014,7 +1147,8 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_task",
-            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task. Moving a task to Done while a linked manual check has no human Passed run adds outstanding_checks to the response (it is not blocked).",
+            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Optionally pass comment to append a chronological Markdown comment in the same call. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task. Moving a task to Done while a linked manual check has no human Passed run adds outstanding_checks to the response (it is not blocked).",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -1023,8 +1157,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "project": { "type": "string", "description": "Optional project scope." },
                     "title": { "type": "string" },
                     "description": { "type": "string" },
-                    "type": { "type": "string" },
-                    "status": { "type": "string" },
+                    "type": { "type": "string", "description": "Task type ID or label." },
+                    "status": { "type": "string", "description": "Status ID or label (e.g. current, In Progress, in_progress, review)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
                     "labels": { "type": "array", "items": { "type": "string" }, "description": "Replace the whole label list. Cannot be combined with add_labels/remove_labels." },
                     "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add, keeping all others. Adding one already present is harmless." },
@@ -1036,7 +1170,10 @@ pub fn tool_definitions() -> Vec<Value> {
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
                     "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
-                    "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." }
+                    "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
+                    "comment": { "type": "string", "description": "Optional Markdown comment to append in the same call instead of calling koma_add_comment separately." },
+                    "comment_author": { "type": "string", "description": "Author name for the optional comment, such as Claude, Codex, or Gemini." },
+                    "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." }
                 },
                 "additionalProperties": false
             }
@@ -1044,6 +1181,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_add_comment",
             "description": "Append a chronological Markdown comment to a task without modifying its description. Returns the task record {..., task: {...}}.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "body"],
@@ -1060,6 +1198,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_move_task",
             "description": "Move a task into another registered project, allocating a fresh target ID, recording its old ID in aliases[], and mapping status semantically.",
+            "annotations": destructive_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "target_project"],
@@ -1075,6 +1214,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_delete_task",
             "description": "Remove a task's .json file from .tasks/ and record a deletion tombstone in SQLite.",
+            "annotations": destructive_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -1089,6 +1229,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_list_checks",
             "description": "List the project's manual checks (things a person verifies in the real app), each with {check: {id, title, steps, expected, tasks, runs}, last_run, outstanding_for}. outstanding_for lists linked tasks in Review still waiting for a human Passed run.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1099,7 +1240,8 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_check",
-            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done. Use it for anything only a person or a real environment can verify. Returns the check.",
+            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Use it for anything only a person or a real environment can verify. Returns the check.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
@@ -1108,7 +1250,18 @@ pub fn tool_definitions() -> Vec<Value> {
                     "steps": { "type": "string", "description": "What to do, in Markdown." },
                     "expected": { "type": "string", "description": "What should happen." },
                     "tasks": { "type": "array", "items": { "type": "string" }, "description": "Task IDs that need this check." },
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
+                    "run": {
+                        "type": "object",
+                        "required": ["result"],
+                        "properties": {
+                            "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
+                            "evidence": { "type": "string", "description": "What was run and what it showed." },
+                            "author": { "type": "string", "description": "Your name, e.g. Claude, Codex, or Gemini." }
+                        },
+                        "additionalProperties": false,
+                        "description": "Optional initial agent run to record immediately after creating the check."
+                    }
                 },
                 "additionalProperties": false
             }
@@ -1116,6 +1269,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_link_check",
             "description": "Link a task to a check (or unlink with unlink: true). Returns the check.",
+            "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
                 "required": ["check", "task"],
@@ -1131,6 +1285,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_record_check_run",
             "description": "Record automated evidence for a check (e.g. a synthetic test passed). Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns the check.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["check", "result"],
@@ -1147,6 +1302,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_changelog",
             "description": "Changelog entries of tasks completed in a range, grouped by version and type, as Markdown ready for CHANGELOG.md. By default the range is everything done since the last publish. Returns {current_version, since, items: [{id, task_type, entry, done_version, closed_at}], markdown}. Tasks without a changelog_entry are left out. write: true also inserts the section into the project's CHANGELOG.md and records the publish; ask the user first.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1161,6 +1317,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_find_duplicates",
             "description": "Scan one project's open tasks for suspected duplicate pairs (similar titles), most alike first. Returns [{first, second, score}] with task previews. Pairs linked as Related or marked Not a Duplicate are left out.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1172,6 +1329,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_attach_file",
             "description": "Link a file to a task so later sessions find it: pass path for an existing project file, or new_file to create one in .tasks/files/<ID>/ (.md is added without an extension) and then write your analysis into the returned absolute_path. Returns {id, files: [{path, title, absolute_path, exists}]}; koma_get_task lists the same files.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
@@ -1188,6 +1346,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_detach_file",
             "description": "Unlink a file from a task. The file stays on disk. Returns {id, files}.",
+            "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "path"],
@@ -1202,6 +1361,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_sync_status",
             "description": "Check repo .tasks/ vs SQLite mirror divergence counts before or after Git branch changes.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1213,6 +1373,7 @@ pub fn tool_definitions() -> Vec<Value> {
         json!({
             "name": "koma_list_templates",
             "description": "List available global and project-specific task templates. Templates with enforce_structure list their sections (Markdown headings): write the description as those headings with content under each, plus an optional Notes heading for anything else; with allow_empty_headers, empty sections are dropped.",
+            "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1283,30 +1444,40 @@ mod tests {
             .iter()
             .filter_map(|t| t.get("name").and_then(Value::as_str))
             .collect();
-        assert_eq!(
-            names,
-            vec![
-                "koma_list_projects",
-                "koma_list_tasks",
-                "koma_ready_tasks",
-                "koma_get_task",
-                "koma_create_task",
-                "koma_update_task",
-                "koma_add_comment",
-                "koma_move_task",
-                "koma_delete_task",
-                "koma_list_checks",
-                "koma_create_check",
-                "koma_link_check",
-                "koma_record_check_run",
-                "koma_changelog",
-                "koma_find_duplicates",
-                "koma_attach_file",
-                "koma_detach_file",
-                "koma_sync_status",
-                "koma_list_templates",
-            ]
-        );
+        assert_eq!(names, MCP_TOOL_NAMES);
+
+        let read_only = [
+            "koma_prime",
+            "koma_list_projects",
+            "koma_list_tasks",
+            "koma_ready_tasks",
+            "koma_get_task",
+            "koma_list_checks",
+            "koma_find_duplicates",
+            "koma_sync_status",
+            "koma_list_templates",
+        ];
+        for tool in tools {
+            let name = tool["name"].as_str().expect("tool name");
+            let annotations = tool["annotations"].as_object().expect("tool annotations");
+            assert_eq!(annotations["openWorldHint"], json!(false), "{name}");
+            if read_only.contains(&name) {
+                assert_eq!(annotations["readOnlyHint"], json!(true), "{name}");
+                assert_eq!(annotations["destructiveHint"], json!(false), "{name}");
+            } else if matches!(name, "koma_delete_task" | "koma_move_task") {
+                assert_eq!(annotations["readOnlyHint"], json!(false), "{name}");
+                assert_eq!(annotations["destructiveHint"], json!(true), "{name}");
+            } else {
+                assert_eq!(annotations["readOnlyHint"], json!(false), "{name}");
+                assert_eq!(annotations["destructiveHint"], json!(false), "{name}");
+            }
+        }
+        let changelog = tools
+            .iter()
+            .find(|t| t["name"] == "koma_changelog")
+            .expect("koma_changelog");
+        assert_eq!(changelog["annotations"]["readOnlyHint"], json!(false));
+        assert_eq!(changelog["annotations"]["destructiveHint"], json!(false));
     }
 
     #[test]
@@ -1674,5 +1845,72 @@ mod tests {
             )["isError"],
             true
         );
+    }
+
+    #[test]
+    fn prime_compound_mutations_and_forgiving_status_work_via_mcp() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+
+        let prime = tool_payload(&tool_call(&engine, &proj, "koma_prime", json!({})));
+        assert_eq!(prime["active_project"]["prefix"], "KOTO");
+        assert!(prime["active_project"]["statuses"].is_array());
+        assert!(prime["active_project"]["types"].is_array());
+        let mcp_tools: Vec<String> =
+            serde_json::from_value(prime["mcp_tools"].clone()).expect("mcp_tools");
+        assert_eq!(
+            mcp_tools.iter().map(String::as_str).collect::<Vec<_>>(),
+            MCP_TOOL_NAMES
+        );
+
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Compound MCP path" }),
+        );
+
+        let updated = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({
+                "id": "KOTO-001",
+                "status": "in_progress",
+                "comment": "Started work.",
+                "comment_author": "Gemini"
+            }),
+        ));
+        assert_eq!(updated["task"]["status"], "current");
+        assert_eq!(updated["status_group"], "active");
+        assert_eq!(updated["task"]["comments"].as_array().unwrap().len(), 1);
+        assert_eq!(updated["task"]["comments"][0]["author"], "Gemini");
+        assert_eq!(updated["task"]["comments"][0]["author_type"], "agent");
+        assert_eq!(updated["task"]["comments"][0]["body"], "Started work.");
+
+        let check = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_check",
+            json!({
+                "title": "Verify MCP Compound",
+                "tasks": ["KOTO-001"],
+                "run": {
+                    "result": "partial",
+                    "evidence": "Unit tests passed.",
+                    "author": "Gemini"
+                }
+            }),
+        ));
+        assert_eq!(check["tasks"], json!(["KOTO-001"]));
+        assert_eq!(check["runs"].as_array().unwrap().len(), 1);
+        assert_eq!(check["runs"][0]["author"], "Gemini");
+        assert_eq!(check["runs"][0]["author_type"], "agent");
+        assert_eq!(check["runs"][0]["result"], "partial");
+        assert_eq!(check["runs"][0]["evidence"], "Unit tests passed.");
     }
 }

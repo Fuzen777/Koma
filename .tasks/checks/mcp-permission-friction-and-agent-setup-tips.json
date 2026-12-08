@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "mcp-permission-friction-and-agent-setup-tips",
+  "title": "MCP Permission Friction and Agent Setup Tips",
+  "steps": "1. Open Settings → Agent and MCP Setup (and Setup Wizard → Agent Setup) in Dark and Light themes, and expand Reduce Permission Prompts.\n2. Copy the Claude Code allowlist snippet and confirm it copies cleanly.\n3. Rebuild the release CLI (`cargo build --release -p koma-cli` inside `koma/`) and reconnect an MCP client (e.g. Antigravity or Claude Code), then ask an agent to inspect a task (`koma_prime` / `koma_get_task`) and update it with a comment.",
+  "expected": "1–2. The collapsible tips card renders cleanly in both themes, expands/collapses cleanly, and copies valid JSON.\n3. The rebuilt MCP server advertises 20 tools with annotations (`readOnlyHint: true` on read tools), `koma_prime` works over MCP, `koma_update_task` accepts `status: \"in_progress\"` and `comment` in one call, and read-only calls require fewer or no client prompts.",
+  "tasks": [
+    "KOMA-096"
+  ],
+  "runs": [
+    {
+      "id": "56be523a-777d-4ee6-808c-addfd1119438",
+      "result": "partial",
+      "evidence": "0.1.86: Added MCP tool annotations on all 20 tools, shared koma-core::prime + koma_prime MCP tool, compound comment on koma_update_task and run on koma_create_check, forgiving status/type matching, updated AGENTS.md template with retired lines, and Reduce Permission Prompts UI in OnboardingWizard and SettingsView. Scripts\\Check.cmd passed (all Rust and frontend tests/lints). Visual UI check and rebuilt MCP client verification pending.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T12:16:43Z"
+    }
+  ],
+  "created_at": "2026-12-08T12:16:36Z",
+  "updated_at": "2026-12-08T12:16:43Z"
+}

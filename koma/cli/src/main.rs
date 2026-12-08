@@ -16,8 +16,8 @@ use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
     MoveTaskInput, MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
-    StatusGroup, SubprojectDef, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
-    TaskSyncResolution, Template, UpdateTaskInput,
+    StatusGroup, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution,
+    Template, UpdateTaskInput,
 };
 use koma_core::similar::SimilarTasksQuery;
 use serde::Serialize;
@@ -549,38 +549,6 @@ struct DeleteTaskResult {
     id: String,
 }
 
-#[derive(Serialize)]
-struct PrimeStatusEntry {
-    id: String,
-    label: String,
-    group: StatusGroup,
-}
-
-#[derive(Serialize)]
-struct PrimeProjectEntry {
-    uid: String,
-    name: String,
-    prefix: String,
-    open_count: u32,
-    review_count: u32,
-    triage_count: u32,
-    divergence_count: u32,
-    types: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    subprojects: Vec<SubprojectDef>,
-    statuses: Vec<PrimeStatusEntry>,
-    /// The project's AGENTS.md has an older Koma section.
-    agents_md_outdated: bool,
-}
-
-#[derive(Serialize)]
-struct PrimePayload {
-    active_project: Option<PrimeProjectEntry>,
-    projects: Vec<ProjectSummary>,
-    workflow: Vec<&'static str>,
-    mcp_tools: Vec<&'static str>,
-}
-
 enum RenderedOutput {
     Nothing,
     Output {
@@ -939,132 +907,6 @@ fn format_templates_human(templates: &[Template]) -> String {
         ));
     }
     lines.join("\n")
-}
-
-fn build_prime_payload(
-    engine: &Engine,
-    cwd: &Path,
-    project_flag: Option<&str>,
-) -> KomaResult<(PrimePayload, String)> {
-    let projects = engine.list_projects_summary()?;
-    let active_proj = resolve_optional_project(engine, cwd, project_flag)?;
-    let active_summary = active_proj
-        .as_ref()
-        .and_then(|proj| projects.iter().find(|s| s.uid == proj.uid).cloned());
-
-    let active_entry = active_summary.as_ref().map(|summary| {
-        let mut statuses = summary.config.statuses.clone();
-        statuses.sort_by_key(|s| s.order);
-        PrimeProjectEntry {
-            uid: summary.uid.clone(),
-            name: summary.name.clone(),
-            prefix: summary.prefix.clone(),
-            open_count: summary.open_count,
-            review_count: summary.review_count,
-            triage_count: summary.triage_count,
-            divergence_count: summary.divergence_count,
-            types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
-            subprojects: summary.config.subprojects.clone(),
-            statuses: statuses
-                .into_iter()
-                .map(|s| PrimeStatusEntry {
-                    id: s.id,
-                    label: s.label,
-                    group: s.group,
-                })
-                .collect(),
-            agents_md_outdated: engine
-                .preview_agents_md(&summary.uid)
-                .is_ok_and(|preview| preview.action.is_outdated()),
-        }
-    });
-
-    let mut text = String::from("# Koma Agent Context\n\n");
-    if let Some(active) = &active_entry {
-        text.push_str(&format!(
-            "Active Project: {} (prefix: {})\nCounts: {} open, {} triage, {} review, {} diverged\n",
-            active.name,
-            active.prefix,
-            active.open_count,
-            active.triage_count,
-            active.review_count,
-            active.divergence_count
-        ));
-        text.push_str(&format!("Valid Types: {}\n", active.types.join(", ")));
-        if !active.subprojects.is_empty() {
-            text.push_str("Subprojects (set with --subproject / `subproject`):\n");
-            for sub in &active.subprojects {
-                let mut line = format!("- {} ({})", sub.id, sub.name);
-                if let Some(folder) = &sub.folder {
-                    line.push_str(&format!(", folder {folder}"));
-                }
-                if let Some(description) = &sub.description {
-                    line.push_str(&format!(": {description}"));
-                }
-                text.push_str(&line);
-                text.push('\n');
-            }
-        }
-        let status_list: Vec<String> = active
-            .statuses
-            .iter()
-            .map(|s| format!("{} ({:?})", s.id, s.group))
-            .collect();
-        if active.agents_md_outdated {
-            text.push_str("Warning: this project's AGENTS.md has an out-of-date Koma section. Tell the user, who can refresh it in Koma (Settings, AGENTS.md) or with `koma agents-md --write`.\n");
-        }
-        text.push_str(&format!("Valid Statuses: {}\n\n", status_list.join(", ")));
-    } else {
-        let visible: Vec<&ProjectSummary> = projects.iter().filter(|p| !p.is_archived).collect();
-        text.push_str(&format!("Tracked Projects: {}\n", visible.len()));
-        for proj in visible {
-            text.push_str(&format!(
-                "- {} [{}]: {} open, {} review, {} diverged\n",
-                proj.name, proj.prefix, proj.open_count, proj.review_count, proj.divergence_count
-            ));
-        }
-        text.push('\n');
-    }
-
-    text.push_str("Workflow Rules:\n");
-    text.push_str("1. Start by checking `koma ready --json` or `koma_ready_tasks` for unblocked work sorted by priority.\n");
-    text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use `koma update` / `koma comment` or MCP tools.\n");
-    text.push_str("3. Record progress in Linear-style comments (`koma comment <ID> \"...\" --author-type agent`) instead of mutating task descriptions.\n");
-    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set its user-facing `changelog_entry` (leave it empty for chores).\n");
-
-    let payload = PrimePayload {
-        active_project: active_entry,
-        projects,
-        workflow: vec![
-            "Inspect unblocked tasks with `koma ready --json` or `koma_ready_tasks`.",
-            "Fetch full task context and `@ID-###` mentions with `koma show <ID> --json` or `koma_get_task`.",
-            "Log progress via `koma comment` / `koma_add_comment` (`author_type: agent`) to preserve descriptions.",
-            "Verify branch consistency anytime with `koma sync-status --json` or `koma_sync_status`.",
-        ],
-        mcp_tools: vec![
-            "koma_list_projects",
-            "koma_list_tasks",
-            "koma_ready_tasks",
-            "koma_get_task",
-            "koma_create_task",
-            "koma_update_task",
-            "koma_add_comment",
-            "koma_move_task",
-            "koma_delete_task",
-            "koma_list_checks",
-            "koma_create_check",
-            "koma_link_check",
-            "koma_record_check_run",
-            "koma_changelog",
-            "koma_find_duplicates",
-            "koma_attach_file",
-            "koma_detach_file",
-            "koma_sync_status",
-            "koma_list_templates",
-        ],
-    };
-
-    Ok((payload, text))
 }
 
 fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
@@ -1674,7 +1516,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         }
         Command::Prime => {
             let (engine, cwd) = open_engine()?;
-            let (payload, human) = build_prime_payload(&engine, &cwd, project_flag)?;
+            let (payload, human) = koma_core::prime::build_prime(&engine, &cwd, project_flag)?;
             RenderedOutput::from_data(payload, human)
         }
         Command::Mcp => {

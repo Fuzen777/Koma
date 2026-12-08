@@ -2,6 +2,22 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.86 - 2026-12-08
+
+### Added
+
+- KOMA-096. Koma's MCP tools now advertise standard tool annotations (read-only, non-destructive local write, and destructive) so MCP clients can auto-approve reads, plus a read-only `koma_prime` MCP tool and collapsible Reduce Permission Prompts guidance (with a copyable Claude Code allowlist) in Setup Wizard → Agent Setup and Settings → Agent and MCP Setup.
+
+### Changed
+
+- KOMA-096. `koma_update_task` accepts an optional `comment` (with author fields), `koma_create_check` accepts an optional initial agent `run`, status and type lookups match separator variants like `in_progress` alongside IDs and labels (listing valid options on errors), and the managed `AGENTS.md` section now recommends MCP first with CLI fallback.
+
+## 0.1.85 - 2026-12-08
+
+### Changed
+
+- KOMA-095. Clicking outside the New Task dialog no longer closes it, avoiding accidental dismissal while writing a task. Use Cancel, the close button, or Escape to close it.
+
 ## 0.1.84 - 2026-12-06
 
 ### Changed

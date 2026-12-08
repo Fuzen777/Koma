@@ -7,6 +7,7 @@ import { AppearanceControls } from "../components/AppearanceControls"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { CopyableCodeBlock } from "../components/CopyableCodeBlock"
+import { McpTrustTips } from "../components/McpTrustTips"
 import { MCP_CONFIG_SNIPPET } from "../agentSetup"
 import type { OnboardingStep } from "../onboarding"
 import { useAppMeta, useSaveSettings, useSettings } from "../queries"
@@ -327,6 +328,7 @@ export function SettingsView({
           title={strings.settings.mcpConfigHeading}
           content={MCP_CONFIG_SNIPPET}
         />
+        <McpTrustTips />
         <AgentsMdCard />
       </section>
     </div>

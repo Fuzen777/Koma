@@ -17,6 +17,7 @@ pub mod inheritance;
 pub mod mcp_core;
 pub mod model;
 pub mod order;
+pub mod prime;
 pub mod similar;
 pub mod sync;
 pub mod task_files;

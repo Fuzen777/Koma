@@ -19,16 +19,19 @@ const SECTION_END: &str = "<!-- koma:end -->";
 /// The instructions Koma adds for agents working in a tracked project.
 pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 
-- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.
-- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.
-- Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.
+- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
+- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.
 - Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
 - Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.";
 
 /// Lines Koma once wrote in its section but no longer does. They are recognized as Koma's own,
 /// so a refresh drops them instead of offering them as the project's agent notes. When a line of
 /// `AGENTS_MD_SECTION_BODY` is reworded or removed, add its old text here.
-const RETIRED_SECTION_LINES: &[&str] = &[];
+const RETIRED_SECTION_LINES: &[&str] = &[
+    "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
+    "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
+    "- Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.",
+];
 
 /// What writing Koma's section would do to a project's `AGENTS.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -472,5 +475,33 @@ mod tests {
             "# Project\n\n@AGENTS.md\n"
         );
         assert_eq!(claude_md_link(root).unwrap(), Some(ClaudeMdLink::Imported));
+    }
+
+    #[test]
+    fn retires_replaced_koma_section_lines_without_custom_notes() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let previous = "\
+# Rules
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.
+- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.
+- Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+<!-- koma:end -->
+";
+        fs::write(root.join(AGENTS_MD_FILE), previous).unwrap();
+
+        let preview = preview_agents_md(root, None).unwrap();
+        assert_eq!(preview.action, AgentsMdAction::Update);
+        assert!(
+            preview.custom_lines.is_empty(),
+            "{:?}",
+            preview.custom_lines
+        );
     }
 }

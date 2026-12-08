@@ -990,6 +990,20 @@ export const strings = {
     copySnippet: "Copy",
     copiedSnippet: "Copied",
 
+    agentTrust: {
+      heading: "Reduce Permission Prompts",
+      summary:
+        "Read-only Koma tools are marked safe for automatic approval. Allow Koma in your MCP client to skip prompts for task updates too.",
+      show: "Show Tips",
+      hide: "Hide",
+      note:
+        "Koma only reads and writes local .tasks/ files and its SQLite mirror. You can allow all Koma tools while keeping delete and move prompted.",
+      claudeCodeHeading: "Claude Code Allowlist (settings.json)",
+      otherClientsHeading: "Other MCP Clients",
+      otherClientsBody:
+        "In Cursor, Antigravity, Codex, or other MCP clients, approve the koma server or its non-destructive tools in your client's MCP settings.",
+    },
+
     aboutHeading: "About",
   },
 

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-095",
+  "aliases": [
+    "KOTO-009"
+  ],
+  "title": "Disable click outside to close the new task modal.",
+  "description": "## Goal\n\n## Behavior\n\n## Out of Scope\n\n## Notes\n\nThis leads to unintended interactions, and is rarely useful for what it does.\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 76000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "542cc41d-9a7a-4f2b-80f1-48d05b197d82",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Effort: XS (isolated UI change in NewTaskModal).\n\nImplemented in 0.1.85. Removed the backdrop click-to-close handler from the New Task dialog so clicking or finishing a text selection outside the dialog no longer discards the draft. Escape, the header close button, and Cancel still close the dialog. Verified with Scripts\\Check.cmd (all Rust and frontend checks passed); manual check new-task-modal-stays-open-on-outside-click added for real-app verification.",
+      "created_at": "2026-12-08T11:16:46Z",
+      "updated_at": "2026-12-08T11:16:46Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "review_since": "2026-12-08T11:16:49Z",
+  "changelog_entry": "Clicking outside the New Task dialog no longer closes it; use Cancel, the close button, or Escape instead.",
+  "created_at": "2026-12-08T11:05:51Z",
+  "updated_at": "2026-12-08T11:16:49Z",
+  "closed_at": null
+}

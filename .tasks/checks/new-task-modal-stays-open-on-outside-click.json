@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "new-task-modal-stays-open-on-outside-click",
+  "title": "New Task Modal Stays Open on Outside Click",
+  "steps": "1. Open the New Task dialog (from the title bar or Ctrl+Shift+N) and type some text into the title or description.\n2. Click the dimmed backdrop outside the dialog, then drag-select text inside a field and release the mouse outside the dialog.\n3. Close the dialog with Escape, reopen it and close with the × button, then reopen it and close with Cancel.",
+  "expected": "2. The dialog stays open and keeps your text.\n3. Escape, the × button, and Cancel each close the dialog.",
+  "tasks": [
+    "KOMA-095"
+  ],
+  "runs": [
+    {
+      "id": "24e22002-ba87-4939-9b7b-b5bab199953e",
+      "result": "partial",
+      "evidence": "0.1.85: Removed backdrop onClick close handler from NewTaskModal while keeping Cancel, the close button, and Escape intact. Scripts\\Check.cmd passed (Rust fmt, clippy, workspace tests, tsc, eslint, vitest). Real-app verification pending.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T11:16:31Z"
+    }
+  ],
+  "created_at": "2026-12-08T11:16:22Z",
+  "updated_at": "2026-12-08T11:16:31Z"
+}
