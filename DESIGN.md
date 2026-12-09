@@ -12,7 +12,7 @@ type: Agent Instructions
 
 | Declaration | Value | Status |
 | --- | --- | --- |
-| Signature color | Placeholder violet (`#7c3aed` Fill / `#a78bfa` Text) in `koma/src/index.css` | Open — awaiting Terminal Control Center's final hue before unifying |
+| Signature color | Blue (`#155dfc` Fill / `#51a2ff` Text, light mode `#1447e6` Text / `#155dfc` Fill) in `koma/src/index.css` — unified with Terminal Control Center | Locked |
 | Density | Undecided (`Compact` planned for Kanban/List triage) | Open — awaiting confirmation |
 | Icon set | Lucide (`lucide-react`) | Locked |
 | Touch support | No (Windows desktop pointer + keyboard first) | Locked |
@@ -24,7 +24,7 @@ type: Agent Instructions
 ## Token Rules
 
 - Every color in the UI comes from the `@theme` block in `koma/src/index.css` using `light-dark(...)`. Never write raw hex or `rgb(...)` values inside React components.
-- Placeholder signature tokens (`--color-accent`, `--color-accent-hover`, `--color-accent-fill`, `--color-accent-fill-hover`) are intentionally isolated in `koma/src/index.css` so finalizing Koma's signature hue only edits four lines.
+- Signature color tokens (`--color-accent`, `--color-accent-hover`, `--color-accent-fill`, `--color-accent-fill-hover`, `--color-accent-soft`, `--color-accent-border`) are declared in `koma/src/index.css` and match Terminal Control Center's Blue palette.
 - Priority has one color ramp, `--color-priority-1` (cold blue) to `--color-priority-10` (hot red) through amber, declared in a `@theme static` block. Anything that colors a priority uses these tokens; green stays out of the ramp because it means Success.
 - Mica and Acrylic keep the root page transparent. Off and unavailable effects use `--color-bg` (`#202020` in dark mode).
 
@@ -59,5 +59,5 @@ type: Agent Instructions
 
 ## App Icon
 
-- Minimal Crest Shogi piece (`駒`) outlined in `#51a2ff` with a promoted chevron mark inside, centered on Terminal Control Center's dark squircle (`#171717` fill, `#404040` border) so both developer tools read together on the Windows taskbar.
+- Minimal Crest Shogi piece (`駒`) outlined in `#51a2ff` with a promoted chevron mark inside, centered on the shared dark rounded square (`#111111` fill, `#404040` border) so Koma and Terminal Control Center read together on the Windows taskbar.
 - Source SVG lives at `koma/src-tauri/icons/source.svg` (generated into the `.ico` / `.png` bundle set via `npm run tauri -- icon src-tauri/icons/source.svg`) and is mirrored at `koma/public/favicon.svg`.

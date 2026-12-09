@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.89 - 2026-12-09
+
+### Changed
+
+- APPS-001, APPS-002. Unified Koma's UI signature accent from placeholder violet to shared developer-tool blue (`#155dfc` Fill / `#51a2ff` Text, matching Terminal Control Center) and aligned the app icon and favicon tile fill to `#111111`.
+
 ## 0.1.88 - 2026-12-08
 
 ### Added
