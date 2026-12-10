@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.90 - 2026-12-10
+
+### Fixed
+
+- Watched generated icon assets explicitly in `koma/src-tauri/build.rs` so Cargo always recompiles the embedded Windows resource icon when icons change without a version or config edit.
+
 ## 0.1.89 - 2026-12-09
 
 ### Changed
