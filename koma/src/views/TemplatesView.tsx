@@ -268,7 +268,10 @@ function TemplateEditorCard({
     settings,
   )
   const extraLabels = (project?.config.labels ?? global?.labels ?? []).filter(
-    (l) => l.id.toLowerCase() !== QUICK_WIN_LABEL,
+    (l) =>
+      l.id.toLowerCase() !== QUICK_WIN_LABEL &&
+      (!l.ephemeral ||
+        draft.default_labels.some((existing) => existing.toLowerCase() === l.id.toLowerCase())),
   )
   const isQuickWin = hasActiveQuickWin(draft.default_labels)
 

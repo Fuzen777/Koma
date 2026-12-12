@@ -15,8 +15,16 @@
       "author": "Gemini",
       "author_type": "agent",
       "ran_at": "2026-12-08T12:16:43Z"
+    },
+    {
+      "id": "c1214b93-0b05-43c8-ab40-b69d5d3ece1e",
+      "result": "partial",
+      "evidence": "Only Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config. Can’t we do more ?",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-12T00:45:16Z"
     }
   ],
   "created_at": "2026-12-08T12:16:36Z",
-  "updated_at": "2026-12-08T12:16:43Z"
+  "updated_at": "2026-12-12T00:45:52Z"
 }

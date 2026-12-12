@@ -24,10 +24,23 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { Archive, ChevronRight, Columns3, Eye, EyeOff, Plus, Search, Tag, X, Zap } from "lucide-react"
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronRight,
+  Columns3,
+  EyeOff,
+  Plus,
+  Search,
+  Tag,
+  X,
+} from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SortPrefs } from "../bindings/SortPrefs"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
@@ -55,9 +68,11 @@ import {
   type SubGroupDef,
 } from "../boardMath"
 import { useBoardViewPrefs } from "../boardViewPrefs"
+import { canOverrideColumnSort, resolveColumnSort, setColumnSortOverride } from "../columnSort"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortControl } from "../components/SortControl"
@@ -74,7 +89,7 @@ import { isConcern, withoutConcernType } from "../concerns"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
 import { useSuppressTaskHover } from "../taskHover"
-import { isManualSort, sortTasks } from "../taskSort"
+import { SORT_KEYS, defaultDescending, isManualSort, sortTasks } from "../taskSort"
 import {
   filterBoardDoneTasks,
   getBoardColumns,
@@ -156,6 +171,9 @@ interface RenderedColumn {
   subGroups: ColumnSubGroup[] | null
   totalCount: number
   hiddenDoneCount: number
+  columnSort: SortPrefs
+  hasSortOverride: boolean
+  manualOrder: boolean
   /** Custom layout columns only: left out while empty, except during a drag. */
   hideWhenEmpty?: boolean
 }
@@ -336,6 +354,8 @@ function BoardColumn({
   cards,
   subGroups,
   manualOrder,
+  columnSort,
+  hasSortOverride,
   sectionsReorderable,
   collapsedSubGroups,
   showEmptySubGroups,
@@ -351,6 +371,8 @@ function BoardColumn({
   onOpenColumnMenu,
   onOpenCardMenu,
   onToggleSubGroup,
+  onFlipColumnDirection,
+  onResetColumnSort,
   minWidth,
   isLastColumn,
   onPreviewWidth,
@@ -363,6 +385,8 @@ function BoardColumn({
   subGroups: ColumnSubGroup[] | null
   /** Under Manual sort cards can be reordered within a column. */
   manualOrder: boolean
+  columnSort: SortPrefs
+  hasSortOverride: boolean
   /** Off on the Custom board, whose sub-group order comes from its layout. */
   sectionsReorderable: boolean
   collapsedSubGroups: ReadonlySet<string>
@@ -379,6 +403,8 @@ function BoardColumn({
   onOpenColumnMenu: (point: { x: number; y: number }) => void
   onOpenCardMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   onToggleSubGroup: (collapseKey: string) => void
+  onFlipColumnDirection: () => void
+  onResetColumnSort: () => void
   /** Minimum width in px; 0 is auto. */
   minWidth: number
   isLastColumn: boolean
@@ -436,6 +462,39 @@ function BoardColumn({
           <h2 className="truncate text-[13px] font-semibold text-fg">{column.label}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {hasSortOverride ? (
+            <span className="inline-flex h-5 items-center overflow-hidden rounded-full border border-accent-border bg-accent-soft text-[10px] font-medium text-accent">
+              {columnSort.key === "manual" ? (
+                <span className="px-1.5" title={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys.manual}`}>
+                  {strings.sort.keys.manual}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onFlipColumnDirection}
+                  aria-label={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys[columnSort.key]} (${columnSort.descending ? strings.sort.descending : strings.sort.ascending})`}
+                  title={`${strings.sort.keys[columnSort.key]} — ${strings.sort.flipColumnDirection}`}
+                  className="inline-flex h-full items-center gap-0.5 pl-1.5 pr-1 transition-colors hover:bg-active"
+                >
+                  <span>{strings.sort.keys[columnSort.key]}</span>
+                  {columnSort.descending ? (
+                    <ArrowDown className="size-2.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowUp className="size-2.5 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onResetColumnSort}
+                aria-label={strings.sort.resetColumnSort}
+                title={strings.sort.resetColumnSort}
+                className="flex h-full items-center px-1 transition-colors hover:bg-active"
+              >
+                <X className="size-2.5 shrink-0" aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
           <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
             {totalCount}
           </span>
@@ -604,6 +663,12 @@ export function ProjectBoardView({
     })
   }
 
+  const updateColumnSort = (column: BoardColumnDef, next: SortPrefs | null) => {
+    saveViewPrefs({
+      column_sorts: setColumnSortOverride(viewPrefs.column_sorts, grouping, column.id, next),
+    })
+  }
+
   /** The column being resized and its width, shown until the saved width comes back. */
   const [draftWidth, setDraftWidth] = useState<{ key: string; width: number } | null>(null)
   const allColumnWidths = settings?.board_column_widths ?? {}
@@ -695,11 +760,27 @@ export function ProjectBoardView({
         collapseKey: collapseKeyOf(columnId, def.id),
       }))
     }
-    // Done keeps its closed-date cutoff order whatever the sort; other columns follow Sort By.
-    const withDoneCutoff = (column: BoardColumnDef, columnTasks: TaskRecord[]) =>
+    // Done keeps its closed-date cutoff order whatever the sort; other columns follow Sort By or their override.
+    const withDoneCutoff = (
+      column: BoardColumnDef,
+      columnTasks: TaskRecord[],
+      columnSort: SortPrefs,
+    ) =>
       column.statusGroup === "done"
         ? filterBoardDoneTasks(columnTasks, doneBoardDays, doneBoardLimit)
-        : { visible: sortTasks(columnTasks, sort, tasks), hiddenCount: 0 }
+        : { visible: sortTasks(columnTasks, columnSort, tasks), hiddenCount: 0 }
+
+    const resolveSortForColumn = (column: BoardColumnDef) => {
+      const allowOverride = canOverrideColumnSort(column)
+      const resolved = allowOverride
+        ? resolveColumnSort(sort, viewPrefs.column_sorts, grouping, column.id)
+        : { sort, isOverride: false }
+      return {
+        columnSort: resolved.sort,
+        hasSortOverride: resolved.isOverride,
+        manualOrder: allowOverride && isManualSort(resolved.sort),
+      }
+    }
 
     if (grouping === "custom") {
       const custom = buildCustomBoard(customLayout, project.config, filteredTasks)
@@ -719,7 +800,8 @@ export function ProjectBoardView({
               ? project.config.statuses.find((status) => status.id === content.valueId)?.group
               : undefined,
         }
-        const partition = withDoneCutoff(column, content.tasks)
+        const sortState = resolveSortForColumn(column)
+        const partition = withDoneCutoff(column, content.tasks, sortState.columnSort)
         return {
           column,
           cards: partition.visible,
@@ -728,6 +810,7 @@ export function ProjectBoardView({
             : null,
           totalCount: content.tasks.length,
           hiddenDoneCount: partition.hiddenCount,
+          ...sortState,
           hideWhenEmpty: entry?.hide_when_empty ?? false,
         }
       })
@@ -757,7 +840,8 @@ export function ProjectBoardView({
         : sortColumnTasks(
             filteredTasks.filter((t) => t.task.status.toLowerCase() === column.id.toLowerCase()),
           )
-      const partition = withDoneCutoff(column, columnTasks)
+      const sortState = resolveSortForColumn(column)
+      const partition = withDoneCutoff(column, columnTasks, sortState.columnSort)
       return {
         column,
         cards: partition.visible,
@@ -766,6 +850,7 @@ export function ProjectBoardView({
           : null,
         totalCount: columnTasks.length,
         hiddenDoneCount: partition.hiddenCount,
+        ...sortState,
       }
     })
     return { renderedColumns: columns, hiddenTasks: [] as TaskRecord[] }
@@ -780,6 +865,7 @@ export function ProjectBoardView({
     doneBoardDays,
     doneBoardLimit,
     sort,
+    viewPrefs.column_sorts,
     tasks,
   ])
 
@@ -941,13 +1027,19 @@ export function ProjectBoardView({
     const fields = resolveDropFields(record, column, target.subGroupId)
     // Under a sort, a card keeps its manual place unless its status changes; it then lands last.
     const statusChanged = fields.status.toLowerCase() !== record.task.status.toLowerCase()
-    const overTask = manualOrder ? (tasks.find((t) => t.internal_uid === overId) ?? null) : null
+    const targetSort = canOverrideColumnSort(column)
+      ? resolveColumnSort(sort, viewPrefs.column_sorts, grouping, column.id).sort
+      : sort
+    const columnManualOrder = canOverrideColumnSort(column) && isManualSort(targetSort)
+    const overTask = columnManualOrder
+      ? (tasks.find((t) => t.internal_uid === overId) ?? null)
+      : null
     const canonicalStatus =
       project.config.statuses.find(
         (status) => status.id.toLowerCase() === fields.status.toLowerCase(),
       )?.id ?? fields.status
     const reorderInto = (container: TaskRecord[]) =>
-      !manualOrder && !statusChanged
+      !columnManualOrder && !statusChanged
         ? null
         : computeContainerReorder({
             container: sortColumnTasks(container),
@@ -1050,38 +1142,26 @@ export function ProjectBoardView({
             />
           </div>
 
-          <button
-            type="button"
-            aria-pressed={quickWinOnly}
+          <ExpandingIconButton
+            actionId="quickWin"
+            label={strings.board.quickWinsOnly}
+            tone={quickWinOnly ? "accent" : "default"}
+            pressed={quickWinOnly}
             onClick={() => setQuickWinOnly((prev) => !prev)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-              quickWinOnly
-                ? "border-accent-border bg-accent-soft text-accent"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
-          >
-            <Zap className="size-3.5" aria-hidden="true" />
-            <span>{strings.board.quickWinsOnly}</span>
-          </button>
+          />
 
           <EffortFilterSelect value={effortFilter} onChange={setEffortFilter} />
 
           {concernCount > 0 ? (
-            <button
-              type="button"
-              aria-pressed={showConcerns}
+            <ExpandingIconButton
+              actionId="showConcerns"
+              label={strings.concerns.showOnBoard}
               title={strings.concerns.showOnBoardTitle}
+              badge={concernCount}
+              tone={showConcerns ? "active" : "default"}
+              pressed={showConcerns}
               onClick={() => setShowConcerns((prev) => !prev)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                showConcerns
-                  ? "border-line-strong bg-active text-fg"
-                  : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-              }`}
-            >
-              <Eye className="size-3.5" aria-hidden="true" />
-              <span>{strings.concerns.showOnBoard}</span>
-              <span className="tabular-nums text-fg-muted">{concernCount}</span>
-            </button>
+            />
           ) : null}
 
           <SubprojectFilterSelect
@@ -1091,19 +1171,16 @@ export function ProjectBoardView({
           />
 
           {isFiltered ? (
-            <button
-              type="button"
+            <ExpandingIconButton
+              actionId="clearFilters"
+              label={strings.actions.clearFilters}
               onClick={() => {
                 setSearch("")
                 setQuickWinOnly(false)
                 setEffortFilter(null)
                 onSubprojectFilterChange?.(null)
               }}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-              <span>{strings.actions.clearFilters}</span>
-            </button>
+            />
           ) : null}
 
           {hiddenTasks.length > 0 ? (
@@ -1156,7 +1233,9 @@ export function ProjectBoardView({
                   projectConfig={project.config}
                   cards={rendered.cards}
                   subGroups={rendered.subGroups}
-                  manualOrder={manualOrder}
+                  manualOrder={rendered.manualOrder}
+                  columnSort={rendered.columnSort}
+                  hasSortOverride={rendered.hasSortOverride}
                   sectionsReorderable={grouping !== "custom"}
                   collapsedSubGroups={collapsedSubGroups}
                   showEmptySubGroups={isDragging}
@@ -1175,6 +1254,13 @@ export function ProjectBoardView({
                   onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
                   onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
                   onToggleSubGroup={toggleSubGroupCollapsed}
+                  onFlipColumnDirection={() =>
+                    updateColumnSort(column, {
+                      ...rendered.columnSort,
+                      descending: !rendered.columnSort.descending,
+                    })
+                  }
+                  onResetColumnSort={() => updateColumnSort(column, null)}
                   minWidth={columnMinWidth(widthKey)}
                   isLastColumn={columnIndex === shownColumns.length - 1}
                   onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
@@ -1235,6 +1321,76 @@ export function ProjectBoardView({
                   : []),
               ],
             },
+            ...(canOverrideColumnSort(columnMenu.column)
+              ? [
+                  (() => {
+                    const resolved = resolveColumnSort(
+                      sort,
+                      viewPrefs.column_sorts,
+                      grouping,
+                      columnMenu.column.id,
+                    )
+                    const activeSort = resolved.sort
+                    return {
+                      id: "column-sort",
+                      items: [
+                        {
+                          id: "column-sort-by",
+                          label: strings.sort.sortBy,
+                          icon: <ArrowUpDown className="size-3.5" aria-hidden="true" />,
+                          submenu: [
+                            {
+                              id: "column-sort-default",
+                              label: strings.sort.columnDefault,
+                              isCurrent: !resolved.isOverride,
+                              onSelect: () => updateColumnSort(columnMenu.column, null),
+                            },
+                            ...SORT_KEYS.map((key) => ({
+                              id: `column-sort-${key}`,
+                              label: strings.sort.keys[key],
+                              isCurrent: resolved.isOverride && activeSort.key === key,
+                              onSelect: () =>
+                                updateColumnSort(columnMenu.column, {
+                                  ...activeSort,
+                                  key,
+                                  descending: defaultDescending(key),
+                                }),
+                            })),
+                          ],
+                        },
+                        ...(activeSort.key !== "manual"
+                          ? [
+                              {
+                                id: "column-sort-direction",
+                                label: `${strings.sort.columnDirectionToggle}: ${activeSort.descending ? strings.sort.descending : strings.sort.ascending}`,
+                                icon: activeSort.descending ? (
+                                  <ArrowDown className="size-3.5" aria-hidden="true" />
+                                ) : (
+                                  <ArrowUp className="size-3.5" aria-hidden="true" />
+                                ),
+                                onSelect: () =>
+                                  updateColumnSort(columnMenu.column, {
+                                    ...activeSort,
+                                    descending: !activeSort.descending,
+                                  }),
+                              },
+                              {
+                                id: "column-ready-first",
+                                label: strings.sort.readyFirst,
+                                isCurrent: activeSort.ready_first,
+                                onSelect: () =>
+                                  updateColumnSort(columnMenu.column, {
+                                    ...activeSort,
+                                    ready_first: !activeSort.ready_first,
+                                  }),
+                              },
+                            ]
+                          : []),
+                      ],
+                    }
+                  })(),
+                ]
+              : []),
           ]}
         />
       ) : null}

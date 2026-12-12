@@ -7,4 +7,9 @@ export type LabelDef = { id: string, label: string,
 /**
  * Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
  */
-color?: string, };
+color?: string, 
+/**
+ * Ephemeral labels stay visible in task rows/pickers only while at least one non-Done task carries them.
+ * Omitted from JSON when false.
+ */
+ephemeral?: boolean, };

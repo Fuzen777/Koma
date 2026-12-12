@@ -785,6 +785,11 @@ export const strings = {
     removeRule: "Remove",
     ruleKey: "Sort Key",
     sortedBoardNotice: "Sorted: drag cards between columns; switch to Manual to reorder within one.",
+    columnDefault: "Default (Board Sort)",
+    columnDirectionToggle: "Direction",
+    columnOverridePrefix: "Column Sort",
+    resetColumnSort: "Reset Column Sort to Default",
+    flipColumnDirection: "Flip Column Sort Direction",
   },
 
   customLayout: {
@@ -866,6 +871,19 @@ export const strings = {
     chooseColor: "Choose Color",
     builtinColorHint: "Built-in color (locked).",
     inheritedColorHint: "Inherited from Global Configuration.",
+    ephemeralBadge: "Ephemeral",
+    ephemeralBadgeHint: "Automatically hides from task pickers once zero non-Done tasks use it.",
+    makePermanent: "Make Permanent",
+  },
+  quickLabel: {
+    buttonTitle: "New Label",
+    popoverHeading: "New Project Label",
+    namePlaceholder: "Label Name…",
+    ephemeralLabel: "Ephemeral",
+    ephemeralHint: "Hide from pickers once all tasks with this label are Done.",
+    add: "Add Label",
+    duplicateError: "A label with that name already exists.",
+    createFailedTitle: "Could Not Create Label",
   },
   inheritance: {
     legacyTitle: "Follow the Global Configuration",
@@ -1010,6 +1028,13 @@ export const strings = {
     filterViewShortcutValue: "Ctrl+/",
     newTaskShortcutLabel: "New Task",
     newTaskShortcutHint: "Defaults to Ctrl+Shift+N to avoid conflicting with Everything (Ctrl+N).",
+    iconButtonsHeading: "Icon Buttons",
+    alwaysShowButtonLabels: "Always Show Button Labels",
+    alwaysShowButtonLabelsHint:
+      "Keep text labels visible on compact toolbar and row icon buttons instead of collapsing them after hover.",
+    resetLearnedIcons: "Reset Learned Icons",
+    resetLearnedIconsHint: "Show labels on every icon button again until you hover each one.",
+    resetLearnedIconsToastTitle: "Learned Icons Reset",
 
     agentSetupHeading: "Agent and MCP Setup",
     agentSetupSubtitle: "Use the same SQLite mirror and .tasks/ files safely from Claude Code, Codex, or scripts.",

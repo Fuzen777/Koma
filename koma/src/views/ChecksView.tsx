@@ -30,6 +30,7 @@ import {
 } from "../checksFilter"
 import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
 import { CheckResultBadge, CheckRunForm } from "../components/CheckRunForm"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { MarkdownBody } from "../components/MarkdownBody"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskId, TaskReference } from "../components/TaskReference"
@@ -309,14 +310,12 @@ export function ChecksView({
 
             {filteredActive ? (
               <>
-                <button
-                  type="button"
+                <ExpandingIconButton
+                  actionId="clearFilters"
+                  label={strings.actions.clearFilters}
+                  tone="ghost"
                   onClick={clearFilters}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                  <span>{strings.actions.clearFilters}</span>
-                </button>
+                />
                 <span className="tabular-nums text-xs text-fg-muted">
                   {filteredCount} {strings.checks.showingOf} {checks.length}
                 </span>

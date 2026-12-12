@@ -20,6 +20,7 @@ export const EMPTY_BOARD_VIEW_PREFS: BoardViewPrefs = {
   sub_group_order: {},
   collapsed_sub_groups: [],
   sort: DEFAULT_SORT_PREFS,
+  column_sorts: {},
 }
 
 /** A project's view choices, with defaults filled in for projects never changed. */
@@ -29,7 +30,12 @@ export function boardViewPrefsOf(
 ): BoardViewPrefs {
   const saved = settings?.board_views?.[projectUid]
   if (saved) {
-    return { ...EMPTY_BOARD_VIEW_PREFS, ...saved, sort: saved.sort ?? DEFAULT_SORT_PREFS }
+    return {
+      ...EMPTY_BOARD_VIEW_PREFS,
+      ...saved,
+      sort: saved.sort ?? DEFAULT_SORT_PREFS,
+      column_sorts: saved.column_sorts ?? {},
+    }
   }
   // A project whose view was never changed follows the global default (KOMA-055), unless it
   // still has the older per-project Type board choice.

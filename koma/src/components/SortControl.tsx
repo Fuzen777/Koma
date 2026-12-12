@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowUp, CircleCheck, GripVertical, ListOrdered, Plus, X } from "lucide-react"
+import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react"
 import type { SortKey } from "../bindings/SortKey"
 import type { SortPrefs } from "../bindings/SortPrefs"
 import type { SortRule } from "../bindings/SortRule"
@@ -7,6 +7,7 @@ import { moveSubGroup } from "../boardMath"
 import { strings } from "../strings"
 import { RULE_KEYS, SORT_KEYS, defaultDescending } from "../taskSort"
 import { useSortableRow } from "../useSortableRow"
+import { ExpandingIconButton } from "./ExpandingIconButton"
 import { SortableList } from "./SortableList"
 
 function DirectionButton({
@@ -144,16 +145,13 @@ function CustomRulesPopover({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
+      <ExpandingIconButton
+        actionId="editCustomRules"
+        label={strings.sort.editRules}
+        badge={<span className="tabular-nums text-fg-muted">{rules.length}</span>}
+        ariaExpanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-      >
-        <ListOrdered className="size-3.5" aria-hidden="true" />
-        <span>{strings.sort.editRules}</span>
-        <span className="tabular-nums text-fg-muted">{rules.length}</span>
-      </button>
+      />
       {open ? (
         <div className="absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-1.5 rounded-xl border border-line bg-popup p-2 shadow-xl">
           {rules.length === 0 ? (
@@ -238,21 +236,15 @@ export function SortControl({
           onToggle={() => onChange({ ...sort, descending: !sort.descending })}
         />
       )}
-      <button
-        type="button"
-        aria-pressed={sort.ready_first && !isManual}
-        disabled={isManual}
+      <ExpandingIconButton
+        actionId="readyFirst"
+        label={strings.sort.readyFirst}
         title={isManual ? strings.sort.readyFirstManualHint : strings.sort.readyFirstHint}
+        tone={sort.ready_first && !isManual ? "active" : "default"}
+        pressed={sort.ready_first && !isManual}
+        disabled={isManual}
         onClick={() => onChange({ ...sort, ready_first: !sort.ready_first })}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-          sort.ready_first && !isManual
-            ? "border-line-strong bg-active text-fg"
-            : "border-line bg-input text-fg-secondary enabled:hover:border-line-strong enabled:hover:text-fg"
-        }`}
-      >
-        <CircleCheck className="size-3.5" aria-hidden="true" />
-        <span>{strings.sort.readyFirst}</span>
-      </button>
+      />
     </div>
   )
 }

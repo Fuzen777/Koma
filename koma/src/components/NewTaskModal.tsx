@@ -29,6 +29,8 @@ import { TaskId, TaskReference } from "./TaskReference"
 import { useAutoGrow } from "../useAutoGrow"
 import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
+import { QuickLabelButton } from "./QuickLabelButton"
+import { visibleProjectLabels } from "../ephemeralLabels"
 import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
 
 interface NewTaskModalProps {
@@ -300,10 +302,18 @@ export function NewTaskModal({
   }
 
   const isQuickWin = hasActiveQuickWin(draft.labels)
-  const extraLabels =
-    selectedProject?.config.labels.filter(
-      (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
-    ) ?? []
+  const selectedProjectTasks = useMemo(
+    () =>
+      selectedProject
+        ? allTasks.filter((record) => record.project_uid === selectedProject.uid)
+        : [],
+    [allTasks, selectedProject],
+  )
+  const extraLabels = visibleProjectLabels(
+    selectedProject?.config,
+    selectedProjectTasks,
+    draft.labels,
+  ).filter((label) => label.id.toLowerCase() !== QUICK_WIN_LABEL)
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4">
@@ -557,6 +567,17 @@ export function NewTaskModal({
                       </button>
                     )
                   })}
+                  <QuickLabelButton
+                    project={selectedProject}
+                    size="md"
+                    onCreated={(id) =>
+                      setDraft((prev) =>
+                        prev.labels.some((existing) => existing.toLowerCase() === id.toLowerCase())
+                          ? prev
+                          : { ...prev, labels: [...prev.labels, id] },
+                      )
+                    }
+                  />
                 </div>
               </div>
 
@@ -738,10 +759,7 @@ export function NewTaskModal({
                     {strings.taskFiles.heading}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <PasteFileButton
-                      onFiles={(pasted) => void addPasted(pasted)}
-                      className={fileButtonClass}
-                    />
+                    <PasteFileButton onFiles={(pasted) => void addPasted(pasted)} />
                     <button
                       type="button"
                       onClick={() => void linkExistingFile()}

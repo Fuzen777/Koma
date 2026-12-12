@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Sparkles } from "lucide-react"
 import { formatApiError } from "../api"
+import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
 import { AgentsMdCard } from "../components/AgentsMdCard"
 import { AppearanceControls } from "../components/AppearanceControls"
@@ -261,6 +262,48 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
         <p className="mt-2 text-[11px] text-fg-muted">
           {strings.settings.newTaskShortcutHint}
         </p>
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <span className="text-xs font-medium text-fg-secondary">
+          {strings.settings.iconButtonsHeading}
+        </span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-fg">
+              <input
+                type="checkbox"
+                checked={Boolean(settings.always_show_button_labels)}
+                onChange={(event) =>
+                  void savePreference({ always_show_button_labels: event.target.checked })
+                }
+                className="size-3.5 rounded border-line accent-accent"
+              />
+              <span>{strings.settings.alwaysShowButtonLabels}</span>
+            </label>
+            <p className="text-[11px] text-fg-muted">
+              {strings.settings.alwaysShowButtonLabelsHint}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={(settings.learned_icon_actions ?? []).length === 0}
+            title={strings.settings.resetLearnedIconsHint}
+            onClick={() => {
+              clearPendingLearnedActions()
+              void savePreference({ learned_icon_actions: [] }).then(() => {
+                pushToast({
+                  tone: "info",
+                  title: strings.settings.resetLearnedIconsToastTitle,
+                })
+              })
+            }}
+            className="inline-flex h-8 items-center rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+          >
+            {strings.settings.resetLearnedIcons}
+          </button>
+        </div>
       </div>
     </section>
   )

@@ -7,6 +7,7 @@ import { useTaskFileMutation } from "../queries"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
+import { ExpandingIconButton } from "./ExpandingIconButton"
 import { MarkdownBody } from "./MarkdownBody"
 
 /**
@@ -55,24 +56,20 @@ export function TaskGithubSection({
             <span className="sr-only">{strings.github.openOnGithub}</span>
           </button>
         ) : (
-          <button
-            type="button"
+          <ExpandingIconButton
+            actionId="publishToGithub"
+            size="sm"
+            tone={confirming ? "primary" : "default"}
+            forceExpanded={confirming}
             disabled={mutation.isPending}
+            label={
+              confirming
+                ? `${strings.github.confirmPublish} ${config?.github?.repo ?? ""}`
+                : strings.github.publish
+            }
             onClick={() => (confirming ? publish() : setConfirming(true))}
             onBlur={() => setConfirming(false)}
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition-colors disabled:opacity-50 ${
-              confirming
-                ? "border-accent-border bg-accent-fill text-on-accent hover:bg-accent-fill-hover"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
-          >
-            <CircleDot className="size-3.5" aria-hidden="true" />
-            <span>
-              {confirming
-                ? `${strings.github.confirmPublish} ${config?.github?.repo ?? ""}`
-                : strings.github.publish}
-            </span>
-          </button>
+          />
         )}
       </div>
       {link ? (

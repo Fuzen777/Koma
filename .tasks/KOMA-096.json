@@ -5,7 +5,7 @@
   "title": "Reduce MCP Permission Friction in Agent Setup and Workflows",
   "description": "## Current\n\nAgents trigger 6–8 separate permission prompts on a routine Koma task because Koma's 19 MCP tools omit MCP tool annotations, common paired mutations (update + comment, create check + record run) require separate tools, `AGENTS.md` mixes CLI priming (`koma prime`) with MCP usage, status inputs like `in_progress` fail against ID `current`, and Agent Setup gives no guidance on allowlisting Koma in MCP clients.\n\n## Proposed\n\n1. Add standard MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) to every Koma MCP tool so hosts can auto-approve read-only tools.\n2. Add collapsible \"Reduce Permission Prompts\" trust guidance (including a copyable Claude Code allowlist snippet keeping destructive delete/move gated) to Setup Wizard → Agent Setup and Settings → Agent and MCP Setup.\n3. Add a read-only `koma_prime` MCP tool sharing logic with `koma prime`, switch the `AGENTS.md` template to prefer MCP over CLI (retiring the replaced lines cleanly), support optional `comment` on `koma_update_task` and optional initial agent `run` on `koma_create_check`, and accept separator-normalized status/type names (e.g. `in_progress` → `current`) with valid values listed on errors.",
   "type": "improvement",
-  "status": "review",
+  "status": "pending",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
@@ -19,6 +19,22 @@
       "body": "Effort: M (cross-crate Rust core/CLI/MCP changes, AGENTS.md migration lines, and shared React trust-tips UI).\n\nImplemented in 0.1.86 across all three improvements:\n1. Added standard MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 20 Koma MCP tools.\n2. Added a collapsible Reduce Permission Prompts card (with a copyable Claude Code allowlist snippet keeping delete and move prompted) to Setup Wizard → Agent Setup and Settings → Agent and MCP Setup.\n3. Extracted shared `koma-core::prime`, exposed read-only `koma_prime` over MCP, updated the managed `AGENTS.md` section to prefer MCP first (with old lines added to `RETIRED_SECTION_LINES` and root `AGENTS.md` synced), added optional `comment` (with author fields) to `koma_update_task` and optional initial agent `run` to `koma_create_check`, and made status/type lookup match labels and separator variants (`in_progress` → `current`) while listing valid options on errors.\n\nVerified with `Scripts\\Check.cmd` (all Rust formatting, Clippy, workspace tests, TypeScript check, ESLint, and Vitest checks passed). Added manual check `mcp-permission-friction-and-agent-setup-tips` with partial agent evidence. Note: rebuild the release CLI (`cargo build --release -p koma-cli` inside `koma/`, or `Scripts\\Build.cmd`) and restart/reconnect your MCP client so active clients pick up the new MCP tools and annotations.",
       "created_at": "2026-12-08T12:16:54Z",
       "updated_at": "2026-12-08T12:16:54Z"
+    },
+    {
+      "id": "442ddb9a-60a5-438a-a6d4-67f89d51e1d4",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "Only Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config. Can’t we do more ?",
+      "created_at": "2026-12-12T00:44:47Z",
+      "updated_at": "2026-12-12T00:44:47Z"
+    },
+    {
+      "id": "7d2f9371-4a33-4bc6-9dc3-14c073339c44",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "**Sent Back by Check:** MCP Permission Friction and Agent Setup Tips (Partial)\n\nOnly Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config. Can’t we do more ?",
+      "created_at": "2026-12-12T00:45:16Z",
+      "updated_at": "2026-12-12T00:45:16Z"
     }
   ],
   "effort": "m",
@@ -26,6 +42,6 @@
   "review_since": "2026-12-08T12:17:02Z",
   "changelog_entry": "MCP tools now declare read-only and write annotations, add koma_prime and compound update/check fields, accept separator variants for statuses/types, and Agent Setup shows tips to reduce permission prompts.",
   "created_at": "2026-12-08T12:05:57Z",
-  "updated_at": "2026-12-08T12:17:02Z",
+  "updated_at": "2026-12-12T00:45:16Z",
   "closed_at": null
 }

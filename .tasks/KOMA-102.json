@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-102",
+  "aliases": [],
+  "title": "Show a badge in the title bar for Concerns/Parked/Archive",
+  "description": "## Goal\n\nInform the user if anything sits in these. Otherwise the only way to know is to actually check the tab itself.\n\n## Behavior\n\nNeutral color, it’s only informative.\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "quick-win"
+  ],
+  "order": 77000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-12T02:25:19Z",
+  "updated_at": "2026-12-12T02:25:19Z",
+  "closed_at": null
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "per-column-board-sort-overrides",
+  "title": "Per-Column Board Sort Overrides",
+  "steps": "1. Right-click a non-Done column on Status, Type, or Custom boards and pick a per-column sort (e.g., Priority) plus Direction or Ready First.\n2. Verify that column re-sorts without affecting other columns, and drag-reordering inside a column respects whether that column's own sort is Manual or not.\n3. Click the header sort pill to flip direction, click its `×` reset button, and confirm right-clicking the Done column offers no sort override.",
+  "expected": "Right-clicking a non-Done column opens `Sort By` (`Default (Board Sort)`, all sort keys, `Direction`, `Ready First`); overridden columns sort independently, show an active header pill to flip direction or reset, and Done columns keep their closed-date cutoff without sort overrides.",
+  "tasks": [
+    "KOMA-064"
+  ],
+  "runs": [
+    {
+      "id": "42858cf0-8c5d-4eac-ac9d-d2479f2b1096",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo test --workspace + tsc + eslint --max-warnings 0 + vitest: 43 files / 144 passed, including columnSort.test.ts and boardViewPrefs.test.ts).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T04:05:26Z"
+    }
+  ],
+  "created_at": "2026-12-12T04:05:26Z",
+  "updated_at": "2026-12-12T04:05:26Z"
+}

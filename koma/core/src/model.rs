@@ -126,6 +126,10 @@ pub struct LabelDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub color: Option<String>,
+    /// Ephemeral labels stay visible in task rows/pickers only while at least one non-Done task carries them.
+    /// Omitted from JSON when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ephemeral: bool,
 }
 
 /// Part of a project (e.g. a main app, an Android app, a companion script) that a task can belong to.
@@ -595,6 +599,7 @@ pub fn default_labels() -> Vec<LabelDef> {
         id: id.to_string(),
         label: label.to_string(),
         color: None,
+        ephemeral: false,
     })
     .collect()
 }
@@ -1173,6 +1178,11 @@ pub struct BoardViewPrefs {
     /// Sort By, shared by the Board and the List.
     #[serde(default)]
     pub sort: SortPrefs,
+    /// Per-column Sort By overrides, keyed by `"<grouping>:<column id>"` (lowercase).
+    /// Columns absent from this map follow the board-wide `sort`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, SortPrefs>>")]
+    pub column_sorts: BTreeMap<String, SortPrefs>,
 }
 
 /// Global application settings stored in SQLite (`app_settings`).
@@ -1277,6 +1287,13 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub retired_global_agent_notes: Vec<String>,
+    /// Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub learned_icon_actions: Vec<String>,
+    /// Keeps ExpandingIconButton labels permanently visible across the app.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub always_show_button_labels: bool,
 }
 
 impl Default for AppSettings {
@@ -1313,6 +1330,8 @@ impl Default for AppSettings {
             default_board_view: None,
             global_agent_notes: None,
             retired_global_agent_notes: Vec::new(),
+            learned_icon_actions: Vec::new(),
+            always_show_button_labels: false,
         }
     }
 }
@@ -1649,6 +1668,8 @@ mod tests {
         assert!(settings.board_custom_layout.is_empty());
         assert_eq!(settings.global_agent_notes, None);
         assert!(settings.retired_global_agent_notes.is_empty());
+        assert!(settings.learned_icon_actions.is_empty());
+        assert!(!settings.always_show_button_labels);
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
     }
 
@@ -1658,6 +1679,7 @@ mod tests {
         let json = serde_json::to_string(&config).unwrap();
         assert!(!json.contains("skip_global_agent_notes"));
         assert!(!json.contains("\"color\""));
+        assert!(!json.contains("\"ephemeral\""));
 
         config.types.push(TypeDef {
             id: "spike".to_string(),
@@ -1676,8 +1698,14 @@ mod tests {
             id: "ux".to_string(),
             label: "UX".to_string(),
             color: Some("pink".to_string()),
+            ephemeral: true,
         });
         assert!(config.validate().is_ok());
+        assert!(
+            serde_json::to_string(&config)
+                .unwrap()
+                .contains("\"ephemeral\":true")
+        );
 
         config.labels.last_mut().unwrap().color = Some("chartreuse".to_string());
         assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
@@ -1687,6 +1715,29 @@ mod tests {
         config.types.last_mut().unwrap().color = None;
         config.statuses.last_mut().unwrap().color = Some("nope".to_string());
         assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
+
+        let empty_prefs = BoardViewPrefs::default();
+        assert!(
+            !serde_json::to_string(&empty_prefs)
+                .unwrap()
+                .contains("column_sorts")
+        );
+        let with_override = BoardViewPrefs {
+            column_sorts: BTreeMap::from([(
+                "status:pending".to_string(),
+                SortPrefs {
+                    key: SortKey::Priority,
+                    descending: true,
+                    ready_first: true,
+                    custom_rules: Vec::new(),
+                },
+            )]),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_string(&with_override).unwrap();
+        assert!(encoded.contains("column_sorts"));
+        let decoded: BoardViewPrefs = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, with_override);
     }
 
     #[test]

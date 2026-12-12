@@ -2,6 +2,17 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.92 - 2026-12-12
+
+### Added
+
+- KOMA-099. Added an inline `[+]` Quick Label popover in New Task and the Task Drawer, plus ephemeral project labels (hidden from filters and pickers once no task uses them, with an `Ephemeral` badge and `Make Permanent` action in Project Settings).
+- KOMA-064. Added per-column board sort overrides via the non-Done column context menu (`Sort By`, `Direction`, and `Ready First`), showing an active header sort pill with one-click direction flip and reset to the board sort.
+
+### Changed
+
+- KOMA-045. Toolbar filters, Quick Actions, and Command Center row buttons now expand with labels on first encounter until hovered once, then collapse cleanly to icon-only buttons that re-expand on hover or focus; added `Always Show Button Labels` and `Reset Learned Icons` under Settings → Preferences.
+
 ## 0.1.91 - 2026-12-11
 
 ### Added

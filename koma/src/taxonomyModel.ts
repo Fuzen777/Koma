@@ -22,6 +22,7 @@ export interface TaxonomyRow {
   id: string
   label: string
   color?: string
+  ephemeral?: boolean
   group?: StatusGroup
   visibleOnBoard?: boolean
   /** Where the item comes from; undefined for a legacy project, whose lists are all its own. */
@@ -76,13 +77,15 @@ function listOf(source: { statuses: StatusDef[]; types: TypeDef[]; labels: Label
   return source[LIST_KEY[kind]]
 }
 
-function toRow(kind: TaxonomyKind, def: AnyDef, flags: Omit<TaxonomyRow, "kind" | "id" | "label" | "color">): TaxonomyRow {
+function toRow(kind: TaxonomyKind, def: AnyDef, flags: Omit<TaxonomyRow, "kind" | "id" | "label" | "color" | "ephemeral">): TaxonomyRow {
   const status = kind === "status" ? (def as StatusDef) : null
+  const labelDef = kind === "label" ? (def as LabelDef) : null
   return {
     kind,
     id: def.id,
     label: def.label,
     color: def.color,
+    ephemeral: labelDef?.ephemeral ? true : undefined,
     group: status?.group,
     visibleOnBoard: status?.visible_on_board,
     ...flags,
@@ -211,7 +214,7 @@ export const followingEdits = {
     }))
   },
 
-  update(config: ProjectConfig, kind: TaxonomyKind, id: string, change: Partial<StatusDef>): ProjectConfig {
+  update(config: ProjectConfig, kind: TaxonomyKind, id: string, change: Partial<StatusDef & LabelDef>): ProjectConfig {
     return withOverrides(config, (o) => ({
       ...o,
       [ADDED_KEY[kind]]: (o[ADDED_KEY[kind]] ?? []).map((def: AnyDef) =>
@@ -312,7 +315,7 @@ export const globalEdits = {
     return renumber(setGlobalList(global, kind, [...listOf(global, kind), def]))
   },
 
-  update(global: GlobalTaxonomy, kind: TaxonomyKind, id: string, change: Partial<StatusDef>): GlobalTaxonomy {
+  update(global: GlobalTaxonomy, kind: TaxonomyKind, id: string, change: Partial<StatusDef & LabelDef>): GlobalTaxonomy {
     return setGlobalList(
       global,
       kind,
@@ -360,7 +363,7 @@ export const legacyEdits = {
     return setConfigList(config, kind, [...list, def])
   },
 
-  update(config: ProjectConfig, kind: TaxonomyKind, id: string, change: Partial<StatusDef>): ProjectConfig {
+  update(config: ProjectConfig, kind: TaxonomyKind, id: string, change: Partial<StatusDef & LabelDef>): ProjectConfig {
     return setConfigList(
       config,
       kind,

@@ -137,6 +137,12 @@ impl GlobalTaxonomy {
         }
         for label in &self.labels {
             validate_item_color(TaxonomyKind::Label, &label.id, label.color.as_deref())?;
+            if label.ephemeral && is_builtin(TaxonomyKind::Label, &label.id) {
+                return Err(KomaError::Validation(format!(
+                    "Global label '{}' is built-in and cannot be ephemeral",
+                    label.id
+                )));
+            }
         }
         Ok(())
     }
@@ -493,7 +499,10 @@ pub fn review_differences(
         &config.labels,
         &labels,
         |l| l.label.clone(),
-        |p, g| (p.label != g.label || p.color != g.color).then_some(DifferenceKind::Changed),
+        |p, g| {
+            (p.label != g.label || p.color != g.color || p.ephemeral != g.ephemeral)
+                .then_some(DifferenceKind::Changed)
+        },
         &mut out,
     );
     out
@@ -753,6 +762,28 @@ mod tests {
             diffs
                 .iter()
                 .any(|d| d.key == "type:spike" && d.difference == DifferenceKind::Changed)
+        );
+
+        // Built-in labels cannot be marked ephemeral; custom label ephemeral drift is detected.
+        global.labels[0].ephemeral = true;
+        assert!(matches!(global.validate(), Err(KomaError::Validation(_))));
+        global.labels[0].ephemeral = false;
+        global.labels.push(crate::model::LabelDef {
+            id: "v1".to_string(),
+            label: "v1".to_string(),
+            color: None,
+            ephemeral: true,
+        });
+        config.labels.push(crate::model::LabelDef {
+            id: "v1".to_string(),
+            label: "v1".to_string(),
+            color: None,
+            ephemeral: false,
+        });
+        assert!(
+            review_differences(&config, &global)
+                .iter()
+                .any(|d| d.key == "label:v1" && d.difference == DifferenceKind::Changed)
         );
     }
 }

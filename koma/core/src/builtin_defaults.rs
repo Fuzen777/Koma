@@ -414,6 +414,7 @@ mod tests {
             id: id.to_string(),
             label: text.to_string(),
             color: None,
+            ephemeral: false,
         }
     }
 

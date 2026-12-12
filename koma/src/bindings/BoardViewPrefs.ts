@@ -31,4 +31,9 @@ collapsed_sub_groups: Array<string>,
 /**
  * Sort By, shared by the Board and the List.
  */
-sort: SortPrefs, };
+sort: SortPrefs, 
+/**
+ * Per-column Sort By overrides, keyed by `"<grouping>:<column id>"` (lowercase).
+ * Columns absent from this map follow the board-wide `sort`.
+ */
+column_sorts?: { [key in string]: SortPrefs }, };

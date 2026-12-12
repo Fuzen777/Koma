@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "quick-create-and-ephemeral-labels",
+  "title": "Quick-Create and Ephemeral Labels",
+  "steps": "1. Open New Task and the Task Drawer, click `+` next to Labels, and add a new label with Ephemeral checked.\n2. Observe it attaches immediately and appears in Board/List filters while in use.\n3. Open Project Settings and verify the label shows an `Ephemeral` badge and a `Make Permanent` action.\n4. Remove the ephemeral label from all tasks and verify it disappears from New Task, Task Drawer, Templates, and List label selectors, while a promoted label stays visible.",
+  "expected": "The `[+]` button opens an inline popover in New Task and the drawer to add a new label (Ephemeral checked by default) and immediately applies it; ephemeral labels used by no task stay hidden from filters/pickers, while used ones appear and show an Ephemeral badge + Make Permanent button in Project Settings.",
+  "tasks": [
+    "KOMA-099"
+  ],
+  "runs": [
+    {
+      "id": "76cde27a-b5f5-4a8d-be79-fce98074b898",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo test --workspace: 174 passed, 1 ignored; tsc + eslint --max-warnings 0 + vitest: 43 files / 144 passed, including ephemeralLabels.test.ts).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T04:05:26Z"
+    }
+  ],
+  "created_at": "2026-12-12T04:05:26Z",
+  "updated_at": "2026-12-12T04:05:26Z"
+}

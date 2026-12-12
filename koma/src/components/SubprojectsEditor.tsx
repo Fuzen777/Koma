@@ -1,10 +1,10 @@
 import { useState } from "react"
-import { Plus } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { strings } from "../strings"
 import { projectSubprojects, SUBPROJECTS_SECTION_ID, subprojectIdFromName } from "../subprojects"
 import { CommitTextInput } from "./CommitTextInput"
+import { ExpandingIconButton } from "./ExpandingIconButton"
 
 /** Project settings section listing subprojects: name, folder and agent description, all autosaved. */
 export function SubprojectsEditor({
@@ -82,15 +82,13 @@ export function SubprojectsEditor({
           placeholder={strings.subprojects.newPlaceholder}
           className="h-7 w-60 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
         />
-        <button
-          type="button"
+        <ExpandingIconButton
+          actionId="addItem"
+          label={strings.subprojects.add}
+          size="sm"
           disabled={!newName.trim()}
           onClick={handleAdd}
-          className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
-        >
-          <Plus className="size-3" aria-hidden="true" />
-          <span>{strings.subprojects.add}</span>
-        </button>
+        />
       </div>
     </div>
   )

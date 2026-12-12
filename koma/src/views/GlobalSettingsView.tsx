@@ -79,6 +79,8 @@ export function GlobalSettingsView({ onBack }: { onBack: () => void }) {
       void saveGlobal(globalEdits.update(latest(), "status", id, { group })),
     onChangeColor: (kind, id, color) =>
       void saveGlobal(globalEdits.update(latest(), kind, id, { color })),
+    onPromoteEphemeral: (id) =>
+      void saveGlobal(globalEdits.update(latest(), "label", id, { ephemeral: false })),
     onToggleBoard: (id, visible) =>
       void saveGlobal(globalEdits.update(latest(), "status", id, { visible_on_board: visible })),
     onDelete: (kind, row) =>

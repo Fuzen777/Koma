@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { AppSettings } from "./bindings/AppSettings"
+import type { SortPrefs } from "./bindings/SortPrefs"
 import { boardViewPrefsOf, withBoardViewPrefs } from "./boardViewPrefs"
 
-const sort = { key: "priority", descending: true, ready_first: false, custom_rules: [] } as const
+const sort: SortPrefs = { key: "priority", descending: true, ready_first: false, custom_rules: [] }
 
 const settings = {
   board_views: {},
@@ -37,5 +38,14 @@ describe("global default board view", () => {
       default_board_view: { ...settings.default_board_view!, group_by: "status" },
     } as AppSettings
     expect(boardViewPrefsOf(changed, "fresh").group_by).toBe("type")
+  })
+
+  it("fills column_sorts as empty object when missing and preserves saved column_sorts", () => {
+    expect(boardViewPrefsOf(settings, "fresh").column_sorts).toEqual({})
+    const withOverride = withBoardViewPrefs(settings, "fresh", {
+      column_sorts: { "status:pending": sort },
+    })
+    const updated = { ...settings, board_views: withOverride } as AppSettings
+    expect(boardViewPrefsOf(updated, "fresh").column_sorts).toEqual({ "status:pending": sort })
   })
 })

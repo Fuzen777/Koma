@@ -114,10 +114,7 @@ export function TaskFilesSection({
           {strings.taskFiles.heading}
         </h2>
         <div className="flex items-center gap-1.5">
-          <PasteFileButton
-            onFiles={(pasted) => void attachPasted(pasted)}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-          />
+          <PasteFileButton onFiles={(pasted) => void attachPasted(pasted)} />
           <button
             type="button"
             onClick={() => void linkExisting()}

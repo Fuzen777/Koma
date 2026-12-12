@@ -5,7 +5,7 @@
   "title": "More icons",
   "description": "Make the UI less text-heavy - if something can be easily expressed through icons, we should do so. For instance, the Quick Win button above the board could be an icon-only that expands on hover. (But it should also carry a flag that checks has been hovered so first-time users see the label version even without hover.)",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,10 +29,20 @@
       "body": "## Design Decisions (2026-12-11)\n\nApproves the icon inventory and Settings controls on top of the 2026-12-05 decisions:\n\n1. **Approved Lucide Icon Inventory** (centralized in a single action-to-icon module; already-icon-only controls like `Trash2`, `EyeOff`, `GripVertical`, `Maximize2`, `X` stay as-is; primary CTAs, Save/Discard, and dialog buttons stay text):\n   - 1-1. **Board / List Toolbar**: Quick Wins Only → `Zap`, Ready First → `CircleCheck`, Show Concerns → `Eye`, Edit Custom Rules → `ListOrdered`, Clear Filters → `FilterX`.\n   - 1-2. **Command Center Rows**: Send Back → `RotateCcw`, Mark Done → `Check`, Park Task → `Archive`, Send to Review → `SendHorizontal`, Move to Pending → `ArrowRight`, Start Work → `Play`.\n   - 1-3. **Settings / Taxonomy Lists**: Add Status / Type / Label / Folder → `Plus`.\n   - 1-4. **Drawer / Modals**: Move to Project → `ArrowRightLeft`, Paste / Attach File → `Paperclip`, Publish to GitHub → `Upload`.\n2. **Expanding-icon component & persistence**:\n   - 2-1. One shared `ExpandingIconButton` component: icon-only once learned, expands smoothly to show its label on hover or keyboard focus; stays permanently expanded until hovered once so first-time users learn it.\n   - 2-2. **Setting scope (global only)**: Store `learned_icon_actions: Vec<String>` (keyed by action ID globally across projects) and `always_show_button_labels: bool` (default `false`) in `AppSettings`.\n   - 2-3. **Settings → Preferences**: Add an **Always Show Button Labels** toggle and a **Reset Learned Icons** button so users can opt back into text labels or replay first-time discovery anytime.\n   - 2-4. Accessibility: label stays as tooltip and `aria-label` when collapsed.\n\n**Effort (`m`)**: New `AppSettings` fields, shared `ExpandingIconButton` + single icon registry, Settings controls, and rollout across the 4 UI areas.",
       "created_at": "2026-12-11T16:16:32Z",
       "updated_at": "2026-12-11T16:16:32Z"
+    },
+    {
+      "id": "1e3d4bf9-8190-4626-80dd-e3a2392ac895",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented expanding icon buttons and preferences:\n\n- Added `learned_icon_actions` and `always_show_button_labels` on `AppSettings` in `koma/core/src/model.rs` and regenerated TS bindings.\n- Added `actionIcons.ts` (`ACTION_ICONS` registry, `isActionLabelExpanded`, `claimPendingLearnedAction`, `clearPendingLearnedActions`) + tests and shared `ExpandingIconButton.tsx`.\n- Replaced toolbar/action buttons across `ProjectBoardView`, `ProjectListView`, `CommandCenterView`, `ParkedView`, `ChecksView`, `SortControl`, `TaxonomyEditor`, `SubprojectsEditor`, `ProjectsView`, `TaskDrawer`, `PasteFileButton` (plus callers), and `TaskGithubSection`, and added `Icon Buttons` settings controls in `SettingsView`.\n- Verified with `Scripts\\Check.cmd` (174 Rust tests + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 144 Vitest tests).",
+      "created_at": "2026-12-12T04:05:26Z",
+      "updated_at": "2026-12-12T04:05:26Z"
     }
   ],
   "effort": "m",
+  "review_since": "2026-12-12T04:05:26Z",
+  "changelog_entry": "Made toolbar filters, Quick Actions, and Command Center row buttons expand on first encounter, collapse to icon-only once learned, and expand on hover/focus, with Always Show Button Labels and Reset Learned Icons preferences.",
   "created_at": "2026-11-30T03:23:52Z",
-  "updated_at": "2026-12-11T16:16:32Z",
+  "updated_at": "2026-12-12T04:05:26Z",
   "closed_at": null
 }

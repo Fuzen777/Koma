@@ -20,6 +20,7 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SortKey } from "../bindings/SortKey"
 import type { SortPrefs } from "../bindings/SortPrefs"
 import { useBoardViewPrefs } from "../boardViewPrefs"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { SortControl } from "../components/SortControl"
 import { defaultDescending, sortByManualOrder, sortTasks } from "../taskSort"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -29,6 +30,7 @@ import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadge } from "../components/TypeBadge"
+import { visibleProjectLabels } from "../ephemeralLabels"
 import { resolveTypeColor } from "../taxonomyColors"
 import { useUpdateTask } from "../queries"
 import { ChangelogModal } from "./ChangelogModal"
@@ -303,7 +305,14 @@ export function ProjectListView({
           className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
         >
           <option value="">{strings.list.allLabels}</option>
-          {project.config.labels.map((label) => (
+          {(filters.includeDone
+            ? project.config.labels
+            : visibleProjectLabels(
+                project.config,
+                tasks,
+                filters.label ? [filters.label] : [],
+              )
+          ).map((label) => (
             <option key={label.id} value={label.id}>
               {label.label}
             </option>
@@ -341,21 +350,15 @@ export function ProjectListView({
           onChange={(value) => onSubprojectFilterChange?.(value)}
         />
 
-        <button
-          type="button"
-          aria-pressed={filters.quickWinOnly}
+        <ExpandingIconButton
+          actionId="quickWin"
+          label={strings.list.quickWinFilter}
+          tone={filters.quickWinOnly ? "accent" : "default"}
+          pressed={filters.quickWinOnly}
           onClick={() =>
             setFilters((prev) => ({ ...prev, quickWinOnly: !prev.quickWinOnly }))
           }
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-            filters.quickWinOnly
-              ? "border-accent-border bg-accent-soft text-accent"
-              : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-          }`}
-        >
-          <Zap className="size-3.5" aria-hidden="true" />
-          <span>{strings.list.quickWinFilter}</span>
-        </button>
+        />
 
         <button
           type="button"
@@ -419,17 +422,14 @@ export function ProjectListView({
         </button>
 
         {hasActiveFilter ? (
-          <button
-            type="button"
+          <ExpandingIconButton
+            actionId="clearFilters"
+            label={strings.actions.clearFilters}
             onClick={() => {
               setFilters(createDefaultListFilter())
               onSubprojectFilterChange?.(null)
             }}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-            <span>{strings.actions.clearFilters}</span>
-          </button>
+          />
         ) : null}
       </div>
 

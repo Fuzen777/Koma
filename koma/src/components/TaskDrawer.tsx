@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertTriangle,
-  ArrowRightLeft,
   Ban,
   Bot,
   Eye,
@@ -59,6 +58,9 @@ import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { TypeBadge } from "./TypeBadge"
+import { ExpandingIconButton } from "./ExpandingIconButton"
+import { QuickLabelButton } from "./QuickLabelButton"
+import { visibleProjectLabels } from "../ephemeralLabels"
 import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
 import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
@@ -470,10 +472,13 @@ function DrawerBody({
   }
 
   const isQuickWin = hasActiveQuickWin(task.labels)
-  const extraLabels =
-    project?.config.labels.filter(
-      (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
-    ) ?? []
+  const projectTasks = useMemo(
+    () => allTasks.filter((item) => item.project_uid === record.project_uid),
+    [allTasks, record.project_uid],
+  )
+  const extraLabels = visibleProjectLabels(project?.config, projectTasks, task.labels).filter(
+    (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
+  )
 
   return (
     <aside
@@ -510,16 +515,13 @@ function DrawerBody({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
+          <ExpandingIconButton
+            actionId="moveToProject"
+            label={strings.taskDrawer.moveToProject}
+            size="sm"
             disabled={otherProjects.length === 0}
-            title={strings.taskDrawer.moveToProject}
             onClick={() => setMoveOpen((prev) => !prev)}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
-          >
-            <ArrowRightLeft className="size-3.5" aria-hidden="true" />
-            <span>{strings.taskDrawer.moveToProject}</span>
-          </button>
+          />
 
           <button
             type="button"
@@ -739,6 +741,15 @@ function DrawerBody({
                   </button>
                 )
               })}
+              <QuickLabelButton
+                project={project}
+                size="sm"
+                onCreated={(id) => {
+                  if (!task.labels.some((existing) => existing.toLowerCase() === id.toLowerCase())) {
+                    toggleLabel(id)
+                  }
+                }}
+              />
             </div>
           </div>
 

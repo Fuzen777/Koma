@@ -1,22 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import {
-  AlertTriangle,
-  Archive,
-  ArrowRight,
-  Ban,
-  Check,
-  Layers,
-  MessageSquare,
-  Play,
-  RotateCcw,
-  Search,
-  Zap,
-} from "lucide-react"
+import { AlertTriangle, Ban, Layers, MessageSquare, Search } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { LabelChip } from "../components/LabelChip"
 import { NeedsTestingBucket } from "../components/NeedsTestingBucket"
 import { PriorityBadge } from "../components/PriorityBadge"
@@ -217,100 +206,86 @@ export function CommandCenterView({
                   <div className="flex items-center gap-1">
                     {key === "review" ? (
                       <>
-                        <button
-                          type="button"
+                        <ExpandingIconButton
+                          actionId="sendBack"
+                          label={strings.actions.sendBack}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "pending", "triage")
                           }}
-                          title={strings.actions.sendBack}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                        >
-                          <RotateCcw className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.sendBack}</span>
-                        </button>
-                        <button
-                          type="button"
+                        />
+                        <ExpandingIconButton
+                          actionId="markDone"
+                          label={strings.actions.markDone}
+                          size="xs"
+                          tone="primary"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "done")
                           }}
-                          title={strings.actions.markDone}
-                          className="inline-flex h-6 items-center gap-1 rounded bg-accent-fill px-2 text-[11px] font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
-                        >
-                          <Check className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.markDone}</span>
-                        </button>
+                        />
                       </>
                     ) : null}
 
                     {key === "active" ? (
                       <>
-                        <button
-                          type="button"
+                        <ExpandingIconButton
+                          actionId="parkTask"
+                          label={strings.actions.parkTask}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "parked")
                           }}
-                          title={strings.actions.parkTask}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                        >
-                          <Archive className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.parkTask}</span>
-                        </button>
-                        <button
-                          type="button"
+                        />
+                        <ExpandingIconButton
+                          actionId="sendToReview"
+                          label={strings.actions.sendToReview}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "review", "done")
                           }}
-                          title={strings.actions.sendToReview}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
-                        >
-                          <ArrowRight className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.sendToReview}</span>
-                        </button>
+                        />
                       </>
                     ) : null}
 
                     {key === "triage" ? (
                       <>
-                        <button
-                          type="button"
+                        <ExpandingIconButton
+                          actionId="parkTask"
+                          label={strings.actions.parkTask}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "parked")
                           }}
-                          title={strings.actions.parkTask}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                        >
-                          <Archive className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.parkTask}</span>
-                        </button>
-                        <button
-                          type="button"
+                        />
+                        <ExpandingIconButton
+                          actionId="moveToPending"
+                          label={strings.actions.moveToPending}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "pending")
                           }}
-                          title={strings.actions.moveToPending}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                        >
-                          <ArrowRight className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.moveToPending}</span>
-                        </button>
-                        <button
-                          type="button"
+                        />
+                        <ExpandingIconButton
+                          actionId="startWork"
+                          label={strings.actions.startWork}
+                          size="xs"
+                          tone="card"
                           onClick={(event) => {
                             event.stopPropagation()
                             moveToGroup(item, "active")
                           }}
-                          title={strings.actions.startWork}
-                          className="inline-flex h-6 items-center gap-1 rounded border border-line bg-card px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
-                        >
-                          <Play className="size-3" aria-hidden="true" />
-                          <span>{strings.actions.startWork}</span>
-                        </button>
+                        />
                       </>
                     ) : null}
                   </div>
@@ -347,19 +322,13 @@ export function CommandCenterView({
             />
           </div>
 
-          <button
-            type="button"
-            aria-pressed={quickWinOnly}
+          <ExpandingIconButton
+            actionId="quickWin"
+            label={strings.commandCenter.quickWinsOnly}
+            tone={quickWinOnly ? "accent" : "default"}
+            pressed={quickWinOnly}
             onClick={() => setQuickWinOnly((prev) => !prev)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-              quickWinOnly
-                ? "border-accent-border bg-accent-soft text-accent"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
-          >
-            <Zap className="size-3.5" aria-hidden="true" />
-            <span>{strings.commandCenter.quickWinsOnly}</span>
-          </button>
+          />
         </div>
       </div>
 

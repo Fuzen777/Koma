@@ -7,7 +7,7 @@
   "title": "In the Labels row of a New/Edited task, add a [+] button to quickly create a label for that project.",
   "description": "## Goal\n\nMake the creation of a label less \"ceremonial\" ; this also opens the way for \"ephemeral\" labels : they’re only in the list as long as at least one item with that label (that is not done) exists. \n\nFor instance, the user could create a bunch of tasks with \"v1\" as a label, they lose their purpose once v1 is done.\n\n## Behavior\n\n## Out of Scope\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -23,11 +23,21 @@
       "body": "## Design Decisions (2026-12-11)\n\n1. **Inline `[+]` button**: Both `NewTaskModal` and `TaskDrawer` get a `[+]` button at the end of the Labels row.\n2. **Quick-create popover**: Clicking `[+]` opens a compact inline popover with:\n   - 2-1. **Name** input (Enter submits, Escape closes; auto-generates slug ID with duplicate validation).\n   - 2-2. **Ephemeral** toggle/checkbox, **on by default**, so one-off grouping tags (like `v1`) take zero extra clicks while permanent project labels can still be created by unticking it.\n   - 2-3. Submitting creates the label for the current project and immediately selects it on the task.\n3. **Scope & inheritance**: Always creates a **project-only** label. On projects following Global Configuration (`project.config.overrides` present), writes to `overrides.added_labels` and refreshes the snapshot via `resolve_taxonomy` (never mutating `project.config.labels` directly).\n4. **Ephemeral lifecycle**:\n   - 4-1. Store `ephemeral: bool` on `LabelDef` (default `false`, omitted from JSON when `false`).\n   - 4-2. An ephemeral label is **active** while at least one **non-Done** task in the project carries it (Triage, Pending, Active, Review, and Parked all count as non-Done).\n   - 4-3. Once zero non-Done tasks carry an ephemeral label, hide it from task label rows, filters, and pickers — **keep** the label tag on Done tasks for history (Archive, List, Changelog).\n   - 4-4. Reopening a Done task that carries a hidden ephemeral label automatically makes it visible again with its original display name (and color once @KOMA-002 lands).\n   - 4-5. In Project Settings (`TaxonomyEditor`), ephemeral labels remain manageable (marked as Ephemeral with an option to promote to permanent / delete).\n\n**Effort (`m`)**: Touches `LabelDef` (`model.rs`), `inheritance.rs` / `engine.rs`, regenerated TS bindings, a shared quick-label popover in `NewTaskModal.tsx` and `TaskDrawer.tsx`, visibility filtering in pickers/filters, and Project Settings taxonomy display.",
       "created_at": "2026-12-11T16:13:49Z",
       "updated_at": "2026-12-11T16:13:49Z"
+    },
+    {
+      "id": "31125fea-e9d0-4538-8872-0c14aefd95f2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented quick-create and ephemeral labels:\n\n- Added `ephemeral: bool` (`skip_serializing_if`) on `LabelDef` in `koma/core/src/model.rs`, rejected `ephemeral == true` on built-ins in `inheritance.rs`, and updated TS bindings.\n- Added `ephemeralLabels.ts` + tests (`isEphemeralLabelActive`, `visibleProjectLabels`, `addQuickProjectLabel`) and `QuickLabelButton.tsx` (inline `[+]` popover with Enter/Escape handling and Ephemeral checked by default).\n- Wired into `NewTaskModal`, `TaskDrawer`, `ProjectListView`, `TemplatesView`, `taxonomyModel`, `ProjectConfigEditor`, `GlobalSettingsView`, and `TaxonomyEditor` (`Ephemeral` badge + `Make Permanent` action).\n- Verified with `Scripts\\Check.cmd` (174 Rust tests + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 144 Vitest tests).",
+      "created_at": "2026-12-12T04:05:26Z",
+      "updated_at": "2026-12-12T04:05:26Z"
     }
   ],
   "effort": "m",
   "template": "feature",
+  "review_since": "2026-12-12T04:05:26Z",
+  "changelog_entry": "Added an inline [+] Quick Label popover in New Task and the Task Drawer plus ephemeral project labels with Ephemeral badge and Make Permanent promotion in Project Settings.",
   "created_at": "2026-12-06T20:54:22Z",
-  "updated_at": "2026-12-11T16:13:49Z",
+  "updated_at": "2026-12-12T04:05:26Z",
   "closed_at": null
 }

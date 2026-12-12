@@ -113,4 +113,12 @@ global_agent_notes?: string,
  * Previously saved global addendum lines kept so editing or opting out never leaks old global
  * lines into a project's own `agent_notes` during Update All.
  */
-retired_global_agent_notes?: Array<string>, };
+retired_global_agent_notes?: Array<string>, 
+/**
+ * Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
+ */
+learned_icon_actions?: Array<string>, 
+/**
+ * Keeps ExpandingIconButton labels permanently visible across the app.
+ */
+always_show_button_labels?: boolean, };

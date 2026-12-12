@@ -1,17 +1,11 @@
-import { ClipboardPaste } from "lucide-react"
 import { formatApiError } from "../api"
 import { readClipboardImages } from "../pastedFiles"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { ExpandingIconButton } from "./ExpandingIconButton"
 
 /** Pastes a screenshot from the clipboard as a task file. Ctrl+V also takes files copied in Explorer. */
-export function PasteFileButton({
-  onFiles,
-  className,
-}: {
-  onFiles: (files: File[]) => void
-  className: string
-}) {
+export function PasteFileButton({ onFiles }: { onFiles: (files: File[]) => void }) {
   const { pushToast } = useToast()
   const paste = async () => {
     try {
@@ -30,14 +24,12 @@ export function PasteFileButton({
     }
   }
   return (
-    <button
-      type="button"
-      onClick={() => void paste()}
+    <ExpandingIconButton
+      actionId="attachFile"
+      label={strings.taskFiles.paste}
       title={strings.taskFiles.pasteHint}
-      className={className}
-    >
-      <ClipboardPaste className="size-3.5" aria-hidden="true" />
-      <span>{strings.taskFiles.paste}</span>
-    </button>
+      size="sm"
+      onClick={() => void paste()}
+    />
   )
 }

@@ -16,6 +16,7 @@ import {
 import { formatApiError } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { ProjectSourceActions } from "../components/ProjectSourceActions"
 import { SegmentedControl } from "../components/SegmentedControl"
@@ -536,14 +537,11 @@ export function ProjectsView({
               {strings.projectsPage.watchedFoldersHint}
             </p>
           </div>
-          <button
-            type="button"
+          <ExpandingIconButton
+            actionId="addItem"
+            label={strings.settings.addWatchedFolder}
             onClick={() => void addWatchedFolder()}
-            className={secondaryButtonClass}
-          >
-            <FolderOpen className="size-3.5" aria-hidden="true" />
-            <span>{strings.settings.addWatchedFolder}</span>
-          </button>
+          />
         </div>
 
         <ul className="flex flex-col gap-1.5">

@@ -5,7 +5,7 @@
   "title": "Per-Column Sort Override",
   "description": "Split out of @KOMA-032 during the 2026-12-05 design talk.\n\nA board column can override the board-wide Sort By from its right-click menu.\n\n1. The column menu gets a **Sort By** submenu listing the same keys as the board-wide control.\n2. Its first entry is **Default**, which makes the column follow the board-wide sort again.\n3. A column with an override shows that it differs from the board (e.g. a small indicator in its header).\n\n**Still to decide**: whether the override is remembered per project like the board-wide sort, and whether a per-column Group By override (mentioned in the same comment on @KOMA-032) belongs here or with @KOMA-053 / @KOMA-054.",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -26,10 +26,20 @@
       "body": "## Design Decisions (2026-12-11)\n\nResolves the remaining open questions in the description (unblocked once @KOMA-032 moves to Done):\n\n1. **Persistence**: Stored per project, app-side in `BoardViewPrefs` (keyed by `<grouping>:<columnId>`, matching column widths and collapsed sub-groups).\n2. **Scope**: **Sort By only** — no per-column Sub-Group By override (covered sufficiently by @KOMA-053 Sub-Group By and @KOMA-054 Custom Board).\n3. **Menu & controls**:\n   - 3-1. Column right-click menu gets a **Sort By** submenu starting with **Default** (follows board-wide sort), followed by all board sort keys, plus per-column **Direction** (Ascending / Descending) and **Ready First** controls.\n   - 3-2. Picking a new key starts in its `defaultDescending(key)` direction, matching `SortControl`.\n   - 3-3. Overridden columns show a compact sort indicator in their header (with tooltip naming the override and quick access to flip direction or reset to Default).\n4. **Drag & Done rules**:\n   - 4-1. Non-Manual override disables within-column drag reorder for that column only (cross-column drag still works); overriding a column to Manual enables within-column drag reorder there even when the board is sorted.\n   - 4-2. The **Done** column keeps its closed-date cutoff order (no sort override offered on Done).\n\n**Effort (`m`)**: Extends `BoardViewPrefs` in Rust/TS, updates `ProjectBoardView.tsx` column sort/drag/menu/header rendering, and adds unit tests.",
       "created_at": "2026-12-11T16:14:59Z",
       "updated_at": "2026-12-11T16:14:59Z"
+    },
+    {
+      "id": "e19b0220-69b0-4017-b9ce-e8d2027641eb",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented per-column board sort overrides:\n\n- Added `column_sorts` on `BoardViewPrefs` in `koma/core/src/model.rs` and regenerated TS bindings.\n- Added `columnSort.ts` + tests (`columnSortKey`, `canOverrideColumnSort`, `resolveColumnSort`, `setColumnSortOverride`) and `column_sorts` defaults in `boardViewPrefs.ts` + tests.\n- Updated `ProjectBoardView` to resolve per-column sorts across Status, Type, and Custom groupings, preserve Done's closed-date cutoff, obey per-column manual drag ordering in `CardList` and `handleDragEnd`, render interactive sort override header pills (direction flip + one-click reset), and add the `Sort By` / `Direction` / `Ready First` column context menu controls.\n- Verified with `Scripts\\Check.cmd` (174 Rust tests + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 144 Vitest tests).",
+      "created_at": "2026-12-12T04:05:26Z",
+      "updated_at": "2026-12-12T04:05:26Z"
     }
   ],
   "effort": "m",
+  "review_since": "2026-12-12T04:05:26Z",
+  "changelog_entry": "Added per-column board sort overrides from non-Done column context menus with header sort pills to flip direction or reset to board default.",
   "created_at": "2026-12-05T15:29:48Z",
-  "updated_at": "2026-12-11T16:14:59Z",
+  "updated_at": "2026-12-12T04:05:26Z",
   "closed_at": null
 }

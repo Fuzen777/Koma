@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { Eye, GripVertical, Plus } from "lucide-react"
+import { Eye, GripVertical } from "lucide-react"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaxonomyKind } from "../bindings/TaxonomyKind"
 import { strings } from "../strings"
@@ -9,6 +9,7 @@ import { useSortableRow } from "../useSortableRow"
 import { ColorPickerPopover } from "./ColorPickerPopover"
 import { CommitTextInput } from "./CommitTextInput"
 import { DeleteItemButton } from "./DeleteItemButton"
+import { ExpandingIconButton } from "./ExpandingIconButton"
 import { SortableList } from "./SortableList"
 
 export interface TaxonomyEditorActions {
@@ -16,6 +17,7 @@ export interface TaxonomyEditorActions {
   onRename: (kind: TaxonomyKind, id: string, label: string) => void
   onChangeGroup: (id: string, group: StatusGroup) => void
   onChangeColor: (kind: TaxonomyKind, id: string, color: string | undefined) => void
+  onPromoteEphemeral?: (id: string) => void
   onToggleBoard: (id: string, visible: boolean) => void
   onDelete: (kind: TaxonomyKind, row: TaxonomyRow) => void
   onHide: (kind: TaxonomyKind, row: TaxonomyRow) => void
@@ -216,15 +218,13 @@ function AddItem({
           ))}
         </select>
       ) : null}
-      <button
-        type="button"
+      <ExpandingIconButton
+        actionId="addItem"
+        label={buttonLabel}
+        size="sm"
         disabled={!label.trim()}
         onClick={submit}
-        className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
-      >
-        <Plus className="size-3" aria-hidden="true" />
-        <span>{buttonLabel}</span>
-      </button>
+      />
     </div>
   )
 }
@@ -264,6 +264,25 @@ export function TaxonomyEditor({
               onChange={(color) => actions.onChangeColor(kind, row.id, color)}
             />
             <RowLabel kind={kind} row={row} actions={actions} />
+            {kind === "label" && row.ephemeral ? (
+              <>
+                <span
+                  title={strings.taxonomy.ephemeralBadgeHint}
+                  className="shrink-0 rounded border border-dashed border-line px-1.5 py-0.5 text-[10px] font-medium text-fg-muted"
+                >
+                  {strings.taxonomy.ephemeralBadge}
+                </span>
+                {row.canRename && actions.onPromoteEphemeral ? (
+                  <button
+                    type="button"
+                    onClick={() => actions.onPromoteEphemeral?.(row.id)}
+                    className="shrink-0 rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  >
+                    {strings.taxonomy.makePermanent}
+                  </button>
+                ) : null}
+              </>
+            ) : null}
             <TierBadge tier={row.tier} />
             <RowActions kind={kind} row={row} rowCount={rows[kind].length} actions={actions} />
           </SortableRow>

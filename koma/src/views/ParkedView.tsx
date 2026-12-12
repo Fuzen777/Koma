@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowRight, Inbox, Search, Zap } from "lucide-react"
+import { ArrowRight, Inbox, Search } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { useUpdateTask } from "../queries"
@@ -134,19 +135,13 @@ export function ParkedView({
             />
           </div>
 
-          <button
-            type="button"
-            aria-pressed={quickWinOnly}
+          <ExpandingIconButton
+            actionId="quickWin"
+            label={strings.board.quickWinsOnly}
+            tone={quickWinOnly ? "accent" : "default"}
+            pressed={quickWinOnly}
             onClick={() => setQuickWinOnly((prev) => !prev)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-              quickWinOnly
-                ? "border-accent-border bg-accent-soft text-accent"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
-          >
-            <Zap className="size-3.5" aria-hidden="true" />
-            <span>{strings.board.quickWinsOnly}</span>
-          </button>
+          />
         </div>
       </div>
 

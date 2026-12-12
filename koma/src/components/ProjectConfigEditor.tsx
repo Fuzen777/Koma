@@ -118,6 +118,8 @@ export function ProjectConfigEditor({
       save((following ? followingEdits : legacyEdits).update(latest(), "status", id, { group })),
     onChangeColor: (kind, id, color) =>
       save((following ? followingEdits : legacyEdits).update(latest(), kind, id, { color })),
+    onPromoteEphemeral: (id) =>
+      save((following ? followingEdits : legacyEdits).update(latest(), "label", id, { ephemeral: false })),
     onToggleBoard: (id, visible) =>
       save(
         following
