@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "configurable-keybinds-and-card-shortcuts",
+  "title": "Configurable Keybinds and Card Shortcuts",
+  "steps": "1. Verify default bindings: press `F1`–`F10` to jump views, `N` or `Ctrl+N` to open New Task, `Alt+1`–`Alt+9` to switch projects, and verify New Task modal still uses `F1`–`F12` and `Ctrl+Enter`.\n2. Hover (or focus via Tab) a task card or List row and test `Enter` (open), `D` (Mark Done), `M` (status picker), `T` (type picker), `P` (1–10 priority picker + number keys), and `C` (copy ID).\n3. Open Settings → Keyboard Shortcuts, click an action to rebind, test conflict detection, Unbind, Reset, Reset All, and verify single-key shortcuts never fire inside inputs/textareas.",
+  "expected": "Navigation (F1–F10, Ctrl+K, Ctrl+/, N, Ctrl+N, Alt+1–Alt+9) and hovered/focused Card Actions (Enter, D, M, T, P, C) work with the new sensible defaults; Settings → Keyboard Shortcuts supports click-to-record rebinding, inline conflict warnings, per-action Unbind/Reset, and Reset All; modal/drawer shortcuts stay fixed; BÉPO physical-key Ctrl chords work safely without triggering AltGr or clipboard chords.",
+  "tasks": [
+    "KOMA-023"
+  ],
+  "runs": [
+    {
+      "id": "09866f38-c10d-4d99-a053-59757793527c",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo test --workspace: 178 passed, 1 ignored; tsc -b + eslint --max-warnings 0 + vitest: 44 files / 154 passed, including 13 shortcut engine & BÉPO tests).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T13:45:04Z"
+    }
+  ],
+  "created_at": "2026-12-12T13:45:04Z",
+  "updated_at": "2026-12-12T13:45:04Z"
+}

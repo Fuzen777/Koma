@@ -9,6 +9,10 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import type { ThemeMode } from "./bindings/ThemeMode"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import { setThemeMode, switchThemeMode } from "./colorScheme"
+import {
+  CardQuickActionHost,
+  type CardQuickActionPopover,
+} from "./components/CardQuickActionHost"
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DivergenceBanner } from "./components/DivergenceBanner"
@@ -48,17 +52,21 @@ import {
   useSettings,
   useTasks,
   usePatchSettings,
+  useUpdateTask,
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
 import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
 import { getProjectColor } from "./projectColor"
 import { arrangeProjects, moveProjectUid, orderProjects } from "./projectOrder"
 import {
-  formatShortcutLabel,
-  normalizeNewTaskShortcut,
+  formatNewTaskShortcutLabel,
+  resolveKeybinds,
   useGlobalShortcuts,
+  type ShortcutHandlers,
 } from "./shortcuts"
 import { strings } from "./strings"
+import { getActiveTaskTarget } from "./taskHover"
+import { findStatusIdByGroup } from "./taskUtils"
 import { useToast } from "./toast"
 import { ArchiveView } from "./views/ArchiveView"
 import { CommandCenterView } from "./views/CommandCenterView"
@@ -310,6 +318,9 @@ function KomaShell() {
     idOrAlias: string
     projectUid: string | null
   } | null>(null)
+  const [cardPopover, setCardPopover] = useState<CardQuickActionPopover | null>(null)
+  const lastProjectUidRef = useRef<string | null>(null)
+  const updateTask = useUpdateTask()
   const { pushToast } = useToast()
 
   const { data: unorderedProjects = [], isSuccess: projectsLoaded } = useProjects()
@@ -388,8 +399,11 @@ function KomaShell() {
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 
-  const newTaskShortcut = normalizeNewTaskShortcut(settings?.new_task_shortcut)
-  const newTaskShortcutLabel = formatShortcutLabel(newTaskShortcut)
+  const resolvedKeybinds = useMemo(() => resolveKeybinds(settings), [settings])
+  const newTaskShortcutLabel = useMemo(
+    () => formatNewTaskShortcutLabel(resolvedKeybinds),
+    [resolvedKeybinds],
+  )
 
   const handleWatchEvent = useCallback(
     (event: WatchEvent) => {
@@ -484,16 +498,180 @@ function KomaShell() {
     [],
   )
 
-  const shortcutHandlers = useMemo(
-    () => ({
-      "command-palette": openCommandPalette,
-      "new-task": openNewTask,
-      "focus-search": focusSearch,
-    }),
-    [openCommandPalette, openNewTask, focusSearch],
+  useEffect(() => {
+    if (nav.route.kind === "project") {
+      lastProjectUidRef.current = nav.route.projectUid
+    }
+  }, [nav.route])
+
+  const openProjectTab = useCallback(
+    (tab: ProjectViewTab) => {
+      setNav((prev) => {
+        const targetUid =
+          prev.route.kind === "project"
+            ? prev.route.projectUid
+            : lastProjectUidRef.current &&
+                visibleArrangedProjects.some((p) => p.uid === lastProjectUidRef.current)
+              ? lastProjectUidRef.current
+              : (visibleArrangedProjects[0]?.uid ?? null)
+        if (!targetUid) {
+          return prev
+        }
+        const next =
+          prev.route.kind === "project" && prev.route.projectUid === targetUid
+            ? prev
+            : selectProjectRoute(prev, targetUid)
+        return selectProjectView(next, tab)
+      })
+    },
+    [setNav, visibleArrangedProjects],
   )
 
-  useGlobalShortcuts(shortcutHandlers, newTaskShortcut)
+  const openProjectAtSlot = useCallback(
+    (index: number) => {
+      const target = visibleArrangedProjects[index]
+      if (!target) {
+        return
+      }
+      setNav((prev) => selectProjectRoute(prev, target.uid))
+    },
+    [setNav, visibleArrangedProjects],
+  )
+
+  const shortcutHandlers = useMemo<ShortcutHandlers>(() => {
+    const projectByUid = new Map(projects.map((p) => [p.uid, p]))
+    const currentCard = () => getActiveTaskTarget(allTasks)
+
+    return {
+      "command-palette": openCommandPalette,
+      "new-task": openNewTask,
+      "new-task-quick": openNewTask,
+      "focus-search": focusSearch,
+      "nav-command-center": () =>
+        setNav((prev) => selectTopLevelRoute(prev, "command-center")),
+      "nav-board": () => openProjectTab("board"),
+      "nav-list": () => openProjectTab("list"),
+      "nav-concerns": () => openProjectTab("concerns"),
+      "nav-checks": () => openProjectTab("checks"),
+      "nav-parked": () => openProjectTab("parked"),
+      "nav-archive": () => openProjectTab("archive"),
+      "nav-projects": () => setNav((prev) => selectTopLevelRoute(prev, "projects")),
+      "nav-templates": () => setNav((prev) => selectTopLevelRoute(prev, "templates")),
+      "nav-settings": () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
+      "nav-project-1": () => openProjectAtSlot(0),
+      "nav-project-2": () => openProjectAtSlot(1),
+      "nav-project-3": () => openProjectAtSlot(2),
+      "nav-project-4": () => openProjectAtSlot(3),
+      "nav-project-5": () => openProjectAtSlot(4),
+      "nav-project-6": () => openProjectAtSlot(5),
+      "nav-project-7": () => openProjectAtSlot(6),
+      "nav-project-8": () => openProjectAtSlot(7),
+      "nav-project-9": () => openProjectAtSlot(8),
+      "card-open": () => {
+        const active = currentCard()
+        if (active) {
+          handleSelectTask(active.record)
+        }
+      },
+      "card-mark-done": () => {
+        const active = currentCard()
+        if (!active) {
+          return
+        }
+        const project = projectByUid.get(active.record.project_uid)
+        const doneStatusId = project ? findStatusIdByGroup(project.config, "done") : null
+        if (!doneStatusId || active.record.status_group === "done") {
+          return
+        }
+        updateTask
+          .mutateAsync({
+            idOrAlias: active.record.task.id,
+            projectUid: active.record.project_uid,
+            input: { status: doneStatusId },
+          })
+          .catch((error: unknown) => {
+            pushToast({
+              tone: "error",
+              title: strings.taskMenu.updateFailedTitle,
+              message: formatApiError(error),
+            })
+          })
+      },
+      "card-move-to": () => {
+        const active = currentCard()
+        if (active) {
+          setCardPopover({ kind: "move", record: active.record, anchor: active.anchor })
+        }
+      },
+      "card-assign-type": () => {
+        const active = currentCard()
+        if (active) {
+          setCardPopover({ kind: "type", record: active.record, anchor: active.anchor })
+        }
+      },
+      "card-set-priority": () => {
+        const active = currentCard()
+        if (active) {
+          setCardPopover({ kind: "priority", record: active.record, anchor: active.anchor })
+        }
+      },
+      "card-copy-id": () => {
+        const active = currentCard()
+        if (!active) {
+          return
+        }
+        navigator.clipboard
+          .writeText(active.record.task.id)
+          .then(() =>
+            pushToast({
+              tone: "success",
+              title: strings.taskMenu.copiedIdTitle,
+              message: active.record.task.id,
+            }),
+          )
+          .catch((error: unknown) => {
+            pushToast({
+              tone: "error",
+              title: strings.taskMenu.copyFailedTitle,
+              message: formatApiError(error),
+            })
+          })
+      },
+    }
+  }, [
+    allTasks,
+    focusSearch,
+    handleSelectTask,
+    openCommandPalette,
+    openNewTask,
+    openProjectAtSlot,
+    openProjectTab,
+    projects,
+    pushToast,
+    setNav,
+    updateTask,
+  ])
+
+  const shortcutOptions = useMemo(
+    () => ({
+      modalOpen:
+        paletteSession !== null ||
+        modalSession !== null ||
+        onboardingStep !== null ||
+        cardPopover !== null,
+      overlayOpen: drawerTarget !== null,
+      hasCardTarget: () => {
+        const active = getActiveTaskTarget(allTasks)
+        return {
+          hasTarget: active !== null,
+          cardElement: active?.element ?? null,
+        }
+      },
+    }),
+    [allTasks, cardPopover, drawerTarget, modalSession, onboardingStep, paletteSession],
+  )
+
+  useGlobalShortcuts(shortcutHandlers, resolvedKeybinds, shortcutOptions)
 
   const { data: outstandingChecks = [] } = useOutstandingChecks()
   const waitingChecks = useMemo(() => waitingCountsByProject(outstandingChecks), [outstandingChecks])
@@ -784,6 +962,12 @@ function KomaShell() {
         ) : null}
 
         <DeferralPrompt />
+
+        <CardQuickActionHost
+          popover={cardPopover}
+          projects={projects}
+          onClose={() => setCardPopover(null)}
+        />
 
         {onboardingStep ? (
         <OnboardingWizard

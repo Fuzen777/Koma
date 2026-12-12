@@ -9,13 +9,9 @@ import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
 import { McpTrustTips } from "../components/McpTrustTips"
+import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { OnboardingStep } from "../onboarding"
 import { useAppMeta, useSaveSettings, useSettings } from "../queries"
-import {
-  NEW_TASK_SHORTCUT_OPTIONS,
-  normalizeNewTaskShortcut,
-  type NewTaskShortcutId,
-} from "../shortcuts"
 import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
 import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from "../taskUtils"
@@ -106,7 +102,6 @@ function SettingTextField({ label, hint, value, placeholder, onCommit }: Setting
 }
 
 function PreferencesCard({ settings }: { settings: AppSettings }) {
-  const newTaskShortcut = normalizeNewTaskShortcut(settings.new_task_shortcut)
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
 
@@ -213,58 +208,6 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
-        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
-          {strings.settings.shortcutsHeading}
-        </h3>
-        <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
-          <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-xs">
-            <span className="text-fg-secondary">
-              {strings.settings.commandPaletteShortcutLabel}
-            </span>
-            <kbd className="rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg">
-              {strings.settings.commandPaletteShortcutValue}
-            </kbd>
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2 text-xs">
-            <span className="text-fg-secondary">
-              {strings.settings.filterViewShortcutLabel}
-            </span>
-            <kbd className="rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg">
-              {strings.settings.filterViewShortcutValue}
-            </kbd>
-          </div>
-
-          <label className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs">
-              <span className="text-fg-secondary">
-                {strings.settings.newTaskShortcutLabel}
-              </span>
-              <select
-                aria-label={strings.settings.newTaskShortcutLabel}
-                value={newTaskShortcut}
-                onChange={(event) =>
-                  void savePreference({
-                    new_task_shortcut: event.target.value as NewTaskShortcutId,
-                  })
-                }
-                className="h-6 rounded border border-line bg-input px-1.5 font-mono text-[11px] text-fg"
-              >
-                {NEW_TASK_SHORTCUT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </label>
-        </div>
-        <p className="mt-2 text-[11px] text-fg-muted">
-          {strings.settings.newTaskShortcutHint}
-        </p>
-      </div>
-
-      <div className="mt-5 border-t border-line pt-4">
         <span className="text-xs font-medium text-fg-secondary">
           {strings.settings.iconButtonsHeading}
         </span>
@@ -351,7 +294,10 @@ export function SettingsView({
       )}
 
       {settings ? (
-        <PreferencesCard settings={settings} />
+        <>
+          <PreferencesCard settings={settings} />
+          <ShortcutsSettingsSection settings={settings} />
+        </>
       ) : null}
 
 

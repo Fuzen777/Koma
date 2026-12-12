@@ -471,8 +471,9 @@ export function ProjectListView({
                     taskId={rec.task.id}
                     projectUid={rec.project_uid}
                     record={rec}
+                    tabIndex={0}
                     onClick={() => onSelectTask(rec)}
-                    className="cursor-pointer transition-colors hover:bg-input/60"
+                    className="cursor-pointer transition-colors hover:bg-input/60 focus-visible:bg-input/60 focus-visible:outline-none"
                   >
                     <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-medium text-fg-secondary">
                       <span className="inline-flex items-center gap-1.5">

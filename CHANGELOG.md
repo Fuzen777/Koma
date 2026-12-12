@@ -2,6 +2,16 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.94 - 2026-12-12
+
+### Added
+
+- KOMA-023. Added configurable keyboard shortcuts (`Settings → Keyboard Shortcuts`) with click-to-record rebinding, inline conflict warnings, per-action Unbind / Reset, and Reset All across Navigation (`F1`–`F10`, `Ctrl+K`, `Ctrl+/`, `N` + `Ctrl+N`), Jump to Project (`Alt+1`–`Alt+9`), and hovered/focused Card Actions (`Enter` open, `D` mark done, `M` status picker, `T` type picker, `P` 1–10 priority picker, `C` copy ID).
+
+### Changed
+
+- KOMA-023. Replaced the fixed 4-option New Task selector with sensible defaults (`Ctrl+N` anywhere and `N` outside editable fields, carrying over existing `Ctrl+M` / `Alt+N` preferences automatically) while keeping BÉPO `azerty-ctrl` physical-key safety for `Ctrl`/`Alt` chords and leaving New Task modal (`F1`–`F12`, `Ctrl+Enter`) and drawer keys fixed.
+
 ## 0.1.93 - 2026-12-12
 
 ### Added

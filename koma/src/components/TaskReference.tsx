@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
   type HTMLAttributes,
   type PointerEvent,
   type MouseEvent,
@@ -20,8 +21,12 @@ import {
   TASK_HOVER_DELAY_MS,
   TaskHoverContext,
   TaskReferenceScopeContext,
+  clearFocusedTaskTarget,
+  clearHoveredTaskTarget,
   findTaskRecord,
   rectToAnchor,
+  setFocusedTaskTarget,
+  setHoveredTaskTarget,
   useTaskHover,
   type TaskHoverContextValue,
   type TaskHoverTarget,
@@ -184,6 +189,8 @@ export function TaskReference({
   onPointerLeave,
   onPointerDown,
   onContextMenu,
+  onFocus,
+  onBlur,
   children,
   ...rest
 }: TaskReferenceProps) {
@@ -196,6 +203,8 @@ export function TaskReference({
     return () => {
       if (lastTarget.current) {
         hover?.hideFor(lastTarget.current)
+        clearHoveredTaskTarget(lastTarget.current)
+        clearFocusedTaskTarget(lastTarget.current)
       }
     }
   }, [hover])
@@ -206,6 +215,10 @@ export function TaskReference({
       {...rest}
       onPointerEnter={(event: PointerEvent<HTMLElement>) => {
         onPointerEnter?.(event)
+        if (taskId) {
+          lastTargetRef.current = event.currentTarget
+          setHoveredTaskTarget({ taskId, projectUid, record }, event.currentTarget)
+        }
         if (enabled && hover && taskId) {
           lastTargetRef.current = event.currentTarget
           hover.scheduleShow({ taskId, projectUid, record }, event.currentTarget)
@@ -213,7 +226,22 @@ export function TaskReference({
       }}
       onPointerLeave={(event: PointerEvent<HTMLElement>) => {
         onPointerLeave?.(event)
+        clearHoveredTaskTarget(event.currentTarget)
         hover?.hide()
+      }}
+      onFocus={(event: FocusEvent<HTMLElement>) => {
+        onFocus?.(event)
+        if (taskId) {
+          lastTargetRef.current = event.currentTarget
+          setFocusedTaskTarget({ taskId, projectUid, record }, event.currentTarget)
+        }
+      }}
+      onBlur={(event: FocusEvent<HTMLElement>) => {
+        onBlur?.(event)
+        const related = event.relatedTarget as Node | null
+        if (!related || !event.currentTarget.contains(related)) {
+          clearFocusedTaskTarget(event.currentTarget)
+        }
       }}
       onPointerDown={(event: PointerEvent<HTMLElement>) => {
         onPointerDown?.(event)

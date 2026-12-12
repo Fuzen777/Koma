@@ -5,7 +5,7 @@
   "title": "Configurable Keybinds + More sensible defaults.",
   "description": "Using F-keys ?",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,10 +29,20 @@
       "body": "## Design Decisions (2026-12-11)\n\nFinalizes the default tables and targeting rules on top of the 2026-12-05 decisions:\n\n1. **Setting scope**: Global app setting (`AppSettings`), migrating any existing `new_task_shortcut` preference automatically.\n2. **Default Navigation bindings**:\n   - 2-1. `F1` Command Center · `F2` Board · `F3` List · `F4` Concerns · `F5` Checks · `F6` Parked · `F7` Archive · `F8` Projects · `F9` Templates · `F10` Settings.\n   - 2-2. `N` (when no editable field is focused) + `Ctrl+N` (anywhere) = New Task (replaces `Ctrl+Shift+N`).\n   - 2-3. `Ctrl+K` = Command Palette, `Ctrl+/` = Filter View, plus Jump to Project by position (1–9) under Navigation (rebindable).\n3. **Default Card-Action bindings**:\n   - 3-1. **Target**: The **hovered** task card/row, falling back to the **keyboard-focused** card/row when none is hovered (never fires while an input/textarea/select or modal is active).\n   - 3-2. **Defaults**: `Enter` Open Task · `D` Mark as Done (honors Done Gate) · `M` Move To (opens status picker at card) · `T` Assign Type (opens type picker at card) · `P` Set Priority (opens quick 1–10 priority picker at card) · `C` Copy Task ID.\n4. **Fixed (not rebindable)**: New Task modal shortcuts (`F1`–`F12` templates, `Ctrl+F1`–`Ctrl+F12` types, `Ctrl+Enter` submit) and task drawer keys remain fixed.\n5. **Recorder & keyboard layout safety**:\n   - 5-1. Settings → Shortcuts provides click-to-record fields for every Navigation and Card Action, inline conflict warnings, and per-action **Reset to Default** (plus Reset All).\n   - 5-2. `Ctrl` + letter chords match physical Windows `event.code` (`KeyA`–`KeyZ`) so split layouts like BÉPO `azerty-ctrl` work automatically, while keeping `AltGr` and native clipboard chords untouched; single-key bindings match typed character and never fire inside editable targets.\n\n**Effort (`l`)**: New keybind map in `AppSettings` + migration, generalized shortcut engine in `shortcuts.ts`, hover/focus card target tracking + quick popovers (`Move To`, `Assign Type`, `Set Priority`), and full recorder UI in `SettingsView.tsx`.",
       "created_at": "2026-12-11T16:14:59Z",
       "updated_at": "2026-12-11T16:14:59Z"
+    },
+    {
+      "id": "b315d040-621b-404b-ae73-1774ee76f0f2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented configurable keybinds and sensible defaults (`KOMA-023`):\n\n- Changed `DEFAULT_NEW_TASK_SHORTCUT` to `\"ctrl+n\"` and added `AppSettings.keybinds` (`BTreeMap<String, String>`) in `koma/core/src/model.rs` (+ unit test & TS bindings).\n- Rewrote `koma/src/shortcuts.ts` (+ 13 tests in `shortcuts.test.ts`): generalized Navigation (`F1`–`F10`, `Ctrl+K`, `Ctrl+/`, `N`, `Ctrl+N`), Jump to Project (`Alt+1`–`Alt+9`), and Card Actions (`Enter`, `D`, `M`, `T`, `P`, `C`), legacy `new_task_shortcut` migration (`ctrl+m` / `alt+n`), BÉPO `azerty-ctrl` physical `event.code` handling for `Ctrl`/`Alt` chords + typed `event.key` for single-key shortcuts, `AltGr` / `Meta` / native clipboard blocking, editable/modal/overlay/interactive-button guards, and conflict detection.\n- Added hovered/focused task target tracking in `taskHover.ts`, `TaskReference.tsx`, and focusable rows in `ProjectListView.tsx`.\n- Created `CardQuickActionHost.tsx` (`Move To…`, `Assign Type…`, and heatmap `Set Priority…` 1–10 popover with `1–9`/`0` key selection) and `ShortcutsSettingsSection.tsx` (replaced old 3-item shortcut picker in `SettingsView.tsx`), and wired all handlers in `App.tsx`.\n- Verified with `Scripts\\Check.cmd` (178 Rust tests passed + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 44 Vitest files / 154 tests passed).",
+      "created_at": "2026-12-12T13:45:04Z",
+      "updated_at": "2026-12-12T13:45:04Z"
     }
   ],
   "effort": "l",
+  "review_since": "2026-12-12T13:45:04Z",
+  "changelog_entry": "Added configurable Keyboard Shortcuts in Settings with click-to-record rebinding, conflict warnings, sensible Navigation (F1–F10, N / Ctrl+N, Alt+1–Alt+9) and hovered/focused Card Action defaults (Enter, D, M, T, P, C).",
   "created_at": "2026-11-28T14:27:05Z",
-  "updated_at": "2026-12-11T16:14:59Z",
+  "updated_at": "2026-12-12T13:45:04Z",
   "closed_at": null
 }

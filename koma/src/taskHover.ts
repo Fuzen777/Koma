@@ -84,3 +84,72 @@ export function findTaskRecord(
   }
   return matches[0]
 }
+
+interface StoredTaskElement {
+  target: TaskHoverTarget
+  element: HTMLElement
+}
+
+let hoveredTaskTarget: StoredTaskElement | null = null
+let focusedTaskTarget: StoredTaskElement | null = null
+
+export function setHoveredTaskTarget(target: TaskHoverTarget, element: HTMLElement): void {
+  hoveredTaskTarget = { target, element }
+}
+
+export function clearHoveredTaskTarget(element?: HTMLElement): void {
+  if (!hoveredTaskTarget) {
+    return
+  }
+  if (!element || hoveredTaskTarget.element === element) {
+    hoveredTaskTarget = null
+  }
+}
+
+export function setFocusedTaskTarget(target: TaskHoverTarget, element: HTMLElement): void {
+  focusedTaskTarget = { target, element }
+}
+
+export function clearFocusedTaskTarget(element?: HTMLElement): void {
+  if (!focusedTaskTarget) {
+    return
+  }
+  if (!element || focusedTaskTarget.element === element) {
+    focusedTaskTarget = null
+  }
+}
+
+function resolveStoredTarget(
+  entry: StoredTaskElement | null,
+  tasks: ReadonlyArray<TaskRecord>,
+): { record: TaskRecord; anchor: AnchorRect; element: HTMLElement } | null {
+  if (!entry || !entry.element.isConnected) {
+    return null
+  }
+  const record =
+    findTaskRecord(tasks, entry.target.taskId, entry.target.projectUid) ?? entry.target.record
+  if (!record) {
+    return null
+  }
+  return {
+    record,
+    anchor: rectToAnchor(entry.element.getBoundingClientRect()),
+    element: entry.element,
+  }
+}
+
+/**
+ * Returns the currently hovered task card/row, falling back to the keyboard-focused task card/row
+ * when nothing is hovered (used by global card-action shortcuts in KOMA-023).
+ */
+export function getActiveTaskTarget(
+  tasks: ReadonlyArray<TaskRecord>,
+): { record: TaskRecord; anchor: AnchorRect; element: HTMLElement } | null {
+  if (hoveredTaskTarget && !hoveredTaskTarget.element.isConnected) {
+    hoveredTaskTarget = null
+  }
+  if (focusedTaskTarget && !focusedTaskTarget.element.isConnected) {
+    focusedTaskTarget = null
+  }
+  return resolveStoredTarget(hoveredTaskTarget, tasks) ?? resolveStoredTarget(focusedTaskTarget, tasks)
+}

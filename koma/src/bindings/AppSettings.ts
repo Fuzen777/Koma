@@ -130,4 +130,8 @@ command_center_sections?: Array<CommandCenterSection>,
 /**
  * Selected project UIDs in the Command Center project chip filter; empty means All Projects.
  */
-command_center_projects?: Array<string>, };
+command_center_projects?: Array<string>, 
+/**
+ * Custom keyboard shortcuts keyed by action ID; empty string unbinds, omitted uses default (KOMA-023).
+ */
+keybinds?: { [key in string]: string }, };

@@ -1,17 +1,24 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import {
   DEFAULT_NEW_TASK_SHORTCUT,
-  formatShortcutLabel,
+  eventToBinding,
+  findShortcutConflicts,
+  formatBindingLabel,
+  formatNewTaskShortcutLabel,
   functionKeyLabel,
+  hasCustomKeybinds,
   matchGlobalShortcut,
   matchNewTaskModalShortcut,
-  normalizeNewTaskShortcut,
+  normalizeBinding,
+  resolveKeybinds,
+  setShortcutRecording,
   type ShortcutEventLike,
 } from "./shortcuts"
 
 function makeEvent(overrides: Partial<ShortcutEventLike> = {}): ShortcutEventLike {
   return {
     code: "KeyK",
+    key: "k",
     ctrlKey: true,
     altKey: false,
     metaKey: false,
@@ -21,51 +28,172 @@ function makeEvent(overrides: Partial<ShortcutEventLike> = {}): ShortcutEventLik
   }
 }
 
-describe("matchGlobalShortcut", () => {
-  it("defaults New Task to Ctrl+Shift+N so bare Ctrl+N never clashes with Everything", () => {
-    expect(DEFAULT_NEW_TASK_SHORTCUT).toBe("ctrl+shift+n")
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyN", shiftKey: false }))).toBeNull()
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyN", shiftKey: true }))).toBe("new-task")
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyK" }))).toBe("command-palette")
-    expect(matchGlobalShortcut(makeEvent({ code: "Slash" }))).toBe("focus-search")
+afterEach(() => {
+  setShortcutRecording(false)
+})
+
+describe("resolveKeybinds & defaults", () => {
+  it("uses sensible defaults (Ctrl+N / N, F1–F10, Alt+1–Alt+9, card actions)", () => {
+    expect(DEFAULT_NEW_TASK_SHORTCUT).toBe("ctrl+n")
+    const bindings = resolveKeybinds(null)
+    expect(bindings["new-task"]).toBe("ctrl+n")
+    expect(bindings["new-task-quick"]).toBe("n")
+    expect(bindings["nav-command-center"]).toBe("f1")
+    expect(bindings["nav-board"]).toBe("f2")
+    expect(bindings["nav-list"]).toBe("f3")
+    expect(bindings["nav-concerns"]).toBe("f4")
+    expect(bindings["nav-checks"]).toBe("f5")
+    expect(bindings["nav-parked"]).toBe("f6")
+    expect(bindings["nav-archive"]).toBe("f7")
+    expect(bindings["nav-projects"]).toBe("f8")
+    expect(bindings["nav-templates"]).toBe("f9")
+    expect(bindings["nav-settings"]).toBe("f10")
+    expect(bindings["nav-project-1"]).toBe("alt+1")
+    expect(bindings["card-open"]).toBe("enter")
+    expect(bindings["card-mark-done"]).toBe("d")
+    expect(bindings["card-move-to"]).toBe("m")
+    expect(bindings["card-assign-type"]).toBe("t")
+    expect(bindings["card-set-priority"]).toBe("p")
+    expect(bindings["card-copy-id"]).toBe("c")
+    expect(findShortcutConflicts(bindings)).toEqual({})
   })
 
-  it("supports rebound New Task shortcuts and normalizes invalid strings", () => {
-    expect(normalizeNewTaskShortcut("invalid")).toBe("ctrl+shift+n")
-    expect(formatShortcutLabel("ctrl+m")).toBe("Ctrl+M")
+  it("carries over older custom new_task_shortcut options and lets keybinds override everything", () => {
+    expect(resolveKeybinds({ new_task_shortcut: "ctrl+shift+n" })["new-task"]).toBe("ctrl+n")
+    expect(hasCustomKeybinds({ new_task_shortcut: "ctrl+shift+n" })).toBe(false)
 
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyM" }), "ctrl+m")).toBe("new-task")
+    expect(resolveKeybinds({ new_task_shortcut: "ctrl+m" })["new-task"]).toBe("ctrl+m")
+    expect(hasCustomKeybinds({ new_task_shortcut: "ctrl+m" })).toBe(true)
+
+    expect(resolveKeybinds({ new_task_shortcut: "alt+n" })["new-task"]).toBe("alt+n")
+
+    const custom = resolveKeybinds({
+      new_task_shortcut: "ctrl+m",
+      keybinds: { "new-task": "", "card-mark-done": "Shift+D" },
+    })
+    expect(custom["new-task"]).toBe("")
+    expect(custom["card-mark-done"]).toBe("shift+d")
+    expect(formatNewTaskShortcutLabel(custom)).toBe("N")
+  })
+})
+
+describe("eventToBinding & BÉPO azerty-ctrl safety", () => {
+  it("resolves Ctrl+letter by physical event.code when event.key differs (BÉPO azerty-ctrl)", () => {
+    const result = eventToBinding({
+      code: "KeyN",
+      key: "é",
+      ctrlKey: true,
+      altKey: false,
+      metaKey: false,
+      shiftKey: false,
+    })
+    expect(result).toEqual({ ok: true, binding: "ctrl+n" })
+  })
+
+  it("resolves unmodified single-key shortcuts by typed event.key character", () => {
+    const result = eventToBinding({
+      code: "Semicolon",
+      key: "n",
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      shiftKey: false,
+    })
+    expect(result).toEqual({ ok: true, binding: "n" })
+  })
+
+  it("rejects AltGr, Meta, bare modifiers, and reserved clipboard/undo chords", () => {
     expect(
-      matchGlobalShortcut(
-        makeEvent({ code: "KeyN", ctrlKey: false, altKey: true }),
-        "alt+n",
-      ),
-    ).toBe("new-task")
-  })
-
-  it("ignores AltGr chords (ctrlKey && altKey) and Meta modifiers", () => {
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyK", altKey: true }))).toBeNull()
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyN", altKey: true }), "alt+n")).toBeNull()
-    expect(matchGlobalShortcut(makeEvent({ code: "KeyN", metaKey: true, shiftKey: true }))).toBeNull()
-  })
-
-  it("never intercepts native clipboard or undo/redo shortcuts", () => {
+      eventToBinding({ code: "KeyK", key: "k", ctrlKey: true, altKey: true, metaKey: false, shiftKey: false }),
+    ).toEqual({ ok: false, reason: "altgr" })
+    expect(
+      eventToBinding({ code: "KeyK", key: "k", ctrlKey: false, altKey: false, metaKey: true, shiftKey: false }),
+    ).toEqual({ ok: false, reason: "meta" })
+    expect(
+      eventToBinding({ code: "ControlLeft", key: "Control", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false }),
+    ).toEqual({ ok: false, reason: "modifier-only" })
     for (const code of ["KeyC", "KeyV", "KeyX", "KeyA", "KeyZ", "KeyY"]) {
-      expect(matchGlobalShortcut(makeEvent({ code }))).toBeNull()
+      expect(
+        eventToBinding({ code, key: code.slice(-1).toLowerCase(), ctrlKey: true, altKey: false, metaKey: false, shiftKey: false }),
+      ).toEqual({ ok: false, reason: "reserved" })
     }
   })
 
-  it("skips new-task and focus-search inside editable fields while keeping Ctrl+K active", () => {
-    for (const target of [
-      { tagName: "INPUT" },
-      { tagName: "textarea" },
-      { tagName: "SELECT" },
-      { tagName: "DIV", isContentEditable: true },
-    ]) {
-      expect(matchGlobalShortcut(makeEvent({ code: "KeyK", target }))).toBe("command-palette")
-      expect(matchGlobalShortcut(makeEvent({ code: "KeyN", shiftKey: true, target }))).toBeNull()
-      expect(matchGlobalShortcut(makeEvent({ code: "Slash", target }))).toBeNull()
-    }
+  it("normalizes and formats bindings consistently", () => {
+    expect(normalizeBinding("Shift+Ctrl+D")).toBe("ctrl+shift+d")
+    expect(formatBindingLabel("ctrl+shift+d")).toBe("Ctrl+Shift+D")
+    expect(formatBindingLabel("f10")).toBe("F10")
+    expect(formatBindingLabel("")).toBe("Unbound")
+  })
+})
+
+describe("matchGlobalShortcut", () => {
+  const defaults = resolveKeybinds(null)
+
+  it("matches Navigation, Jump to Project, and Card Actions with target awareness", () => {
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyK" }), defaults)).toBe("command-palette")
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyN" }), defaults)).toBe("new-task")
+    expect(
+      matchGlobalShortcut(makeEvent({ code: "KeyN", key: "n", ctrlKey: false }), defaults),
+    ).toBe("new-task-quick")
+    expect(matchGlobalShortcut(makeEvent({ code: "F2", key: "F2", ctrlKey: false }), defaults)).toBe(
+      "nav-board",
+    )
+    expect(
+      matchGlobalShortcut(makeEvent({ code: "Digit3", key: "3", ctrlKey: false, altKey: true }), defaults),
+    ).toBe("nav-project-3")
+
+    // Card actions require a hovered/focused target and non-button focus for Enter.
+    const dKey = makeEvent({ code: "KeyD", key: "d", ctrlKey: false })
+    expect(matchGlobalShortcut(dKey, defaults, { hasCardTarget: false })).toBeNull()
+    expect(matchGlobalShortcut(dKey, defaults, { hasCardTarget: true })).toBe("card-mark-done")
+
+    const enterKey = makeEvent({ code: "Enter", key: "Enter", ctrlKey: false })
+    expect(
+      matchGlobalShortcut(enterKey, defaults, { hasCardTarget: true, interactiveElementFocused: false }),
+    ).toBe("card-open")
+    expect(
+      matchGlobalShortcut(enterKey, defaults, { hasCardTarget: true, interactiveElementFocused: true }),
+    ).toBeNull()
+  })
+
+  it("suppresses shortcuts during recording, inside modals, or when drawer suppresses card actions", () => {
+    const f2 = makeEvent({ code: "F2", key: "F2", ctrlKey: false })
+    expect(matchGlobalShortcut(f2, defaults, { modalOpen: true })).toBeNull()
+    expect(matchGlobalShortcut(f2, defaults, { overlayOpen: true })).toBeNull()
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyK" }), defaults, { overlayOpen: true })).toBe(
+      "command-palette",
+    )
+
+    setShortcutRecording(true)
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyK" }), defaults)).toBeNull()
+  })
+
+  it("only allows Ctrl/Alt allowInEditable chords inside inputs/textareas", () => {
+    const input = { tagName: "TEXTAREA" }
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyK", target: input }), defaults)).toBe(
+      "command-palette",
+    )
+    expect(matchGlobalShortcut(makeEvent({ code: "KeyN", target: input }), defaults)).toBe("new-task")
+    expect(
+      matchGlobalShortcut(makeEvent({ code: "KeyN", key: "n", ctrlKey: false, target: input }), defaults),
+    ).toBeNull()
+    expect(
+      matchGlobalShortcut(makeEvent({ code: "KeyD", key: "d", ctrlKey: false, target: input }), defaults, {
+        hasCardTarget: true,
+      }),
+    ).toBeNull()
+  })
+
+  it("detects conflicts across custom keybinds", () => {
+    const conflicted = resolveKeybinds({
+      keybinds: { "nav-board": "f1", "card-mark-done": "m" },
+    })
+    const map = findShortcutConflicts(conflicted)
+    expect(map["nav-board"]).toEqual(["nav-command-center"])
+    expect(map["nav-command-center"]).toEqual(["nav-board"])
+    expect(map["card-mark-done"]).toEqual(["card-move-to"])
+    expect(map["card-move-to"]).toEqual(["card-mark-done"])
   })
 })
 

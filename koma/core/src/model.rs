@@ -18,7 +18,7 @@ pub const DEFAULT_DONE_BOARD_DAYS: u32 = 14;
 pub const DEFAULT_DONE_BOARD_LIMIT: u32 = 15;
 /// Lines of a task title shown on board cards before it is cut off.
 pub const DEFAULT_CARD_TITLE_LINES: u32 = 4;
-pub const DEFAULT_NEW_TASK_SHORTCUT: &str = "ctrl+shift+n";
+pub const DEFAULT_NEW_TASK_SHORTCUT: &str = "ctrl+n";
 
 fn default_card_title_lines() -> u32 {
     DEFAULT_CARD_TITLE_LINES
@@ -1351,6 +1351,10 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub command_center_projects: Vec<String>,
+    /// Custom keyboard shortcuts keyed by action ID; empty string unbinds, omitted uses default (KOMA-023).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, String>>")]
+    pub keybinds: BTreeMap<String, String>,
 }
 
 impl Default for AppSettings {
@@ -1391,6 +1395,7 @@ impl Default for AppSettings {
             always_show_button_labels: false,
             command_center_sections: None,
             command_center_projects: Vec::new(),
+            keybinds: BTreeMap::new(),
         }
     }
 }
@@ -1731,7 +1736,29 @@ mod tests {
         assert!(!settings.always_show_button_labels);
         assert_eq!(settings.command_center_sections, None);
         assert!(settings.command_center_projects.is_empty());
+        assert!(settings.keybinds.is_empty());
+        assert_eq!(settings.new_task_shortcut, "ctrl+n");
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn keybinds_omit_empty_and_round_trip_overrides_including_unbound() {
+        assert_eq!(default_new_task_shortcut(), "ctrl+n");
+        let empty = AppSettings::default();
+        let encoded_empty = serde_json::to_string(&empty).expect("serialize empty settings");
+        assert!(!encoded_empty.contains("\"keybinds\""));
+
+        let custom = AppSettings {
+            keybinds: BTreeMap::from([
+                ("nav-board".to_string(), "alt+b".to_string()),
+                ("card-mark-done".to_string(), String::new()),
+            ]),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_string(&custom).expect("serialize custom keybinds");
+        assert!(encoded.contains("\"keybinds\""));
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(decoded.keybinds, custom.keybinds);
     }
 
     #[test]
