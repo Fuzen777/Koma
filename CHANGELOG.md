@@ -2,6 +2,19 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.96 - 2026-12-12
+
+### Added
+
+- KOMA-049. Defined the `Motion` design specification in `DESIGN.md` with shared CSS tokens (`--motion-micro` through `--motion-panel`, `--ease-out`, `--ease-in`, `--ease-standard`) and `motion/react` presets wrapped in `<MotionConfig reducedMotion="user">` so Windows Animation Effects automatically governs all motion without a separate app setting.
+- KOMA-049. Added animated enter, exit, and layout transitions across overlays (all modals, Task Drawer, Context Menus, Color Picker and Card Quick Action popovers, Hover Preview Cards, and Toast Stack), board card enter/leave, sibling reflow, collapsible sub-groups, and `DragOverlay` drop settle (`@dnd-kit`-safe), non-blocking view/tab switches and Sidebar collapse/subproject expand, plus gliding `layoutId` pills on `Sidebar`, `SegmentedControl`, and title-bar project tabs, tabular `AnimatedCount` ticks, and subtle button/checkbox press feedback.
+- KOMA-104. Added `Copy Task ID & Title` directly below `Copy Task ID` in the task card right-click menu (Board, Parked, and Archive), copying `<ID> - <Title>` to the clipboard.
+
+### Changed
+
+- KOMA-049. Aligned existing `PrioritySlider` (KOMA-050), `ExpandingIconButton` (KOMA-045), and theme crossfade (KOMA-048) transitions onto the shared `--motion-*` and `--ease-*` tokens with unified `@media (prefers-reduced-motion: reduce)` handling.
+- KOMA-103. Updated Check Record & Mark Done to mark a task Done only when every linked check on it has passed (silently skipping tasks with remaining checks or non-passing runs, per task), and added an amber badge beside the button when other checks remain.
+
 ## 0.1.95 - 2026-12-12
 
 ### Added

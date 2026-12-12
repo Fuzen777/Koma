@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { AnimatePresence } from "motion/react"
 import { Archive, RotateCcw, Search } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -252,13 +253,16 @@ export function ArchiveView({
         </div>
       )}
 
-      {cardMenu ? (
-        <TaskContextMenu
-          target={cardMenu}
-          projectConfig={project.config}
-          onClose={() => setCardMenu(null)}
-        />
-      ) : null}
+      <AnimatePresence>
+        {cardMenu ? (
+          <TaskContextMenu
+            key="archive-card-menu"
+            target={cardMenu}
+            projectConfig={project.config}
+            onClose={() => setCardMenu(null)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

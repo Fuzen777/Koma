@@ -1,8 +1,15 @@
 import { useState } from "react"
-import { LoaderCircle } from "lucide-react"
+import { FlaskConical, LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
-import { addComment, formatApiError, recordCheckRun } from "../api"
-import { suggestedMove, sentBackComment, type CheckRunMove } from "../checkRunActions"
+import { addComment, formatApiError, getTaskDetail, recordCheckRun } from "../api"
+import {
+  allTaskChecksPassed,
+  pendingDoneBadge,
+  sentBackComment,
+  suggestedMove,
+  type CheckRunMove,
+  type OtherOutstandingChecks,
+} from "../checkRunActions"
 import { newTaskDefaults } from "../newTaskDefaults"
 import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
@@ -23,15 +30,18 @@ const primaryButton =
   "relative h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
 
 /**
- * Records a human run of a check: result and evidence. When the check gates tasks in Review, it
- * can also mark them Done (through the Done gate, which asks about any other waiting check) or
- * send them back to the project's New Task Status with the run as a comment.
+ * Records a human run of a check: result and evidence. When the check gates tasks in Review,
+ * Record & Mark Done only marks a task Done when all of its linked checks have passed (silently
+ * skipping tasks that still have outstanding checks or a non-passing run), and shows a badge beside
+ * the button when other checks remain. Record & Send Back moves gated tasks to the project's New
+ * Task Status with the run as a comment.
  */
 export function CheckRunForm({
   projectUid,
   checkId,
   checkTitle,
   gatedTaskIds = [],
+  otherOutstanding,
   onDone,
 }: {
   projectUid: string
@@ -39,6 +49,8 @@ export function CheckRunForm({
   checkTitle: string
   /** Tasks in Review this check still holds back from Done. */
   gatedTaskIds?: ReadonlyArray<string>
+  /** Remaining outstanding checks on gated tasks, for the badge beside Record & Mark Done. */
+  otherOutstanding?: OtherOutstandingChecks
   onDone: () => void
 }) {
   const [result, setResult] = useState<CheckResult>("passed")
@@ -68,6 +80,13 @@ export function CheckRunForm({
     }
     const moved: string[] = []
     for (const taskId of gatedTaskIds) {
+      if (move === "done") {
+        // Re-check fresh details after recording the run; skip silently if anything is still outstanding.
+        const detail = await getTaskDetail(taskId, projectUid)
+        if (detail.record.status_group === "done" || !allTaskChecksPassed(detail.checks)) {
+          continue
+        }
+      }
       const record = await updateTask.mutateAsync({
         idOrAlias: taskId,
         projectUid,
@@ -120,6 +139,16 @@ export function CheckRunForm({
   const suggested = suggestedMove(result)
   const primary: CheckRunMove | null =
     gatedTaskIds.length === 0 ? "none" : suggested === "none" ? null : suggested
+  const doneBadge = pendingDoneBadge(otherOutstanding, {
+    checkSingular: strings.checks.otherCheckSingular,
+    checkPlural: strings.checks.otherCheckPlural,
+    of: strings.checks.readyOf,
+    ready: strings.checks.readyLabel,
+    skipSinglePrefix: strings.checks.skipDoneTooltipSingle,
+    skipMultiPrefix: strings.checks.skipDoneTooltipMulti,
+    partialReadyPrefix: strings.checks.partialDoneTooltipReady,
+    partialSkippedPrefix: strings.checks.partialDoneTooltipSkipped,
+  })
   const button = (move: CheckRunMove, label: string) => (
     <button
       key={move}
@@ -156,7 +185,7 @@ export function CheckRunForm({
         onChange={(event) => setEvidence(event.target.value)}
         className="resize-y rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
       />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           disabled={inFlight !== null}
@@ -169,7 +198,19 @@ export function CheckRunForm({
           ? [
               button("none", strings.checks.recordRun),
               button("back", strings.checks.recordAndSendBack),
-              button("done", strings.checks.recordAndMarkDone),
+              <span key="done" className="inline-flex items-center gap-1.5">
+                {button("done", strings.checks.recordAndMarkDone)}
+                {doneBadge ? (
+                  <span
+                    title={doneBadge.tooltip}
+                    aria-label={doneBadge.tooltip}
+                    className="tabular-nums inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
+                  >
+                    <FlaskConical className="size-2.5" aria-hidden="true" />
+                    <span>{doneBadge.label}</span>
+                  </span>
+                ) : null}
+              </span>,
             ]
           : button("none", strings.checks.recordRun)}
       </div>

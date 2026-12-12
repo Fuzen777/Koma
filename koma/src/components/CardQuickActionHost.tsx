@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import { AnimatePresence, motion } from "motion/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import type { AnchorRect } from "../hoverPreview"
 import { clampMenuPosition } from "../menuPosition"
+import { POPOVER_MOTION } from "../motion"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
@@ -81,7 +83,8 @@ function PriorityQuickPopover({
   }, [onClose, onSelectPriority])
 
   return createPortal(
-    <div
+    <motion.div
+      {...POPOVER_MOTION}
       ref={ref}
       role="dialog"
       aria-label={strings.shortcuts.priorityPickerHeading}
@@ -115,7 +118,7 @@ function PriorityQuickPopover({
           )
         })}
       </div>
-    </div>,
+    </motion.div>,
     document.body,
   )
 }
@@ -132,18 +135,12 @@ export function CardQuickActionHost({
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
 
-  if (!popover) {
-    return null
-  }
-
-  const { kind, record, anchor } = popover
-  const project = projects.find((proj) => proj.uid === record.project_uid)
-  const anchorX = Math.round(anchor.left + Math.min(anchor.width / 2, 120))
-  const anchorY = Math.round(anchor.top + Math.min(anchor.height, 36))
-
-  const applyUpdate = (input: { status?: string; type?: string; priority?: number }) => {
+  const applyUpdate = (
+    target: TaskRecord,
+    input: { status?: string; type?: string; priority?: number },
+  ) => {
     updateTask
-      .mutateAsync({ idOrAlias: record.task.id, projectUid: record.project_uid, input })
+      .mutateAsync({ idOrAlias: target.task.id, projectUid: target.project_uid, input })
       .catch((error: unknown) => {
         pushToast({
           tone: "error",
@@ -153,54 +150,88 @@ export function CardQuickActionHost({
       })
   }
 
-  if (kind === "priority") {
-    return (
-      <PriorityQuickPopover
-        record={record}
-        anchor={anchor}
-        onSelectPriority={(priority) => applyUpdate({ priority })}
-        onClose={onClose}
-      />
-    )
-  }
+  const renderContent = () => {
+    if (!popover) {
+      return null
+    }
+    const { kind, record, anchor } = popover
+    const project = projects.find((proj) => proj.uid === record.project_uid)
+    const anchorX = Math.round(anchor.left + Math.min(anchor.width / 2, 120))
+    const anchorY = Math.round(anchor.top + Math.min(anchor.height, 36))
 
-  if (!project) {
-    return null
-  }
+    if (kind === "priority") {
+      return (
+        <PriorityQuickPopover
+          key={`priority:${record.internal_uid}`}
+          record={record}
+          anchor={anchor}
+          onSelectPriority={(priority) => applyUpdate(record, { priority })}
+          onClose={onClose}
+        />
+      )
+    }
 
-  if (kind === "move") {
-    const sortedStatuses = [...project.config.statuses].sort((a, b) => a.order - b.order)
-    const currentStatus = record.task.status.toLowerCase()
-    const doneStatusId = findStatusIdByGroup(project.config, "done")
+    if (!project) {
+      return null
+    }
 
+    if (kind === "move") {
+      const sortedStatuses = [...project.config.statuses].sort((a, b) => a.order - b.order)
+      const currentStatus = record.task.status.toLowerCase()
+      const doneStatusId = findStatusIdByGroup(project.config, "done")
+
+      return (
+        <ContextMenu
+          key={`move:${record.internal_uid}`}
+          x={anchorX}
+          y={anchorY}
+          onClose={onClose}
+          groups={[
+            ...(doneStatusId && record.status_group !== "done"
+              ? [
+                  {
+                    id: "quick-done",
+                    items: [
+                      {
+                        id: "mark-done",
+                        label: strings.taskMenu.markDone,
+                        onSelect: () => applyUpdate(record, { status: doneStatusId }),
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            {
+              id: "statuses",
+              items: sortedStatuses.map((status) => ({
+                id: `status-${status.id}`,
+                label: status.label,
+                isCurrent: status.id.toLowerCase() === currentStatus,
+                disabled: status.id.toLowerCase() === currentStatus,
+                onSelect: () => applyUpdate(record, { status: status.id }),
+              })),
+            },
+          ]}
+        />
+      )
+    }
+
+    const currentType = record.task.type.toLowerCase()
     return (
       <ContextMenu
+        key={`type:${record.internal_uid}`}
         x={anchorX}
         y={anchorY}
         onClose={onClose}
         groups={[
-          ...(doneStatusId && record.status_group !== "done"
-            ? [
-                {
-                  id: "quick-done",
-                  items: [
-                    {
-                      id: "mark-done",
-                      label: strings.taskMenu.markDone,
-                      onSelect: () => applyUpdate({ status: doneStatusId }),
-                    },
-                  ],
-                },
-              ]
-            : []),
           {
-            id: "statuses",
-            items: sortedStatuses.map((status) => ({
-              id: `status-${status.id}`,
-              label: status.label,
-              isCurrent: status.id.toLowerCase() === currentStatus,
-              disabled: status.id.toLowerCase() === currentStatus,
-              onSelect: () => applyUpdate({ status: status.id }),
+            id: "types",
+            items: project.config.types.map((taskType) => ({
+              id: `type-${taskType.id}`,
+              label: taskType.label,
+              isCurrent: taskType.id.toLowerCase() === currentType,
+              disabled: taskType.id.toLowerCase() === currentType,
+              onSelect: () => applyUpdate(record, { type: taskType.id }),
             })),
           },
         ]}
@@ -208,24 +239,5 @@ export function CardQuickActionHost({
     )
   }
 
-  const currentType = record.task.type.toLowerCase()
-  return (
-    <ContextMenu
-      x={anchorX}
-      y={anchorY}
-      onClose={onClose}
-      groups={[
-        {
-          id: "types",
-          items: project.config.types.map((taskType) => ({
-            id: `type-${taskType.id}`,
-            label: taskType.label,
-            isCurrent: taskType.id.toLowerCase() === currentType,
-            disabled: taskType.id.toLowerCase() === currentType,
-            onSelect: () => applyUpdate({ type: taskType.id }),
-          })),
-        },
-      ]}
-    />
-  )
+  return <AnimatePresence>{renderContent()}</AnimatePresence>
 }

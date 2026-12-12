@@ -8,6 +8,7 @@ import {
   createDefaultListFilter,
   filterAndSortListTasks,
   filterBoardDoneTasks,
+  formatTaskIdAndTitle,
   groupCommandCenterTasks,
   isTaskBlocked,
   selectArchiveTasks,
@@ -186,5 +187,24 @@ describe("collectRelatedLinks", () => {
     expect(
       ids(filterAndSortListTasks(tasks, { ...filters, effort: "xs" }, { field: "id", direction: "asc" })),
     ).toEqual(["KOTO-003"])
+  })
+})
+
+describe("formatTaskIdAndTitle", () => {
+  it("formats a task ID and title as ID - Title", () => {
+    expect(formatTaskIdAndTitle("KOMA-104", "Copy Task ID + Title RMB menu")).toBe(
+      "KOMA-104 - Copy Task ID + Title RMB menu",
+    )
+  })
+
+  it("trims surrounding whitespace from the title", () => {
+    expect(formatTaskIdAndTitle("KOMA-104", "  Trimmed Title  ")).toBe(
+      "KOMA-104 - Trimmed Title",
+    )
+  })
+
+  it("falls back to the task ID when the title is empty or blank", () => {
+    expect(formatTaskIdAndTitle("KOMA-104", "")).toBe("KOMA-104")
+    expect(formatTaskIdAndTitle("KOMA-104", "   ")).toBe("KOMA-104")
   })
 })

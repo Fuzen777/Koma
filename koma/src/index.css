@@ -105,6 +105,16 @@
   color: var(--color-fg);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+
+  /* Motion scale (see DESIGN.md Motion). */
+  --motion-micro: 120ms;
+  --motion-fast: 160ms;
+  --motion-normal: 220ms;
+  --motion-panel: 240ms;
+  --motion-theme-icon: 280ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 html,
@@ -574,10 +584,10 @@ select optgroup {
 .koma-priority-step {
   --step-color: var(--color-fg-muted);
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .koma-priority-step[data-filled="true"] {
@@ -623,30 +633,23 @@ select optgroup {
 }
 
 .koma-priority-step[data-pulse="a"][data-filled="true"] {
-  animation: koma-priority-fill-a 220ms ease-out both;
+  animation: koma-priority-fill-a var(--motion-normal) var(--ease-out) both;
   animation-delay: calc(var(--step-index) * 18ms);
 }
 
 .koma-priority-step[data-pulse="b"][data-filled="true"] {
-  animation: koma-priority-fill-b 220ms ease-out both;
+  animation: koma-priority-fill-b var(--motion-normal) var(--ease-out) both;
   animation-delay: calc(var(--step-index) * 18ms);
 }
 
 .koma-priority-step[data-pulse="a"][data-selected="true"] {
-  animation: koma-priority-pop-a 240ms ease-out both;
+  animation: koma-priority-pop-a var(--motion-panel) var(--ease-out) both;
   animation-delay: calc(var(--step-index) * 18ms);
 }
 
 .koma-priority-step[data-pulse="b"][data-selected="true"] {
-  animation: koma-priority-pop-b 240ms ease-out both;
+  animation: koma-priority-pop-b var(--motion-panel) var(--ease-out) both;
   animation-delay: calc(var(--step-index) * 18ms);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .koma-priority-step {
-    transition: none;
-    animation: none !important;
-  }
 }
 
 /* Theme switch: the new icon turns into place while the window crossfades (View Transitions). */
@@ -662,7 +665,28 @@ select optgroup {
 }
 
 .koma-theme-icon {
-  animation: koma-theme-icon-in 280ms ease-out;
+  animation: koma-theme-icon-in var(--motion-theme-icon) var(--ease-out);
+}
+
+/* Shared tactile press feedback for interactive controls (excluding Windows caption buttons). */
+.koma-pressable {
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    background-color var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out),
+    transform var(--motion-micro) var(--ease-out);
+}
+
+.koma-pressable:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+input[type="checkbox"] {
+  transition: transform var(--motion-micro) var(--ease-out);
+}
+
+input[type="checkbox"]:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 /* Shared tinted badge recipe (KOMA-002 / KOMA-014): colored text on a soft tint and border. */
@@ -678,11 +702,39 @@ select optgroup {
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 240ms;
+  animation-duration: var(--motion-panel);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0.01ms;
+    --motion-fast: 0.01ms;
+    --motion-normal: 0.01ms;
+    --motion-panel: 0.01ms;
+    --motion-theme-icon: 0.01ms;
+  }
+
+  .koma-priority-step {
+    transition: none;
+    animation: none !important;
+  }
+
   .koma-theme-icon {
+    animation: none;
+  }
+
+  .koma-pressable,
+  input[type="checkbox"] {
+    transition: none;
+  }
+
+  .koma-pressable:active:not(:disabled),
+  input[type="checkbox"]:active:not(:disabled) {
+    transform: none;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation: none;
   }
 }

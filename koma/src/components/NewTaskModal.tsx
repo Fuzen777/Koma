@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { motion } from "motion/react"
 import { AlertTriangle, FileText, Link2, Plus, X, Zap } from "lucide-react"
 import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -18,6 +19,7 @@ import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useToast } from "../toast"
 import { MarkdownEditor } from "./MarkdownEditor"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
@@ -314,8 +316,12 @@ export function NewTaskModal({
   ).filter((label) => label.id.toLowerCase() !== QUICK_WIN_LABEL)
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4">
-      <div
+    <motion.div
+      {...BACKDROP_MOTION}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
+    >
+      <motion.div
+        {...MODAL_PANEL_MOTION}
         role="dialog"
         aria-modal="true"
         aria-label={strings.newTaskModal.title}
@@ -785,7 +791,7 @@ export function NewTaskModal({
             </footer>
           </form>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

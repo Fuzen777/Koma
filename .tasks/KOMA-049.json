@@ -5,7 +5,7 @@
   "title": "Animations",
   "description": "Animate the app so it feels more reactive. ",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 1,
   "labels": [
     "agent-ready"
@@ -29,10 +29,28 @@
       "body": "## Design Decisions (2026-12-11)\n\nFinalizes library, dnd-kit strategy, and task structure on top of the 2026-12-05 decisions:\n\n1. **Library**: **`motion`** (`motion/react`), React 19 native, wrapped in `<MotionConfig reducedMotion=\"user\">` at app root so Windows \"Animation effects\" (`prefers-reduced-motion: reduce`) is respected automatically with no extra Koma setting.\n2. **dnd-kit coexistence**: Keep `@dnd-kit` drag transforms strictly on the outer sortable wrapper, suppress Motion layout animations while a drag is active, and apply card enter/exit/settle motion on an inner wrapper plus `DragOverlay` drop animation.\n3. **Task structure**: Keep as a single umbrella task (Priority 1) with no subtasks split out yet.\n4. **Execution order**:\n   - 4-1. Draft and get approval on the **Motion** section in `Koma/DESIGN.md` (durations, easings, motion patterns, aligned with existing `@KOMA-048` theme crossfade and `@KOMA-050` priority picker).\n   - 4-2. Install `motion`, add CSS motion tokens + `<MotionConfig reducedMotion=\"user\">`.\n   - 4-3. Roll out across the 4 areas in order: Overlays (modals, menus, drawer, toasts, hover cards), Board (card settle, reorder slide, enter/leave), Navigation (view/project switches, sidebar collapse), and Small Interactions (buttons, toggles, checkboxes, pickers, count badges).\n\n**Effort (`xl`)**: App-wide motion foundation, `DESIGN.md` Motion spec, and rollout across 4 UI surfaces including careful `@dnd-kit` integration.",
       "created_at": "2026-12-11T16:16:32Z",
       "updated_at": "2026-12-11T16:16:32Z"
+    },
+    {
+      "id": "7efd0d52-ec67-4361-8c19-b9f18a2406d2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-049 after user approval of the DESIGN.md Motion specification and v0.1.96 rollout plan across Overlays, Board, Navigation, and Small Interactions.",
+      "created_at": "2026-12-12T18:24:27Z",
+      "updated_at": "2026-12-12T18:24:27Z"
+    },
+    {
+      "id": "59de6caf-075a-4cb2-9e4d-f9531a276d5f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-049 across all four UI areas in v0.1.96:\n\n1. Documentation & Tokens: Added `## Motion` specification to `DESIGN.md`; added CSS tokens (`--motion-micro`, `--motion-fast`, `--motion-normal`, `--motion-panel`, `--motion-theme-icon`, `--ease-out`, `--ease-in`, `--ease-standard`), `.koma-pressable`, checkbox tactile feedback, and unified `@media (prefers-reduced-motion: reduce)` overrides in `koma/src/index.css`; refactored PrioritySlider (`@KOMA-050`), ExpandingIconButton (`@KOMA-045`), and ThemeSwitch (`@KOMA-048`) onto the shared tokens.\n2. Foundation: Installed `motion` (`motion/react`), wrapped `<App />` in `<MotionConfig reducedMotion=\"user\">` in `koma/src/main.tsx`, created `koma/src/motion.ts` (`MOTION_*` constants, reusable overlay/board/collapse presets, `shouldAnimateBoardLayout`, `getBoardDropAnimation`), `koma/src/components/AnimatedCount.tsx`, and 5 unit/drift-guard tests in `koma/src/motion.test.ts`.\n3. Overlays, Board, Navigation & Small Interactions: Wrapped conditional modals, Task Drawer, Context Menus, Color Picker, Card Quick Actions, Hover Preview Cards, and Toasts in `<AnimatePresence>`; isolated `@dnd-kit` drag transforms on outer sortable wrappers with inner card motion and DragOverlay drop settle in `ProjectBoardView.tsx`; added non-blocking view/tab enter transitions in `App.tsx` and gliding `layoutId` active indicators + collapsible subprojects + `--motion-panel` width in `Sidebar.tsx`; added sliding active pills in `SegmentedControl.tsx` & `WindowTitleBar.tsx` and `<AnimatedCount>` ticks across Board, Sidebar, `WaitingChecksBadge`, and `CommandCenterView`.\n4. Verification: `.\\Scripts\\Check.cmd` passed completely (Rust fmt/clippy/178 tests, `tsc -b`, `eslint --max-warnings 0`, 46 Vitest files / 181 tests), `npm --prefix koma run build` succeeded, updated `FEATURES.md` & `CHANGELOG.md`, and created a manual visual check for real-app verification.",
+      "created_at": "2026-12-12T19:06:39Z",
+      "updated_at": "2026-12-12T19:06:39Z"
     }
   ],
   "effort": "xl",
+  "review_since": "2026-12-12T19:06:38Z",
+  "changelog_entry": "Added a unified Motion system grounded in DESIGN.md with animated overlays, drawer, menus, toasts, dnd-kit-safe board transitions, route/sidebar motion, sliding indicators, count ticks, and automatic Windows Animation Effects reduced-motion support.",
   "created_at": "2026-12-04T09:52:14Z",
-  "updated_at": "2026-12-11T16:16:32Z",
+  "updated_at": "2026-12-12T19:06:39Z",
   "closed_at": null
 }

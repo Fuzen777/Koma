@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
+import { motion } from "motion/react"
 import { X } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION, VIEW_ENTER_MOTION } from "../motion"
 import { ONBOARDING_STEPS, type OnboardingStep } from "../onboarding"
 import { useSaveSettings, useSettings } from "../queries"
 import { strings } from "../strings"
@@ -55,8 +57,12 @@ export function OnboardingWizard({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-6">
-      <div
+    <motion.div
+      {...BACKDROP_MOTION}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-6"
+    >
+      <motion.div
+        {...MODAL_PANEL_MOTION}
         role="dialog"
         aria-modal="true"
         aria-label={strings.onboarding.title}
@@ -96,6 +102,7 @@ export function OnboardingWizard({
         </header>
 
         <div className="koma-scroll flex min-h-64 flex-col gap-4 overflow-y-auto p-5">
+          <motion.div key={step} {...VIEW_ENTER_MOTION} className="flex flex-col gap-4">
           {step === "projects" ? (
             <>
               <p className="text-sm text-fg-secondary">{strings.onboarding.projectsBody}</p>
@@ -178,6 +185,7 @@ export function OnboardingWizard({
               ) : null}
             </>
           ) : null}
+          </motion.div>
         </div>
 
         <footer className="flex items-center justify-between gap-2 border-t border-line px-5 py-3">
@@ -199,7 +207,7 @@ export function OnboardingWizard({
             </button>
           </div>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

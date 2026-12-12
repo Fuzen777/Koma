@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
+import { AnimatePresence, motion } from "motion/react"
 import { ChevronRight } from "lucide-react"
 import { clampMenuPosition } from "../menuPosition"
+import { POPOVER_MOTION } from "../motion"
 
 export interface ContextMenuItem {
   id: string
@@ -61,8 +63,8 @@ function MenuPanel({
         anchorX: anchor.x,
         anchorY: anchor.y,
         flipAnchorX,
-        width: rect.width,
-        height: rect.height,
+        width: panel.offsetWidth || rect.width,
+        height: panel.offsetHeight || rect.height,
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
       }),
@@ -104,7 +106,8 @@ function MenuPanel({
 
   return (
     <>
-      <div
+      <motion.div
+        {...POPOVER_MOTION}
         ref={panelRef}
         role="menu"
         tabIndex={-1}
@@ -189,24 +192,26 @@ function MenuPanel({
             })}
           </div>
         ))}
-      </div>
+      </motion.div>
 
-      {openGroupItem?.submenu && submenuAnchor ? (
-        <MenuPanel
-          key={openGroupItem.id}
-          groups={[{ id: `${openGroupItem.id}-items`, items: openGroupItem.submenu }]}
-          anchor={{ x: submenuAnchor.x, y: submenuAnchor.y }}
-          flipAnchorX={submenuAnchor.flipX}
-          autoFocus={focusSubmenu}
-          onClose={onClose}
-          onCloseSubmenu={() => {
-            setOpenSubmenuId(null)
-            panelRef.current
-              ?.querySelector<HTMLButtonElement>(`button[aria-expanded="true"]`)
-              ?.focus()
-          }}
-        />
-      ) : null}
+      <AnimatePresence>
+        {openGroupItem?.submenu && submenuAnchor ? (
+          <MenuPanel
+            key={openGroupItem.id}
+            groups={[{ id: `${openGroupItem.id}-items`, items: openGroupItem.submenu }]}
+            anchor={{ x: submenuAnchor.x, y: submenuAnchor.y }}
+            flipAnchorX={submenuAnchor.flipX}
+            autoFocus={focusSubmenu}
+            onClose={onClose}
+            onCloseSubmenu={() => {
+              setOpenSubmenuId(null)
+              panelRef.current
+                ?.querySelector<HTMLButtonElement>(`button[aria-expanded="true"]`)
+                ?.focus()
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   )
 }

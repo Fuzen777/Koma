@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { motion } from "motion/react"
 import {
   AlertTriangle,
   Ban,
@@ -65,6 +66,7 @@ import { PrioritySlider } from "./PrioritySlider"
 import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
+import { BACKDROP_MOTION, DRAWER_PANEL_MOTION } from "../motion"
 import { useAutoGrow } from "../useAutoGrow"
 
 interface TaskDrawerProps {
@@ -478,9 +480,10 @@ function DrawerBody({
   )
 
   return (
-    <aside
+    <motion.aside
+      {...DRAWER_PANEL_MOTION}
       onClick={(event) => event.stopPropagation()}
-      className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-150 ${
+      className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
         expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
       }`}
     >
@@ -1055,7 +1058,7 @@ function DrawerBody({
           </div>
         </section>
       </div>
-    </aside>
+    </motion.aside>
   )
 }
 
@@ -1073,7 +1076,8 @@ export function TaskDrawer({
   const { data: detail, isLoading, isError } = useTaskDetail(taskId, projectUid)
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="dialog"
       aria-modal="true"
       aria-label={taskId}
@@ -1094,7 +1098,8 @@ export function TaskDrawer({
           onDeletedTask={onDeletedTask}
         />
       ) : (
-        <aside
+        <motion.aside
+          {...DRAWER_PANEL_MOTION}
           onClick={(event) => event.stopPropagation()}
           className="flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line-strong bg-bg shadow-2xl"
         >
@@ -1121,8 +1126,8 @@ export function TaskDrawer({
                 ? strings.taskDrawer.taskNotFound
                 : strings.taskDrawer.loadingTask}
           </div>
-        </aside>
+        </motion.aside>
       )}
-    </div>
+    </motion.div>
   )
 }

@@ -3,6 +3,7 @@ import { FlaskConical, Play, X } from "lucide-react"
 import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { otherOutstandingChecksFromTaskChecks } from "../checkRunActions"
 import { useCheckMutation, useChecks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -102,6 +103,11 @@ export function TaskChecksSection({
                   checkId={check.check_id}
                   checkTitle={check.title}
                   gatedTaskIds={check.outstanding ? [record.task.id] : []}
+                  otherOutstanding={
+                    check.outstanding
+                      ? otherOutstandingChecksFromTaskChecks(check.check_id, record.task.id, checks)
+                      : undefined
+                  }
                   onDone={() => setRunning(null)}
                 />
               ) : null}

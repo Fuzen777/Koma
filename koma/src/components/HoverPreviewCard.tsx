@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { motion } from "motion/react"
 import { Ban } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskPreview } from "../bindings/TaskPreview"
 import { computeHoverCardPosition, type AnchorRect } from "../hoverPreview"
+import { POPOVER_MOTION } from "../motion"
 import { strings } from "../strings"
 import { formatLabelName, formatStatusLabel } from "../taskUtils"
 import { LabelChip } from "./LabelChip"
@@ -43,8 +45,8 @@ export function HoverPreviewCard({
     const next = computeHoverCardPosition(
       anchor,
       {
-        width: rect.width || FALLBACK_CARD_SIZE.width,
-        height: rect.height || FALLBACK_CARD_SIZE.height,
+        width: el.offsetWidth || rect.width || FALLBACK_CARD_SIZE.width,
+        height: el.offsetHeight || rect.height || FALLBACK_CARD_SIZE.height,
       },
       {
         width: window.innerWidth,
@@ -74,7 +76,8 @@ export function HoverPreviewCard({
   }, [onClose])
 
   return createPortal(
-    <div
+    <motion.div
+      {...POPOVER_MOTION}
       ref={cardRef}
       role="tooltip"
       style={{ top: `${position.top}px`, left: `${position.left}px` }}
@@ -123,7 +126,7 @@ export function HoverPreviewCard({
       >
         {preview.description_excerpt || strings.task.noDescription}
       </p>
-    </div>,
+    </motion.div>,
     document.body,
   )
 }

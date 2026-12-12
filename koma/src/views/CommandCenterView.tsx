@@ -42,6 +42,7 @@ import { PriorityBadge } from "../components/PriorityBadge"
 import { SortableList } from "../components/SortableList"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadge } from "../components/TypeBadge"
+import { AnimatedCount } from "../components/AnimatedCount"
 import { usePatchSettings, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -450,7 +451,7 @@ export function CommandCenterView({
         <div className="flex items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold text-fg">{section.title}</h2>
           <span className="tabular-nums shrink-0 rounded-full bg-input px-2 py-0.5 text-xs text-fg-secondary">
-            {matched.length}
+            <AnimatedCount value={matched.length} />
           </span>
         </div>
 
@@ -675,7 +676,9 @@ export function CommandCenterView({
                 className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-medium ${entry.badgeClass}`}
               >
                 <span>{entry.label}</span>
-                <span className="tabular-nums font-semibold">{entry.count}</span>
+                <span className="tabular-nums font-semibold">
+                  <AnimatedCount value={entry.count} />
+                </span>
               </div>
             ))}
           </div>
@@ -712,7 +715,7 @@ export function CommandCenterView({
                   <span>{proj.name}</span>
                   {proj.review_count > 0 ? (
                     <span className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none text-on-accent">
-                      {proj.review_count}
+                      <AnimatedCount value={proj.review_count} />
                     </span>
                   ) : null}
                 </button>

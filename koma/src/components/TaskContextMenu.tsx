@@ -5,7 +5,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { useNewTaskLauncher } from "../newTaskLauncher"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
-import { findStatusIdByGroup } from "../taskUtils"
+import { findStatusIdByGroup, formatTaskIdAndTitle } from "../taskUtils"
 import { useToast } from "../toast"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 
@@ -22,8 +22,8 @@ interface TaskContextMenuProps {
 }
 
 /**
- * Right-click menu for a task card: Mark as Done, Move to a status, Assign a type, Copy its ID,
- * and Create Follow-Up… on done tasks.
+ * Right-click menu for a task card: Mark as Done, Move to a status, Assign a type,
+ * Copy its ID or ID & Title, and Create Follow-Up… on done tasks.
  */
 export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextMenuProps) {
   const { record } = target
@@ -43,20 +43,20 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
       })
   }
 
-  const copyId = () => {
+  const copyText = (text: string, copiedTitle: string, failedTitle: string) => {
     navigator.clipboard
-      .writeText(record.task.id)
+      .writeText(text)
       .then(() =>
         pushToast({
           tone: "success",
-          title: strings.taskMenu.copiedIdTitle,
-          message: record.task.id,
+          title: copiedTitle,
+          message: text,
         }),
       )
       .catch((error: unknown) => {
         pushToast({
           tone: "error",
-          title: strings.taskMenu.copyFailedTitle,
+          title: failedTitle,
           message: formatApiError(error),
         })
       })
@@ -133,7 +133,23 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
           id: "copy-id",
           label: strings.taskMenu.copyId,
           icon: <Copy className="size-3.5" aria-hidden="true" />,
-          onSelect: copyId,
+          onSelect: () =>
+            copyText(
+              record.task.id,
+              strings.taskMenu.copiedIdTitle,
+              strings.taskMenu.copyFailedTitle,
+            ),
+        },
+        {
+          id: "copy-id-and-title",
+          label: strings.taskMenu.copyIdAndTitle,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatTaskIdAndTitle(record.task.id, record.task.title),
+              strings.taskMenu.copiedIdAndTitleTitle,
+              strings.taskMenu.copyIdAndTitleFailedTitle,
+            ),
         },
       ],
     },

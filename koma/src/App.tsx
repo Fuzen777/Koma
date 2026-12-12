@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { formatApiError, showMainWindow } from "./api"
+import { VIEW_ENTER_MOTION } from "./motion"
 import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSort } from "./bindings/ProjectSort"
@@ -189,74 +191,82 @@ function ProjectWorkspace({
         />
       </div>
 
-      {activeTab === "board" ? (
-        <ProjectBoardView
-          project={project}
-          tasks={tasks}
-          doneBoardDays={doneBoardDays}
-          doneBoardLimit={doneBoardLimit}
-          searchFocusTrigger={searchFocusTrigger}
-          onOpenArchive={() => onSelectTab("archive")}
-          onSelectTask={onSelectTask}
-          onNewTaskInStatus={onNewTaskInStatus}
-          onShowHiddenTasks={(uids) => {
-            setListOnly({ projectUid: project.uid, uids })
-            onSelectTab("list")
-          }}
-          subprojectFilter={subprojectFilter}
-          onSubprojectFilterChange={onSubprojectFilterChange}
-        />
-      ) : activeTab === "list" ? (
-        <ProjectListView
-          project={project}
-          tasks={tasks}
-          subprojectFilter={subprojectFilter}
-          onSubprojectFilterChange={onSubprojectFilterChange}
-          searchFocusTrigger={searchFocusTrigger}
-          onSelectTask={onSelectTask}
-          onlyTaskUids={listOnlyUids}
-          onClearOnlyTasks={() => setListOnly(null)}
-        />
-      ) : activeTab === "checks" ? (
-        <ChecksView
-          key={project.uid}
-          project={project}
-          tasks={tasks}
-          searchFocusTrigger={searchFocusTrigger}
-          onSelectTask={onSelectTask}
-        />
-      ) : activeTab === "concerns" ? (
-        <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
-      ) : activeTab === "parked" ? (
-        <ParkedView
-          project={project}
-          tasks={tasks}
-          searchFocusTrigger={searchFocusTrigger}
-          onSelectTask={onSelectTask}
-        />
-      ) : (
-        <ArchiveView
-          project={project}
-          tasks={tasks}
-          searchFocusTrigger={searchFocusTrigger}
-          onSelectTask={onSelectTask}
-        />
-      )}
+      <motion.div
+        key={activeTab}
+        {...VIEW_ENTER_MOTION}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {activeTab === "board" ? (
+          <ProjectBoardView
+            project={project}
+            tasks={tasks}
+            doneBoardDays={doneBoardDays}
+            doneBoardLimit={doneBoardLimit}
+            searchFocusTrigger={searchFocusTrigger}
+            onOpenArchive={() => onSelectTab("archive")}
+            onSelectTask={onSelectTask}
+            onNewTaskInStatus={onNewTaskInStatus}
+            onShowHiddenTasks={(uids) => {
+              setListOnly({ projectUid: project.uid, uids })
+              onSelectTab("list")
+            }}
+            subprojectFilter={subprojectFilter}
+            onSubprojectFilterChange={onSubprojectFilterChange}
+          />
+        ) : activeTab === "list" ? (
+          <ProjectListView
+            project={project}
+            tasks={tasks}
+            subprojectFilter={subprojectFilter}
+            onSubprojectFilterChange={onSubprojectFilterChange}
+            searchFocusTrigger={searchFocusTrigger}
+            onSelectTask={onSelectTask}
+            onlyTaskUids={listOnlyUids}
+            onClearOnlyTasks={() => setListOnly(null)}
+          />
+        ) : activeTab === "checks" ? (
+          <ChecksView
+            key={project.uid}
+            project={project}
+            tasks={tasks}
+            searchFocusTrigger={searchFocusTrigger}
+            onSelectTask={onSelectTask}
+          />
+        ) : activeTab === "concerns" ? (
+          <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
+        ) : activeTab === "parked" ? (
+          <ParkedView
+            project={project}
+            tasks={tasks}
+            searchFocusTrigger={searchFocusTrigger}
+            onSelectTask={onSelectTask}
+          />
+        ) : (
+          <ArchiveView
+            project={project}
+            tasks={tasks}
+            searchFocusTrigger={searchFocusTrigger}
+            onSelectTask={onSelectTask}
+          />
+        )}
+      </motion.div>
 
-      {syncModalState.open ? (
-        <DivergenceModal
-          key={`${project.uid}:${syncModalState.session}`}
-          project={project}
-          initialConfirmDirection={syncModalState.confirmDirection}
-          onClose={() =>
-            setSyncModalState((prev) => ({
-              ...prev,
-              open: false,
-              confirmDirection: null,
-            }))
-          }
-        />
-      ) : null}
+      <AnimatePresence>
+        {syncModalState.open ? (
+          <DivergenceModal
+            key={`${project.uid}:${syncModalState.session}`}
+            project={project}
+            initialConfirmDirection={syncModalState.confirmDirection}
+            onClose={() =>
+              setSyncModalState((prev) => ({
+                ...prev,
+                open: false,
+                confirmDirection: null,
+              }))
+            }
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }
@@ -720,6 +730,12 @@ function KomaShell() {
   }
 
   const route = nav.route
+  const mainViewKey =
+    route.kind === "project"
+      ? `project:${route.projectUid}`
+      : route.kind === "project-settings"
+        ? `project-settings:${route.projectUid}`
+        : route.kind
   const selectedProject =
     route.kind === "project"
       ? projects.find((proj) => proj.uid === route.projectUid) ?? null
@@ -866,100 +882,106 @@ function KomaShell() {
           />
 
           <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
-            {route.kind === "project" && selectedProject ? (
-              <ProjectWorkspace
-                project={selectedProject}
-                activeTab={route.tab}
-                doneBoardDays={settings?.done_board_days ?? 14}
-                doneBoardLimit={settings?.done_board_limit ?? 15}
-                searchFocusTrigger={searchFocusTrigger}
-                onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
-                onSelectTask={handleSelectTask}
-                onNewTaskInStatus={openNewTaskWithStatus}
-                subprojectFilter={nav.subprojectByProject?.[selectedProject.uid] ?? null}
-                onSubprojectFilterChange={(subId) =>
-                  setNav((prev) => setSubprojectFilter(prev, selectedProject.uid, subId))
-                }
-              />
-            ) : route.kind === "templates" ? (
-              <TemplatesView projects={projects} />
-            ) : route.kind === "settings" ? (
-              <SettingsView onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")} />
-            ) : route.kind === "projects" ? (
-              <ProjectsView
-                projects={arrangedProjects}
-                pinnedProjectUids={pinnedProjectUids}
-                projectSort={projectSort}
-                onTogglePinned={toggleProjectPinned}
-                onSetProjectSort={setProjectSort}
-                onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-                onNewTask={openNewTaskInProject}
-                onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
-                onReorderProjects={handleReorderProjects}
-                onSetArchived={handleArchiveProject}
-                onOpenGlobal={() => setNav((prev) => selectTopLevelRoute(prev, "global-settings"))}
-              />
-            ) : route.kind === "global-settings" ? (
-              <GlobalSettingsView
-                onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
-              />
-            ) : route.kind === "project-settings" ? (
-              <ProjectSettingsView
-                project={settingsProject}
-                section={route.section}
-                onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
-              />
-            ) : (
-              <CommandCenterView
-                projects={visibleProjects}
-                tasks={allTasks}
-                searchFocusTrigger={searchFocusTrigger}
-                onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-                onSelectTask={handleSelectTask}
-              />
-            )}
+            <motion.div key={mainViewKey} {...VIEW_ENTER_MOTION} className="h-full min-h-0">
+              {route.kind === "project" && selectedProject ? (
+                <ProjectWorkspace
+                  project={selectedProject}
+                  activeTab={route.tab}
+                  doneBoardDays={settings?.done_board_days ?? 14}
+                  doneBoardLimit={settings?.done_board_limit ?? 15}
+                  searchFocusTrigger={searchFocusTrigger}
+                  onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
+                  onSelectTask={handleSelectTask}
+                  onNewTaskInStatus={openNewTaskWithStatus}
+                  subprojectFilter={nav.subprojectByProject?.[selectedProject.uid] ?? null}
+                  onSubprojectFilterChange={(subId) =>
+                    setNav((prev) => setSubprojectFilter(prev, selectedProject.uid, subId))
+                  }
+                />
+              ) : route.kind === "templates" ? (
+                <TemplatesView projects={projects} />
+              ) : route.kind === "settings" ? (
+                <SettingsView onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")} />
+              ) : route.kind === "projects" ? (
+                <ProjectsView
+                  projects={arrangedProjects}
+                  pinnedProjectUids={pinnedProjectUids}
+                  projectSort={projectSort}
+                  onTogglePinned={toggleProjectPinned}
+                  onSetProjectSort={setProjectSort}
+                  onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+                  onNewTask={openNewTaskInProject}
+                  onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
+                  onReorderProjects={handleReorderProjects}
+                  onSetArchived={handleArchiveProject}
+                  onOpenGlobal={() => setNav((prev) => selectTopLevelRoute(prev, "global-settings"))}
+                />
+              ) : route.kind === "global-settings" ? (
+                <GlobalSettingsView
+                  onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                />
+              ) : route.kind === "project-settings" ? (
+                <ProjectSettingsView
+                  project={settingsProject}
+                  section={route.section}
+                  onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                />
+              ) : (
+                <CommandCenterView
+                  projects={visibleProjects}
+                  tasks={allTasks}
+                  searchFocusTrigger={searchFocusTrigger}
+                  onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+                  onSelectTask={handleSelectTask}
+                />
+              )}
+            </motion.div>
           </main>
         </div>
 
-        {paletteSession !== null ? (
-          <CommandPalette
-            key={paletteSession}
-            projects={visibleProjects}
-            allTasks={allTasks}
-            newTaskShortcutLabel={newTaskShortcutLabel}
-            onClose={() => setPaletteSession(null)}
-            onNewTask={openNewTask}
-            onSelectCommandCenter={() =>
-              setNav((prev) => selectTopLevelRoute(prev, "command-center"))
-            }
-            onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
-            onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
-            onRescanProjects={handleRescanProjects}
-            onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-            onOpenTask={handleOpenTaskById}
-          />
-        ) : null}
+        <AnimatePresence>
+          {paletteSession !== null ? (
+            <CommandPalette
+              key={paletteSession}
+              projects={visibleProjects}
+              allTasks={allTasks}
+              newTaskShortcutLabel={newTaskShortcutLabel}
+              onClose={() => setPaletteSession(null)}
+              onNewTask={openNewTask}
+              onSelectCommandCenter={() =>
+                setNav((prev) => selectTopLevelRoute(prev, "command-center"))
+              }
+              onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
+              onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+              onRescanProjects={handleRescanProjects}
+              onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+              onOpenTask={handleOpenTaskById}
+            />
+          ) : null}
+        </AnimatePresence>
 
-        {modalSession !== null ? (
-          <NewTaskModal
-            key={modalSession.id}
-            projects={visibleProjects}
-            statusOverride={modalSession.statusOverride}
-            typeOverride={modalSession.typeOverride}
-            initialParent={modalSession.parent ?? null}
-            initialTemplateId={modalSession.templateId ?? null}
-            initialSubproject={modalSession.subproject ?? null}
-            allTasks={allTasks}
-            defaultProjectUid={
-              modalSession.projectUid ??
-                (selectedProject && !selectedProject.is_archived ? selectedProject.uid : null) ??
-                visibleProjects[0]?.uid ??
-                null
-            }
-            onClose={() => setModalSession(null)}
-            onCreated={() => setModalSession(null)}
-          />
-        ) : null}
+        <AnimatePresence>
+          {modalSession !== null ? (
+            <NewTaskModal
+              key={modalSession.id}
+              projects={visibleProjects}
+              statusOverride={modalSession.statusOverride}
+              typeOverride={modalSession.typeOverride}
+              initialParent={modalSession.parent ?? null}
+              initialTemplateId={modalSession.templateId ?? null}
+              initialSubproject={modalSession.subproject ?? null}
+              allTasks={allTasks}
+              defaultProjectUid={
+                modalSession.projectUid ??
+                  (selectedProject && !selectedProject.is_archived ? selectedProject.uid : null) ??
+                  visibleProjects[0]?.uid ??
+                  null
+              }
+              onClose={() => setModalSession(null)}
+              onCreated={() => setModalSession(null)}
+            />
+          ) : null}
+        </AnimatePresence>
 
         <DeferralPrompt />
 
@@ -969,28 +991,32 @@ function KomaShell() {
           onClose={() => setCardPopover(null)}
         />
 
-        {onboardingStep ? (
-        <OnboardingWizard
-          key={onboardingStep}
-          projects={visibleProjects}
-          initialStep={onboardingStep}
-          onClose={() => setOnboardingStep(null)}
-        />
-      ) : null}
+        <AnimatePresence>
+          {onboardingStep ? (
+            <OnboardingWizard
+              key={onboardingStep}
+              projects={visibleProjects}
+              initialStep={onboardingStep}
+              onClose={() => setOnboardingStep(null)}
+            />
+          ) : null}
+        </AnimatePresence>
 
-      {drawerTarget ? (
-          <TaskDrawer
-            key={`${drawerTarget.projectUid ?? "any"}:${drawerTarget.idOrAlias}`}
-            taskId={drawerTarget.idOrAlias}
-            projectUid={drawerTarget.projectUid}
-            projects={projects}
-            allTasks={allTasks}
-            onClose={() => setDrawerTarget(null)}
-            onOpenTask={handleOpenTaskById}
-            onMovedTask={handleMovedTask}
-            onDeletedTask={() => setDrawerTarget(null)}
-          />
-        ) : null}
+        <AnimatePresence>
+          {drawerTarget ? (
+            <TaskDrawer
+              key="task-drawer"
+              taskId={drawerTarget.idOrAlias}
+              projectUid={drawerTarget.projectUid}
+              projects={projects}
+              allTasks={allTasks}
+              onClose={() => setDrawerTarget(null)}
+              onOpenTask={handleOpenTaskById}
+              onMovedTask={handleMovedTask}
+              onDeletedTask={() => setDrawerTarget(null)}
+            />
+          ) : null}
+        </AnimatePresence>
       </div>
       </NewTaskLauncherContext.Provider>
     </TaskHoverProvider>

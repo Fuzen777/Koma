@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { AnimatePresence } from "motion/react"
 import {
   AlertTriangle,
   ArrowDown,
@@ -621,16 +622,21 @@ export function ProjectListView({
         </div>
       )}
 
-      {changelogOpen ? (
-        <ChangelogModal project={project} onClose={() => setChangelogOpen(false)} />
-      ) : null}
-      {auditOpen ? (
-        <DuplicatesAuditModal
-          project={project}
-          tasks={tasks}
-          onClose={() => setAuditOpen(false)}
-        />
-      ) : null}
+      <AnimatePresence>
+        {changelogOpen ? (
+          <ChangelogModal key="changelog-modal" project={project} onClose={() => setChangelogOpen(false)} />
+        ) : null}
+      </AnimatePresence>
+      <AnimatePresence>
+        {auditOpen ? (
+          <DuplicatesAuditModal
+            key="audit-modal"
+            project={project}
+            tasks={tasks}
+            onClose={() => setAuditOpen(false)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

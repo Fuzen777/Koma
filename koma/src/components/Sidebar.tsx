@@ -1,10 +1,10 @@
 import { Fragment, useState, type ReactNode } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import {
   type LucideIcon,
   AlertTriangle,
   Archive,
   Boxes,
-  ChevronDown,
   ChevronRight,
   Copy,
   FileText,
@@ -25,6 +25,7 @@ import { formatApiError, openProjectFolder } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
+import { COLLAPSE_MOTION, MOTION_SPRING } from "../motion"
 import {
   isProjectActive,
   isProjectsSectionActive,
@@ -34,6 +35,7 @@ import {
 import { strings } from "../strings"
 import { useOutstandingChecks, useSettings } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
+import { AnimatedCount } from "./AnimatedCount"
 import { WaitingChecksBadge } from "./WaitingChecksBadge"
 import { getSidebarBadges, getSubprojectBadges, type SidebarBadge } from "../sidebarBadges"
 import { useToast } from "../toast"
@@ -100,7 +102,9 @@ function SidebarNavItem({
       } ${active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input hover:text-fg"}`}
     >
       {active ? (
-        <span
+        <motion.span
+          layoutId="sidebar-active-indicator"
+          transition={MOTION_SPRING.settle}
           aria-hidden="true"
           className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
         />
@@ -127,7 +131,7 @@ function SidebarBadges({ badges }: { badges: SidebarBadge[] }) {
               : "border border-line bg-input text-fg-secondary"
           }`}
         >
-          {count}
+          <AnimatedCount value={count} />
         </span>
       ))}
     </>
@@ -184,7 +188,9 @@ function SidebarProjectButton({
           } ${isDragging ? "bg-input shadow-lg" : ""}`}
         >
           {active ? (
-            <span
+            <motion.span
+              layoutId="sidebar-active-indicator"
+              transition={MOTION_SPRING.settle}
               aria-hidden="true"
               className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
             />
@@ -202,7 +208,7 @@ function SidebarProjectButton({
                   className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
                 >
                   <AlertTriangle className="size-2.5" aria-hidden="true" />
-                  {project.divergence_count}
+                  <AnimatedCount value={project.divergence_count} />
                 </span>
               ) : null}
               <WaitingChecksBadge count={waitingChecks} />
@@ -221,56 +227,63 @@ function SidebarProjectButton({
             onClick={() => setSubprojectsOpen((open) => !open)}
             className="absolute left-1 flex size-5 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
           >
-            {subprojectsOpen ? (
-              <ChevronDown className="size-3" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="size-3" aria-hidden="true" />
-            )}
+            <ChevronRight
+              className={`size-3 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${subprojectsOpen ? "rotate-90" : ""}`}
+              aria-hidden="true"
+            />
           </button>
         ) : null}
       </div>
-      {subprojectsOpen && subprojects.length > 0 ? (
-        <div className="flex flex-col gap-0.5 py-0.5 pl-5">
-          {subprojects.map((sub) => {
-            const isCurrent = active && activeSubproject?.toLowerCase() === sub.id.toLowerCase()
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => onSelectSubproject(sub.id)}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  onOpenSubprojectMenu(sub, { x: event.clientX, y: event.clientY })
-                }}
-                aria-current={isCurrent ? "page" : undefined}
-                title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
-                className={`relative flex h-7 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
-                  isCurrent
-                    ? "bg-active font-medium text-fg"
-                    : "text-fg-secondary hover:bg-input hover:text-fg"
-                }`}
-              >
-                {isCurrent ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-                  />
-                ) : null}
-                <span className="flex min-w-0 items-center gap-2">
-                  <Boxes
-                    className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{sub.name}</span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1">
-                  <SidebarBadges badges={getSubprojectBadges(project, sub.id, badgeGroups)} />
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {subprojectsOpen && subprojects.length > 0 ? (
+          <motion.div
+            key="subprojects"
+            {...COLLAPSE_MOTION}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-0.5 py-0.5 pl-5">
+              {subprojects.map((sub) => {
+                const isCurrent = active && activeSubproject?.toLowerCase() === sub.id.toLowerCase()
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => onSelectSubproject(sub.id)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      onOpenSubprojectMenu(sub, { x: event.clientX, y: event.clientY })
+                    }}
+                    aria-current={isCurrent ? "page" : undefined}
+                    title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
+                    className={`relative flex h-7 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
+                      isCurrent
+                        ? "bg-active font-medium text-fg"
+                        : "text-fg-secondary hover:bg-input hover:text-fg"
+                    }`}
+                  >
+                    {isCurrent ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+                      />
+                    ) : null}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Boxes
+                        className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{sub.name}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1">
+                      <SidebarBadges badges={getSubprojectBadges(project, sub.id, badgeGroups)} />
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }
@@ -453,7 +466,7 @@ export function Sidebar({
   return (
     <aside
       aria-label={strings.appName}
-      className={`flex shrink-0 select-none flex-col justify-between pb-3 transition-[width] duration-150 ${
+      className={`flex shrink-0 select-none flex-col justify-between pb-3 transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
         collapsed ? "w-14 px-2" : "w-60 px-2.5"
       }`}
     >
@@ -491,7 +504,7 @@ export function Sidebar({
                   title={strings.sidebar.reviewBadgeTitle}
                   className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
                 >
-                  {totalReviewCount}
+                  <AnimatedCount value={totalReviewCount} />
                 </span>
               ) : null
             }
@@ -596,7 +609,9 @@ export function Sidebar({
           }`}
         >
           {isTemplates ? (
-            <span
+            <motion.span
+              layoutId="sidebar-active-indicator"
+              transition={MOTION_SPRING.settle}
               aria-hidden="true"
               className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
             />
@@ -622,7 +637,9 @@ export function Sidebar({
           }`}
         >
           {isSettings ? (
-            <span
+            <motion.span
+              layoutId="sidebar-active-indicator"
+              transition={MOTION_SPRING.settle}
               aria-hidden="true"
               className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
             />
@@ -635,31 +652,37 @@ export function Sidebar({
         </button>
       </div>
 
-      {projectMenu ? (
-        <ContextMenu
-          x={projectMenu.x}
-          y={projectMenu.y}
-          onClose={() => setProjectMenu(null)}
-          groups={
-            projectMenu.subproject
-              ? subprojectMenuGroups(projectMenu.project, projectMenu.subproject)
-              : projectMenuGroups(projectMenu.project)
-          }
-        />
-      ) : null}
-
-      {subprojectDialog ? (
-        <SubprojectDialog
-          project={subprojectDialog.project}
-          subproject={subprojectDialog.subproject}
-          onClose={() => setSubprojectDialog(null)}
-          onSaved={(saved) => {
-            if (!subprojectDialog.subproject) {
-              onSelectSubproject(subprojectDialog.project.uid, saved.id)
+      <AnimatePresence>
+        {projectMenu ? (
+          <ContextMenu
+            key="sidebar-project-menu"
+            x={projectMenu.x}
+            y={projectMenu.y}
+            onClose={() => setProjectMenu(null)}
+            groups={
+              projectMenu.subproject
+                ? subprojectMenuGroups(projectMenu.project, projectMenu.subproject)
+                : projectMenuGroups(projectMenu.project)
             }
-          }}
-        />
-      ) : null}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {subprojectDialog ? (
+          <SubprojectDialog
+            key={subprojectDialog.subproject?.id ?? `new:${subprojectDialog.project.uid}`}
+            project={subprojectDialog.project}
+            subproject={subprojectDialog.subproject}
+            onClose={() => setSubprojectDialog(null)}
+            onSaved={(saved) => {
+              if (!subprojectDialog.subproject) {
+                onSelectSubproject(subprojectDialog.project.uid, saved.id)
+              }
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </aside>
   )
 }

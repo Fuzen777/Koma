@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { FlaskConical, LoaderCircle } from "lucide-react"
 import { formatApiError, recordCheckRun } from "../api"
 import { setDoneGateHandler, type DoneGateRequest } from "../doneGate"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useCheckMutation, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -44,14 +46,17 @@ export function DoneGateHost() {
     return () => window.removeEventListener("keydown", onKeyDown, true)
   }, [pending, validating])
 
-  if (!pending) {
-    return null
-  }
   const answer = (go: boolean) => {
+    if (!pending) {
+      return
+    }
     pending.resolve(go)
     setPending(null)
   }
   const validateAndAnswer = async () => {
+    if (!pending) {
+      return
+    }
     setValidating(true)
     try {
       await checkMutation.mutateAsync({
@@ -74,17 +79,22 @@ export function DoneGateHost() {
     }
   }
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={strings.checks.gateTitle}
-      onClick={() => (validating ? undefined : answer(false))}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-    >
-      <div
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
-      >
+    <AnimatePresence>
+      {pending ? (
+        <motion.div
+          key={pending.request.taskId}
+          {...BACKDROP_MOTION}
+          role="dialog"
+          aria-modal="true"
+          aria-label={strings.checks.gateTitle}
+          onClick={() => (validating ? undefined : answer(false))}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
+        >
+          <motion.div
+            {...MODAL_PANEL_MOTION}
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[85vh] w-full max-w-lg flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
+          >
         <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
           <FlaskConical className="size-4 text-warning" aria-hidden="true" />
           {strings.checks.gateTitle}
@@ -154,7 +164,9 @@ export function DoneGateHost() {
             ) : null}
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   )
 }

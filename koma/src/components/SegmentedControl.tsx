@@ -1,4 +1,6 @@
 import { useId } from "react"
+import { motion } from "motion/react"
+import { MOTION_SPRING } from "../motion"
 
 interface SegmentedControlProps<Value extends string> {
   /** Visible label rendered before the segments; also names the group for screen readers. */
@@ -38,22 +40,33 @@ export function SegmentedControl<Value extends string>({
         aria-labelledby={labelId}
         className="inline-flex rounded-lg border border-line bg-input p-0.5"
       >
-        {options.map((option) => (
-          <label key={option.value} className="relative cursor-pointer">
-            <input
-              type="radio"
-              name={groupId}
-              value={option.value}
-              checked={value === option.value}
-              disabled={disabled}
-              className="peer sr-only"
-              onChange={() => onChange(option.value)}
-            />
-            <span className="block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary hover:text-fg peer-checked:bg-active peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
-              {option.label}
-            </span>
-          </label>
-        ))}
+        {options.map((option) => {
+          const selected = value === option.value
+          return (
+            <label key={option.value} className="relative cursor-pointer">
+              <input
+                type="radio"
+                name={groupId}
+                value={option.value}
+                checked={selected}
+                disabled={disabled}
+                className="peer sr-only"
+                onChange={() => onChange(option.value)}
+              />
+              {selected ? (
+                <motion.span
+                  layoutId={groupId}
+                  transition={MOTION_SPRING.settle}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-md bg-active"
+                />
+              ) : null}
+              <span className="relative z-10 block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                {option.label}
+              </span>
+            </label>
+          )
+        })}
       </div>
     </div>
   )

@@ -11,6 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react"
+import { AnimatePresence } from "motion/react"
 import { getTaskDetail } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -150,14 +151,17 @@ export function TaskHoverProvider({ tasks, projects, children }: TaskHoverProvid
   return (
     <TaskHoverContext.Provider value={value}>
       {children}
-      {openCard ? (
-        <HoverPreviewCard
-          preview={openCard.preview}
-          anchor={openCard.anchor}
-          projectConfig={openCard.projectConfig}
-          onClose={hide}
-        />
-      ) : null}
+      <AnimatePresence>
+        {openCard ? (
+          <HoverPreviewCard
+            key={openCard.preview.id}
+            preview={openCard.preview}
+            anchor={openCard.anchor}
+            projectConfig={openCard.projectConfig}
+            onClose={hide}
+          />
+        ) : null}
+      </AnimatePresence>
     </TaskHoverContext.Provider>
   )
 }

@@ -1,10 +1,12 @@
 import { useEffect } from "react"
+import { motion } from "motion/react"
 import { CopyCheck, Link2, X } from "lucide-react"
 import { formatApiError } from "../api"
 import type { DuplicatePair } from "../bindings/DuplicatePair"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { TaskId, TaskReference } from "../components/TaskReference"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useDismissDuplicate, useDuplicates, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -71,14 +73,16 @@ export function DuplicatesAuditModal({
   )
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="dialog"
       aria-modal="true"
       aria-label={strings.similarTasks.auditTitle}
       onClick={onClose}
       className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
     >
-      <div
+      <motion.div
+        {...MODAL_PANEL_MOTION}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
       >
@@ -146,7 +150,7 @@ export function DuplicatesAuditModal({
             </ul>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

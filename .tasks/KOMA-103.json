@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-103",
+  "aliases": [],
+  "title": "Check => Record & Mark Done",
+  "description": "## Goal\n\nOnly actually mark done if ALL checks for a task are done. If there are other checks it depends on, show a badge next to the button, so the user knows the \"mark done\" part will be silently skipped.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 78000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "04d78608-de7f-43ea-9f6e-ba6206825962",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "1 - Implemented per-task check gating for `Record & Mark Done` in `CheckRunForm`, re-checking fresh task check state after recording the human run and silently skipping tasks that still have outstanding checks (including non-passing runs) without opening the Done Gate dialog.\n2 - Added an amber badge beside `Record & Mark Done` (`+1 Check` / `+N Checks`, or `X of Y Ready` for shared checks) with hover tooltips listing the blocking checks, wired from both `ChecksView` and `TaskChecksSection`.\n3 - Added unit tests in `koma/src/checkRunActions.test.ts`, updated `FEATURES.md` and `CHANGELOG.md` (`0.1.96`), and verified `Scripts\\\\Check.cmd` passed with zero warnings/errors (46 Vitest files / 181 tests, Cargo tests, Clippy, rustfmt, tsc, ESLint).\n4 - Created manual check `record-mark-done-only-when-all-checks-pass` linked to `KOMA-103` with an initial passing agent run. Left Git commit/tag/push skipped per user choice while concurrent edits are in the working tree.",
+      "created_at": "2026-12-12T19:04:00Z",
+      "updated_at": "2026-12-12T19:04:00Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "review_since": "2026-12-12T19:04:00Z",
+  "changelog_entry": "Updated Check Record & Mark Done to mark tasks Done only when all linked checks have passed, showing an amber badge beside the button when other checks remain.",
+  "created_at": "2026-12-12T18:17:13Z",
+  "updated_at": "2026-12-12T19:04:00Z",
+  "closed_at": null
+}

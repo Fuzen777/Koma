@@ -70,7 +70,7 @@ export function TaskCard({
         event.preventDefault()
         onOpenMenu(record, { x: event.clientX, y: event.clientY })
       }}
-      className={`group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors ${
+      className={`group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-[border-color,background-color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-out)] ${
         isOverlay
           ? "border-line-strong bg-bg/95 shadow-xl"
           : isDragging

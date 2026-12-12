@@ -223,6 +223,12 @@ export function formatLabelName(
     .join(" ")
 }
 
+/** Formats a task ID and title for clipboard copy (`ID - Title`, or `ID` when the title is blank). */
+export function formatTaskIdAndTitle(id: string, title: string): string {
+  const trimmedTitle = title.trim()
+  return trimmedTitle ? `${id} - ${trimmedTitle}` : id
+}
+
 export function comparePriorityOrderCreated(a: TaskRecord, b: TaskRecord): number {
   return (
     b.task.priority - a.task.priority ||

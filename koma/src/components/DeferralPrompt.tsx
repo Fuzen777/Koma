@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { formatApiError } from "../api"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { onTaskParked } from "../deferral"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useAddDeferralNote, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -28,15 +30,16 @@ export function DeferralPrompt() {
   )
 
   const current = queue[0]
-  if (!current) {
-    return null
-  }
   return (
-    <DeferralForm
-      key={current.internal_uid}
-      record={current}
-      onDone={() => setQueue((previous) => previous.slice(1))}
-    />
+    <AnimatePresence>
+      {current ? (
+        <DeferralForm
+          key={current.internal_uid}
+          record={current}
+          onDone={() => setQueue((previous) => previous.slice(1))}
+        />
+      ) : null}
+    </AnimatePresence>
   )
 }
 
@@ -89,12 +92,14 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
     "koma-scroll w-full resize-y rounded-lg border border-line bg-input p-2.5 text-xs leading-relaxed text-fg placeholder:text-fg-muted"
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="presentation"
       onClick={onDone}
       className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
     >
-      <form
+      <motion.form
+        {...MODAL_PANEL_MOTION}
         role="dialog"
         aria-modal="true"
         aria-label={strings.deferral.title}
@@ -162,7 +167,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
             {strings.deferral.save}
           </button>
         </footer>
-      </form>
-    </div>
+      </motion.form>
+    </motion.div>
   )
 }

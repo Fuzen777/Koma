@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "copy-task-id-title-from-card-menu",
+  "title": "Copy Task ID & Title From Card Menu",
+  "steps": "1. Open a project Board, Parked view, and Archive view.\n2. Right-click a task card in each view and verify Copy Task ID & Title appears directly below Copy Task ID.\n3. Click Copy Task ID & Title, check the confirmation toast, and paste into an external field (e.g., an agent session title).",
+  "expected": "The menu shows Copy Task ID & Title below Copy Task ID on Board, Parked, and Archive cards; clicking it copies \"<ID> - <Title>\" (with leading/trailing title whitespace trimmed) and shows a Task ID & Title Copied toast displaying the copied string.",
+  "tasks": [
+    "KOMA-104"
+  ],
+  "runs": [
+    {
+      "id": "9aa6d5e6-01d3-44a7-8402-2206192840a9",
+      "result": "partial",
+      "evidence": "Rust checks in Scripts\\Check.cmd (cargo fmt, clippy, cargo test --workspace: 178 passed, 1 ignored) and targeted frontend checks on KOMA-104 files (eslint --max-warnings 0: 0 warnings; vitest run src/taskUtils.test.ts: 11/11 passed including formatTaskIdAndTitle tests) passed. Full tsc -b was blocked by an unrelated in-progress edit in src/App.tsx (unused motion import from KOMA-049); real Windows desktop clipboard verification awaits human check.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T18:53:57Z"
+    }
+  ],
+  "created_at": "2026-12-12T18:53:57Z",
+  "updated_at": "2026-12-12T18:53:57Z"
+}

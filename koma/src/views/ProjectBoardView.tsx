@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   DndContext,
   DragOverlay,
@@ -69,6 +70,7 @@ import {
 } from "../boardMath"
 import { useBoardViewPrefs } from "../boardViewPrefs"
 import { canOverrideColumnSort, resolveColumnSort, setColumnSortOverride } from "../columnSort"
+import { AnimatedCount } from "../components/AnimatedCount"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
@@ -86,6 +88,12 @@ import {
 } from "../queries"
 import { matchesEffortFilter, type EffortFilterValue } from "../effort"
 import { isConcern, withoutConcernType } from "../concerns"
+import {
+  BOARD_CARD_MOTION,
+  COLLAPSE_MOTION,
+  getBoardDropAnimation,
+  shouldAnimateBoardLayout,
+} from "../motion"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
 import { useSuppressTaskHover } from "../taskHover"
@@ -193,6 +201,7 @@ function SortableTaskItem({
   projectConfig,
   isBlocked,
   disabled,
+  isBoardDragging,
   onSelect,
   onOpenMenu,
   showStatusContext,
@@ -201,6 +210,7 @@ function SortableTaskItem({
   projectConfig: ProjectConfig
   isBlocked: boolean
   disabled: boolean
+  isBoardDragging: boolean
   onSelect: (record: TaskRecord) => void
   onOpenMenu: (record: TaskRecord, point: { x: number; y: number }) => void
   showStatusContext?: boolean
@@ -231,15 +241,23 @@ function SortableTaskItem({
       {...listeners}
       className={disabled ? undefined : "touch-none"}
     >
-      <TaskCard
-        record={record}
-        projectConfig={projectConfig}
-        isBlocked={isBlocked}
-        isDragging={isDragging}
-        onSelect={onSelect}
-        onOpenMenu={onOpenMenu}
-        showStatusContext={showStatusContext}
-      />
+      <motion.div
+        layout={shouldAnimateBoardLayout(isBoardDragging, isDragging) ? "position" : false}
+        initial={isBoardDragging ? false : BOARD_CARD_MOTION.initial}
+        animate={BOARD_CARD_MOTION.animate}
+        exit={BOARD_CARD_MOTION.exit}
+        transition={BOARD_CARD_MOTION.transition}
+      >
+        <TaskCard
+          record={record}
+          projectConfig={projectConfig}
+          isBlocked={isBlocked}
+          isDragging={isDragging}
+          onSelect={onSelect}
+          onOpenMenu={onOpenMenu}
+          showStatusContext={showStatusContext}
+        />
+      </motion.div>
     </div>
   )
 }
@@ -259,7 +277,9 @@ function CardList({
       items={cards.map((c) => c.internal_uid)}
       strategy={sortable ? verticalListSortingStrategy : keepCardsInPlace}
     >
-      {cards.map(renderCard)}
+      <AnimatePresence initial={false}>
+        {cards.map(renderCard)}
+      </AnimatePresence>
     </SortableContext>
   )
 }
@@ -317,7 +337,7 @@ function SubGroupSection({
           className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
         >
           <ChevronRight
-            className={`size-3.5 transition-transform ${collapsed ? "" : "rotate-90"}`}
+            className={`size-3.5 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${collapsed ? "" : "rotate-90"}`}
             aria-hidden="true"
           />
         </button>
@@ -331,19 +351,25 @@ function SubGroupSection({
           }`}
         >
           <span className="truncate font-medium text-fg-secondary">{subGroup.def.label}</span>
-          <span className="tabular-nums text-[11px] text-fg-muted">{subGroup.cards.length}</span>
+          <span className="tabular-nums text-[11px] text-fg-muted">
+            <AnimatedCount value={subGroup.cards.length} />
+          </span>
         </div>
       </header>
-      {collapsed ? null : (
-        <div className="flex flex-col gap-2">
-          <CardList cards={subGroup.cards} sortable={manualOrder} renderCard={renderCard} />
-          {subGroup.cards.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-fg-muted">
-              {strings.board.emptySubGroup}
+      <AnimatePresence initial={false}>
+        {collapsed ? null : (
+          <motion.div key="sub-group-body" {...COLLAPSE_MOTION} className="overflow-hidden">
+            <div className="flex flex-col gap-2">
+              <CardList cards={subGroup.cards} sortable={manualOrder} renderCard={renderCard} />
+              {subGroup.cards.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-fg-muted">
+                  {strings.board.emptySubGroup}
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   )
 }
@@ -364,6 +390,7 @@ function BoardColumn({
   hiddenDoneCount,
   allTasks,
   dragDisabled,
+  isBoardDragging,
   isDropTarget,
   onOpenArchive,
   onSelectTask,
@@ -396,6 +423,7 @@ function BoardColumn({
   hiddenDoneCount: number
   allTasks: TaskRecord[]
   dragDisabled: boolean
+  isBoardDragging: boolean
   isDropTarget: boolean
   onOpenArchive: () => void
   onSelectTask: (record: TaskRecord) => void
@@ -426,6 +454,7 @@ function BoardColumn({
       projectConfig={projectConfig}
       isBlocked={isTaskBlocked(card, allTasks)}
       disabled={dragDisabled}
+      isBoardDragging={isBoardDragging}
       onSelect={onSelectTask}
       onOpenMenu={onOpenCardMenu}
       showStatusContext={!column.statusGroup && !subGroups}
@@ -496,7 +525,7 @@ function BoardColumn({
             </span>
           ) : null}
           <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
-            {totalCount}
+            <AnimatedCount value={totalCount} />
           </span>
           <button
             type="button"
@@ -611,6 +640,7 @@ export function ProjectBoardView({
   const [effortFilter, setEffortFilter] = useState<EffortFilterValue>(null)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [activeSubGroup, setActiveSubGroup] = useState<{ id: string; label: string } | null>(null)
+  const reducedMotion = useReducedMotion()
   useSuppressTaskHover("board-drag", activeTaskId !== null || activeSubGroup !== null)
   const [dropTarget, setDropTarget] = useState<BoardDropTarget | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
@@ -1244,6 +1274,7 @@ export function ProjectBoardView({
                   hiddenDoneCount={rendered.hiddenDoneCount}
                   allTasks={tasks}
                   dragDisabled={isFiltered}
+                  isBoardDragging={isDragging}
                   isDropTarget={
                     activeTaskId !== null &&
                     dropTarget?.columnId.toLowerCase() === column.id.toLowerCase()
@@ -1270,9 +1301,9 @@ export function ProjectBoardView({
             })}
           </div>
 
-          <DragOverlay>
+          <DragOverlay dropAnimation={getBoardDropAnimation(reducedMotion)}>
             {activeTask ? (
-              <div className="w-full cursor-grabbing">
+              <div className="w-full origin-center scale-[1.015] cursor-grabbing motion-reduce:scale-100">
                 <TaskCard
                   record={activeTask}
                   projectConfig={project.config}
@@ -1289,119 +1320,125 @@ export function ProjectBoardView({
         </DndContext>
       )}
 
-      {columnMenu ? (
-        <ContextMenu
-          x={columnMenu.x}
-          y={columnMenu.y}
-          onClose={() => setColumnMenu(null)}
-          groups={[
-            {
-              id: "new-task",
-              items: [
-                {
-                  id: "new-task-here",
-                  label: strings.board.newTaskHere,
-                  icon: <Plus className="size-3.5" aria-hidden="true" />,
-                  onSelect: () => openNewTaskInColumn(columnMenu.column),
-                },
-                ...(columnMenu.column.axis === "status"
-                  ? [
-                      {
-                        id: "new-task-with-type",
-                        label: strings.board.newTaskWithType,
-                        icon: <Tag className="size-3.5" aria-hidden="true" />,
-                        submenu: project.config.types.map((taskType) => ({
-                          id: `type-${taskType.id}`,
-                          label: taskType.label,
-                          onSelect: () =>
-                            onNewTaskInStatus(columnMenu.column.valueId, taskType.id),
-                        })),
-                      },
-                    ]
-                  : []),
-              ],
-            },
-            ...(canOverrideColumnSort(columnMenu.column)
-              ? [
-                  (() => {
-                    const resolved = resolveColumnSort(
-                      sort,
-                      viewPrefs.column_sorts,
-                      grouping,
-                      columnMenu.column.id,
-                    )
-                    const activeSort = resolved.sort
-                    return {
-                      id: "column-sort",
-                      items: [
+      <AnimatePresence>
+        {columnMenu ? (
+          <ContextMenu
+            key="board-column-menu"
+            x={columnMenu.x}
+            y={columnMenu.y}
+            onClose={() => setColumnMenu(null)}
+            groups={[
+              {
+                id: "new-task",
+                items: [
+                  {
+                    id: "new-task-here",
+                    label: strings.board.newTaskHere,
+                    icon: <Plus className="size-3.5" aria-hidden="true" />,
+                    onSelect: () => openNewTaskInColumn(columnMenu.column),
+                  },
+                  ...(columnMenu.column.axis === "status"
+                    ? [
                         {
-                          id: "column-sort-by",
-                          label: strings.sort.sortBy,
-                          icon: <ArrowUpDown className="size-3.5" aria-hidden="true" />,
-                          submenu: [
-                            {
-                              id: "column-sort-default",
-                              label: strings.sort.columnDefault,
-                              isCurrent: !resolved.isOverride,
-                              onSelect: () => updateColumnSort(columnMenu.column, null),
-                            },
-                            ...SORT_KEYS.map((key) => ({
-                              id: `column-sort-${key}`,
-                              label: strings.sort.keys[key],
-                              isCurrent: resolved.isOverride && activeSort.key === key,
-                              onSelect: () =>
-                                updateColumnSort(columnMenu.column, {
-                                  ...activeSort,
-                                  key,
-                                  descending: defaultDescending(key),
-                                }),
-                            })),
-                          ],
+                          id: "new-task-with-type",
+                          label: strings.board.newTaskWithType,
+                          icon: <Tag className="size-3.5" aria-hidden="true" />,
+                          submenu: project.config.types.map((taskType) => ({
+                            id: `type-${taskType.id}`,
+                            label: taskType.label,
+                            onSelect: () =>
+                              onNewTaskInStatus(columnMenu.column.valueId, taskType.id),
+                          })),
                         },
-                        ...(activeSort.key !== "manual"
-                          ? [
+                      ]
+                    : []),
+                ],
+              },
+              ...(canOverrideColumnSort(columnMenu.column)
+                ? [
+                    (() => {
+                      const resolved = resolveColumnSort(
+                        sort,
+                        viewPrefs.column_sorts,
+                        grouping,
+                        columnMenu.column.id,
+                      )
+                      const activeSort = resolved.sort
+                      return {
+                        id: "column-sort",
+                        items: [
+                          {
+                            id: "column-sort-by",
+                            label: strings.sort.sortBy,
+                            icon: <ArrowUpDown className="size-3.5" aria-hidden="true" />,
+                            submenu: [
                               {
-                                id: "column-sort-direction",
-                                label: `${strings.sort.columnDirectionToggle}: ${activeSort.descending ? strings.sort.descending : strings.sort.ascending}`,
-                                icon: activeSort.descending ? (
-                                  <ArrowDown className="size-3.5" aria-hidden="true" />
-                                ) : (
-                                  <ArrowUp className="size-3.5" aria-hidden="true" />
-                                ),
+                                id: "column-sort-default",
+                                label: strings.sort.columnDefault,
+                                isCurrent: !resolved.isOverride,
+                                onSelect: () => updateColumnSort(columnMenu.column, null),
+                              },
+                              ...SORT_KEYS.map((key) => ({
+                                id: `column-sort-${key}`,
+                                label: strings.sort.keys[key],
+                                isCurrent: resolved.isOverride && activeSort.key === key,
                                 onSelect: () =>
                                   updateColumnSort(columnMenu.column, {
                                     ...activeSort,
-                                    descending: !activeSort.descending,
+                                    key,
+                                    descending: defaultDescending(key),
                                   }),
-                              },
-                              {
-                                id: "column-ready-first",
-                                label: strings.sort.readyFirst,
-                                isCurrent: activeSort.ready_first,
-                                onSelect: () =>
-                                  updateColumnSort(columnMenu.column, {
-                                    ...activeSort,
-                                    ready_first: !activeSort.ready_first,
-                                  }),
-                              },
-                            ]
-                          : []),
-                      ],
-                    }
-                  })(),
-                ]
-              : []),
-          ]}
-        />
-      ) : null}
+                              })),
+                            ],
+                          },
+                          ...(activeSort.key !== "manual"
+                            ? [
+                                {
+                                  id: "column-sort-direction",
+                                  label: `${strings.sort.columnDirectionToggle}: ${activeSort.descending ? strings.sort.descending : strings.sort.ascending}`,
+                                  icon: activeSort.descending ? (
+                                    <ArrowDown className="size-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <ArrowUp className="size-3.5" aria-hidden="true" />
+                                  ),
+                                  onSelect: () =>
+                                    updateColumnSort(columnMenu.column, {
+                                      ...activeSort,
+                                      descending: !activeSort.descending,
+                                    }),
+                                },
+                                {
+                                  id: "column-ready-first",
+                                  label: strings.sort.readyFirst,
+                                  isCurrent: activeSort.ready_first,
+                                  onSelect: () =>
+                                    updateColumnSort(columnMenu.column, {
+                                      ...activeSort,
+                                      ready_first: !activeSort.ready_first,
+                                    }),
+                                },
+                              ]
+                            : []),
+                        ],
+                      }
+                    })(),
+                  ]
+                : []),
+            ]}
+          />
+        ) : null}
+      </AnimatePresence>
 
-      {cardMenu ? (
-        <TaskContextMenu
-          target={cardMenu}
-          projectConfig={project.config}
-          onClose={() => setCardMenu(null)}
-        />
-      ) : null}
+      <AnimatePresence>
+        {cardMenu ? (
+          <TaskContextMenu
+            key="board-card-menu"
+            target={cardMenu}
+            projectConfig={project.config}
+            onClose={() => setCardMenu(null)}
+          />
+        ) : null}
+      </AnimatePresence>
 
     </div>
   )

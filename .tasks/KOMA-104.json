@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-104",
+  "aliases": [],
+  "title": "Copy Task ID + Title RMB menu",
+  "description": "## Current\n\n## Proposed\n\nNew button, this allows Agent sessions to be named properly instead of Task-ID.\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 79000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "4c6015e7-93f3-4986-afb5-461ea4b3c43a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented Copy Task ID & Title in TaskContextMenu (below Copy Task ID, covering Board, Parked, and Archive cards) using a shared copyText helper and formatTaskIdAndTitle(id, title) returning \"<ID> - <Title>\" (trimming whitespace and falling back to ID if blank). Added unit tests in taskUtils.test.ts, updated strings.ts, FEATURES.md, CHANGELOG.md, and bumped version to 0.1.96. Rust checks (fmt, clippy, workspace tests) and targeted ESLint + Vitest (11/11) passed; full tsc -b was blocked by unrelated parallel edits in src/App.tsx, so git commit/tag/push is intentionally paused until parallel sessions settle.",
+      "created_at": "2026-12-12T18:53:57Z",
+      "updated_at": "2026-12-12T18:53:57Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "improvement",
+  "review_since": "2026-12-12T18:53:57Z",
+  "changelog_entry": "Added Copy Task ID & Title below Copy Task ID in the task card right-click menu (Board, Parked, and Archive), copying <ID> - <Title>.",
+  "created_at": "2026-12-12T18:18:53Z",
+  "updated_at": "2026-12-12T18:53:57Z",
+  "closed_at": null
+}

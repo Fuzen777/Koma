@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
+import { AnimatePresence, motion } from "motion/react"
 import { Check } from "lucide-react"
+import { POPOVER_MOTION } from "../motion"
 import {
   PROJECT_COLORS,
   isCustomProjectColor,
@@ -93,12 +95,15 @@ export function ColorPickerPopover({
         />
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label={`${strings.taxonomy.colorLabel}: ${itemLabel}`}
-          className="absolute top-full left-0 z-40 mt-1 flex w-60 flex-col gap-2.5 rounded-xl border border-line-strong bg-bg p-3 shadow-xl"
-        >
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            key="color-popover"
+            {...POPOVER_MOTION}
+            role="dialog"
+            aria-label={`${strings.taxonomy.colorLabel}: ${itemLabel}`}
+            className="absolute top-full left-0 z-40 mt-1 flex w-60 flex-col gap-2.5 rounded-xl border border-line-strong bg-bg p-3 shadow-xl"
+          >
           <span className="text-xs font-medium text-fg-secondary">
             {strings.taxonomy.colorLabel}
           </span>
@@ -174,8 +179,9 @@ export function ColorPickerPopover({
               />
             </span>
           </label>
-        </div>
-      ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

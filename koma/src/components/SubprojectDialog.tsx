@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
+import { motion } from "motion/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useUpdateProjectConfig } from "../queries"
 import { strings } from "../strings"
 import { projectSubprojects, subprojectIdFromName } from "../subprojects"
@@ -72,12 +74,14 @@ export function SubprojectDialog({
     "h-8 w-full rounded-lg border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="presentation"
       onClick={onClose}
       className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
     >
-      <form
+      <motion.form
+        {...MODAL_PANEL_MOTION}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -137,7 +141,7 @@ export function SubprojectDialog({
             {isEditing ? strings.subprojectDialog.save : strings.subprojectDialog.create}
           </button>
         </footer>
-      </form>
-    </div>
+      </motion.form>
+    </motion.div>
   )
 }

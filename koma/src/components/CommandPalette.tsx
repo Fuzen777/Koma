@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { motion } from "motion/react"
 import { FolderGit2, Layers, Plus, RefreshCw, Search, Settings, FileText, X } from "lucide-react"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { buildPaletteItems, type PaletteItem } from "../commandPalette"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useTasks } from "../queries"
 import { strings } from "../strings"
 import { formatStatusLabel } from "../taskUtils"
@@ -176,14 +178,16 @@ export function CommandPalette({
   }
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="dialog"
       aria-modal="true"
       aria-label={strings.commandPalette.dialogLabel}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-start justify-center bg-backdrop px-4 pt-[12vh]"
     >
-      <div
+      <motion.div
+        {...MODAL_PANEL_MOTION}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[70vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
       >
@@ -323,7 +327,7 @@ export function CommandPalette({
         <footer className="flex shrink-0 items-center justify-between border-t border-line px-4 py-2 text-[11px] text-fg-muted">
           <span>{strings.commandPalette.footerHint}</span>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

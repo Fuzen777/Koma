@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { motion } from "motion/react"
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -13,6 +14,7 @@ import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "../bindings/ProjectSyncDirection"
 import type { TaskSyncResolution } from "../bindings/TaskSyncResolution"
+import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import {
   useProjectSyncStatus,
   useResolveProjectSync,
@@ -112,14 +114,16 @@ export function DivergenceModal({
     : null
 
   return (
-    <div
+    <motion.div
+      {...BACKDROP_MOTION}
       role="dialog"
       aria-modal="true"
       aria-label={strings.divergence.modalTitle}
       onClick={onClose}
       className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
     >
-      <div
+      <motion.div
+        {...MODAL_PANEL_MOTION}
         onClick={(event) => event.stopPropagation()}
         className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
       >
@@ -329,7 +333,7 @@ export function DivergenceModal({
             {strings.actions.dismiss}
           </button>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

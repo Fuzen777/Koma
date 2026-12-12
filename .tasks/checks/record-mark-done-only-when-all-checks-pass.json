@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "record-mark-done-only-when-all-checks-pass",
+  "title": "Record & Mark Done Only When All Checks Pass",
+  "steps": "1. Link two checks to a task in Review, open `Run` on the first check in the Checks tab (and in the task drawer), and verify the amber `+1 Check` badge and hover tooltip appear beside the primary `Record & Mark Done` button.\n2. Click `Record & Mark Done` with `Passed` and verify the run records while the task stays in Review with no Done Gate dialog.\n3. Open `Run` on the second (final) check, confirm no badge appears, click `Record & Mark Done` with `Passed`, and confirm the task moves to Done with the `Marked Done` toast.\n4. Optionally verify a `Partial`/`Failed` run via `Record & Mark Done` silently skips Done, and a shared check across one ready + one blocked task shows `1 of 2 Ready` and moves only the ready task.",
+  "expected": "Record & Mark Done marks a task Done only once all of its linked checks have a passing human run, silently skips tasks with remaining checks (no Done Gate dialog), and displays the amber badge + hover details whenever other checks remain.",
+  "tasks": [
+    "KOMA-103"
+  ],
+  "runs": [
+    {
+      "id": "a8660935-7f1c-4113-89f1-71d56a5374bc",
+      "result": "passed",
+      "evidence": "Scripts\\\\Check.cmd passed (cargo fmt/clippy/test + tsc -b + eslint --max-warnings 0 + vitest run: 46 test files, 181 tests passed, including 15 tests in checkRunActions.test.ts and 8 in taskReference.test.ts).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T19:03:15Z"
+    }
+  ],
+  "created_at": "2026-12-12T19:03:15Z",
+  "updated_at": "2026-12-12T19:03:15Z"
+}

@@ -113,11 +113,11 @@ export function ExpandingIconButton({
         onBlur?.(event)
       }}
       onClick={onClick}
-      className={`inline-flex shrink-0 items-center font-medium transition-colors disabled:opacity-45 ${SIZE_CLASSES[size]} ${TONE_CLASSES[tone]} ${className}`}
+      className={`koma-pressable inline-flex shrink-0 items-center font-medium disabled:opacity-45 ${SIZE_CLASSES[size]} ${TONE_CLASSES[tone]} ${className}`}
     >
       <Icon className={`shrink-0 ${ICON_SIZE_CLASSES[size]}`} aria-hidden="true" />
       <span
-        className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-150 motion-reduce:transition-none ${
+        className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
           expanded ? "ml-1.5 max-w-44 opacity-100" : "ml-0 max-w-0 opacity-0"
         }`}
       >

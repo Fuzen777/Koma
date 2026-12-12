@@ -28,6 +28,7 @@ import {
   type ChecksGroup,
   type ChecksGroupBy,
 } from "../checksFilter"
+import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
 import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
 import { CheckResultBadge, CheckRunForm } from "../components/CheckRunForm"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
@@ -206,6 +207,12 @@ export function ChecksView({
       checkId={summary.check.id}
       checkTitle={summary.check.title}
       gatedTaskIds={summary.outstanding_for}
+      otherOutstanding={otherOutstandingChecksFromSummaries(
+        summary.check.id,
+        summary.outstanding_for,
+        checks,
+        (id) => taskRecord(id)?.task.id ?? id,
+      )}
       onDone={() => setRunning(null)}
     />
   )

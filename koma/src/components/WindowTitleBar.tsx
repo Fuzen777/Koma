@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { motion } from "motion/react"
 import { ArrowLeft, ArrowRight, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun, SunMoon } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
 import { nextAlternateTheme } from "../colorScheme"
+import { MOTION_SPRING } from "../motion"
 import {
   closeWindow,
   isWindowMaximized,
@@ -62,7 +64,7 @@ function ThemeSwitch({
           onSetTheme("auto")
         }
       }}
-      className="mr-1 flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+      className="koma-pressable mr-1 flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-input hover:text-fg"
     >
       <Icon key={mode} className="koma-theme-icon size-4" aria-hidden="true" />
     </button>
@@ -134,7 +136,7 @@ export function WindowTitleBar<TabId extends string>({
           onClick={onToggleSidebar}
           aria-label={sidebarToggleLabel}
           title={sidebarToggleLabel}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-input hover:text-fg"
         >
           {sidebarCollapsed ? (
             <PanelLeftOpen className="size-4" aria-hidden="true" />
@@ -149,7 +151,7 @@ export function WindowTitleBar<TabId extends string>({
             disabled={!history.canGoBack}
             aria-label={strings.titleBar.back}
             title={strings.titleBar.back}
-            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
+            className="koma-pressable flex size-7 items-center justify-center rounded-md text-fg-muted enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
           </button>
@@ -159,7 +161,7 @@ export function WindowTitleBar<TabId extends string>({
             disabled={!history.canGoForward}
             aria-label={strings.titleBar.forward}
             title={strings.titleBar.forward}
-            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
+            className="koma-pressable flex size-7 items-center justify-center rounded-md text-fg-muted enabled:hover:bg-input enabled:hover:text-fg disabled:opacity-50"
           >
             <ArrowRight className="size-4" aria-hidden="true" />
           </button>
@@ -200,14 +202,24 @@ export function WindowTitleBar<TabId extends string>({
                     role="tab"
                     aria-selected={selected}
                     onClick={() => viewSwitcher.onSelect(tab.id)}
-                    className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                    className={`relative inline-flex h-6 items-center rounded-md px-2.5 text-xs font-medium transition-colors ${
                       selected
-                        ? "bg-active text-fg"
+                        ? "text-fg"
                         : "text-fg-secondary hover:bg-input-hover hover:text-fg"
                     }`}
                   >
-                    {tab.label}
-                    {tab.badge}
+                    {selected ? (
+                      <motion.span
+                        layoutId="titlebar-project-tab"
+                        transition={MOTION_SPRING.settle}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-md bg-active"
+                      />
+                    ) : null}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      {tab.label}
+                      {tab.badge}
+                    </span>
                   </button>
                 )
               })}
@@ -221,7 +233,7 @@ export function WindowTitleBar<TabId extends string>({
           type="button"
           onClick={onOpenSearch}
           aria-label={strings.titleBar.searchLabel}
-          className="flex h-7 w-72 max-w-[32vw] items-center gap-2 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-muted transition-colors hover:border-fg-secondary hover:text-fg"
+          className="koma-pressable flex h-7 w-72 max-w-[32vw] items-center gap-2 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-muted hover:border-fg-secondary hover:text-fg"
         >
           <Search className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-left">{strings.titleBar.searchLabel}</span>
@@ -237,7 +249,7 @@ export function WindowTitleBar<TabId extends string>({
           type="button"
           onClick={onNewTask}
           title={`${strings.actions.newTask} (${newTaskShortcutLabel})`}
-          className="mr-2 flex h-7 items-center gap-1.5 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+          className="koma-pressable mr-2 flex h-7 items-center gap-1.5 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent hover:bg-accent-fill-hover"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           <span>{strings.actions.newTask}</span>

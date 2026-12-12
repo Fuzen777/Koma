@@ -57,6 +57,55 @@ type: Agent Instructions
 
 ---
 
+## Motion
+
+> [!abstract]
+> Motion brings Koma to life without turning it into a party: crisp, fast Windows Fluent timing that never delays input and respects the OS setting automatically.
+
+### Principles & Guardrails
+
+- **Never delay input**: clicks, typing, and keyboard shortcuts remain active during every transition; route switches never wait on an exit animation.
+- **Compositor-first**: animate `transform` and `opacity` by default (width/clip transitions are reserved for the collapsible sidebar, drawer expansion, and expanding icon button labels).
+- **Reduced motion follows Windows**: `<MotionConfig reducedMotion="user">` at the app root paired with CSS `@media (prefers-reduced-motion: reduce)` collapses spatial motion to instant or opacity-only changes when Windows "Animation effects" is off, with no extra Koma setting.
+
+### Token Scale
+
+Defined in `koma/src/index.css` and mirrored in `koma/src/motion.ts`:
+
+| Token | Duration / Curve | Used For |
+| --- | --- | --- |
+| `--motion-micro` | `120ms` | Button press, hover/focus shifts, toggles, checkboxes, count ticks |
+| `--motion-fast` | `160ms` | Context menus, popovers, hover preview cards, expanding icon button labels, overlay exits |
+| `--motion-normal` | `220ms` | Modals, toasts, view/tab switches, board card enter/leave and settle, priority slider fill (`@KOMA-050`) |
+| `--motion-panel` | `240ms` | Task drawer slide, sidebar collapse/expand, theme switch View Transition (`280ms` for `--motion-theme-icon` spin-in, `@KOMA-048`) |
+| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Entrances and layout shifts (fast start, crisp settle) |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Exits (~70% of entrance duration so closing feels snappy) |
+| `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | In-place state changes (sidebar width, expanding button labels, collapse sections) |
+
+Critically damped spring (`stiffness: 500`, `damping: 38`, `mass: 0.8`) is reserved for spatial continuity (segmented pill glide, active indicator glide, and board card reflow settle) with zero playful bounce.
+
+### Area Patterns
+
+1. **Overlays**:
+   - **Modals** (`CommandPalette`, `NewTaskModal`, `OnboardingWizard`, `DivergenceModal`, `ChangelogModal`, `DuplicatesAuditModal`, `DoneGateHost`, `DeferralPrompt`, `SubprojectDialog`): backdrop fade + panel `opacity` / `scale(0.97 → 1)` / `y: 6px → 0`.
+   - **Task Drawer** (`TaskDrawer`): backdrop fade + slide from right (`x: 28px → 0`).
+   - **Menus, Popovers & Hover Preview Card** (`ContextMenu`, `CardQuickActionHost`, `ColorPickerPopover`, `HoverPreviewCard`): `--motion-fast` fade + `scale(0.97 → 1)` + `-4px` vertical shift, clamped using layout dimensions so scale never distorts edge placement.
+   - **Toast Stack** (`ToastStack`): slide in from bottom-right with smooth `layout="position"` reflow on dismiss.
+2. **Board**:
+   - The outer `@dnd-kit` sortable wrapper owns drag transforms exclusively; Motion lives strictly on an inner card wrapper.
+   - Motion `layout="position"` and entrance animations are suppressed while any board or card drag is active (`isBoardDragging || isDragging`), avoiding transform fighting.
+   - `DragOverlay` uses a subtle lift scale and glides into its landing slot on drop (`getBoardDropAnimation`, disabled under reduced motion).
+3. **Navigation & Sidebar**:
+   - View, project, and workspace tab switches use a non-blocking `180ms` enter fade with a `4px` vertical settle (`VIEW_ENTER_MOTION`).
+   - `Sidebar` collapse/expand uses `--motion-panel` (`240ms`) with `--ease-standard`, smooth animated collapse/expand for subproject lists, and a gliding left active indicator (`layoutId="sidebar-active-indicator"`).
+4. **Small Interactions**:
+   - `.koma-pressable` applies a subtle `scale(0.98)` tactile press on action buttons and chips (excluding native Windows caption controls), with gentle checkbox scale feedback (`scale(0.92)`).
+   - `SegmentedControl` and title-bar project tabs share a sliding active fill (`layoutId`).
+   - `AnimatedCount` ticks tabular counters cleanly when counts change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center summary strip).
+   - Existing `PrioritySlider` (`@KOMA-050`), `ExpandingIconButton` (`@KOMA-045`), and theme crossfade (`@KOMA-048`) use the shared `--motion-*` tokens.
+
+---
+
 ## App Icon
 
 - Minimal Crest Shogi piece (`駒`) outlined in `#51a2ff` with a promoted chevron mark inside, centered on the shared dark rounded square (`#111111` fill, `#404040` border) so Koma and Terminal Control Center read together on the Windows taskbar.

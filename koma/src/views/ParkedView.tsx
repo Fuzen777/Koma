@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { AnimatePresence } from "motion/react"
 import { ArrowRight, Inbox, Search } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -230,13 +231,16 @@ export function ParkedView({
         </div>
       )}
 
-      {cardMenu ? (
-        <TaskContextMenu
-          target={cardMenu}
-          projectConfig={project.config}
-          onClose={() => setCardMenu(null)}
-        />
-      ) : null}
+      <AnimatePresence>
+        {cardMenu ? (
+          <TaskContextMenu
+            key="parked-card-menu"
+            target={cardMenu}
+            projectConfig={project.config}
+            onClose={() => setCardMenu(null)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

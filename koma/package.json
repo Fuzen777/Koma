@@ -1,7 +1,7 @@
 {
   "name": "koma",
   "private": true,
-  "version": "0.1.95",
+  "version": "0.1.96",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -30,6 +30,7 @@
     "lucide-react": "^1.0.0",
     "marked": "^17.0.0",
     "mermaid": "^12.4.1",
+    "motion": "^15.0.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
