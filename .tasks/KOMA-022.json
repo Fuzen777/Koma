@@ -5,7 +5,7 @@
   "title": "Customize the Command Center / Dashboard",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,9 +21,20 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Build your own sections**: each Command Center section is a saved filter the user defines (status group, type, label, project, priority). The user chooses which sections show and in what order.\n2. **A catalog of presets** ships alongside, usable as-is or as a starting point:\n   - 2-1. Needs Review, Active, Needs Triage (today's three).\n   - 2-2. Ready to Start: pending, unblocked tasks by priority.\n   - 2-3. Quick Wins: open tasks labeled Quick Win.\n   - 2-4. Recently Done: what was finished lately, across projects.\n   - 2-5. Stale: open tasks with no activity for a long time.\n   - 2-6. Needs Testing, once @KOMA-035 exists.\n3. **Summary strip**: a compact row on top showing open tasks per status group and done this week. No charts.\n4. **Filters**: the selected project chips are remembered; search and Quick Wins Only still reset each session.\n\n**Current state**: three hard-coded buckets with inline actions in `CommandCenterView.tsx`; nothing is configurable or saved.\n\n**Assumed, not discussed**: the default layout is today's three sections, so nothing changes until the user customizes; sections are added, edited, removed and reordered by grip handle in a Customize mode; each section keeps the inline actions that fit its status group; a section has a row limit with Show More; Stale means 30 days without activity, adjustable per section; the layout is one global app setting; archived projects never appear (@KOMA-027); sections use the task sort keys of @KOMA-032.",
       "created_at": "2026-12-05T16:23:19Z",
       "updated_at": "2026-12-05T16:23:19Z"
+    },
+    {
+      "id": "0a6d9f8e-0421-4cc8-8660-65b80864f975",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented customizable Command Center / Dashboard (`KOMA-022`):\n\n- Added `CommandCenterSection`, `CommandCenterSectionKind`, `AppSettings.command_center_sections`, and `AppSettings.command_center_projects` in `koma/core/src/model.rs` (+ TS bindings and serialization tests).\n- Added pure dashboard logic & tests in `koma/src/commandCenter.ts` and `commandCenter.test.ts`: 8 catalog presets (`Needs Review`, `Active`, `Needs Triage`, `Ready to Start`, `Quick Wins`, `Recently Done`, `Stale`, `Needs Testing`), custom multi-filter evaluation (excluding Concerns unless explicitly filtered and excluding blocked tasks on Ready to Start / Unblocked Only), Summary Strip calculation, project chip sanitization/toggle, and section reordering.\n- Extended `NeedsTestingBucket.tsx` to support custom titles, project chip filtering, and full-width dashboard layout; created `CommandCenterSectionEditor.tsx`; updated `CommandCenterView.tsx` with Summary Strip, persistent multi-select project chips, Customize mode (presets catalog, Custom Section builder, drag-to-reorder, Reset to Defaults), `Show More` / `Show Less` row limits, and `status_group`-driven inline quick actions.\n- Verified with `Scripts\\Check.cmd` (177 Rust tests passed + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 44 Vitest files / 149 tests passed).",
+      "created_at": "2026-12-12T13:06:33Z",
+      "updated_at": "2026-12-12T13:06:33Z"
     }
   ],
+  "effort": "l",
+  "review_since": "2026-12-12T13:06:33Z",
+  "changelog_entry": "Made the Command Center customizable with a Summary Strip, persistent multi-select project filter chips, 8 catalog presets, custom multi-filter sections, drag-to-reorder, row limits, and status-aware quick actions.",
   "created_at": "2026-11-28T14:24:48Z",
-  "updated_at": "2026-12-05T16:30:16Z",
+  "updated_at": "2026-12-12T13:06:33Z",
   "closed_at": null
 }

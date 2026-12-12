@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "customizable-command-center-dashboard",
+  "title": "Customizable Command Center Dashboard",
+  "steps": "1. Open the Command Center and verify the Summary Strip counts (including Done This Week) update when toggling multi-select project chips, and confirm selected project chips persist across reloads while Search and Quick Win reset.\n2. Click `Customize`, add presets (e.g., `Ready to Start`, `Recently Done`, `Stale`) plus a `Custom Section`, edit filters and title, drag sections to reorder, and exit Customize mode.\n3. Confirm sections render with status-aware quick actions, show `Show More` / `Show Less` when exceeding Max Rows, exclude archived projects, and click `Reset to Defaults` in Customize mode to restore the default layout.",
+  "expected": "Summary Strip shows Triage/Pending/Active/Review and Done This Week counts; multi-select project chips persist across sessions while Search and Quick Win reset; Customize mode lets you add from all 8 presets (Needs Review, Active, Needs Triage, Ready to Start, Quick Wins, Recently Done, Stale, Needs Testing) or add Custom Sections with filters, drag-to-reorder, remove, or Reset to Defaults; sections respect row limits with Show More / Show Less and status-aware inline actions.",
+  "tasks": [
+    "KOMA-022"
+  ],
+  "runs": [
+    {
+      "id": "b8eee811-5651-4897-97fa-f38739589956",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo test --workspace: 177 passed, 1 ignored; tsc -b + eslint --max-warnings 0 + vitest: 44 files / 149 passed, including commandCenter.test.ts).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T13:06:33Z"
+    }
+  ],
+  "created_at": "2026-12-12T13:06:33Z",
+  "updated_at": "2026-12-12T13:06:33Z"
+}

@@ -1185,6 +1185,55 @@ pub struct BoardViewPrefs {
     pub column_sorts: BTreeMap<String, SortPrefs>,
 }
 
+/// Kind of dashboard section shown in the Command Center (KOMA-022).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CommandCenterSectionKind {
+    #[default]
+    Tasks,
+    NeedsTesting,
+}
+
+/// User-configured section shown in the Command Center dashboard (KOMA-022).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CommandCenterSection {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub kind: CommandCenterSectionKind,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<StatusGroup>>")]
+    pub status_groups: Vec<StatusGroup>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_uid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub min_priority: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unblocked_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stale_days: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub recent_done_days: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sort: Option<SortPrefs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub limit: Option<u32>,
+}
+
 /// Global application settings stored in SQLite (`app_settings`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1294,6 +1343,14 @@ pub struct AppSettings {
     /// Keeps ExpandingIconButton labels permanently visible across the app.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub always_show_button_labels: bool,
+    /// Custom Command Center sections; unset uses Koma's built-in layout (KOMA-022).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub command_center_sections: Option<Vec<CommandCenterSection>>,
+    /// Selected project UIDs in the Command Center project chip filter; empty means All Projects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub command_center_projects: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -1332,6 +1389,8 @@ impl Default for AppSettings {
             retired_global_agent_notes: Vec::new(),
             learned_icon_actions: Vec::new(),
             always_show_button_labels: false,
+            command_center_sections: None,
+            command_center_projects: Vec::new(),
         }
     }
 }
@@ -1670,7 +1729,69 @@ mod tests {
         assert!(settings.retired_global_agent_notes.is_empty());
         assert!(settings.learned_icon_actions.is_empty());
         assert!(!settings.always_show_button_labels);
+        assert_eq!(settings.command_center_sections, None);
+        assert!(settings.command_center_projects.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn command_center_settings_omit_empty_and_round_trip() {
+        let empty = AppSettings::default();
+        let encoded_empty = serde_json::to_string(&empty).expect("serialize empty settings");
+        assert!(!encoded_empty.contains("command_center_sections"));
+        assert!(!encoded_empty.contains("command_center_projects"));
+
+        let custom = AppSettings {
+            command_center_sections: Some(vec![
+                CommandCenterSection {
+                    id: "ready".to_string(),
+                    title: "Ready to Start".to_string(),
+                    kind: CommandCenterSectionKind::Tasks,
+                    status_groups: vec![StatusGroup::Pending],
+                    task_type: Some("feature".to_string()),
+                    label: Some("quick-win".to_string()),
+                    project_uid: Some("proj-1".to_string()),
+                    min_priority: Some(7),
+                    unblocked_only: true,
+                    stale_days: Some(30),
+                    recent_done_days: Some(7),
+                    sort: Some(SortPrefs {
+                        key: SortKey::Priority,
+                        descending: true,
+                        ready_first: true,
+                        custom_rules: Vec::new(),
+                    }),
+                    limit: Some(15),
+                },
+                CommandCenterSection {
+                    id: "testing".to_string(),
+                    title: "Needs Testing".to_string(),
+                    kind: CommandCenterSectionKind::NeedsTesting,
+                    status_groups: Vec::new(),
+                    task_type: None,
+                    label: None,
+                    project_uid: None,
+                    min_priority: None,
+                    unblocked_only: false,
+                    stale_days: None,
+                    recent_done_days: None,
+                    sort: None,
+                    limit: None,
+                },
+            ]),
+            command_center_projects: vec!["proj-1".to_string(), "proj-2".to_string()],
+            ..Default::default()
+        };
+        let encoded = serde_json::to_string(&custom).expect("serialize custom command center");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(
+            decoded.command_center_sections,
+            custom.command_center_sections
+        );
+        assert_eq!(
+            decoded.command_center_projects,
+            custom.command_center_projects
+        );
     }
 
     #[test]

@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.93 - 2026-12-12
+
+### Added
+
+- KOMA-022. Made the Command Center / Dashboard customizable: added a Summary Strip (open counts per status group plus Done This Week), remembered multi-select project filter chips, configurable sections via Customize mode with 8 catalog presets (Needs Review, Active, Needs Triage, Ready to Start, Quick Wins, Recently Done, Stale, Needs Testing) plus custom multi-filter sections, drag-to-reorder, Reset to Defaults, per-section row limits with Show More / Show Less, and status-aware inline actions.
+
 ## 0.1.92 - 2026-12-12
 
 ### Added
