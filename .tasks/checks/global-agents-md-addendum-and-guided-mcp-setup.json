@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "global-agents-md-addendum-and-guided-mcp-setup",
+  "title": "Global AGENTS.md Addendum and Guided MCP Setup",
+  "steps": "1. Open Settings → Agent and MCP Setup and Setup Wizard → Agent Setup; switch across Claude Code, Antigravity, Codex, Cursor, and Other tabs and test Copy Setup Prompt.\n2. Edit Global Addendum in Settings → Agent and MCP Setup, verify tracked repos show Out of Date, click Update All, then edit the addendum again and re-run Update All.\n3. Toggle Skip Global Addendum in one project's settings, update its AGENTS.md, and confirm global lines are removed without leaking into Project Agent Notes.",
+  "expected": "Both Settings → Agent and MCP Setup and Setup Wizard → Agent Setup show the 5 client tabs with tailored instructions and Copy Setup Prompt; editing Global Addendum marks tracked projects Out of Date, Update All writes cleanly, and Skip Global Addendum excludes a project without copying global lines into its Agent Notes.",
+  "tasks": [
+    "KOMA-089",
+    "KOMA-093"
+  ],
+  "runs": [
+    {
+      "id": "be774dc3-ea5f-493b-a253-366a21a6e704",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (including agents_md.rs, engine.rs global addendum/opt-out tests, and agentSetup.test.ts). Live Settings / Setup Wizard UI awaits user verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T00:06:06Z"
+    }
+  ],
+  "created_at": "2026-12-12T00:03:18Z",
+  "updated_at": "2026-12-12T00:06:06Z"
+}

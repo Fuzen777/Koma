@@ -10,6 +10,7 @@ import {
 } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { AgentNotesEditor } from "./AgentNotesEditor"
 import { AgentsMdRow } from "./AgentsMdRow"
 
 /**
@@ -90,6 +91,30 @@ export function AgentsMdCard() {
             <span>{strings.agentsMd.allUpToDate}</span>
           </p>
         )
+      ) : null}
+      {settings ? (
+        <div className="border-y border-line py-3">
+          <AgentNotesEditor
+            value={settings.global_agent_notes ?? ""}
+            heading={strings.agentNotes.globalHeading}
+            hint={strings.agentNotes.globalHint}
+            placeholder={strings.agentNotes.globalPlaceholder}
+            rows={3}
+            onSave={(notes) =>
+              patchSettings.mutate(
+                { global_agent_notes: notes || undefined },
+                {
+                  onError: (error) =>
+                    pushToast({
+                      tone: "error",
+                      title: strings.settings.preferencesSaveFailedTitle,
+                      message: formatApiError(error),
+                    }),
+                },
+              )
+            }
+          />
+        </div>
       ) : null}
       {settings ? (
         <label className="flex cursor-pointer items-start gap-2 text-xs text-fg">

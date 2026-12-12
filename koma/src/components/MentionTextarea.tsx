@@ -6,6 +6,7 @@ import {
   insertMentionAtRange,
 } from "../mentionAutocomplete"
 import { strings } from "../strings"
+import { useFocusAutoGrow } from "../useAutoGrow"
 import { TaskCandidateRow } from "./TaskCandidateRow"
 
 interface MentionTextareaProps {
@@ -36,9 +37,12 @@ export function MentionTextarea({
   className = "",
 }: MentionTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const [focused, setFocused] = useState(false)
   const [caretIndex, setCaretIndex] = useState<number>(0)
   const [highlightedIndex, setHighlightedIndex] = useState<number>(0)
   const [dismissedStartIndex, setDismissedStartIndex] = useState<number | null>(null)
+
+  useFocusAutoGrow(textareaRef, value, focused)
 
   const activeMatch = detectActiveMentionQuery(value, caretIndex)
   const isPopupOpen =
@@ -116,8 +120,14 @@ export function MentionTextarea({
         disabled={disabled}
         aria-label={ariaLabel}
         placeholder={placeholder}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => {
+          setFocused(true)
+          onFocus?.()
+        }}
+        onBlur={() => {
+          setFocused(false)
+          onBlur?.()
+        }}
         onKeyDown={handleKeyDown}
         onClick={(event) => {
           setCaretIndex(event.currentTarget.selectionStart ?? 0)

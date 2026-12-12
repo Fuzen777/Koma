@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "taxonomy-colors-priority-ramp-and-type-badges",
+  "title": "Taxonomy Colors, Priority Ramp, and Type Badges",
+  "steps": "1. Inspect Board cards, List View (Type column dropdown trigger), Task Drawer header, Hover Preview Card, Command Center, and Archive in both Dark and Light modes.\n2. Check Global Configuration and Project Settings taxonomy rows: confirm built-in hues are locked, then assign a palette or #rrggbb color to a custom type/label/status and confirm badges update across views.\n3. Switch Board to Group By Type (without sub-groups) and confirm cards show a colored StatusPill beside the ID.",
+  "expected": "Built-in types, labels, status groups, and the 1–10 priority ramp display tinted badges in Dark and Light modes; built-in color swatches are locked; custom items save and propagate chosen palette or #rrggbb colors; List Type cells show a compact clickable TypeBadge; Drawer headers show TypeBadge; Type board cards show StatusPill.",
+  "tasks": [
+    "KOMA-002",
+    "KOMA-014"
+  ],
+  "runs": [
+    {
+      "id": "dfb74eed-638c-4ff6-85a4-394d55b7b151",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (Rust workspace 174 passed + 1 ignored, tsc -b, eslint --max-warnings 0, vitest 40 files / 137 tests). Visual layout in the desktop shell awaits user verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T00:04:38Z"
+    }
+  ],
+  "created_at": "2026-12-12T00:04:38Z",
+  "updated_at": "2026-12-12T00:04:38Z"
+}

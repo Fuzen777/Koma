@@ -8,7 +8,7 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 54000.0,
   "parent": null,
@@ -18,8 +18,18 @@
   "related": [
     "KOMA-053"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a9c5e553-6a3e-491a-926d-c8729351e2d8",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\nResolves the remaining open questions in the description (unblocked once @KOMA-032 moves to Done):\n\n1. **Persistence**: Stored per project, app-side in `BoardViewPrefs` (keyed by `<grouping>:<columnId>`, matching column widths and collapsed sub-groups).\n2. **Scope**: **Sort By only** — no per-column Sub-Group By override (covered sufficiently by @KOMA-053 Sub-Group By and @KOMA-054 Custom Board).\n3. **Menu & controls**:\n   - 3-1. Column right-click menu gets a **Sort By** submenu starting with **Default** (follows board-wide sort), followed by all board sort keys, plus per-column **Direction** (Ascending / Descending) and **Ready First** controls.\n   - 3-2. Picking a new key starts in its `defaultDescending(key)` direction, matching `SortControl`.\n   - 3-3. Overridden columns show a compact sort indicator in their header (with tooltip naming the override and quick access to flip direction or reset to Default).\n4. **Drag & Done rules**:\n   - 4-1. Non-Manual override disables within-column drag reorder for that column only (cross-column drag still works); overriding a column to Manual enables within-column drag reorder there even when the board is sorted.\n   - 4-2. The **Done** column keeps its closed-date cutoff order (no sort override offered on Done).\n\n**Effort (`m`)**: Extends `BoardViewPrefs` in Rust/TS, updates `ProjectBoardView.tsx` column sort/drag/menu/header rendering, and adds unit tests.",
+      "created_at": "2026-12-11T16:14:59Z",
+      "updated_at": "2026-12-11T16:14:59Z"
+    }
+  ],
+  "effort": "m",
   "created_at": "2026-12-05T15:29:48Z",
-  "updated_at": "2026-12-05T16:30:19Z",
+  "updated_at": "2026-12-11T16:14:59Z",
   "closed_at": null
 }

@@ -3,8 +3,10 @@ import { Eye, GripVertical, Plus } from "lucide-react"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaxonomyKind } from "../bindings/TaxonomyKind"
 import { strings } from "../strings"
+import { resolveLabelColor, resolveStatusColor, resolveTypeColor } from "../taxonomyColors"
 import { STATUS_GROUPS, type TaxonomyRow, type TaxonomyRows, type TaxonomyTier } from "../taxonomyModel"
 import { useSortableRow } from "../useSortableRow"
+import { ColorPickerPopover } from "./ColorPickerPopover"
 import { CommitTextInput } from "./CommitTextInput"
 import { DeleteItemButton } from "./DeleteItemButton"
 import { SortableList } from "./SortableList"
@@ -13,12 +15,33 @@ export interface TaxonomyEditorActions {
   usage: (kind: TaxonomyKind, id: string) => number
   onRename: (kind: TaxonomyKind, id: string, label: string) => void
   onChangeGroup: (id: string, group: StatusGroup) => void
+  onChangeColor: (kind: TaxonomyKind, id: string, color: string | undefined) => void
   onToggleBoard: (id: string, visible: boolean) => void
   onDelete: (kind: TaxonomyKind, row: TaxonomyRow) => void
   onHide: (kind: TaxonomyKind, row: TaxonomyRow) => void
   onShow: (kind: TaxonomyKind, id: string) => void
   onReorder: (kind: TaxonomyKind, activeId: string, overId: string) => void
   onAdd: (kind: TaxonomyKind, label: string, group?: StatusGroup) => void
+}
+
+function rowResolvedColor(kind: TaxonomyKind, row: TaxonomyRow): string | null {
+  switch (kind) {
+    case "status":
+      return resolveStatusColor(row.id, row.group ?? "pending", undefined, row.color)
+    case "type":
+      return resolveTypeColor(row.id, undefined, row.color)
+    case "label":
+      return resolveLabelColor(row.id, undefined, row.color)
+  }
+}
+
+function rowLockedHint(row: TaxonomyRow): string | undefined {
+  if (row.canEditColor) {
+    return undefined
+  }
+  return row.tier === "global"
+    ? strings.taxonomy.inheritedColorHint
+    : strings.taxonomy.builtinColorHint
 }
 
 function TierBadge({ tier }: { tier: TaxonomyTier | undefined }) {
@@ -232,6 +255,14 @@ export function TaxonomyEditor({
             row={row}
             className="relative flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface pr-1 pl-1 text-xs text-fg"
           >
+            <ColorPickerPopover
+              color={row.color}
+              resolvedColor={rowResolvedColor(kind, row)}
+              editable={row.canEditColor}
+              itemLabel={row.label}
+              lockedHint={rowLockedHint(row)}
+              onChange={(color) => actions.onChangeColor(kind, row.id, color)}
+            />
             <RowLabel kind={kind} row={row} actions={actions} />
             <TierBadge tier={row.tier} />
             <RowActions kind={kind} row={row} rowCount={rows[kind].length} actions={actions} />
@@ -260,6 +291,14 @@ export function TaxonomyEditor({
                 row={row}
                 className="relative flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface py-2 pr-2.5 pl-1"
               >
+                <ColorPickerPopover
+                  color={row.color}
+                  resolvedColor={rowResolvedColor("status", row)}
+                  editable={row.canEditColor}
+                  itemLabel={row.label}
+                  lockedHint={rowLockedHint(row)}
+                  onChange={(color) => actions.onChangeColor("status", row.id, color)}
+                />
                 <span className="w-28 truncate font-mono text-[11px] text-fg-muted">{row.id}</span>
                 <RowLabel kind="status" row={row} actions={actions} />
                 <TierBadge tier={row.tier} />

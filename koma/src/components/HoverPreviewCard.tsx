@@ -5,10 +5,11 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskPreview } from "../bindings/TaskPreview"
 import { computeHoverCardPosition, type AnchorRect } from "../hoverPreview"
 import { strings } from "../strings"
-import { formatLabelName, formatStatusLabel, formatTypeLabel } from "../taskUtils"
+import { formatLabelName, formatStatusLabel } from "../taskUtils"
 import { LabelChip } from "./LabelChip"
 import { PriorityBadge } from "./PriorityBadge"
 import { StatusPill } from "./StatusPill"
+import { TypeBadge } from "./TypeBadge"
 
 interface HoverPreviewCardProps {
   preview: TaskPreview
@@ -95,10 +96,10 @@ export function HoverPreviewCard({
         <StatusPill
           label={formatStatusLabel(projectConfig, preview.status)}
           group={preview.status_group}
+          statusId={preview.status}
+          projectConfig={projectConfig}
         />
-        <span className="inline-flex h-5 items-center rounded border border-line bg-input px-1.5 text-[11px] font-medium text-fg-secondary">
-          {formatTypeLabel(projectConfig, preview.type)}
-        </span>
+        <TypeBadge typeId={preview.type} projectConfig={projectConfig} />
         {preview.is_blocked ? (
           <span className="inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
             <Ban className="size-2.5 shrink-0" aria-hidden="true" />
@@ -110,6 +111,7 @@ export function HoverPreviewCard({
             key={labelId}
             labelId={labelId}
             labelText={formatLabelName(projectConfig, labelId)}
+            projectConfig={projectConfig}
           />
         ))}
       </div>

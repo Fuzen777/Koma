@@ -58,6 +58,8 @@ import { TaskGithubSection } from "./TaskGithubSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
+import { TypeBadge } from "./TypeBadge"
+import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
 import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { LinkedTaskRow } from "./LinkedTaskRow"
@@ -491,6 +493,7 @@ function DrawerBody({
           <span className="rounded border border-line bg-input px-2 py-0.5 text-xs text-fg-secondary">
             {record.project_name}
           </span>
+          <TypeBadge typeId={task.type} projectConfig={project?.config} />
           {task.aliases.length > 0 ? (
             <span
               title={`${strings.taskDrawer.aliasesPrefix}: ${task.aliases.join(", ")}`}
@@ -716,15 +719,19 @@ function DrawerBody({
                 const active = task.labels.some(
                   (existing) => existing.toLowerCase() === label.id.toLowerCase(),
                 )
+                const cssColor = active ? resolveLabelColor(label.id, project?.config, label.color) : null
                 return (
                   <button
                     key={label.id}
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleLabel(label.id)}
+                    style={tintedBadgeStyle(cssColor)}
                     className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
                       active
-                        ? "border-line-strong bg-active text-fg"
+                        ? cssColor
+                          ? "koma-tinted-badge"
+                          : "border-line-strong bg-active text-fg"
                         : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
                     }`}
                   >

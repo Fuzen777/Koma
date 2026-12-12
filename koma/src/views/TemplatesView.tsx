@@ -12,6 +12,7 @@ import {
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
+import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
 import { MarkdownBody } from "../components/MarkdownBody"
 import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
@@ -543,7 +544,7 @@ function TemplateEditorCard({
               <MarkdownBody content={draft.body} />
             </div>
           ) : (
-            <textarea
+            <AutoGrowTextarea
               rows={7}
               value={draft.body}
               onChange={(event) =>

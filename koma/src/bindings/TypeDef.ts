@@ -3,4 +3,8 @@
 /**
  * Task category definition (e.g., `bug`, `feature`, `improvement`, `task`).
  */
-export type TypeDef = { id: string, label: string, };
+export type TypeDef = { id: string, label: string, 
+/**
+ * Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+ */
+color?: string, };

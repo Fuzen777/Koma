@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
-import { MCP_CONFIG_SNIPPET } from "../agentSetup"
 import { ONBOARDING_STEPS, type OnboardingStep } from "../onboarding"
 import { useSaveSettings, useSettings } from "../queries"
 import { strings } from "../strings"
@@ -11,7 +10,7 @@ import { AgentsMdRow } from "./AgentsMdRow"
 import { AppearanceControls } from "./AppearanceControls"
 import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
-import { CopyableCodeBlock } from "./CopyableCodeBlock"
+import { McpSetupCard } from "./McpSetupCard"
 import { McpTrustTips } from "./McpTrustTips"
 import { ProjectIcon } from "./ProjectIcon"
 import { ProjectSourceActions } from "./ProjectSourceActions"
@@ -138,11 +137,7 @@ export function OnboardingWizard({
                 </ul>
               )}
               <CliPathRow />
-              <p className="text-xs text-fg-muted">{strings.onboarding.mcpBody}</p>
-              <CopyableCodeBlock
-                title={strings.settings.mcpConfigHeading}
-                content={MCP_CONFIG_SNIPPET}
-              />
+              <McpSetupCard />
               <McpTrustTips />
             </>
           ) : null}

@@ -413,6 +413,7 @@ mod tests {
         LabelDef {
             id: id.to_string(),
             label: text.to_string(),
+            color: None,
         }
     }
 
@@ -423,6 +424,7 @@ mod tests {
             group: StatusGroup::Parked,
             visible_on_board: false,
             order: 9,
+            color: None,
         }
     }
 

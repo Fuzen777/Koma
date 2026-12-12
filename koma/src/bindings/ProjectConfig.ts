@@ -57,6 +57,10 @@ changelog_publishes?: Array<ChangelogPublish>,
  */
 agent_notes?: string, 
 /**
+ * Opts this project out of `AppSettings.global_agent_notes`; omitted from `project.json` when false.
+ */
+skip_global_agent_notes?: boolean, 
+/**
  * How this project follows the global configuration (KOMA-061). Absent until the project is
  * reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
  */

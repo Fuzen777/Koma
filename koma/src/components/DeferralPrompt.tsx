@@ -5,6 +5,7 @@ import { onTaskParked } from "../deferral"
 import { useAddDeferralNote, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { TaskId } from "./TaskReference"
 
 /**
@@ -122,7 +123,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
             <span className="text-xs font-medium text-fg-secondary">
               {strings.deferral.whyDeferredLabel}
             </span>
-            <textarea
+            <AutoGrowTextarea
               autoFocus
               rows={2}
               value={whyDeferred}
@@ -135,7 +136,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
             <span className="text-xs font-medium text-fg-secondary">
               {strings.deferral.triggerLabel}
             </span>
-            <textarea
+            <AutoGrowTextarea
               rows={2}
               value={trigger}
               onChange={(event) => setTrigger(event.target.value)}

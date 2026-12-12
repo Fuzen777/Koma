@@ -2,6 +2,19 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.91 - 2026-12-11
+
+### Added
+
+- KOMA-089. Added a Global Addendum editor in Settings → Agent and MCP Setup (`global_agent_notes`) plus a per-project Skip Global Addendum opt-out (`skip_global_agent_notes`), woven into Koma's `AGENTS.md` sections across UI, CLI (`koma agents-md`), and MCP (`koma_prime`) without leaking retired or opted-out lines into project notes on Update All.
+- KOMA-002. Added semantic colors across the app: fixed hues for built-in types, labels, and status groups, the 1–10 priority ramp applied to `PriorityBadge` everywhere, and an optional palette/`#rrggbb` color picker for custom statuses, types, and labels in Global Configuration and Project Settings.
+- KOMA-014. Added a shared tinted `TypeBadge` across Board cards (showing a colored `StatusPill` on un-subgrouped Type board cards), List (compact colored `TypeBadge` trigger), Task Drawer header, Hover Preview Card, Command Center, and Archive.
+
+### Changed
+
+- KOMA-093. Replaced the raw MCP config block in Settings → Agent and MCP Setup and Setup Wizard → Agent Setup with a shared guided MCP Client Config card featuring client tabs (Claude Code, Antigravity, Codex, Cursor, Other), client-specific CLI commands/config guidance, JSON snippet, and a Copy Setup Prompt button.
+- KOMA-101. Multi-line text boxes across structured template sections, descriptions, comments, template bodies, agent notes, checks, concerns, and deferral notes now auto-grow to fit content while focused (capped at ~45% of viewport height with internal scrolling) and collapse back to compact resting rows on blur.
+
 ## 0.1.90 - 2026-12-10
 
 ### Fixed

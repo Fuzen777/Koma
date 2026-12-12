@@ -4,12 +4,14 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useChecks, useSettings } from "../queries"
 import { strings } from "../strings"
-import { clampCardTitleLines, formatLabelName, formatTypeLabel } from "../taskUtils"
+import { clampCardTitleLines, formatLabelName, formatStatusLabel } from "../taskUtils"
 import { EffortBadge } from "./EffortBadge"
 import { LabelChip } from "./LabelChip"
 import { SubprojectBadge } from "./SubprojectControls"
 import { PriorityBadge } from "./PriorityBadge"
+import { StatusPill } from "./StatusPill"
 import { TaskId, TaskReference } from "./TaskReference"
+import { TypeBadge } from "./TypeBadge"
 
 interface TaskCardProps {
   record: TaskRecord
@@ -19,8 +21,8 @@ interface TaskCardProps {
   isOverlay?: boolean
   onSelect?: (record: TaskRecord) => void
   onOpenMenu?: (record: TaskRecord, point: { x: number; y: number }) => void
-  /** Replaces the type label beside the ID (the Type board shows the status there instead). */
-  contextLabel?: string
+  /** Shows the task's status pill beside the ID instead of its type (Type board without sub-groups). */
+  showStatusContext?: boolean
 }
 
 export function TaskCard({
@@ -31,7 +33,7 @@ export function TaskCard({
   isOverlay = false,
   onSelect,
   onOpenMenu,
-  contextLabel,
+  showStatusContext = false,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const { data: checks } = useChecks(record.project_uid)
@@ -82,9 +84,16 @@ export function TaskCard({
             id={record.task.id}
             className="font-mono text-[11px] font-medium text-fg-secondary"
           />
-          <span className="truncate text-[11px] text-fg-muted">
-            {contextLabel ?? formatTypeLabel(projectConfig, record.task.type)}
-          </span>
+          {showStatusContext ? (
+            <StatusPill
+              label={formatStatusLabel(projectConfig, record.task.status)}
+              group={record.status_group}
+              statusId={record.task.status}
+              projectConfig={projectConfig}
+            />
+          ) : (
+            <TypeBadge typeId={record.task.type} projectConfig={projectConfig} />
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -138,6 +147,7 @@ export function TaskCard({
                 key={labelId}
                 labelId={labelId}
                 labelText={formatLabelName(projectConfig, labelId)}
+                projectConfig={projectConfig}
               />
             ))}
           </div>

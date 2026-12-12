@@ -3,6 +3,7 @@ import { Check, Eye, Plus, Search, SquarePlus } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import {
   CONCERN_SECTIONS,
@@ -195,7 +196,7 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
           {CONCERN_SECTIONS.map((heading, index) => (
             <label key={heading} className="flex flex-col gap-1">
               <span className="text-xs font-medium text-fg-secondary">{heading}</span>
-              <textarea
+              <AutoGrowTextarea
                 rows={2}
                 value={sections[index]}
                 onChange={(event) =>

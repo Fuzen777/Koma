@@ -305,6 +305,8 @@ export function CommandPalette({
                                 item.record.task.status,
                               )}
                               group={item.record.status_group}
+                              statusId={item.record.task.status}
+                              projectConfig={projectConfigMap.get(item.record.project_uid)}
                             />
                             <PriorityBadge priority={item.record.task.priority} />
                           </span>

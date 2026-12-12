@@ -8,7 +8,7 @@
   "status": "pending",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 36000.0,
   "parent": null,
@@ -21,9 +21,18 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Scope**: all four areas move from text buttons to icons.\n   - 1-1. Board toolbar: Quick Win filter, Group By, Sort By, filters above Board and List.\n   - 1-2. Command Center row actions: Send Back, Mark Done, Park, Start Work and the like.\n   - 1-3. Settings lists: add, delete, reorder on statuses, types, labels, folders.\n   - 1-4. Drawer and modal actions: task drawer header actions and similar.\n2. **Pattern**: an icon-only control that expands to show its label on hover or keyboard focus. Until a control has been hovered once, it shows its label permanently, so first-time users always see the text version.\n3. **Shared design rules still apply**: one label serves as tooltip and `aria-label`; one action keeps one icon everywhere; a view's main action, Save / Discard and dialog buttons stay text.\n\n**First step when picking this up**: produce the inventory (each text button in the four areas with its proposed Lucide icon) and get it approved before changing anything, since icon choice is the real design work here.\n\n**Assumed, not discussed**: one expanding-icon-button component carries the pattern; the \"already hovered\" flags are stored app-side per control; the action-to-icon mapping lives in a single module so an action cannot get two icons.",
       "created_at": "2026-12-05T15:43:39Z",
       "updated_at": "2026-12-05T15:43:39Z"
+    },
+    {
+      "id": "9d66dd89-472d-4871-b31f-67fc3b457f04",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\nApproves the icon inventory and Settings controls on top of the 2026-12-05 decisions:\n\n1. **Approved Lucide Icon Inventory** (centralized in a single action-to-icon module; already-icon-only controls like `Trash2`, `EyeOff`, `GripVertical`, `Maximize2`, `X` stay as-is; primary CTAs, Save/Discard, and dialog buttons stay text):\n   - 1-1. **Board / List Toolbar**: Quick Wins Only → `Zap`, Ready First → `CircleCheck`, Show Concerns → `Eye`, Edit Custom Rules → `ListOrdered`, Clear Filters → `FilterX`.\n   - 1-2. **Command Center Rows**: Send Back → `RotateCcw`, Mark Done → `Check`, Park Task → `Archive`, Send to Review → `SendHorizontal`, Move to Pending → `ArrowRight`, Start Work → `Play`.\n   - 1-3. **Settings / Taxonomy Lists**: Add Status / Type / Label / Folder → `Plus`.\n   - 1-4. **Drawer / Modals**: Move to Project → `ArrowRightLeft`, Paste / Attach File → `Paperclip`, Publish to GitHub → `Upload`.\n2. **Expanding-icon component & persistence**:\n   - 2-1. One shared `ExpandingIconButton` component: icon-only once learned, expands smoothly to show its label on hover or keyboard focus; stays permanently expanded until hovered once so first-time users learn it.\n   - 2-2. **Setting scope (global only)**: Store `learned_icon_actions: Vec<String>` (keyed by action ID globally across projects) and `always_show_button_labels: bool` (default `false`) in `AppSettings`.\n   - 2-3. **Settings → Preferences**: Add an **Always Show Button Labels** toggle and a **Reset Learned Icons** button so users can opt back into text labels or replay first-time discovery anytime.\n   - 2-4. Accessibility: label stays as tooltip and `aria-label` when collapsed.\n\n**Effort (`m`)**: New `AppSettings` fields, shared `ExpandingIconButton` + single icon registry, Settings controls, and rollout across the 4 UI areas.",
+      "created_at": "2026-12-11T16:16:32Z",
+      "updated_at": "2026-12-11T16:16:32Z"
     }
   ],
+  "effort": "m",
   "created_at": "2026-11-30T03:23:52Z",
-  "updated_at": "2026-12-05T15:43:39Z",
+  "updated_at": "2026-12-11T16:16:32Z",
   "closed_at": null
 }

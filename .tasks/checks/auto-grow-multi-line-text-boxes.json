@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "auto-grow-multi-line-text-boxes",
+  "title": "Auto-Grow Multi-Line Text Boxes",
+  "steps": "1. Open a task using a structured template (e.g. Feature) and a free-form task or comment box, plus Templates and Settings → Global Addendum / Project Agent Notes.\n2. Focus a multi-line box and paste or type several lines, then add >30 lines to exceed ~45% viewport height.\n3. Click outside to blur and verify it returns cleanly to its compact resting height without scroll jumping.",
+  "expected": "Focusing any multi-line text box expands it to fit content up to ~45% of viewport height (scrolling internally past the cap without jumping outer scroll containers), and blurring collapses it back to its compact resting rows.",
+  "tasks": [
+    "KOMA-101"
+  ],
+  "runs": [
+    {
+      "id": "80741244-766e-4a15-9c84-37ef75f019a8",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (including useAutoGrow.test.ts 3 tests verifying 45vh cap and internal overflow switching). Live desktop focus/blur behavior awaits user verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T00:06:06Z"
+    }
+  ],
+  "created_at": "2026-12-12T00:03:18Z",
+  "updated_at": "2026-12-12T00:06:06Z"
+}

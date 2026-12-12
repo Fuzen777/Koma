@@ -77,7 +77,6 @@ import { useSuppressTaskHover } from "../taskHover"
 import { isManualSort, sortTasks } from "../taskSort"
 import {
   filterBoardDoneTasks,
-  formatStatusLabel,
   getBoardColumns,
   hasActiveQuickWin,
   isTaskBlocked,
@@ -178,7 +177,7 @@ function SortableTaskItem({
   disabled,
   onSelect,
   onOpenMenu,
-  contextLabel,
+  showStatusContext,
 }: {
   record: TaskRecord
   projectConfig: ProjectConfig
@@ -186,7 +185,7 @@ function SortableTaskItem({
   disabled: boolean
   onSelect: (record: TaskRecord) => void
   onOpenMenu: (record: TaskRecord, point: { x: number; y: number }) => void
-  contextLabel?: string
+  showStatusContext?: boolean
 }) {
   const {
     attributes,
@@ -221,7 +220,7 @@ function SortableTaskItem({
         isDragging={isDragging}
         onSelect={onSelect}
         onOpenMenu={onOpenMenu}
-        contextLabel={contextLabel}
+        showStatusContext={showStatusContext}
       />
     </div>
   )
@@ -403,11 +402,7 @@ function BoardColumn({
       disabled={dragDisabled}
       onSelect={onSelectTask}
       onOpenMenu={onOpenCardMenu}
-      contextLabel={
-        column.statusGroup || subGroups
-          ? undefined
-          : formatStatusLabel(projectConfig, card.task.status)
-      }
+      showStatusContext={!column.statusGroup && !subGroups}
     />
   )
 

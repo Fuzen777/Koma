@@ -7,13 +7,13 @@ import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { TaskId, TaskReference } from "../components/TaskReference"
+import { TypeBadge } from "../components/TypeBadge"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
   findStatusIdByGroup,
   formatLabelName,
   formatShortDate,
-  formatTypeLabel,
   matchesTaskTextQuery,
   selectArchiveTasks,
 } from "../taskUtils"
@@ -212,14 +212,17 @@ export function ArchiveView({
                   className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
                 />
                 <span className="truncate text-sm font-medium text-fg">{rec.task.title}</span>
-                <span className="shrink-0 rounded border border-line bg-input px-1.5 py-0.5 text-[11px] text-fg-muted">
-                  {formatTypeLabel(project.config, rec.task.type)}
-                </span>
+                <TypeBadge
+                  typeId={rec.task.type}
+                  projectConfig={project.config}
+                  className="shrink-0"
+                />
                 {rec.task.labels.map((labelId) => (
                   <LabelChip
                     key={labelId}
                     labelId={labelId}
                     labelText={formatLabelName(project.config, labelId)}
+                    projectConfig={project.config}
                   />
                 ))}
               </div>

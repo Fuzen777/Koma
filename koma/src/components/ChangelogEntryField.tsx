@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { Task } from "../bindings/Task"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
+import { AutoGrowTextarea } from "./AutoGrowTextarea"
 
 /** Created, updated and done dates with the project versions stamped on them. */
 function TaskDates({ task }: { task: Task }) {
@@ -49,7 +50,7 @@ export function ChangelogEntryField({
       <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
         {strings.changelog.entryLabel}
       </h2>
-      <textarea
+      <AutoGrowTextarea
         aria-label={strings.changelog.entryLabel}
         rows={2}
         value={draft}

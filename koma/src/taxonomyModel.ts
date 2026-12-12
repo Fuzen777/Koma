@@ -21,12 +21,14 @@ export interface TaxonomyRow {
   kind: TaxonomyKind
   id: string
   label: string
+  color?: string
   group?: StatusGroup
   visibleOnBoard?: boolean
   /** Where the item comes from; undefined for a legacy project, whose lists are all its own. */
   tier?: TaxonomyTier
   canRename: boolean
   canChangeGroup: boolean
+  canEditColor: boolean
   canDelete: boolean
   canHide: boolean
   canDrag: boolean
@@ -74,12 +76,13 @@ function listOf(source: { statuses: StatusDef[]; types: TypeDef[]; labels: Label
   return source[LIST_KEY[kind]]
 }
 
-function toRow(kind: TaxonomyKind, def: AnyDef, flags: Omit<TaxonomyRow, "kind" | "id" | "label">): TaxonomyRow {
+function toRow(kind: TaxonomyKind, def: AnyDef, flags: Omit<TaxonomyRow, "kind" | "id" | "label" | "color">): TaxonomyRow {
   const status = kind === "status" ? (def as StatusDef) : null
   return {
     kind,
     id: def.id,
     label: def.label,
+    color: def.color,
     group: status?.group,
     visibleOnBoard: status?.visible_on_board,
     ...flags,
@@ -105,7 +108,7 @@ function emptyRows(): TaxonomyRows {
 
 // ---------------------------------------------------------------- legacy project
 
-export function legacyRows(config: ProjectConfig): TaxonomyRows {
+export function legacyRows(config: ProjectConfig, builtin?: GlobalTaxonomy): TaxonomyRows {
   const rows = emptyRows()
   for (const kind of TAXONOMY_KINDS) {
     const list = listOf(config, kind)
@@ -113,6 +116,7 @@ export function legacyRows(config: ProjectConfig): TaxonomyRows {
       toRow(kind, def, {
         canRename: true,
         canChangeGroup: true,
+        canEditColor: !builtin || !isBuiltin(builtin, kind, def.id),
         canDelete:
           !(kind === "label" && sameId(def.id, QUICK_WIN_LABEL)) &&
           (kind === "label" || list.length > 1),
@@ -155,6 +159,7 @@ export function followingRows(
         tier: isOwn ? "project" : isBuiltin(builtin, kind, def.id) ? "builtin" : "global",
         canRename: isOwn,
         canChangeGroup: isOwn,
+        canEditColor: isOwn && !isBuiltin(builtin, kind, def.id),
         canDelete: isOwn,
         canHide: !isOwn,
         canDrag: isOwn,
@@ -167,6 +172,7 @@ export function followingRows(
           tier: isBuiltin(builtin, kind, def.id) ? "builtin" : "global",
           canRename: false,
           canChangeGroup: false,
+          canEditColor: false,
           canDelete: false,
           canHide: false,
           canDrag: false,
@@ -274,6 +280,7 @@ export function globalRows(
         tier: isBuilt ? "builtin" : "global",
         canRename: !isBuilt,
         canChangeGroup: !isBuilt,
+        canEditColor: !isBuilt,
         canDelete: !isBuilt,
         canHide: isBuilt,
         canDrag: true,

@@ -16,6 +16,7 @@ use crate::error::{KomaError, KomaResult};
 use crate::files::hash_bytes;
 use crate::model::{
     LabelDef, ProjectConfig, StatusDef, TypeDef, default_labels, default_statuses, default_types,
+    validate_optional_color,
 };
 
 /// Marks the snapshot in `project.json` as generated, for anyone reading the file by hand.
@@ -117,7 +118,7 @@ impl GlobalTaxonomy {
         hash_bytes(&json)[..16].to_string()
     }
 
-    /// Checks IDs and labels; a configuration that leaves projects without a status or type is refused.
+    /// Checks IDs, labels and custom colors; refuses built-in overrides or invalid colors.
     pub fn validate(&self) -> KomaResult<()> {
         let (statuses, types, _) = self.effective();
         if statuses.is_empty() || types.is_empty() {
@@ -127,8 +128,32 @@ impl GlobalTaxonomy {
         }
         check_unique("status", self.statuses.iter().map(|s| (&s.id, &s.label)))?;
         check_unique("type", self.types.iter().map(|t| (&t.id, &t.label)))?;
-        check_unique("label", self.labels.iter().map(|l| (&l.id, &l.label)))
+        check_unique("label", self.labels.iter().map(|l| (&l.id, &l.label)))?;
+        for status in &self.statuses {
+            validate_item_color(TaxonomyKind::Status, &status.id, status.color.as_deref())?;
+        }
+        for item in &self.types {
+            validate_item_color(TaxonomyKind::Type, &item.id, item.color.as_deref())?;
+        }
+        for label in &self.labels {
+            validate_item_color(TaxonomyKind::Label, &label.id, label.color.as_deref())?;
+        }
+        Ok(())
     }
+}
+
+fn validate_item_color(kind: TaxonomyKind, id: &str, color: Option<&str>) -> KomaResult<()> {
+    let what = match kind {
+        TaxonomyKind::Status => "Global status",
+        TaxonomyKind::Type => "Global type",
+        TaxonomyKind::Label => "Global label",
+    };
+    if color.is_some() && is_builtin(kind, id) {
+        return Err(KomaError::Validation(format!(
+            "{what} '{id}' is built-in and cannot change its color"
+        )));
+    }
+    validate_optional_color(what, color)
 }
 
 fn check_unique<'a>(
@@ -445,7 +470,7 @@ pub fn review_differences(
         &statuses,
         |s| s.label.clone(),
         |p, g| {
-            if p.label != g.label || p.group != g.group {
+            if p.label != g.label || p.group != g.group || p.color != g.color {
                 Some(DifferenceKind::Changed)
             } else if p.visible_on_board != g.visible_on_board {
                 Some(DifferenceKind::BoardOnly)
@@ -460,7 +485,7 @@ pub fn review_differences(
         &config.types,
         &types,
         |t| t.label.clone(),
-        |p, g| (p.label != g.label).then_some(DifferenceKind::Changed),
+        |p, g| (p.label != g.label || p.color != g.color).then_some(DifferenceKind::Changed),
         &mut out,
     );
     diff_list(
@@ -468,7 +493,7 @@ pub fn review_differences(
         &config.labels,
         &labels,
         |l| l.label.clone(),
-        |p, g| (p.label != g.label).then_some(DifferenceKind::Changed),
+        |p, g| (p.label != g.label || p.color != g.color).then_some(DifferenceKind::Changed),
         &mut out,
     );
     out
@@ -562,6 +587,7 @@ mod tests {
             group,
             visible_on_board: true,
             order: 0,
+            color: None,
         }
     }
 
@@ -615,6 +641,7 @@ mod tests {
             added_types: vec![TypeDef {
                 id: "bug".to_string(),
                 label: "Defect".to_string(),
+                color: None,
             }],
             ..Default::default()
         };
@@ -631,6 +658,7 @@ mod tests {
         config.types.push(TypeDef {
             id: "spike".to_string(),
             label: "Spike".to_string(),
+            color: None,
         });
         config.labels[0].label = "Easy".to_string();
         config
@@ -684,6 +712,47 @@ mod tests {
         assert_eq!(
             inheritance_state(&config, &global, &[]),
             InheritanceState::Legacy
+        );
+    }
+
+    #[test]
+    fn validates_custom_colors_locks_builtins_and_diffs_color_changes() {
+        let mut global = GlobalTaxonomy::default();
+        assert!(global.validate().is_ok());
+
+        // Built-in items cannot be assigned a custom color.
+        global.types[0].color = Some("red".to_string());
+        assert!(matches!(global.validate(), Err(KomaError::Validation(_))));
+        global.types[0].color = None;
+
+        // Custom items accept palette or hex colors and invalidate invalid ones.
+        global.types.push(TypeDef {
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
+            color: Some("cyan".to_string()),
+        });
+        assert!(global.validate().is_ok());
+        let fp_cyan = global.fingerprint();
+
+        global.types.last_mut().unwrap().color = Some("#abcdef".to_string());
+        assert!(global.validate().is_ok());
+        assert_ne!(global.fingerprint(), fp_cyan);
+
+        global.types.last_mut().unwrap().color = Some("invalid".to_string());
+        assert!(matches!(global.validate(), Err(KomaError::Validation(_))));
+        global.types.last_mut().unwrap().color = Some("cyan".to_string());
+
+        let mut config = ProjectConfig::default_for("Kotodama", "KOTO").unwrap();
+        config.types.push(TypeDef {
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
+            color: Some("pink".to_string()),
+        });
+        let diffs = review_differences(&config, &global);
+        assert!(
+            diffs
+                .iter()
+                .any(|d| d.key == "type:spike" && d.difference == DifferenceKind::Changed)
         );
     }
 }

@@ -104,4 +104,13 @@ new_task_type?: string,
  * Board view (Group By, sub-groups, Sort By) for projects whose view was never changed.
  * A project that has its own view keeps it when this changes.
  */
-default_board_view?: BoardViewPrefs, };
+default_board_view?: BoardViewPrefs, 
+/**
+ * Global instructions appended inside Koma's `AGENTS.md` section across tracked projects.
+ */
+global_agent_notes?: string, 
+/**
+ * Previously saved global addendum lines kept so editing or opting out never leaks old global
+ * lines into a project's own `agent_notes` during Update All.
+ */
+retired_global_agent_notes?: Array<string>, };

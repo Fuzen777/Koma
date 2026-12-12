@@ -4,4 +4,8 @@ import type { StatusGroup } from "./StatusGroup";
 /**
  * Per-project workflow status definition mapped to a fixed semantic group.
  */
-export type StatusDef = { id: string, label: string, group: StatusGroup, visible_on_board: boolean, order: number, };
+export type StatusDef = { id: string, label: string, group: StatusGroup, visible_on_board: boolean, order: number, 
+/**
+ * Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+ */
+color?: string, };

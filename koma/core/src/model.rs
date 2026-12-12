@@ -98,6 +98,10 @@ pub struct StatusDef {
     pub group: StatusGroup,
     pub visible_on_board: bool,
     pub order: u32,
+    /// Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub color: Option<String>,
 }
 
 /// Task category definition (e.g., `bug`, `feature`, `improvement`, `task`).
@@ -106,6 +110,10 @@ pub struct StatusDef {
 pub struct TypeDef {
     pub id: String,
     pub label: String,
+    /// Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub color: Option<String>,
 }
 
 /// Tag label definition.
@@ -114,6 +122,10 @@ pub struct TypeDef {
 pub struct LabelDef {
     pub id: String,
     pub label: String,
+    /// Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub color: Option<String>,
 }
 
 /// Part of a project (e.g. a main app, an Android app, a companion script) that a task can belong to.
@@ -239,6 +251,9 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub agent_notes: Option<String>,
+    /// Opts this project out of `AppSettings.global_agent_notes`; omitted from `project.json` when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_global_agent_notes: bool,
     /// How this project follows the global configuration (KOMA-061). Absent until the project is
     /// reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -252,11 +267,23 @@ pub const PALETTE_COLORS: [&str; 12] = [
     "violet", "pink",
 ];
 
-fn is_valid_project_color(color: &str) -> bool {
+pub(crate) fn is_valid_color(color: &str) -> bool {
     PALETTE_COLORS.contains(&color)
         || (color.len() == 7
             && color.starts_with('#')
             && color[1..].chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+pub(crate) fn validate_optional_color(what: &str, color: Option<&str>) -> KomaResult<()> {
+    if let Some(color) = color
+        && !is_valid_color(color)
+    {
+        return Err(KomaError::Validation(format!(
+            "{what} color must be a palette name ({}) or #rrggbb, got '{color}'",
+            PALETTE_COLORS.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 impl ProjectConfig {
@@ -284,6 +311,7 @@ impl ProjectConfig {
             version_source: None,
             changelog_publishes: Vec::new(),
             agent_notes: None,
+            skip_global_agent_notes: false,
             overrides: None,
         };
         config.validate()?;
@@ -313,14 +341,7 @@ impl ProjectConfig {
                 "Project icon must be a Lucide icon name, got '{icon}'"
             )));
         }
-        if let Some(color) = &self.color
-            && !is_valid_project_color(color)
-        {
-            return Err(KomaError::Validation(format!(
-                "Project color must be a palette name ({}) or #rrggbb, got '{color}'",
-                PALETTE_COLORS.join(", ")
-            )));
-        }
+        validate_optional_color("Project", self.color.as_deref())?;
         if self.next_id == 0 {
             return Err(KomaError::Validation(
                 "Project next_id must be at least 1".to_string(),
@@ -344,6 +365,7 @@ impl ProjectConfig {
                     "Project type id and label cannot be empty".to_string(),
                 ));
             }
+            validate_optional_color("Project type", item.color.as_deref())?;
             if !seen_types.insert(item.id.to_ascii_lowercase()) {
                 return Err(KomaError::Validation(format!(
                     "Duplicate project type id: {}",
@@ -359,12 +381,17 @@ impl ProjectConfig {
                     "Project status id and label cannot be empty".to_string(),
                 ));
             }
+            validate_optional_color("Project status", status.color.as_deref())?;
             if !seen_statuses.insert(status.id.to_ascii_lowercase()) {
                 return Err(KomaError::Validation(format!(
                     "Duplicate project status id: {}",
                     status.id
                 )));
             }
+        }
+
+        for label in &self.labels {
+            validate_optional_color("Project label", label.color.as_deref())?;
         }
 
         for template in &self.templates {
@@ -450,6 +477,7 @@ pub fn default_types() -> Vec<TypeDef> {
     .map(|(id, label)| TypeDef {
         id: id.to_string(),
         label: label.to_string(),
+        color: None,
     })
     .collect()
 }
@@ -506,6 +534,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Triage,
             visible_on_board: true,
             order: 0,
+            color: None,
         },
         StatusDef {
             id: "pending".to_string(),
@@ -513,6 +542,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Pending,
             visible_on_board: true,
             order: 1,
+            color: None,
         },
         StatusDef {
             id: "current".to_string(),
@@ -520,6 +550,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Active,
             visible_on_board: true,
             order: 2,
+            color: None,
         },
         StatusDef {
             id: "review".to_string(),
@@ -527,6 +558,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Review,
             visible_on_board: true,
             order: 3,
+            color: None,
         },
         StatusDef {
             id: "done".to_string(),
@@ -534,6 +566,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Done,
             visible_on_board: true,
             order: 4,
+            color: None,
         },
         StatusDef {
             id: PARKED_STATUS_ID.to_string(),
@@ -541,6 +574,7 @@ pub fn default_statuses() -> Vec<StatusDef> {
             group: StatusGroup::Parked,
             visible_on_board: false,
             order: 5,
+            color: None,
         },
     ]
 }
@@ -560,6 +594,7 @@ pub fn default_labels() -> Vec<LabelDef> {
     .map(|(id, label)| LabelDef {
         id: id.to_string(),
         label: label.to_string(),
+        color: None,
     })
     .collect()
 }
@@ -1233,6 +1268,15 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub default_board_view: Option<BoardViewPrefs>,
+    /// Global instructions appended inside Koma's `AGENTS.md` section across tracked projects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub global_agent_notes: Option<String>,
+    /// Previously saved global addendum lines kept so editing or opting out never leaks old global
+    /// lines into a project's own `agent_notes` during Update All.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub retired_global_agent_notes: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -1267,6 +1311,8 @@ impl Default for AppSettings {
             new_task_status: None,
             new_task_type: None,
             default_board_view: None,
+            global_agent_notes: None,
+            retired_global_agent_notes: Vec::new(),
         }
     }
 }
@@ -1601,7 +1647,46 @@ mod tests {
         assert!(settings.board_column_widths.is_empty());
         assert!(settings.board_views.is_empty());
         assert!(settings.board_custom_layout.is_empty());
+        assert_eq!(settings.global_agent_notes, None);
+        assert!(settings.retired_global_agent_notes.is_empty());
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn skip_global_agent_notes_and_taxonomy_colors_are_omitted_when_unset_and_validated() {
+        let mut config = ProjectConfig::default_for("Kotodama", "KOTO").unwrap();
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(!json.contains("skip_global_agent_notes"));
+        assert!(!json.contains("\"color\""));
+
+        config.types.push(TypeDef {
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
+            color: Some("teal".to_string()),
+        });
+        config.statuses.push(StatusDef {
+            id: "qa".to_string(),
+            label: "QA".to_string(),
+            group: StatusGroup::Review,
+            visible_on_board: true,
+            order: 6,
+            color: Some("#12ab34".to_string()),
+        });
+        config.labels.push(LabelDef {
+            id: "ux".to_string(),
+            label: "UX".to_string(),
+            color: Some("pink".to_string()),
+        });
+        assert!(config.validate().is_ok());
+
+        config.labels.last_mut().unwrap().color = Some("chartreuse".to_string());
+        assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
+        config.labels.last_mut().unwrap().color = None;
+        config.types.last_mut().unwrap().color = Some("#12345".to_string());
+        assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
+        config.types.last_mut().unwrap().color = None;
+        config.statuses.last_mut().unwrap().color = Some("nope".to_string());
+        assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
     }
 
     #[test]

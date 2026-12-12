@@ -28,6 +28,7 @@ import {
   type ChecksGroup,
   type ChecksGroupBy,
 } from "../checksFilter"
+import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
 import { CheckResultBadge, CheckRunForm } from "../components/CheckRunForm"
 import { MarkdownBody } from "../components/MarkdownBody"
 import { SegmentedControl } from "../components/SegmentedControl"
@@ -359,7 +360,7 @@ export function ChecksView({
             onChange={(event) => setTitle(event.target.value)}
             className={`h-8 ${fieldClass}`}
           />
-          <textarea
+          <AutoGrowTextarea
             rows={3}
             aria-label={strings.checks.stepsLabel}
             placeholder={strings.checks.stepsLabel}
@@ -367,7 +368,7 @@ export function ChecksView({
             onChange={(event) => setSteps(event.target.value)}
             className={`resize-y ${fieldClass}`}
           />
-          <textarea
+          <AutoGrowTextarea
             rows={2}
             aria-label={strings.checks.expectedLabel}
             placeholder={strings.checks.expectedLabel}

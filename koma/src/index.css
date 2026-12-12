@@ -413,6 +413,17 @@ select optgroup {
   animation: koma-theme-icon-in 280ms ease-out;
 }
 
+/* Shared tinted badge recipe (KOMA-002 / KOMA-014): colored text on a soft tint and border. */
+.koma-tinted-badge {
+  color: var(--badge-color);
+  background-color: color-mix(in srgb, var(--badge-color) 14%, transparent);
+  border-color: color-mix(in srgb, var(--badge-color) 32%, transparent);
+}
+
+.koma-tinted-dot {
+  background-color: var(--badge-color);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 240ms;

@@ -5,15 +5,38 @@
   "title": "Global AGENTS.md Addendum",
   "description": "## Short Description\n\nSo the user can add custom instructions all at once.\n\n## Use Case\n\nChangelog style, comments style… so the AGENTS know how the user want to write them. In our case, comments use numbered lists, but someone else might prefer ### instead to name the points.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
   "order": 74000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "dae75cc2-d3b8-44b8-ac6d-5abc32c04542",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\n1. **Setting scope**: Both levels — global addendum stored in `AppSettings.global_agent_notes: Option<String>`, plus a per-project opt-out boolean in `ProjectConfig` (e.g. `skip_global_agent_notes`, omitted from `project.json` when `false`).\n2. **Coverage**: Applied to all tracked projects by default, except projects that check the opt-out toggle in Project Settings (under Agent Notes).\n3. **UI location**: Edited in **Settings → Agent and MCP Setup**, directly inside/above `AgentsMdCard` next to **Update All** and the per-project status rows.\n4. **Placement & formatting**: Written inside `<!-- koma:start --> ... <!-- koma:end -->` after Koma's built-in lines and before the project's own `agent_notes`. Bullet notes continue Koma's list; prose starts a new paragraph (matching `section_block` in `koma/core/src/agents_md.rs`).\n5. **Rollout & CLI parity**:\n   - 5-1. Editing the global addendum marks affected repos as Out of Date for an explicit **Update All** click (never silently rewrites repos on blur).\n   - 5-2. `custom_lines` detection treats global addendum lines as known so they are never flagged as hand-added custom lines.\n   - 5-3. `koma agents-md` in the CLI reads `AppSettings.global_agent_notes` and respects the per-project opt-out so CLI and UI stay identical.\n\n**Effort (`s`)**: Small change spanning `AppSettings`/`ProjectConfig` (`model.rs`), `agents_md.rs` (`section_block` + `custom_lines`), `AgentsMdCard.tsx`, `AgentNotesEditor.tsx` / `ProjectSettingsView.tsx`, and CLI `agents-md`.",
+      "created_at": "2026-12-11T16:13:48Z",
+      "updated_at": "2026-12-11T16:13:48Z"
+    },
+    {
+      "id": "b5051897-0953-426a-ba9f-77ff8605a36b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary\n\n1. Added `AppSettings.global_agent_notes`, `AppSettings.retired_global_agent_notes`, and `ProjectConfig.skip_global_agent_notes` in `koma/core/src/model.rs` with regenerated TypeScript bindings.\n2. Updated `section_block` and `custom_lines` in `koma/core/src/agents_md.rs` (`AgentsMdNotes`) to weave global addendum after built-in instructions and before project `agent_notes`, while recognizing both active and retired global lines so editing or opting out never leaks global lines into per-project notes on **Update All**.\n3. Added **Global Addendum** inside `AgentsMdCard.tsx` (Settings → Agent and MCP Setup) and **Skip Global Addendum** in `ProjectConfigEditor.tsx` (Project Settings → Agent Notes), invalidating `agentsMd` queries on settings save and mirroring the behavior in `standIns.ts`.\n4. Verified via `Scripts\\Check.cmd` (Rust unit/integration tests + `tsc -b` + `eslint --max-warnings 0` + `vitest run`).",
+      "created_at": "2026-12-12T00:06:06Z",
+      "updated_at": "2026-12-12T00:06:06Z"
+    }
+  ],
+  "effort": "s",
   "template": "feature",
+  "review_since": "2026-12-12T00:06:06Z",
+  "changelog_entry": "Added a Global Addendum editor in Settings → Agent and MCP Setup (`global_agent_notes`) plus a per-project Skip Global Addendum opt-out (`skip_global_agent_notes`), woven into Koma's `AGENTS.md` sections across UI, CLI, and MCP.",
   "created_at": "2026-12-06T12:48:55Z",
-  "updated_at": "2026-12-06T12:48:55Z",
+  "updated_at": "2026-12-12T00:06:06Z",
   "closed_at": null
 }

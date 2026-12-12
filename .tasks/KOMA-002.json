@@ -5,10 +5,10 @@
   "title": "Add colors across the app. (e.g. bug in red…)",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready"
   ],
   "order": 3000.0,
   "parent": null,
@@ -21,9 +21,28 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **What carries a color**: Types, Labels and Statuses. Projects are covered by @KOMA-060, priority by the ramp from @KOMA-050.\n2. **Built-in items have fixed colors**: the default types, labels and statuses ship with a color the user cannot change. Only custom items (added by the user) can be colored, from the shared palette.\n3. **One palette**: the curated palette (plus custom hex) defined for @KOMA-060 is the only source of assignable colors.\n4. **Priority**: the Blue → Amber → Red ramp applies everywhere priority shows (card and List badges, drawer slider, New Task picker), replacing today's red-at-9 / amber-at-7 mapping in `PriorityBadge.tsx`.\n5. **Type badges on cards**: tinted (colored text on a soft tint of the same hue), see @KOMA-014.\n\n**Current state**: no color field on types, statuses or labels (`model.rs:67-92`). Colors are hard-coded by status group (`StatusPill.tsx`), by priority threshold (`PriorityBadge.tsx`), and labels are neutral except Quick Win (`LabelChip.tsx`).\n\n**To confirm when picking this up** (proposal, not discussed): Bug red, Feature blue, Improvement teal, Task neutral; built-in statuses keep today's per-group tones; Quick Win keeps the signature tone, Only If Proven Necessary stays neutral.\n\n**Assumed, not discussed**: custom item colors are stored on the item in `project.json`; an uncolored custom item is neutral; a custom status defaults to its group's tone; every hue is a token in `koma/src/index.css` with dark and light values.",
       "created_at": "2026-12-05T15:48:27Z",
       "updated_at": "2026-12-05T15:48:27Z"
+    },
+    {
+      "id": "e590cd31-cc9d-4f58-9e24-ae3f5e8eb027",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\nUpdates and finalizes the 2026-12-05 decisions against Koma's current 8 built-in types, 7 built-in labels, Global Configuration (@KOMA-061), and existing `index.css` tokens (unblocks @KOMA-014):\n\n1. **Built-in items stay locked** (not user-recolorable) with these fixed hues from `koma/src/index.css`:\n   - 1-1. **Types (8)**: Bug = Red (`--color-hue-red`), Feature = Blue (`--color-hue-blue`), Improvement = Teal (`--color-hue-teal`), Docs = Indigo (`--color-hue-indigo`), Idea = Violet (`--color-hue-violet`), Concern = Amber (`--color-hue-amber`), Task & Chore = Neutral.\n   - 1-2. **Labels (7)**: Quick Win = Accent Blue (unchanged), Breaking Change = Red (`--color-hue-red`), Design = Violet (`--color-hue-violet`), Agent Ready = Green (`--color-hue-green`), Conditional / Maybe / Later = Neutral.\n   - 1-3. **Statuses**: Align `StatusPill.tsx` with `DESIGN.md` status-group tokens (`--color-group-triage` amber, `--color-group-pending` neutral, `--color-group-active` blue, `--color-group-review` teal, Done `--color-success` green, Parked muted).\n2. **Priority everywhere**: Switch `PriorityBadge.tsx` from legacy 9/7 thresholds to the `--color-priority-1..10` ramp (matching `PrioritySlider.tsx`).\n3. **Custom items (Global & Project)**:\n   - 3-1. Add optional `color: Option<String>` (shared 12-hue palette name from `PALETTE_COLORS` or `#rrggbb`) to `StatusDef`, `TypeDef`, and `LabelDef` (`model.rs`).\n   - 3-2. Editable in **Global Configuration** (inherited by following projects via `resolve_taxonomy`) and in **Project Settings** for project-added custom items, reusing the project color picker component.\n   - 3-3. Uncolored custom types/labels default to neutral; uncolored custom statuses inherit their status group's tone.\n4. **Tinted badge recipe**: Colored badges use colored text on a soft tint of the same hue with a soft border (both light and dark mode via CSS tokens / `color-mix`, no raw hex inside React components).\n\n**Effort (`m`)**: Adds `color` to Rust taxonomy structs + `inheritance.rs` validation/tests, updates `TaxonomyEditor.tsx` with color picker for custom rows, and updates `StatusPill`, `LabelChip`, and `PriorityBadge` (leaving card type badge swap cleanly ready for @KOMA-014).",
+      "created_at": "2026-12-11T16:14:59Z",
+      "updated_at": "2026-12-11T16:14:59Z"
+    },
+    {
+      "id": "9d1f9620-0332-4b42-bdb6-2e267a26a5d2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary\n\n1. Added `color: Option<String>` to `StatusDef`, `TypeDef`, and `LabelDef` in `koma/core/src/model.rs`, with validation, built-in color lock, and diffing in `inheritance.rs` plus regenerated TS bindings.\n2. Added `.koma-tinted-badge` / `.koma-tinted-dot` CSS recipe in `koma/src/index.css` and centralized hue resolution in `koma/src/taxonomyColors.ts` (with unit tests in `taxonomyColors.test.ts`).\n3. Created `ColorPickerPopover.tsx` and wired it into `TaxonomyEditor.tsx`, `GlobalSettingsView.tsx`, `ProjectConfigEditor.tsx`, and `taxonomyModel.ts` (locking built-in and inherited swatches while allowing custom palette/`#rrggbb` picks).\n4. Updated `PriorityBadge.tsx` (1–10 ramp), `StatusPill.tsx` (DESIGN.md group tokens + custom status tint), `LabelChip.tsx`, and active label toggles in `TaskDrawer.tsx` and `NewTaskModal.tsx`.\n5. Verified via `Scripts\\Check.cmd`.",
+      "created_at": "2026-12-12T00:06:06Z",
+      "updated_at": "2026-12-12T00:06:06Z"
     }
   ],
+  "effort": "m",
+  "review_since": "2026-12-12T00:06:06Z",
+  "changelog_entry": "Added semantic colors across the app: fixed hues for built-in types, labels, and status groups, the 1–10 priority ramp on `PriorityBadge`, and an optional palette or `#rrggbb` picker for custom statuses, types, and labels.",
   "created_at": "2026-11-28T03:10:13Z",
-  "updated_at": "2026-12-05T15:48:27Z",
+  "updated_at": "2026-12-12T00:06:06Z",
   "closed_at": null
 }

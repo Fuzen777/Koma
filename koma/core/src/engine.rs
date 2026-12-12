@@ -9,7 +9,8 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use crate::agents_md::{
-    AgentsMdPreview, AgentsMdStatus, preview_agents_md, restore_agents_md, write_agents_md,
+    AgentsMdNotes, AgentsMdPreview, AgentsMdStatus, preview_agents_md, restore_agents_md,
+    write_agents_md,
 };
 use crate::builtin_defaults::{
     RETIRED_LABELS, RETIRED_STATUSES, upgrade_project_config, upgrade_settings,
@@ -162,11 +163,44 @@ impl Engine {
             }
         }
         let previous = self.db.load_settings()?;
-        if previous.global_taxonomy == settings.global_taxonomy {
-            return self.db.save_settings(settings);
-        }
-        settings.global_taxonomy.validate()?;
         let mut next = settings.clone();
+        next.global_agent_notes = next
+            .global_agent_notes
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let active_global_lines: HashSet<&str> = next
+            .global_agent_notes
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        let mut retired = Vec::new();
+        for line in previous
+            .global_agent_notes
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !active_global_lines.contains(line))
+            .map(str::to_string)
+            .chain(next.retired_global_agent_notes.iter().cloned())
+            .chain(previous.retired_global_agent_notes.iter().cloned())
+        {
+            if !line.trim().is_empty() && !retired.contains(&line) {
+                retired.push(line);
+            }
+        }
+        retired.truncate(200);
+        next.retired_global_agent_notes = retired;
+
+        if previous.global_taxonomy == next.global_taxonomy {
+            return self.db.save_settings(&next);
+        }
+        next.global_taxonomy.validate()?;
         let old_fingerprint = previous.global_taxonomy.fingerprint();
         next.global_fingerprint_history
             .retain(|fp| fp != &old_fingerprint);
@@ -459,12 +493,45 @@ impl Engine {
         preview
     }
 
-    /// Shows what adding Koma's section, with the project's agent notes, to its `AGENTS.md` would do.
+    fn agents_md_notes_for(
+        &self,
+        config: &ProjectConfig,
+    ) -> KomaResult<(Option<String>, Vec<String>)> {
+        let settings = self.db.load_settings()?;
+        let mut known_global_lines = Vec::new();
+        for line in settings
+            .global_agent_notes
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .chain(settings.retired_global_agent_notes.iter().cloned())
+        {
+            if !known_global_lines.contains(&line) {
+                known_global_lines.push(line);
+            }
+        }
+        let global = if config.skip_global_agent_notes {
+            None
+        } else {
+            settings.global_agent_notes
+        };
+        Ok((global, known_global_lines))
+    }
+
+    /// Shows what adding Koma's section, with the global addendum and project's agent notes, to its `AGENTS.md` would do.
     pub fn preview_agents_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
         let project = self.require_project(project_uid)?;
+        let (global, known_global_lines) = self.agents_md_notes_for(&project.config)?;
         let preview = preview_agents_md(
             Path::new(&project.path),
-            project.config.agent_notes.as_deref(),
+            AgentsMdNotes {
+                global: global.as_deref(),
+                project: project.config.agent_notes.as_deref(),
+                known_global_lines: &known_global_lines,
+            },
         )?;
         Ok(self.with_backup(project_uid, preview))
     }
@@ -579,9 +646,14 @@ impl Engine {
             project = self.require_project(project_uid)?;
         }
         let backup = self.agents_md_backup_path(project_uid);
+        let (global, known_global_lines) = self.agents_md_notes_for(&project.config)?;
         let preview = write_agents_md(
             Path::new(&project.path),
-            project.config.agent_notes.as_deref(),
+            AgentsMdNotes {
+                global: global.as_deref(),
+                project: project.config.agent_notes.as_deref(),
+                known_global_lines: &known_global_lines,
+            },
             backup.as_deref(),
         )?;
         Ok(self.with_backup(project_uid, preview))
@@ -2208,6 +2280,7 @@ mod tests {
                 group: StatusGroup::Parked,
                 visible_on_board: false,
                 order: 5 + order as u32,
+                color: None,
             });
         }
         engine.update_project_config(&p1.uid, config).unwrap();
@@ -2274,6 +2347,7 @@ mod tests {
         settings.global_taxonomy.types.push(TypeDef {
             id: "spike".to_string(),
             label: "Spike".to_string(),
+            color: None,
         });
         engine.save_settings(&settings).unwrap();
 
@@ -2721,6 +2795,7 @@ mod tests {
         p1_cfg.types.push(TypeDef {
             id: "audio".to_string(),
             label: "Audio".to_string(),
+            color: None,
         });
         engine.update_project_config(&p1.uid, p1_cfg).unwrap();
 
@@ -2970,6 +3045,7 @@ mod tests {
         koto.config.types.push(TypeDef {
             id: "tech-debt".to_string(),
             label: "Tech Debt".to_string(),
+            color: None,
         });
         let koto = engine
             .update_project_config(&koto.uid, koto.config)
@@ -3022,5 +3098,64 @@ mod tests {
         let message = err.to_string();
         assert!(message.contains("Valid statuses:"), "{message}");
         assert!(message.contains("current (In Progress)"), "{message}");
+    }
+
+    #[test]
+    fn global_agents_md_addendum_updates_projects_and_respects_opt_out_without_leaking_notes() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, p2) = make_two_projects(&temp);
+        engine.write_agents_md(&p1.uid, None).unwrap();
+        engine
+            .write_agents_md(&p2.uid, Some("- P2 note.".to_string()))
+            .unwrap();
+
+        let mut settings = engine.get_settings().unwrap();
+        settings.global_agent_notes = Some("- Global rule A.\n- Global rule B.".to_string());
+        engine.save_settings(&settings).unwrap();
+
+        assert_eq!(
+            engine.preview_agents_md(&p1.uid).unwrap().action,
+            crate::agents_md::AgentsMdAction::Update
+        );
+        assert_eq!(
+            engine.preview_agents_md(&p2.uid).unwrap().action,
+            crate::agents_md::AgentsMdAction::Update
+        );
+
+        engine.update_all_agents_md().unwrap();
+        let p1_agents = fs::read_to_string(Path::new(&p1.path).join("AGENTS.md")).unwrap();
+        assert!(p1_agents.contains("- Global rule A.\n- Global rule B.\n<!-- koma:end -->"));
+
+        // Edit the global addendum: Update All updates cleanly without moving retired global lines into agent_notes.
+        let mut settings = engine.get_settings().unwrap();
+        settings.global_agent_notes = Some("- Global rule A.".to_string());
+        engine.save_settings(&settings).unwrap();
+        assert_eq!(
+            engine.preview_agents_md(&p1.uid).unwrap().custom_lines,
+            Vec::<String>::new()
+        );
+        engine.update_all_agents_md().unwrap();
+        assert_eq!(
+            engine.require_project(&p1.uid).unwrap().config.agent_notes,
+            None
+        );
+
+        // Opting out p2 removes the global addendum without copying it into p2's agent_notes.
+        let mut p2_cfg = engine.require_project(&p2.uid).unwrap().config;
+        p2_cfg.skip_global_agent_notes = true;
+        engine.update_project_config(&p2.uid, p2_cfg).unwrap();
+        assert!(
+            engine
+                .preview_agents_md(&p2.uid)
+                .unwrap()
+                .custom_lines
+                .is_empty()
+        );
+        engine.update_all_agents_md().unwrap();
+        let p2_after = engine.require_project(&p2.uid).unwrap().config;
+        assert_eq!(p2_after.agent_notes.as_deref(), Some("- P2 note."));
+        let p2_agents = fs::read_to_string(Path::new(&p2.path).join("AGENTS.md")).unwrap();
+        assert!(!p2_agents.contains("- Global rule A."));
+        assert!(p2_agents.contains("- P2 note."));
     }
 }

@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
+  ChevronDown,
   CircleDot,
   CopyCheck,
   ScrollText,
@@ -27,6 +28,8 @@ import { SubprojectBadge, SubprojectFilterSelect } from "../components/Subprojec
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
+import { TypeBadge } from "../components/TypeBadge"
+import { resolveTypeColor } from "../taxonomyColors"
 import { useUpdateTask } from "../queries"
 import { ChangelogModal } from "./ChangelogModal"
 import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
@@ -501,18 +504,36 @@ export function ProjectListView({
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        aria-label={`${rec.task.id} ${strings.list.columns.type}`}
-                        value={rec.task.type}
-                        onChange={(event) => patchTask(rec, { type: event.target.value })}
-                        className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
-                      >
-                        {project.config.types.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative inline-flex max-w-full items-center rounded has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-fill">
+                        <TypeBadge
+                          typeId={rec.task.type}
+                          projectConfig={project.config}
+                          className="pr-5"
+                        />
+                        <ChevronDown
+                          style={
+                            resolveTypeColor(rec.task.type, project.config)
+                              ? { color: resolveTypeColor(rec.task.type, project.config) ?? undefined }
+                              : undefined
+                          }
+                          className={`pointer-events-none absolute right-1.5 size-3 opacity-75 ${
+                            resolveTypeColor(rec.task.type, project.config) ? "" : "text-fg-secondary"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <select
+                          aria-label={`${rec.task.id} ${strings.list.columns.type}`}
+                          value={rec.task.type}
+                          onChange={(event) => patchTask(rec, { type: event.target.value })}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        >
+                          {project.config.types.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -582,6 +603,7 @@ export function ProjectListView({
                             key={labelId}
                             labelId={labelId}
                             labelText={formatLabelName(project.config, labelId)}
+                            projectConfig={project.config}
                           />
                         ))}
                       </div>

@@ -748,17 +748,40 @@ export function standInSetProjectArchived(projectUid: string, archived: boolean)
   return structuredClone(project)
 }
 
-const standInAgentsMdWritten = new Set<string>()
+const standInAgentsMdWritten = new Map<string, string>()
 
-const STAND_IN_AGENTS_MD_SECTION = [
-  "<!-- koma:start -->",
+const STAND_IN_AGENTS_MD_BODY = [
   "## Issue Tracking (Koma)",
   "",
-  "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
-  "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
+  "- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.",
+  "- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.",
+  "- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.",
   "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
-  "<!-- koma:end -->",
 ].join("\n")
+
+function appendStandInNotes(body: string, raw?: string): string {
+  const notes = raw?.trim()
+  if (!notes) {
+    return body
+  }
+  const lastLine =
+    body
+      .split("\n")
+      .reverse()
+      .find((line) => line.trim().length > 0) ?? ""
+  const isBullet = (s: string) => s.trimStart().startsWith("- ") || s.trimStart().startsWith("* ")
+  return `${body}${isBullet(notes) && isBullet(lastLine) ? "\n" : "\n\n"}${notes}`
+}
+
+function buildStandInAgentsMdSection(projectUid: string): string {
+  const project = store.projects.find((p) => p.uid === projectUid)
+  const globalNotes = project?.config.skip_global_agent_notes
+    ? undefined
+    : store.settings.global_agent_notes
+  let body = appendStandInNotes(STAND_IN_AGENTS_MD_BODY, globalNotes)
+  body = appendStandInNotes(body, project?.config.agent_notes)
+  return `<!-- koma:start -->\n${body}\n<!-- koma:end -->`
+}
 
 /** Tsundoku starts with a hand-written Koma section holding one line of its own. */
 function standInHasHandWrittenSection(projectUid: string): boolean {
@@ -767,18 +790,24 @@ function standInHasHandWrittenSection(projectUid: string): boolean {
 
 export function standInPreviewAgentsMd(projectUid: string): AgentsMdPreview {
   const project = store.projects.find((p) => p.uid === projectUid)
-  const notes = project?.config.agent_notes?.trim()
+  const section = buildStandInAgentsMdSection(projectUid)
+  const writtenSection = standInAgentsMdWritten.get(projectUid)
   const handWritten = standInHasHandWrittenSection(projectUid)
+  const action = handWritten
+    ? "replace"
+    : writtenSection === undefined
+      ? "append"
+      : writtenSection === section
+        ? "unchanged"
+        : "update"
   return {
     path: `${project?.path ?? ""}\\AGENTS.md`,
-    action: handWritten ? "replace" : standInAgentsMdWritten.has(projectUid) ? "unchanged" : "append",
-    section: notes
-      ? STAND_IN_AGENTS_MD_SECTION.replace("<!-- koma:end -->", `${notes}\n<!-- koma:end -->`)
-      : STAND_IN_AGENTS_MD_SECTION,
+    action,
+    section,
     custom_lines: handWritten ? ["- Tsundoku tasks use the TSUN prefix, even for the Android app."] : [],
     current_section: handWritten
       ? "## Issue Tracking (Koma)\n\n- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.\n- Tsundoku tasks use the TSUN prefix, even for the Android app."
-      : undefined,
+      : writtenSection,
     claude_md:
       projectUid === TSUN_UID
         ? standInClaudeMdLinked.has(projectUid)
@@ -811,7 +840,7 @@ export function standInWriteAgentsMd(projectUid: string, agentNotes?: string): A
   if (project && agentNotes !== undefined) {
     project.config.agent_notes = agentNotes.trim() || undefined
   }
-  standInAgentsMdWritten.add(projectUid)
+  standInAgentsMdWritten.set(projectUid, buildStandInAgentsMdSection(projectUid))
   standInAgentsMdBackedUp.add(projectUid)
   return standInPreviewAgentsMd(projectUid)
 }

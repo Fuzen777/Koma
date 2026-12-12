@@ -8,6 +8,7 @@ import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../qu
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
+import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { SegmentedControl } from "./SegmentedControl"
 
 const resultLabels: Record<CheckResult, string> = {
@@ -147,7 +148,7 @@ export function CheckRunForm({
         value={result}
         onChange={setResult}
       />
-      <textarea
+      <AutoGrowTextarea
         rows={2}
         aria-label={strings.checks.evidenceLabel}
         placeholder={strings.checks.evidencePlaceholder}

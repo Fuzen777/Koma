@@ -5,17 +5,38 @@
   "title": "MCP Client Config (koma mcp) needs instructions",
   "description": "## Current\n\nCurrently it only shows what to add, but a non-technical user won’t know what to do with it.\n\n## Proposed\n\n\"What to do with it\" change from an agent to another. The simplest way is to ask a given agent what to do. We could also build a quick add for the big ones (Claude Code, Antigravity, Codex…)\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
-    "design"
+    "agent-ready",
+    "quick-win"
   ],
   "order": 75000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "03572c9f-56a0-4579-9e78-d17ef6e5fb5b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\n1. **Approach**: Guided client instructions + **Copy Setup Prompt** only. Koma never runs external client CLIs or writes third-party config files (zero maintenance risk or chance of breaking client configs).\n2. **Client tabs**: Provide a compact client selector/tabs covering **Claude Code**, **Antigravity**, **Codex**, **Cursor**, and **Other**:\n   - 2-1. **Claude Code** / **Codex**: Show the exact copyable CLI registration command alongside the JSON snippet.\n   - 2-2. **Antigravity** / **Cursor** / **Other**: Show where the MCP config lives (path or UI location) plus the copyable `mcpServers` JSON snippet.\n   - 2-3. **Copy Setup Prompt**: Always available for non-technical users or any client — copies a concise prompt the user can paste into their agent asking it to configure the local `koma` stdio MCP server (`koma mcp`).\n3. **Shared component**: Extract one reusable MCP setup component used in both **Settings → Agent and MCP Setup** (`SettingsView.tsx`) and the **Setup Wizard → Agent Setup** step (`OnboardingWizard.tsx`), keeping `CliPathRow` and `McpTrustTips` alongside it.\n4. **Strings**: All copy lives in `koma/src/strings.ts` with Title Case labels and sentence-case instructions.\n\n**Effort (`s`)**: Frontend-only UI component and copy in `agentSetup.ts`, `strings.ts`, `SettingsView.tsx`, and `OnboardingWizard.tsx`, with unit tests.",
+      "created_at": "2026-12-11T16:13:49Z",
+      "updated_at": "2026-12-11T16:13:49Z"
+    },
+    {
+      "id": "09adac03-c938-476f-8242-d7a1f47f753a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary\n\n1. Added `MCP_CLIENTS`, `CLAUDE_CODE_MCP_COMMAND`, `CODEX_MCP_COMMAND`, `MCP_CLIENT_GUIDES`, and `MCP_SETUP_PROMPT` in `koma/src/agentSetup.ts` with tests in `koma/src/agentSetup.test.ts`.\n2. Created `McpSetupCard.tsx` with `SegmentedControl` client tabs (Claude Code, Antigravity, Codex, Cursor, Other), per-client instructions from `strings.ts`, copyable CLI/JSON blocks, and an always-visible **Copy Setup Prompt** button.\n3. Wired `McpSetupCard` into both **Settings → Agent and MCP Setup** (`SettingsView.tsx`) and **Setup Wizard → Agent Setup** (`OnboardingWizard.tsx`).\n4. Verified via `Scripts\\Check.cmd`.",
+      "created_at": "2026-12-12T00:06:06Z",
+      "updated_at": "2026-12-12T00:06:06Z"
+    }
+  ],
+  "effort": "s",
   "template": "improvement",
+  "review_since": "2026-12-12T00:06:06Z",
+  "changelog_entry": "Replaced the raw MCP config block in Settings and the Setup Wizard with guided client tabs (Claude Code, Antigravity, Codex, Cursor, Other), tailored commands/paths, JSON snippet, and a Copy Setup Prompt button.",
   "created_at": "2026-12-06T21:15:56Z",
-  "updated_at": "2026-12-06T21:16:02Z",
+  "updated_at": "2026-12-12T00:06:06Z",
   "closed_at": null
 }

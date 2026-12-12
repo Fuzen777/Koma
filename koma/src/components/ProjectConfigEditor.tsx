@@ -98,7 +98,7 @@ export function ProjectConfigEditor({
   const following = Boolean(config.overrides) && project.inheritance === "in_sync"
   const taxonomy = following
     ? followingRows(config, globalTaxonomy, builtin)
-    : { rows: legacyRows(config), hidden: { status: [], type: [], label: [] } }
+    : { rows: legacyRows(config, builtin), hidden: { status: [], type: [], label: [] } }
 
   const deletedToast = (label: string) => ({ title: strings.settings.itemDeletedTitle, message: label })
   const latest = () => latestRef.current
@@ -116,6 +116,8 @@ export function ProjectConfigEditor({
       save((following ? followingEdits : legacyEdits).update(latest(), kind, id, { label })),
     onChangeGroup: (id, group) =>
       save((following ? followingEdits : legacyEdits).update(latest(), "status", id, { group })),
+    onChangeColor: (kind, id, color) =>
+      save((following ? followingEdits : legacyEdits).update(latest(), kind, id, { color })),
     onToggleBoard: (id, visible) =>
       save(
         following
@@ -251,6 +253,18 @@ export function ProjectConfigEditor({
           value={config.agent_notes ?? ""}
           onSave={(notes) => patch({ agent_notes: notes || undefined })}
         />
+        <label className="flex cursor-pointer items-start gap-2 text-xs text-fg">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={Boolean(config.skip_global_agent_notes)}
+            onChange={(event) => patch({ skip_global_agent_notes: event.target.checked })}
+          />
+          <span className="flex flex-col">
+            <span className="font-medium">{strings.agentNotes.skipGlobalLabel}</span>
+            <span className="text-[11px] text-fg-muted">{strings.agentNotes.skipGlobalHint}</span>
+          </span>
+        </label>
         {/* The project's AGENTS.md state: a notes change shows here as out of date, ready to write. */}
         <ul>
           <AgentsMdRow project={project} />

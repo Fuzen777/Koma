@@ -704,6 +704,7 @@ export function useSaveSettings() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
     },
   })
 }
@@ -733,6 +734,7 @@ export function usePatchSettings() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
     },
   })
 }
@@ -765,6 +767,7 @@ export function useReorderProjects() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
     },
   })
 }

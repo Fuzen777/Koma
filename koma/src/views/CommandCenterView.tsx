@@ -21,12 +21,12 @@ import { LabelChip } from "../components/LabelChip"
 import { NeedsTestingBucket } from "../components/NeedsTestingBucket"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
+import { TypeBadge } from "../components/TypeBadge"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
   findStatusIdByGroup,
   formatLabelName,
-  formatTypeLabel,
   groupCommandCenterTasks,
   hasActiveQuickWin,
   isTaskBlocked,
@@ -191,9 +191,7 @@ export function CommandCenterView({
 
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="rounded border border-line bg-card px-1.5 py-0.5 text-[11px] text-fg-muted">
-                      {formatTypeLabel(config, item.task.type)}
-                    </span>
+                    <TypeBadge typeId={item.task.type} projectConfig={config} />
                     {blocked ? (
                       <span className="inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
                         <Ban className="size-2.5" aria-hidden="true" />
@@ -205,6 +203,7 @@ export function CommandCenterView({
                         key={labelId}
                         labelId={labelId}
                         labelText={formatLabelName(config, labelId)}
+                        projectConfig={config}
                       />
                     ))}
                     {item.task.comments.length > 0 ? (

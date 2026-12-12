@@ -357,6 +357,12 @@ export const strings = {
     heading: "Agent Notes",
     hint: "Project-specific instructions for agents, in Markdown. Koma writes them at the end of its section in this project's AGENTS.md; write the section below to apply a change.",
     placeholder: "- This folder uses CODE as its prefix and holds loose tasks.",
+    globalHeading: "Global Addendum",
+    globalHint:
+      "Instructions added to Koma's section in every tracked project's AGENTS.md (before each project's own Agent Notes). Editing marks affected projects out of date for Update All.",
+    globalPlaceholder: "- Use numbered lists in comments.",
+    skipGlobalLabel: "Skip Global Addendum",
+    skipGlobalHint: "Leave the global AGENTS.md addendum out of this project's AGENTS.md.",
   },
 
   subprojects: {
@@ -856,6 +862,10 @@ export const strings = {
     hiddenLabel: "Hidden:",
     showItem: "Show Again",
     duplicateTitle: "That Name Is Already Used",
+    colorLabel: "Color",
+    chooseColor: "Choose Color",
+    builtinColorHint: "Built-in color (locked).",
+    inheritedColorHint: "Inherited from Global Configuration.",
   },
   inheritance: {
     legacyTitle: "Follow the Global Configuration",
@@ -1006,6 +1016,36 @@ export const strings = {
     mcpConfigHeading: "MCP Client Config (koma mcp)",
     copySnippet: "Copy",
     copiedSnippet: "Copied",
+
+    mcpSetup: {
+      heading: "MCP Client Config (koma mcp)",
+      subtitle:
+        "Pick your AI client for setup steps, or copy a prompt and let your agent configure Koma for you.",
+      clientTabsLabel: "MCP Client",
+      clients: {
+        claude_code: "Claude Code",
+        antigravity: "Antigravity",
+        codex: "Codex",
+        cursor: "Cursor",
+        other: "Other",
+      },
+      copyPrompt: "Copy Setup Prompt",
+      promptCopied: "Prompt Copied",
+      cliCommandHeading: "Terminal Command",
+      jsonConfigHeading: "JSON Configuration",
+      instructions: {
+        claude_code:
+          "Run the command below in a terminal, or add the JSON entry to .mcp.json (project) or ~/.claude.json (user).",
+        antigravity:
+          "Open Antigravity's MCP configuration (mcp_config.json) and add this entry under mcpServers, or paste the setup prompt into chat.",
+        codex:
+          "Run the command below in a terminal, or register the koma stdio server in ~/.codex/config.toml.",
+        cursor:
+          "Open Cursor Settings → MCP or edit .cursor/mcp.json (project) / ~/.cursor/mcp.json (global) and add this mcpServers entry.",
+        other:
+          "Add this mcpServers entry to your client's MCP configuration file, or click Copy Setup Prompt and paste it to your agent.",
+      },
+    },
 
     agentTrust: {
       heading: "Reduce Permission Prompts",

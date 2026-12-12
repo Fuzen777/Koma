@@ -156,19 +156,44 @@ pub struct AgentsMdStatus {
 
 const SECTION_HEADING: &str = "## Issue Tracking (Koma)";
 
-/// The block Koma writes: its instructions, then the project's agent notes, if any.
-pub fn section_block(agent_notes: Option<&str>) -> String {
-    let notes = agent_notes.map(str::trim).filter(|notes| !notes.is_empty());
-    match notes {
-        // Bullet notes continue Koma's list; anything else starts its own paragraph.
-        Some(notes) if notes.starts_with("- ") || notes.starts_with("* ") => {
-            format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n{notes}\n{SECTION_END}")
-        }
-        Some(notes) => {
-            format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n\n{notes}\n{SECTION_END}")
-        }
-        None => format!("{SECTION_START}\n{AGENTS_MD_SECTION_BODY}\n{SECTION_END}"),
+/// Global and project-specific instructions woven into Koma's `AGENTS.md` section.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AgentsMdNotes<'a> {
+    pub global: Option<&'a str>,
+    pub project: Option<&'a str>,
+    /// Extra lines recognized as Koma-managed (e.g. current global addendum even when a project
+    /// opts out, plus retired global addendum lines) so `custom_lines` ignores them.
+    pub known_global_lines: &'a [String],
+}
+
+fn starts_with_bullet(text: &str) -> bool {
+    let trimmed = text.trim_start();
+    trimmed.starts_with("- ") || trimmed.starts_with("* ")
+}
+
+fn append_notes(body: &mut String, raw: Option<&str>) {
+    let Some(notes) = raw.map(str::trim).filter(|notes| !notes.is_empty()) else {
+        return;
+    };
+    let last_line = body
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("");
+    if starts_with_bullet(notes) && starts_with_bullet(last_line) {
+        body.push('\n');
+    } else {
+        body.push_str("\n\n");
     }
+    body.push_str(notes);
+}
+
+/// The block Koma writes: its instructions, then the global addendum, then the project's agent notes.
+pub fn section_block(global_agent_notes: Option<&str>, agent_notes: Option<&str>) -> String {
+    let mut body = AGENTS_MD_SECTION_BODY.to_string();
+    append_notes(&mut body, global_agent_notes);
+    append_notes(&mut body, agent_notes);
+    format!("{SECTION_START}\n{body}\n{SECTION_END}")
 }
 
 fn agents_md_path(project_root: &Path) -> PathBuf {
@@ -202,12 +227,14 @@ fn find_hand_written_section(content: &str) -> Option<(usize, usize)> {
 }
 
 /// Lines of `replaced` that Koma would not write back: not markers, the heading, Koma's own
-/// instructions or the project's notes.
-fn custom_lines(replaced: &str, agent_notes: Option<&str>) -> Vec<String> {
+/// instructions, the global addendum (current or retired), or the project's notes.
+fn custom_lines(replaced: &str, notes: AgentsMdNotes<'_>) -> Vec<String> {
     let known: Vec<&str> = AGENTS_MD_SECTION_BODY
         .lines()
         .chain(RETIRED_SECTION_LINES.iter().copied())
-        .chain(agent_notes.unwrap_or("").lines())
+        .chain(notes.global.unwrap_or("").lines())
+        .chain(notes.known_global_lines.iter().map(String::as_str))
+        .chain(notes.project.unwrap_or("").lines())
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .collect();
@@ -238,8 +265,8 @@ struct Plan {
     custom_lines: Vec<String>,
 }
 
-fn plan(content: Option<&str>, agent_notes: Option<&str>) -> Plan {
-    let block = section_block(agent_notes);
+fn plan(content: Option<&str>, notes: AgentsMdNotes<'_>) -> Plan {
+    let block = section_block(notes.global, notes.project);
     let Some(text) = content else {
         return Plan {
             action: AgentsMdAction::Create,
@@ -258,7 +285,7 @@ fn plan(content: Option<&str>, agent_notes: Option<&str>) -> Plan {
         return Plan {
             action: AgentsMdAction::Update,
             next: Some(format!("{}{block}{}", &text[..start], &text[end..])),
-            custom_lines: custom_lines(&text[start..end], agent_notes),
+            custom_lines: custom_lines(&text[start..end], notes),
         };
     }
     if let Some((start, end)) = find_hand_written_section(text) {
@@ -272,7 +299,7 @@ fn plan(content: Option<&str>, agent_notes: Option<&str>) -> Plan {
                 &text[..start],
                 rest.trim_start_matches(['\r', '\n'])
             )),
-            custom_lines: custom_lines(&text[start..end], agent_notes),
+            custom_lines: custom_lines(&text[start..end], notes),
         };
     }
     let separator = if text.is_empty() || text.ends_with("\n\n") {
@@ -297,19 +324,19 @@ fn read_existing(path: &Path) -> KomaResult<Option<String>> {
     }
 }
 
-/// Shows what writing Koma's section (with `agent_notes`) to `<project_root>/AGENTS.md` would do,
+/// Shows what writing Koma's section (with `notes`) to `<project_root>/AGENTS.md` would do,
 /// without writing.
 pub fn preview_agents_md(
     project_root: &Path,
-    agent_notes: Option<&str>,
+    notes: AgentsMdNotes<'_>,
 ) -> KomaResult<AgentsMdPreview> {
     let path = agents_md_path(project_root);
     let existing = read_existing(&path)?;
-    let plan = plan(existing.as_deref(), agent_notes);
+    let plan = plan(existing.as_deref(), notes);
     Ok(AgentsMdPreview {
         path: path.to_string_lossy().to_string(),
         action: plan.action,
-        section: section_block(agent_notes),
+        section: section_block(notes.global, notes.project),
         custom_lines: plan.custom_lines,
         current_section: existing.as_deref().and_then(current_section),
         claude_md: claude_md_link(project_root)?,
@@ -322,12 +349,12 @@ pub fn preview_agents_md(
 /// changes, its previous content is saved there first (replacing an older backup).
 pub fn write_agents_md(
     project_root: &Path,
-    agent_notes: Option<&str>,
+    notes: AgentsMdNotes<'_>,
     backup: Option<&Path>,
 ) -> KomaResult<AgentsMdPreview> {
     let path = agents_md_path(project_root);
     let existing = read_existing(&path)?;
-    if let Some(content) = plan(existing.as_deref(), agent_notes).next {
+    if let Some(content) = plan(existing.as_deref(), notes).next {
         if let (Some(backup), Some(previous)) = (backup, existing.as_deref()) {
             if let Some(parent) = backup.parent() {
                 fs::create_dir_all(parent)?;
@@ -336,7 +363,7 @@ pub fn write_agents_md(
         }
         fs::write(&path, content)?;
     }
-    preview_agents_md(project_root, agent_notes)
+    preview_agents_md(project_root, notes)
 }
 
 /// Puts a backup back as the project's `AGENTS.md`. The backup is kept.
@@ -356,33 +383,34 @@ mod tests {
     fn creates_appends_updates_and_leaves_the_rest_alone() {
         let temp = TempDir::new().unwrap();
         let root = temp.path();
+        let empty = AgentsMdNotes::default();
         assert_eq!(
-            preview_agents_md(root, None).unwrap().action,
+            preview_agents_md(root, empty).unwrap().action,
             AgentsMdAction::Create
         );
-        write_agents_md(root, None, None).unwrap();
+        write_agents_md(root, empty, None).unwrap();
         assert_eq!(
-            preview_agents_md(root, None).unwrap().action,
+            preview_agents_md(root, empty).unwrap().action,
             AgentsMdAction::Unchanged
         );
 
         let path = root.join(AGENTS_MD_FILE);
         fs::write(&path, "# Rules\n\nKeep this.").unwrap();
         assert_eq!(
-            preview_agents_md(root, None).unwrap().action,
+            preview_agents_md(root, empty).unwrap().action,
             AgentsMdAction::Append
         );
-        write_agents_md(root, None, None).unwrap();
+        write_agents_md(root, empty, None).unwrap();
         let appended = fs::read_to_string(&path).unwrap();
         assert!(appended.starts_with("# Rules\n\nKeep this.\n\n<!-- koma:start -->"));
 
         let stale = appended.replace("koma prime", "koma old-command");
         fs::write(&path, format!("{stale}\nAfter the section.\n")).unwrap();
         assert_eq!(
-            preview_agents_md(root, None).unwrap().action,
+            preview_agents_md(root, empty).unwrap().action,
             AgentsMdAction::Update
         );
-        write_agents_md(root, None, None).unwrap();
+        write_agents_md(root, empty, None).unwrap();
         let updated = fs::read_to_string(&path).unwrap();
         assert!(updated.contains("koma prime") && !updated.contains("old-command"));
         assert!(updated.starts_with("# Rules\n\nKeep this.\n\n"));
@@ -397,7 +425,7 @@ mod tests {
         let hand_written = "# Rules\n\n## Issue Tracking (Koma)\n\n- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.\n- The root uses CODE as its prefix.\n\n## Other\n\nKeep this.\n";
         fs::write(&path, hand_written).unwrap();
 
-        let preview = preview_agents_md(root, None).unwrap();
+        let preview = preview_agents_md(root, AgentsMdNotes::default()).unwrap();
         assert_eq!(preview.action, AgentsMdAction::Replace);
         assert_eq!(
             preview.custom_lines,
@@ -405,7 +433,11 @@ mod tests {
         );
 
         let notes = "- The root uses CODE as its prefix.";
-        let written = write_agents_md(root, Some(notes), None).unwrap();
+        let with_notes = AgentsMdNotes {
+            project: Some(notes),
+            ..Default::default()
+        };
+        let written = write_agents_md(root, with_notes, None).unwrap();
         assert_eq!(written.action, AgentsMdAction::Unchanged);
         assert!(written.custom_lines.is_empty());
         let content = fs::read_to_string(&path).unwrap();
@@ -415,13 +447,15 @@ mod tests {
 
         // Changing the notes makes the section stale; a hand edit inside it is reported.
         assert_eq!(
-            preview_agents_md(root, None).unwrap().action,
+            preview_agents_md(root, AgentsMdNotes::default())
+                .unwrap()
+                .action,
             AgentsMdAction::Update
         );
         let edited = content.replace("<!-- koma:end -->", "- Added by hand.\n<!-- koma:end -->");
         fs::write(&path, edited).unwrap();
         assert_eq!(
-            preview_agents_md(root, Some(notes)).unwrap().custom_lines,
+            preview_agents_md(root, with_notes).unwrap().custom_lines,
             vec!["- Added by hand."]
         );
     }
@@ -432,19 +466,28 @@ mod tests {
         let root = temp.path();
         let backup = temp.path().join("backups").join("project.md");
         let path = root.join(AGENTS_MD_FILE);
+        let empty = AgentsMdNotes::default();
 
         // Nothing to back up when the file is created, or when nothing changes.
-        write_agents_md(root, None, Some(&backup)).unwrap();
+        write_agents_md(root, empty, Some(&backup)).unwrap();
         assert!(!backup.exists());
-        write_agents_md(root, None, Some(&backup)).unwrap();
+        write_agents_md(root, empty, Some(&backup)).unwrap();
         assert!(!backup.exists());
 
         let before = fs::read_to_string(&path).unwrap();
-        write_agents_md(root, Some("- A note."), Some(&backup)).unwrap();
+        write_agents_md(
+            root,
+            AgentsMdNotes {
+                project: Some("- A note."),
+                ..Default::default()
+            },
+            Some(&backup),
+        )
+        .unwrap();
         assert_eq!(fs::read_to_string(&backup).unwrap(), before);
         assert!(AgentsMdAction::Update.is_outdated() && !AgentsMdAction::Append.is_outdated());
 
-        let preview = preview_agents_md(root, None).unwrap();
+        let preview = preview_agents_md(root, empty).unwrap();
         assert!(
             preview
                 .current_section
@@ -496,12 +539,64 @@ mod tests {
 ";
         fs::write(root.join(AGENTS_MD_FILE), previous).unwrap();
 
-        let preview = preview_agents_md(root, None).unwrap();
+        let preview = preview_agents_md(root, AgentsMdNotes::default()).unwrap();
         assert_eq!(preview.action, AgentsMdAction::Update);
         assert!(
             preview.custom_lines.is_empty(),
             "{:?}",
             preview.custom_lines
         );
+    }
+
+    #[test]
+    fn combines_global_addendum_and_project_notes_and_ignores_known_global_lines() {
+        let bullet_both = section_block(Some("- Global rule."), Some("- Project rule."));
+        assert!(
+            bullet_both
+                .contains("divergences.\n- Global rule.\n- Project rule.\n<!-- koma:end -->")
+        );
+
+        let prose_global_bullet_project =
+            section_block(Some("Global prose."), Some("- Project rule."));
+        assert!(
+            prose_global_bullet_project
+                .contains("divergences.\n\nGlobal prose.\n\n- Project rule.\n<!-- koma:end -->")
+        );
+
+        let bullet_global_prose_project =
+            section_block(Some("- Global rule."), Some("Project prose."));
+        assert!(
+            bullet_global_prose_project
+                .contains("divergences.\n- Global rule.\n\nProject prose.\n<!-- koma:end -->")
+        );
+
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        write_agents_md(
+            root,
+            AgentsMdNotes {
+                global: Some("- Old global rule."),
+                project: Some("- Keep project rule."),
+                known_global_lines: &[],
+            },
+            None,
+        )
+        .unwrap();
+
+        // Opting out or editing global notes never flags retired/known global lines as custom lines.
+        let known = vec!["- Old global rule.".to_string()];
+        let opted_out = preview_agents_md(
+            root,
+            AgentsMdNotes {
+                global: None,
+                project: Some("- Keep project rule."),
+                known_global_lines: &known,
+            },
+        )
+        .unwrap();
+        assert_eq!(opted_out.action, AgentsMdAction::Update);
+        assert!(opted_out.custom_lines.is_empty());
+        assert!(!opted_out.section.contains("Old global rule."));
+        assert!(opted_out.section.contains("- Keep project rule."));
     }
 }

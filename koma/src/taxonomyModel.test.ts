@@ -41,20 +41,48 @@ describe("taxonomy rows", () => {
     const { rows } = followingRows(following, builtin, builtin)
     const spike = rows.type.find((row) => row.id === "spike")
     const bug = rows.type.find((row) => row.id === "bug")
-    expect(spike).toMatchObject({ tier: "project", canRename: true, canDrag: true, canHide: false })
-    expect(bug).toMatchObject({ tier: "builtin", canRename: false, canDrag: false, canHide: true })
+    expect(spike).toMatchObject({
+      tier: "project",
+      canRename: true,
+      canEditColor: true,
+      canDrag: true,
+      canHide: false,
+    })
+    expect(bug).toMatchObject({
+      tier: "builtin",
+      canRename: false,
+      canEditColor: false,
+      canDrag: false,
+      canHide: true,
+    })
   })
 
-  it("keeps Quick Win undeletable in a legacy project", () => {
-    expect(legacyRows(following).label[0].canDelete).toBe(false)
+  it("keeps Quick Win undeletable and built-in colors locked in a legacy project", () => {
+    const rows = legacyRows(following, builtin)
+    expect(rows.label[0].canDelete).toBe(false)
+    expect(rows.type.find((r) => r.id === "bug")?.canEditColor).toBe(false)
+    expect(rows.type.find((r) => r.id === "spike")?.canEditColor).toBe(true)
   })
 
-  it("lets built-ins be hidden but not deleted globally", () => {
+  it("lets built-ins be hidden but not deleted or recolored globally", () => {
     const hidden = globalEdits.setHidden(builtin, "type", "bug", true)
     const { rows, hidden: hiddenRows } = globalRows(hidden, builtin)
     expect(rows.type.map((row) => row.id)).toEqual(["task"])
     expect(hiddenRows.type.map((row) => row.id)).toEqual(["bug"])
-    expect(globalRows(builtin, builtin).rows.type[0]).toMatchObject({ canDelete: false, canHide: true })
+    expect(globalRows(builtin, builtin).rows.type[0]).toMatchObject({
+      canDelete: false,
+      canHide: true,
+      canEditColor: false,
+    })
+    const colored = globalEdits.update(
+      globalEdits.add(builtin, "type", "Spike")!,
+      "type",
+      "spike",
+      { color: "teal" },
+    )
+    expect(colored.types.find((t) => t.id === "spike")?.color).toBe("teal")
+    const cleared = globalEdits.update(colored, "type", "spike", { color: undefined })
+    expect(cleared.types.find((t) => t.id === "spike")?.color).toBeUndefined()
   })
 })
 

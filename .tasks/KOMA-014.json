@@ -5,7 +5,7 @@
   "title": "Change type on cards to colored badges.",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -23,9 +23,19 @@
       "body": "## Design Decisions (2026-12-05)\n\n1. **Look**: a tinted badge, colored text on a soft tint of the same hue, like the existing status tones. Not a solid fill, no edge stripe on the card.\n2. **Colors come from @KOMA-002**: built-in types have fixed colors; custom types use the color the user assigned, or neutral. This task is blocked by it.\n3. **One badge everywhere**: the same type badge component is used on board cards, the List, the hover card and the drawer.",
       "created_at": "2026-12-05T15:48:28Z",
       "updated_at": "2026-12-05T15:48:28Z"
+    },
+    {
+      "id": "c1e2b276-50cc-4bee-a433-b2ba20d05208",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary\n\n1. Created `TypeBadge.tsx` using `resolveTypeColor` and the shared `.koma-tinted-badge` token recipe from `KOMA-002`.\n2. Rolled out `TypeBadge` across `TaskCard.tsx` (rendering `StatusPill` instead when `showStatusContext` is enabled on un-subgrouped Type board columns in `ProjectBoardView.tsx`), `HoverPreviewCard.tsx`, `CommandCenterView.tsx`, `ArchiveView.tsx`, `TaskDrawer.tsx` (header), and `ProjectListView.tsx` (compact colored `TypeBadge` trigger overlaying the native `<select>`).\n3. Verified via `Scripts\\Check.cmd`.",
+      "created_at": "2026-12-12T00:06:06Z",
+      "updated_at": "2026-12-12T00:06:06Z"
     }
   ],
+  "review_since": "2026-12-12T00:06:06Z",
+  "changelog_entry": "Added a shared tinted `TypeBadge` across Board cards (showing a colored `StatusPill` on un-subgrouped Type board cards), List (compact badge trigger), Task Drawer header, Hover Preview, Command Center, and Archive.",
   "created_at": "2026-11-28T03:59:41Z",
-  "updated_at": "2026-12-05T16:30:15Z",
+  "updated_at": "2026-12-12T00:06:06Z",
   "closed_at": null
 }

@@ -29,6 +29,7 @@ import { TaskId, TaskReference } from "./TaskReference"
 import { useAutoGrow } from "../useAutoGrow"
 import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
+import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -534,15 +535,21 @@ export function NewTaskModal({
                     const active = draft.labels.some(
                       (existing) => existing.toLowerCase() === label.id.toLowerCase(),
                     )
+                    const cssColor = active
+                      ? resolveLabelColor(label.id, selectedProject?.config, label.color)
+                      : null
                     return (
                       <button
                         key={label.id}
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleLabel(label.id)}
+                        style={tintedBadgeStyle(cssColor)}
                         className={`h-7 rounded-md border px-2.5 text-xs font-medium transition-colors ${
                           active
-                            ? "border-line-strong bg-active text-fg"
+                            ? cssColor
+                              ? "koma-tinted-badge"
+                              : "border-line-strong bg-active text-fg"
                             : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
                         }`}
                       >

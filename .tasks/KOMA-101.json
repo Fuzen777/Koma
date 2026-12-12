@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-101",
+  "aliases": [
+    "APPS-005"
+  ],
+  "title": "Auto-Grow text boxes",
+  "description": "## Goal\n\nE.g. \"Goal\" or \"Behavior\" in the Feature template, so the user can see more at once of what they are editing without having to scroll the text box or manually expanding it. When leaving the field, it goes back to its original size.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 78000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "57588bd0-1cd8-4569-8e47-fe4091fa5984",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-11)\n\n1. **Scope**: Applies to **all** multi-line editing text boxes across the app — structured template section boxes (`StructuredDescriptionEditor`), free-form descriptions (`NewTaskModal`, `TaskDrawer`), comment editors (`TaskDrawer`), template bodies (`TemplatesView`), and agent notes (`AgentNotesEditor` / global addendum).\n2. **Behavior**:\n   - 2-1. **On focus / typing**: Dynamically grows to fit content height up to a cap of **~45% of viewport height** (`max-height: 45vh`), after which it scrolls internally so modal/drawer action buttons stay reachable.\n   - 2-2. **On blur**: Collapses back to its compact resting height (`rows={3}` / `rows={5}` default).\n3. **Implementation & reuse**: Build once as a shared auto-grow hook/helper (used by `MentionTextarea` and standard multi-line textareas) so there is a single source of truth; avoid jarring scroll jumps when resizing.\n4. **Forward compatibility**: Ships independently now as a quick win, and @KOMA-040 (Visual Editor) will carry the exact same focus-grow / blur-collapse behavior into CodeMirror 6.\n\n**Effort (`s`)**: Small, localized frontend utility/hook wired into `MentionTextarea` and the few remaining multi-line textareas.",
+      "created_at": "2026-12-11T16:13:49Z",
+      "updated_at": "2026-12-11T16:13:49Z"
+    },
+    {
+      "id": "ffa2f9ba-c96c-4382-8c23-c8d5da4fbc94",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary\n\n1. Added `computeFocusGrowMetrics` and `useFocusAutoGrow` in `koma/src/useAutoGrow.ts` (expands up to 45% of viewport height with internal scrolling beyond the cap, preserves ancestor scroll positions, and resets height on blur), plus unit tests in `koma/src/useAutoGrow.test.ts`.\n2. Created `AutoGrowTextarea.tsx` and wired focus-grow/blur-collapse into `MentionTextarea.tsx` (covering `StructuredDescriptionEditor`, `NewTaskModal` descriptions, and `TaskDrawer` descriptions/comments), `AgentNotesEditor.tsx`, `TemplatesView.tsx`, `AgentsMdRow.tsx`, `ChangelogEntryField.tsx`, `CheckRunForm.tsx`, `DeferralPrompt.tsx`, `ChecksView.tsx`, and `ConcernsView.tsx`.\n3. Verified via `Scripts\\Check.cmd`.",
+      "created_at": "2026-12-12T00:06:06Z",
+      "updated_at": "2026-12-12T00:06:06Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "review_since": "2026-12-12T00:06:06Z",
+  "changelog_entry": "Multi-line text boxes across descriptions, comments, template bodies, agent notes, checks, concerns, and deferral notes now auto-grow while focused (up to ~45% of viewport height) and collapse back on blur.",
+  "created_at": "2026-12-06T20:56:20Z",
+  "updated_at": "2026-12-12T00:06:06Z",
+  "closed_at": null
+}

@@ -3,4 +3,8 @@
 /**
  * Tag label definition.
  */
-export type LabelDef = { id: string, label: string, };
+export type LabelDef = { id: string, label: string, 
+/**
+ * Optional color: a palette key (e.g. `blue`) or `#rrggbb` hex; omitted when unset.
+ */
+color?: string, };

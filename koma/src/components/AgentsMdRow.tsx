@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { formatApiError, openAgentsMdBackup } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import {
@@ -137,7 +138,7 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">{strings.agentNotes.heading}</span>
           <span className="text-[11px] text-fg-muted">{strings.onboarding.customLinesBody}</span>
-          <textarea
+          <AutoGrowTextarea
             rows={Math.min(8, notes.split("\n").length + 1)}
             value={notes}
             onChange={(event) => setNotesDraft(event.target.value)}
