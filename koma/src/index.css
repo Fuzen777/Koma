@@ -318,6 +318,258 @@ select optgroup {
   color: var(--color-accent-hover);
 }
 
+/* Checklists, callouts, tables, and Mermaid diagrams shared by MarkdownBody and live MarkdownEditor (KOMA-040). */
+.koma-markdown li:has(> .koma-checklist-box),
+.koma-markdown li:has(> p > .koma-checklist-box) {
+  list-style: none;
+  margin-left: -1.1em;
+}
+
+.koma-checklist-box {
+  accent-color: var(--color-accent);
+  width: 14px;
+  height: 14px;
+  margin-right: 0.45em;
+  vertical-align: -2px;
+  cursor: pointer;
+}
+
+.koma-checklist-box:disabled {
+  cursor: default;
+}
+
+.koma-callout {
+  --callout-color: var(--color-accent);
+  border-left: 3px solid var(--callout-color);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--callout-color) 10%, transparent);
+  padding: 0.55em 0.85em;
+  margin: 0.55em 0;
+}
+
+.koma-callout[data-callout="warning"],
+.koma-callout[data-callout="caution"] {
+  --callout-color: var(--color-warning);
+}
+
+.koma-callout[data-callout="danger"] {
+  --callout-color: var(--color-danger);
+}
+
+.koma-callout[data-callout="tip"] {
+  --callout-color: var(--color-success);
+}
+
+.koma-callout[data-callout="info"],
+.koma-callout[data-callout="note"] {
+  --callout-color: var(--color-accent);
+}
+
+.koma-callout[data-callout="important"],
+.koma-callout[data-callout="abstract"] {
+  --callout-color: var(--color-hue-violet, var(--color-accent));
+}
+
+.koma-callout[data-callout="example"] {
+  --callout-color: var(--color-hue-teal, var(--color-accent));
+}
+
+.koma-callout[data-callout="quote"] {
+  --callout-color: var(--color-fg-muted);
+}
+
+.koma-callout-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--callout-color);
+  margin-bottom: 0.25em;
+  cursor: pointer;
+}
+
+.koma-callout-body {
+  font-size: 13px;
+  color: var(--color-fg);
+}
+
+.koma-callout-body > :first-child {
+  margin-top: 0;
+}
+
+.koma-callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.koma-mermaid-host {
+  margin: 0.55em 0;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  padding: 0.65em;
+  overflow-x: auto;
+}
+
+.koma-mermaid-host svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.koma-mermaid-error {
+  margin-bottom: 0.4em;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-warning);
+}
+
+/* CodeMirror 6 Obsidian live preview styles */
+.koma-cm-editor .cm-live-h1 {
+  font-size: 1.28em;
+  font-weight: 700;
+  color: var(--color-fg);
+}
+
+.koma-cm-editor .cm-live-h2 {
+  font-size: 1.15em;
+  font-weight: 650;
+  color: var(--color-fg);
+}
+
+.koma-cm-editor .cm-live-h3 {
+  font-size: 1.04em;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.koma-cm-editor .cm-live-bold {
+  font-weight: 650;
+}
+
+.koma-cm-editor .cm-live-italic {
+  font-style: italic;
+}
+
+.koma-cm-editor .cm-live-strike,
+.koma-cm-editor .cm-live-task-done {
+  text-decoration: line-through;
+  color: var(--color-fg-muted);
+}
+
+.koma-cm-editor .cm-live-code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  border-radius: 4px;
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  padding: 0.05em 0.3em;
+}
+
+.koma-cm-editor .cm-live-codeblock {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--color-surface);
+}
+
+.koma-cm-editor .cm-live-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.koma-cm-editor .cm-live-bullet {
+  color: var(--color-fg-muted);
+  font-weight: 600;
+}
+
+.koma-cm-editor .cm-live-quote {
+  border-left: 2px solid var(--color-line-strong);
+  padding-left: 8px;
+  color: var(--color-fg-secondary);
+}
+
+.koma-cm-editor .cm-live-checkbox {
+  margin-right: 0.35em;
+}
+
+.koma-cm-editor .cm-live-callout,
+.koma-cm-editor .cm-live-mermaid {
+  cursor: pointer;
+}
+
+.cm-live-table-wrap {
+  margin: 0.45em 0;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  overflow-x: auto;
+}
+
+.koma-live-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.koma-live-table th,
+.koma-live-table td {
+  border-bottom: 1px solid var(--color-line);
+  border-right: 1px solid var(--color-line);
+  padding: 5px 8px;
+  min-width: 72px;
+  cursor: text;
+}
+
+.koma-live-table th:last-child,
+.koma-live-table td:last-child {
+  border-right: 0;
+}
+
+.koma-live-table th {
+  background: var(--color-input);
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.koma-live-table td:hover,
+.koma-live-table th:hover {
+  background: var(--color-input-hover);
+}
+
+.cm-live-table-input {
+  width: 100%;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  padding: 2px 4px;
+  font: inherit;
+  outline: none;
+}
+
+.cm-live-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--color-input);
+}
+
+.cm-live-table-btn {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-fg-secondary);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-card);
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.cm-live-table-btn:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-fg);
+}
+
 /* Priority Slider steps: each filled step takes its own ramp color (set as --step-color). */
 .koma-priority-step {
   --step-color: var(--color-fg-muted);

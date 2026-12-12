@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { AlertTriangle, Eye, FileText, Link2, Pencil, Plus, X, Zap } from "lucide-react"
+import { AlertTriangle, FileText, Link2, Plus, X, Zap } from "lucide-react"
 import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -19,8 +19,7 @@ import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { useToast } from "../toast"
-import { MarkdownBody } from "./MarkdownBody"
-import { MentionTextarea } from "./MentionTextarea"
+import { MarkdownEditor } from "./MarkdownEditor"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
@@ -123,7 +122,6 @@ export function NewTaskModal({
     open: boolean
     targetId: string | null
   }>({ open: false, targetId: null })
-  const [previewMode, setPreviewMode] = useState(false)
   // Files linked or pasted before the task exists; attached right after it is created.
   const [pendingFiles, setPendingFiles] = useState<PendingTaskFile[]>([])
   const fileMutation = useTaskFileMutation()
@@ -692,45 +690,11 @@ export function NewTaskModal({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-fg-secondary">
-                    {strings.newTaskModal.descriptionLabel}
-                  </span>
-                  <div className="flex items-center gap-1 rounded-md border border-line bg-input p-0.5">
-                    <button
-                      type="button"
-                      aria-pressed={!previewMode}
-                      onClick={() => setPreviewMode(false)}
-                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
-                        !previewMode
-                          ? "bg-active text-fg"
-                          : "text-fg-secondary hover:text-fg"
-                      }`}
-                    >
-                      <Pencil className="size-3" aria-hidden="true" />
-                      <span>{strings.markdown.writeTab}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={previewMode}
-                      onClick={() => setPreviewMode(true)}
-                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
-                        previewMode
-                          ? "bg-active text-fg"
-                          : "text-fg-secondary hover:text-fg"
-                      }`}
-                    >
-                      <Eye className="size-3" aria-hidden="true" />
-                      <span>{strings.markdown.previewTab}</span>
-                    </button>
-                  </div>
-                </div>
+                <span className="text-xs font-medium text-fg-secondary">
+                  {strings.newTaskModal.descriptionLabel}
+                </span>
 
-                {previewMode ? (
-                  <div className="min-h-28 rounded-lg border border-line bg-card p-3">
-                    <MarkdownBody content={draft.description} />
-                  </div>
-                ) : selectedTemplate && isStructuredTemplate(selectedTemplate) ? (
+                {selectedTemplate && isStructuredTemplate(selectedTemplate) ? (
                   <StructuredDescriptionEditor
                     template={selectedTemplate}
                     value={draft.description}
@@ -740,7 +704,7 @@ export function NewTaskModal({
                     allTasks={allTasks}
                   />
                 ) : (
-                  <MentionTextarea
+                  <MarkdownEditor
                     value={draft.description}
                     onChange={(nextDesc) =>
                       setDraft((prev) => ({ ...prev, description: nextDesc }))

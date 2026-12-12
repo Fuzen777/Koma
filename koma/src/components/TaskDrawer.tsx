@@ -3,12 +3,10 @@ import {
   AlertTriangle,
   Ban,
   Bot,
-  Eye,
   Link2,
   Maximize2,
   MessageSquare,
   Minimize2,
-  Pencil,
   Send,
   Trash2,
   User,
@@ -47,7 +45,7 @@ import {
 } from "../taskUtils"
 import { useToast } from "../toast"
 import { MarkdownBody } from "./MarkdownBody"
-import { MentionTextarea } from "./MentionTextarea"
+import { MarkdownEditor } from "./MarkdownEditor"
 import { EffortSelect } from "./EffortBadge"
 import { ChangelogEntryField } from "./ChangelogEntryField"
 import { SimilarTasksSection } from "./SimilarTasksSection"
@@ -115,7 +113,6 @@ function DrawerBody({
     createDrawerDescriptionState(task.description),
   )
 
-  const [descEditMode, setDescEditMode] = useState(false)
   const [commentBody, setCommentBody] = useState("")
   const [moveOpen, setMoveOpen] = useState(false)
   const [targetProjectUid, setTargetProjectUid] = useState("")
@@ -849,48 +846,18 @@ function DrawerBody({
         </div>
 
         <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
-                {strings.taskDrawer.descriptionHeading}
-              </h2>
-              {descriptionOffTemplate ? (
-                <span
-                  title={strings.structuredDescription.offTemplateHint}
-                  className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
-                >
-                  {strings.structuredDescription.offTemplate}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-1 rounded-md border border-line bg-input p-0.5">
-              <button
-                type="button"
-                aria-pressed={!descEditMode}
-                onClick={() => setDescEditMode(false)}
-                className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
-                  !descEditMode
-                    ? "bg-active text-fg"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+              {strings.taskDrawer.descriptionHeading}
+            </h2>
+            {descriptionOffTemplate ? (
+              <span
+                title={strings.structuredDescription.offTemplateHint}
+                className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
               >
-                <Eye className="size-3" aria-hidden="true" />
-                <span>{strings.markdown.previewTab}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={descEditMode}
-                onClick={() => setDescEditMode(true)}
-                className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors ${
-                  descEditMode
-                    ? "bg-active text-fg"
-                    : "text-fg-secondary hover:text-fg"
-                }`}
-              >
-                <Pencil className="size-3" aria-hidden="true" />
-                <span>{strings.markdown.writeTab}</span>
-              </button>
-            </div>
+                {strings.structuredDescription.offTemplate}
+              </span>
+            ) : null}
           </div>
 
           {descState.externalConflict !== null ? (
@@ -921,7 +888,7 @@ function DrawerBody({
             </div>
           ) : null}
 
-          {descEditMode && structuredTemplate ? (
+          {structuredTemplate ? (
             <StructuredDescriptionEditor
               template={structuredTemplate}
               value={descState.localText}
@@ -929,25 +896,21 @@ function DrawerBody({
               onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
               onBlur={handleDescriptionBlur}
               allTasks={allTasks}
+              onOpenTask={(id) => onOpenTask(id, null)}
             />
-          ) : descEditMode ? (
-            <MentionTextarea
+          ) : (
+            <MarkdownEditor
+              autoHeight
               value={descState.localText}
               onChange={handleDescriptionChange}
               onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
               onBlur={handleDescriptionBlur}
               allTasks={allTasks}
+              onOpenTask={(id) => onOpenTask(id, null)}
               rows={7}
               ariaLabel={strings.taskDrawer.descriptionHeading}
               placeholder={strings.taskDrawer.descriptionPlaceholder}
             />
-          ) : (
-            <div className="rounded-xl border border-line bg-card p-3.5">
-              <MarkdownBody
-                content={descState.localText}
-                onOpenTask={(id) => onOpenTask(id, null)}
-              />
-            </div>
           )}
 
           {mentions.length > 0 ? (
@@ -1065,10 +1028,11 @@ function DrawerBody({
           )}
 
           <div className="flex flex-col gap-2 pt-1">
-            <MentionTextarea
+            <MarkdownEditor
               value={commentBody}
               onChange={setCommentBody}
               allTasks={allTasks}
+              onOpenTask={(id) => onOpenTask(id, null)}
               rows={3}
               ariaLabel={strings.taskDrawer.commentsHeading}
               placeholder={strings.taskDrawer.commentPlaceholder}

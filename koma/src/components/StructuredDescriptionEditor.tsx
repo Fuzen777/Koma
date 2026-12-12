@@ -8,7 +8,7 @@ import {
   templateSections,
   type StructuredDescription,
 } from "../templateStructure"
-import { MentionTextarea } from "./MentionTextarea"
+import { MarkdownEditor } from "./MarkdownEditor"
 
 interface StructuredDescriptionEditorProps {
   template: Template
@@ -16,6 +16,7 @@ interface StructuredDescriptionEditorProps {
   value: string
   onChange: (nextValue: string) => void
   allTasks: ReadonlyArray<TaskRecord>
+  onOpenTask?: (idOrAlias: string) => void
   onFocus?: () => void
   onBlur?: () => void
   onSubmitShortcut?: () => void
@@ -42,6 +43,7 @@ export function StructuredDescriptionEditor({
   value,
   onChange,
   allTasks,
+  onOpenTask,
   onFocus,
   onBlur,
   onSubmitShortcut,
@@ -66,7 +68,7 @@ export function StructuredDescriptionEditor({
       {sections.map((section, index) => (
         <div key={`${index}-${section.title}`} className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">{section.title}</span>
-          <MentionTextarea
+          <MarkdownEditor
             value={current.fields.sections[index] ?? ""}
             onChange={(nextContent) =>
               updateFields({
@@ -80,6 +82,7 @@ export function StructuredDescriptionEditor({
             onBlur={onBlur}
             onSubmitShortcut={onSubmitShortcut}
             allTasks={allTasks}
+            onOpenTask={onOpenTask}
             rows={3}
             ariaLabel={section.title}
           />
@@ -89,13 +92,14 @@ export function StructuredDescriptionEditor({
         <span className="text-xs font-medium text-fg-secondary">
           {strings.structuredDescription.notesLabel}
         </span>
-        <MentionTextarea
+        <MarkdownEditor
           value={current.fields.notes}
           onChange={(nextNotes) => updateFields({ ...current.fields, notes: nextNotes })}
           onFocus={onFocus}
           onBlur={onBlur}
           onSubmitShortcut={onSubmitShortcut}
           allTasks={allTasks}
+          onOpenTask={onOpenTask}
           rows={3}
           ariaLabel={strings.structuredDescription.notesLabel}
           placeholder={strings.structuredDescription.notesPlaceholder}

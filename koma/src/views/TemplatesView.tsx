@@ -12,8 +12,7 @@ import {
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
-import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
-import { MarkdownBody } from "../components/MarkdownBody"
+import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
 import { clampPriority } from "../draftState"
@@ -152,7 +151,6 @@ function TemplateEditorCard({
   onToggleDefault: () => void
 }) {
   const [draft, setDraft] = useState<Template>(() => structuredClone(selection.template))
-  const [previewBody, setPreviewBody] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const upsertGlobal = useUpsertGlobalTemplate()
@@ -530,33 +528,16 @@ function TemplateEditorCard({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-fg-secondary">
-              {strings.templatesView.bodyTemplate}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPreviewBody((prev) => !prev)}
-              className="h-6 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-            >
-              {previewBody ? strings.markdown.writeTab : strings.markdown.previewTab}
-            </button>
-          </div>
-          {previewBody ? (
-            <div className="min-h-36 rounded-lg border border-line bg-surface p-3">
-              <MarkdownBody content={draft.body} />
-            </div>
-          ) : (
-            <AutoGrowTextarea
-              rows={7}
-              value={draft.body}
-              onChange={(event) =>
-                setDraft((prev) => ({ ...prev, body: event.target.value }))
-              }
-              placeholder={strings.templatesView.bodyPlaceholder}
-              className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-3 font-mono text-xs leading-relaxed text-fg placeholder:text-fg-muted"
-            />
-          )}
+          <span className="text-xs font-medium text-fg-secondary">
+            {strings.templatesView.bodyTemplate}
+          </span>
+          <MarkdownEditor
+            rows={7}
+            value={draft.body}
+            onChange={(nextBody) => setDraft((prev) => ({ ...prev, body: nextBody }))}
+            ariaLabel={strings.templatesView.bodyTemplate}
+            placeholder={strings.templatesView.bodyPlaceholder}
+          />
           <div className="flex flex-col gap-2 pt-1">
             <TemplateOptionCheckbox
               checked={draft.enforce_structure ?? false}

@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.95 - 2026-12-12
+
+### Added
+
+- KOMA-040. Replaced plain textboxes across task descriptions (New Task and Task Drawer), structured template section boxes, comments, and template bodies with a unified Obsidian-style CodeMirror 6 live-preview Markdown editor (`MarkdownEditor`), featuring a formatting toolbar, BÉPO-safe `Ctrl+B` / `Ctrl+I` / `Ctrl+E` chords, `@ID-###` autocomplete and hover cards, clickable checklists, inline editable Markdown tables, Obsidian callouts, and lazy-loaded Mermaid diagrams, while retiring the Write/Preview toggles.
+- KOMA-040. Extended `MarkdownBody` read mode with interactive checklists, Obsidian callouts (including foldable `+`/`-` blocks), and lazy-loaded Mermaid diagrams so editing and read views render consistently.
+
 ## 0.1.94 - 2026-12-12
 
 ### Added

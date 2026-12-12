@@ -399,6 +399,35 @@ export const strings = {
     emptyMarkdown: "No content yet.",
     mentionNoMatches: "No matching tasks.",
     mentionHint: "Type @ to link any task across projects.",
+    toolbarLabel: "Markdown Formatting",
+    toolbar: {
+      bold: "Bold",
+      italic: "Italic",
+      strikethrough: "Strikethrough",
+      heading: "Heading",
+      code: "Inline Code",
+      codeBlock: "Code Block",
+      bulletList: "Bullet List",
+      checklist: "Checklist",
+      quote: "Quote",
+      link: "Link",
+      table: "Insert Table",
+      callout: "Insert Callout",
+    },
+    table: {
+      addRow: "Add Row",
+      addColumn: "Add Column",
+      removeRow: "Remove Row",
+      editSource: "Edit Markdown",
+      cellInputLabel: "Edit Table Cell",
+    },
+    mermaid: {
+      renderError: "Mermaid Diagram Error",
+      editSource: "Click to Edit Diagram",
+    },
+    callout: {
+      editSource: "Click to Edit Callout",
+    },
   },
 
   newTaskModal: {

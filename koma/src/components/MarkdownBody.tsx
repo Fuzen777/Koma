@@ -1,26 +1,33 @@
-import { useMemo, useRef, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, type ChangeEvent, type MouseEvent, type ReactNode } from "react"
 import { openExternalUrl } from "../api"
 import { renderMarkdownToHtml } from "../markdown"
+import { toggleChecklistItemAt } from "../markdownEditing"
+import { isDocumentDarkTheme, renderMermaidSvg } from "../mermaidRender"
 import { strings } from "../strings"
 import { useTaskHover } from "../taskHover"
 
-interface MarkdownBodyProps {
-  content: string
-  onOpenTask?: (idOrAlias: string) => void
-  className?: string
-}
-
 /**
- * Renders Markdown. `@ID` mentions come out of the Markdown renderer as HTML, so instead of
- * `TaskReference` they reach the shared task hover card through event delegation.
+ * Wraps any rendered Markdown or live editor container to delegate `@ID-###` hover preview cards
+ * and link clicks while keeping `useTaskHover` strictly inside `MarkdownBody.tsx`.
  */
-export function MarkdownBody({ content, onOpenTask, className = "" }: MarkdownBodyProps) {
+export function MarkdownMentionScope({
+  onOpenTask,
+  requireModifierToOpen = false,
+  className = "",
+  children,
+}: {
+  onOpenTask?: (idOrAlias: string) => void
+  requireModifierToOpen?: boolean
+  className?: string
+  children: ReactNode
+}) {
   const hover = useTaskHover()
   const hoveredChipRef = useRef<HTMLElement | null>(null)
 
-  const html = useMemo(() => renderMarkdownToHtml(content), [content])
-
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (requireModifierToOpen && !(event.ctrlKey || event.metaKey)) {
+      return
+    }
     const target = event.target as HTMLElement | null
     const chip = target?.closest<HTMLButtonElement>("[data-task-mention]")
     if (chip) {
@@ -35,11 +42,12 @@ export function MarkdownBody({ content, onOpenTask, className = "" }: MarkdownBo
       return
     }
 
-    const link = target?.closest<HTMLAnchorElement>("a[href]")
+    const link = target?.closest<HTMLAnchorElement>("a[href], [data-href]")
     if (link) {
-      const href = link.getAttribute("href")
+      const href = link.getAttribute("href") ?? link.getAttribute("data-href")
       if (href && /^https?:\/\//i.test(href)) {
         event.preventDefault()
+        event.stopPropagation()
         void openExternalUrl(href)
       }
     }
@@ -51,7 +59,6 @@ export function MarkdownBody({ content, onOpenTask, className = "" }: MarkdownBo
     if (!chip || chip === hoveredChipRef.current) {
       return
     }
-
     hoveredChipRef.current = chip
     const mentionId = chip.dataset.taskMention
     if (mentionId) {
@@ -69,6 +76,104 @@ export function MarkdownBody({ content, onOpenTask, className = "" }: MarkdownBo
     hover?.hide()
   }
 
+  return (
+    <div
+      onClick={handleClick}
+      onMouseOver={handleMouseOver}
+      onMouseOut={handleMouseOut}
+      className={className}
+    >
+      {children}
+    </div>
+  )
+}
+
+interface MarkdownBodyProps {
+  content: string
+  onOpenTask?: (idOrAlias: string) => void
+  /** When set, rendered GFM checklist items become interactive and emit updated Markdown. */
+  onToggleChecklist?: (nextMarkdown: string) => void
+  className?: string
+}
+
+/**
+ * Renders Markdown. `@ID` mentions come out of the Markdown renderer as HTML, so instead of
+ * `TaskReference` they reach the shared task hover card through `MarkdownMentionScope`.
+ */
+export function MarkdownBody({
+  content,
+  onOpenTask,
+  onToggleChecklist,
+  className = "",
+}: MarkdownBodyProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+
+  const html = useMemo(
+    () =>
+      renderMarkdownToHtml(content, {
+        interactiveChecklists: Boolean(onToggleChecklist),
+      }),
+    [content, onToggleChecklist],
+  )
+
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root) {
+      return
+    }
+    const hosts = root.querySelectorAll<HTMLElement>("[data-mermaid-source]")
+    if (hosts.length === 0) {
+      return
+    }
+    let cancelled = false
+    const dark = isDocumentDarkTheme()
+
+    hosts.forEach((host) => {
+      const encoded = host.dataset.mermaidSource
+      if (!encoded) {
+        return
+      }
+      const source = decodeURIComponent(encoded)
+      void renderMermaidSvg(source, dark).then((result) => {
+        if (cancelled || !host.isConnected) {
+          return
+        }
+        if (result.ok) {
+          host.innerHTML = result.svg
+        } else {
+          const badge = document.createElement("div")
+          badge.className = "koma-mermaid-error"
+          badge.textContent = `${strings.markdown.mermaid.renderError}: ${result.error}`
+          host.prepend(badge)
+        }
+      })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [html])
+
+  const handleChange = (event: ChangeEvent<HTMLDivElement>) => {
+    if (!onToggleChecklist) {
+      return
+    }
+    const target = event.target as HTMLInputElement | null
+    if (!target || target.type !== "checkbox") {
+      return
+    }
+    const rawIndex = target.dataset.checklistIndex
+    if (rawIndex === undefined) {
+      return
+    }
+    const index = Number.parseInt(rawIndex, 10)
+    if (!Number.isFinite(index)) {
+      return
+    }
+    event.stopPropagation()
+    onToggleChecklist(toggleChecklistItemAt(content, index))
+  }
+
   if (!content.trim()) {
     return (
       <p className={`text-xs italic text-fg-muted ${className}`}>
@@ -78,12 +183,13 @@ export function MarkdownBody({ content, onOpenTask, className = "" }: MarkdownBo
   }
 
   return (
-    <div
-      onClick={handleClick}
-      onMouseOver={handleMouseOver}
-      onMouseOut={handleMouseOut}
-      className={`koma-markdown ${className}`}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <MarkdownMentionScope onOpenTask={onOpenTask}>
+      <div
+        ref={containerRef}
+        onChange={handleChange}
+        className={`koma-markdown ${className}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </MarkdownMentionScope>
   )
 }

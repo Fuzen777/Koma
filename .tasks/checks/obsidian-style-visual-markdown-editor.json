@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "obsidian-style-visual-markdown-editor",
+  "title": "Obsidian-Style Visual Markdown Editor",
+  "steps": "1. Open Task Drawer, New Task, Structured templates, Comments, and TemplatesView; verify formatting renders live while syntax markers appear under the cursor, and Write/Preview toggles are gone.\n2. Test toolbar actions (`Bold`, `Italic`, `Strikethrough`, `Heading`, `Code`, `Code Block`, `Bullet List`, `Checklist`, `Quote`, `Link`, `Table`, `Callout`) and `Ctrl+B`/`Ctrl+I`/`Ctrl+E`, plus `@` task mention autocomplete and hovering `@ID-###`.\n3. Toggle a checklist `- [ ]` item directly inside the editor and in read-mode `MarkdownBody`, edit cells / `+ Row` / `+ Column` on a rendered table, and verify a `> [!warning]+ Title` callout and ```mermaid diagram render cleanly (clicking enters raw source).",
+  "expected": "Task descriptions (New Task, Drawer, Structured template boxes), comments, and template bodies render live-preview Markdown via CodeMirror 6 without Write/Preview toggles and keep raw Markdown source untouched except around explicit edits; toolbar buttons + Ctrl+B/Ctrl+I/Ctrl+E work safely on BÉPO; @ID-### autocomplete + hover preview cards + Ctrl+Click work; checklists click in both editor and read mode; tables render with inline cell edits/+ Row/+ Column; Obsidian callouts and lazy Mermaid diagrams render in both editor and read mode.",
+  "tasks": [
+    "KOMA-040"
+  ],
+  "runs": [
+    {
+      "id": "066e0f32-a417-4e96-9b60-d1381a50b2c7",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (178 Rust tests + 1 ignored, tsc -b, eslint --max-warnings 0, 45 Vitest files / 162 tests passed including markdownEditing.test.ts and markdown.test.ts) and `npm run build` succeeded with lazy Mermaid chunk splitting.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-12T14:33:15Z"
+    }
+  ],
+  "created_at": "2026-12-12T14:33:15Z",
+  "updated_at": "2026-12-12T14:33:15Z"
+}
