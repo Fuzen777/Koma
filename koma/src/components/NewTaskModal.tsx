@@ -105,6 +105,7 @@ export function NewTaskModal({
     }
   }
 
+  const [typeManuallySet, setTypeManuallySet] = useState(false)
   const [draft, setDraft] = useState<NewTaskDraft>(() => {
     const initialDraft = buildInitialNewTaskDraft(
       initialProject,
@@ -112,6 +113,7 @@ export function NewTaskModal({
       initialTemplateId,
       settings?.default_template ?? null,
       settings,
+      typeOverride,
     )
     return keepOverrides({
       ...initialDraft,
@@ -172,6 +174,7 @@ export function NewTaskModal({
       nextProj,
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
+    setTypeManuallySet(false)
     setDraft(
       keepOverrides(
         buildInitialNewTaskDraft(
@@ -180,6 +183,7 @@ export function NewTaskModal({
           null,
           settings?.default_template ?? null,
           settings,
+          typeOverride,
         ),
       ),
     )
@@ -189,10 +193,10 @@ export function NewTaskModal({
     const target = nextTemplateId
       ? availableTemplates.find((t) => t.id === nextTemplateId) ?? null
       : null
-    const decision = evaluateTemplateSwitch(draft, target, false)
+    const decision = evaluateTemplateSwitch(draft, target, false, typeManuallySet)
     if (decision.kind === "apply") {
       setPendingTemplateConfirm({ open: false, targetId: null })
-      setDraft(keepOverrides(decision.nextDraft))
+      setDraft(decision.nextDraft)
     } else {
       setPendingTemplateConfirm({ open: true, targetId: decision.pendingTemplateId })
     }
@@ -203,7 +207,7 @@ export function NewTaskModal({
       ? availableTemplates.find((t) => t.id === pendingTemplateConfirm.targetId) ?? null
       : null
     setDraft((prev) =>
-      keepOverrides(applyTemplateToNewTaskDraft(prev, target, replaceDescription)),
+      applyTemplateToNewTaskDraft(prev, target, replaceDescription, typeManuallySet),
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
   }
@@ -245,6 +249,7 @@ export function NewTaskModal({
       } else {
         const taskType = projectTypes?.[shortcut.index]
         if (taskType) {
+          setTypeManuallySet(true)
           setDraft((prev) => ({ ...prev, taskType: taskType.id }))
         }
       }
@@ -476,9 +481,10 @@ export function NewTaskModal({
                   </span>
                   <select
                     value={draft.taskType}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setTypeManuallySet(true)
                       setDraft((prev) => ({ ...prev, taskType: event.target.value }))
-                    }
+                    }}
                     className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                   >
                     {selectedProject.config.types.map((item, index) => (
@@ -717,6 +723,7 @@ export function NewTaskModal({
                     onChange={(nextDesc) =>
                       setDraft((prev) => ({ ...prev, description: nextDesc }))
                     }
+                    onSubmitShortcut={() => formRef.current?.requestSubmit()}
                     allTasks={allTasks}
                   />
                 ) : (
@@ -725,6 +732,7 @@ export function NewTaskModal({
                     onChange={(nextDesc) =>
                       setDraft((prev) => ({ ...prev, description: nextDesc }))
                     }
+                    onSubmitShortcut={() => formRef.current?.requestSubmit()}
                     allTasks={allTasks}
                     rows={5}
                     ariaLabel={strings.newTaskModal.descriptionLabel}

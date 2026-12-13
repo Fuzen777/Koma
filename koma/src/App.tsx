@@ -68,7 +68,8 @@ import {
 } from "./shortcuts"
 import { strings } from "./strings"
 import { getActiveTaskTarget } from "./taskHover"
-import { findStatusIdByGroup } from "./taskUtils"
+import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
+import { TabCountBadge } from "./components/TabCountBadge"
 import { useToast } from "./toast"
 import { ArchiveView } from "./views/ArchiveView"
 import { CommandCenterView } from "./views/CommandCenterView"
@@ -741,6 +742,18 @@ function KomaShell() {
       ? projects.find((proj) => proj.uid === route.projectUid) ?? null
       : null
 
+  const { data: selectedProjectTasks = [] } = useTasks(
+    {
+      project_uid: selectedProject?.uid,
+      include_archived: true,
+    },
+    Boolean(selectedProject),
+  )
+  const projectTabCounts = useMemo(
+    () => computeProjectTabCounts(selectedProjectTasks),
+    [selectedProjectTasks],
+  )
+
   const settingsProject =
     route.kind === "project-settings"
       ? projects.find((proj) => proj.uid === route.projectUid) ?? null
@@ -830,6 +843,21 @@ function KomaShell() {
                     badge:
                       tab === "checks" ? (
                         <WaitingChecksBadge count={waitingChecks.get(selectedProject.uid) ?? 0} />
+                      ) : tab === "concerns" ? (
+                        <TabCountBadge
+                          count={projectTabCounts.concerns}
+                          title={strings.projectTabs.badgeTitles.concerns}
+                        />
+                      ) : tab === "parked" ? (
+                        <TabCountBadge
+                          count={projectTabCounts.parked}
+                          title={strings.projectTabs.badgeTitles.parked}
+                        />
+                      ) : tab === "archive" ? (
+                        <TabCountBadge
+                          count={projectTabCounts.archive}
+                          title={strings.projectTabs.badgeTitles.archive}
+                        />
                       ) : undefined,
                   })),
                   active: route.tab,

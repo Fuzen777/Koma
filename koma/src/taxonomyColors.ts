@@ -115,3 +115,17 @@ export function priorityColorToken(priority: number): string {
 export function tintedBadgeStyle(cssColor: string | null): CSSProperties | undefined {
   return cssColor ? ({ "--badge-color": cssColor } as CSSProperties) : undefined
 }
+
+/** Resolves a board column's accent color from its status or type taxonomy. */
+export function resolveBoardColumnColor(
+  column: { axis: "status" | "type"; valueId: string; statusGroup?: StatusGroup },
+  projectConfig?: ProjectConfig,
+): string | null {
+  return column.axis === "status"
+    ? resolveStatusColor(column.valueId, column.statusGroup ?? "pending", projectConfig)
+    : resolveTypeColor(column.valueId, projectConfig)
+}
+
+export function tintedColumnStyle(cssColor: string | null): CSSProperties | undefined {
+  return cssColor ? ({ "--column-color": cssColor } as CSSProperties) : undefined
+}

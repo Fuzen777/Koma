@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-110",
+  "aliases": [
+    "TSUN-043"
+  ],
+  "title": "Ctrl + Enter to Submit Comment not Working after Visual Editor.",
+  "description": "",
+  "type": "bug",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 81000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "4e2e915e-1af0-4a8d-9482-80cdfc0eee85",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-110 (effort xs): giving MarkdownEditor's keydown handler highest CodeMirror precedence (`Prec.highest`) so `Ctrl+Enter` submits comments instead of inserting a blank line via `defaultKeymap`.",
+      "created_at": "2026-12-13T02:42:36Z",
+      "updated_at": "2026-12-13T02:42:36Z"
+    },
+    {
+      "id": "ac5cce88-2fa5-40ff-b10f-b1dc1cc8a754",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Fixed KOMA-110 in v0.1.99: wrapped MarkdownEditor's `EditorView.domEventHandlers` keydown listener in `Prec.highest(...)` before `defaultKeymap`, stopped propagation on handled `Ctrl+Enter`, guarded `addComment.isPending` in `TaskDrawer`, wired `onSubmitShortcut` into New Task description editors, and added a regression test in `markdownEditing.test.ts`. Verified with `.\\Scripts\\Check.cmd` (46/46 Vitest files, 188 tests) and `npm --prefix koma run build`.",
+      "created_at": "2026-12-13T02:46:56Z",
+      "updated_at": "2026-12-13T02:46:56Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "bug",
+  "review_since": "2026-12-13T02:46:56Z",
+  "changelog_entry": "Fixed Ctrl+Enter inside the Markdown visual editor so comments (and New Task descriptions) submit cleanly instead of inserting a blank line.",
+  "created_at": "2026-12-13T02:07:24Z",
+  "updated_at": "2026-12-13T02:46:56Z",
+  "closed_at": null
+}

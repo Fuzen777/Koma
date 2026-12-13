@@ -5,11 +5,13 @@ import {
   isBuiltinStatusId,
   isBuiltinTypeId,
   priorityColorToken,
+  resolveBoardColumnColor,
   resolveLabelColor,
   resolveStatusColor,
   resolveTypeColor,
   statusGroupColor,
   tintedBadgeStyle,
+  tintedColumnStyle,
 } from "./taxonomyColors"
 
 function makeConfig(): ProjectConfig {
@@ -92,6 +94,33 @@ describe("taxonomyColors", () => {
     expect(tintedBadgeStyle(null)).toBeUndefined()
     expect(tintedBadgeStyle("var(--color-hue-red)")).toEqual({
       "--badge-color": "var(--color-hue-red)",
+    })
+  })
+
+  it("resolves subtle board column tints for status and type axes and skips neutral columns", () => {
+    const config = makeConfig()
+    expect(
+      resolveBoardColumnColor({ axis: "status", valueId: "current", statusGroup: "active" }, config),
+    ).toBe("var(--color-group-active)")
+    expect(
+      resolveBoardColumnColor({ axis: "status", valueId: "qa", statusGroup: "review" }, config),
+    ).toBe("#12ab34")
+    expect(
+      resolveBoardColumnColor({ axis: "status", valueId: "pending", statusGroup: "pending" }, config),
+    ).toBeNull()
+
+    expect(resolveBoardColumnColor({ axis: "type", valueId: "bug" }, config)).toBe(
+      "var(--color-hue-red)",
+    )
+    expect(resolveBoardColumnColor({ axis: "type", valueId: "spike" }, config)).toBe(
+      "var(--color-hue-cyan)",
+    )
+    expect(resolveBoardColumnColor({ axis: "type", valueId: "task" }, config)).toBeNull()
+    expect(resolveBoardColumnColor({ axis: "type", valueId: "chore" }, config)).toBeNull()
+
+    expect(tintedColumnStyle(null)).toBeUndefined()
+    expect(tintedColumnStyle("var(--color-hue-teal)")).toEqual({
+      "--column-color": "var(--color-hue-teal)",
     })
   })
 })

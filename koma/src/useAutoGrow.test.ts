@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { computeFocusGrowMetrics, FOCUS_GROW_MIN_MAX_HEIGHT } from "./useAutoGrow"
 
+const changelogFieldSources = import.meta.glob<string>("./components/ChangelogEntryField.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+})
+
 describe("computeFocusGrowMetrics", () => {
   it("fits short content without internal scrolling", () => {
     expect(
@@ -42,5 +48,15 @@ describe("computeFocusGrowMetrics", () => {
       maxHeight: FOCUS_GROW_MIN_MAX_HEIGHT,
       overflowY: "auto",
     })
+  })
+})
+
+describe("ChangelogEntryField auto-grow behavior", () => {
+  it("uses always-fitting useAutoGrow instead of focus-only AutoGrowTextarea", () => {
+    const source = changelogFieldSources["./components/ChangelogEntryField.tsx"]
+    expect(source).toBeDefined()
+    expect(source).toContain("useAutoGrow(")
+    expect(source).not.toContain("AutoGrowTextarea")
+    expect(source).toContain("rows={2}")
   })
 })

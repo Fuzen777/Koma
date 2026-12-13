@@ -5,6 +5,7 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import {
   collectRelatedLinks,
   clampCardTitleLines,
+  computeProjectTabCounts,
   createDefaultListFilter,
   filterAndSortListTasks,
   filterBoardDoneTasks,
@@ -206,5 +207,31 @@ describe("formatTaskIdAndTitle", () => {
   it("falls back to the task ID when the title is empty or blank", () => {
     expect(formatTaskIdAndTitle("KOMA-104", "")).toBe("KOMA-104")
     expect(formatTaskIdAndTitle("KOMA-104", "   ")).toBe("KOMA-104")
+  })
+})
+
+describe("computeProjectTabCounts", () => {
+  it("counts open concerns, parked tasks, and exact archive totals without a cap", () => {
+    const doneTasks = Array.from({ length: 105 }, (_, index) =>
+      makeTaskRecord({ id: `KOMA-D${index}`, group: "done", status: "done" }),
+    )
+    const tasks = [
+      makeTaskRecord({ id: "KOMA-C1", type: "concern", group: "pending", status: "pending" }),
+      makeTaskRecord({ id: "KOMA-C2", type: "concern", group: "done", status: "done" }),
+      makeTaskRecord({ id: "KOMA-P1", group: "parked", status: "parked" }),
+      makeTaskRecord({ id: "KOMA-P2", group: "parked", status: "later" }),
+      makeTaskRecord({ id: "KOMA-A1", group: "active", status: "current" }),
+      ...doneTasks,
+    ]
+    expect(computeProjectTabCounts(tasks)).toEqual({
+      concerns: 1,
+      parked: 2,
+      archive: 106,
+    })
+    expect(computeProjectTabCounts([])).toEqual({
+      concerns: 0,
+      parked: 0,
+      archive: 0,
+    })
   })
 })

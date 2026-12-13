@@ -35,6 +35,27 @@ export type TemplateSwitchDecision =
   | { kind: "apply"; nextDraft: NewTaskDraft }
   | { kind: "confirm"; pendingTemplateId: string | null }
 
+export function findTemplateForType(
+  templates: ReadonlyArray<Template>,
+  projectTemplates: ReadonlyArray<Template>,
+  typeId: string | null,
+): Template | null {
+  if (!typeId) {
+    return null
+  }
+  const needle = typeId.toLowerCase()
+  const projectIds = new Set(projectTemplates.map((template) => template.id.toLowerCase()))
+  return (
+    templates.find(
+      (template) =>
+        template.default_type?.toLowerCase() === needle &&
+        projectIds.has(template.id.toLowerCase()),
+    ) ??
+    templates.find((template) => template.default_type?.toLowerCase() === needle) ??
+    null
+  )
+}
+
 export function buildInitialNewTaskDraft(
   project: ProjectSummary | undefined,
   templates: ReadonlyArray<Template>,
@@ -44,6 +65,8 @@ export function buildInitialNewTaskDraft(
   globalDefaultTemplateId: string | null = null,
   /** Global New Task Status and Type, for projects without their own. */
   globalNewTask: Partial<Pick<AppSettings, "new_task_status" | "new_task_type">> | null = null,
+  /** Optional type override (e.g. from a Type column `+`); picks a matching template if no template was explicitly requested. */
+  preferredTypeId: string | null = null,
 ): NewTaskDraft {
   if (!project) {
     return {
@@ -69,6 +92,7 @@ export function buildInitialNewTaskDraft(
       : null
   const defaultTemplate =
     findById(preferredTemplateId) ??
+    (preferredTypeId ? findTemplateForType(templates, project.config.templates ?? [], preferredTypeId) : null) ??
     findById(project.config.default_template) ??
     findById(globalDefaultTemplateId)
 
@@ -118,9 +142,10 @@ export function applyTemplateToNewTaskDraft(
   draft: NewTaskDraft,
   targetTemplate: Template | null,
   replaceDescription: boolean,
+  preserveType: boolean = false,
 ): NewTaskDraft {
   const nextBody = targetTemplate?.body ?? ""
-  const nextType = targetTemplate?.default_type ?? draft.taskType
+  const nextType = !preserveType && targetTemplate?.default_type ? targetTemplate.default_type : draft.taskType
   const nextStatus = targetTemplate?.default_status ?? draft.status
   const nextPriority =
     targetTemplate?.default_priority !== null &&
@@ -155,6 +180,7 @@ export function evaluateTemplateSwitch(
   draft: NewTaskDraft,
   targetTemplate: Template | null,
   forceReplace: boolean = false,
+  preserveType: boolean = false,
 ): TemplateSwitchDecision {
   const targetBodyIsEmpty = (targetTemplate?.body ?? "").trim().length === 0
   if (!forceReplace && isNewTaskDescriptionDirty(draft)) {
@@ -162,7 +188,7 @@ export function evaluateTemplateSwitch(
       // Nothing to offer in place of the user's text: keep it and apply the other defaults.
       return {
         kind: "apply",
-        nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, false),
+        nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, false, preserveType),
       }
     }
     return {
@@ -172,7 +198,7 @@ export function evaluateTemplateSwitch(
   }
   return {
     kind: "apply",
-    nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, true),
+    nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, true, preserveType),
   }
 }
 

@@ -700,6 +700,17 @@ input[type="checkbox"]:active:not(:disabled) {
   background-color: var(--badge-color);
 }
 
+/* Subtle column and header washes driven by --column-color (KOMA-105). */
+.koma-tinted-column {
+  border-color: color-mix(in srgb, var(--column-color) 24%, var(--color-line));
+  background-color: color-mix(in srgb, var(--column-color) 5%, var(--color-card));
+}
+
+.koma-tinted-column-header {
+  border-bottom-color: color-mix(in srgb, var(--column-color) 20%, var(--color-line));
+  background-color: color-mix(in srgb, var(--column-color) 9%, transparent);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--motion-panel);

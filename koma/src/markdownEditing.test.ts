@@ -140,5 +140,7 @@ describe("MarkdownEditor full-height click area", () => {
     expect(source).toContain('boxSizing: "border-box"')
     expect(source).toContain("onMouseDown=")
     expect(source).toContain("view.focus()")
+    expect(source).toContain("Prec.highest(")
+    expect(source).toContain("event.stopPropagation()")
   })
 })

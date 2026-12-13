@@ -1,8 +1,8 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { Task } from "../bindings/Task"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
-import { AutoGrowTextarea } from "./AutoGrowTextarea"
+import { useAutoGrow } from "../useAutoGrow"
 
 /** Created, updated and done dates with the project versions stamped on them. */
 function TaskDates({ task }: { task: Task }) {
@@ -37,6 +37,8 @@ export function ChangelogEntryField({
     setSynced(stored)
     setDraft(stored)
   }
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  useAutoGrow(textareaRef, draft)
 
   const commit = () => {
     const next = draft.trim()
@@ -50,7 +52,8 @@ export function ChangelogEntryField({
       <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
         {strings.changelog.entryLabel}
       </h2>
-      <AutoGrowTextarea
+      <textarea
+        ref={textareaRef}
         aria-label={strings.changelog.entryLabel}
         rows={2}
         value={draft}
@@ -63,7 +66,7 @@ export function ChangelogEntryField({
             setDraft(stored)
           }
         }}
-        className="resize-y rounded-lg border border-line bg-input px-3 py-2 text-xs text-fg placeholder:text-fg-muted"
+        className="resize-none overflow-hidden rounded-lg border border-line bg-input px-3 py-2 text-xs text-fg placeholder:text-fg-muted"
       />
       <TaskDates task={task} />
     </section>

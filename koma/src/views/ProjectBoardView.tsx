@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   DndContext,
@@ -88,6 +88,7 @@ import {
 } from "../queries"
 import { matchesEffortFilter, type EffortFilterValue } from "../effort"
 import { isConcern, withoutConcernType } from "../concerns"
+import { resolveBoardColumnColor, tintedColumnStyle } from "../taxonomyColors"
 import {
   BOARD_CARD_MOTION,
   COLLAPSE_MOTION,
@@ -464,11 +465,19 @@ function BoardColumn({
   const visibleSubGroups = subGroups?.filter(
     (subGroup) => showEmptySubGroups || subGroup.cards.length > 0,
   )
+  const columnColor = resolveBoardColumnColor(column, projectConfig)
+  const columnStyle: CSSProperties | undefined = (() => {
+    const tint = isDropTarget ? undefined : tintedColumnStyle(columnColor)
+    if (minWidth <= 0) {
+      return tint
+    }
+    return tint ? { minWidth, ...tint } : { minWidth }
+  })()
 
   return (
     <section
       ref={sectionRef}
-      style={minWidth > 0 ? { minWidth } : undefined}
+      style={columnStyle}
       onContextMenu={(event) => {
         // Cards open their own menu and mark the event handled.
         if (event.defaultPrevented) {
@@ -479,13 +488,17 @@ function BoardColumn({
       }}
       className={`relative flex h-full min-h-0 min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
-          ? "border-accent-border bg-accent-soft/40"
-          : "border-line bg-card/60"
+          ? "border-accent-border bg-accent-soft/40 ring-1 ring-inset ring-accent-border"
+          : columnColor
+            ? "koma-tinted-column"
+            : "border-line bg-card/60"
       }`}
     >
       <header
         ref={subGroups ? setNodeRef : undefined}
-        className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5"
+        className={`flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5 ${
+          !isDropTarget && columnColor ? "koma-tinted-column-header rounded-t-[11px]" : ""
+        }`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-[13px] font-semibold text-fg">{column.label}</h2>

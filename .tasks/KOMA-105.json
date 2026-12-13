@@ -5,7 +5,7 @@
   "title": "Tint Board Columns With Status and Type Colors",
   "description": "## Current\n\n## Proposed\n\nSo colors are subtly tinted with their pill color - this also allows the user to progressively associate the color to the type.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -22,11 +22,29 @@
       "body": "## Design Decisions (2026-12-13)\n\n1. **Scope**: Apply column tints to **both Status and Type columns** across all three board modes (**Status**, **Type**, and **Custom**). Sub-group headers stay neutral.\n2. **Color source**: Resolve each column's color via the existing `taxonomyColors.ts` helpers (`resolveStatusColor` for status columns, `resolveTypeColor` for type columns). Columns whose resolved color is `null` (Pending, Task, Chore, uncolored custom items) stay neutral (`border-line bg-card/60`).\n3. **Visual treatment**:\n   - 3-1. Subtle full-column wash (~5% surface tint + soft tinted border via `color-mix(in srgb, var(--column-color) ...)`) so task cards remain crisp and high-contrast.\n   - 3-2. Slightly richer header tint (~9% wash) so the column identity reads at a glance and reinforces the pill color association.\n\n**Current state**: `BoardColumn` in `koma/src/views/ProjectBoardView.tsx` renders uniform neutral `border-line bg-card/60`. `koma/src/taxonomyColors.ts` already resolves both status and type hues, and `koma/src/index.css` already uses CSS custom properties + `color-mix(...)` for Light/Dark-safe tints (`.koma-tinted-badge`).\n\n**Assumed, not discussed**: Drive tints strictly through a CSS custom property (`--column-color`) and classes in `koma/src/index.css` (no raw hex in React; supports Dark/Light mode and custom `#rrggbb`); active drag-over state (`isDropTarget`) overrides the column tint with a clear drop highlight (even on blue Active/Feature columns); always enabled with no separate Settings toggle.\n\n**Effort (`s`)**: Small CSS token/class addition in `index.css` and styling hookup on `BoardColumn` in `ProjectBoardView.tsx` using existing `taxonomyColors.ts` resolvers, plus tests.",
       "created_at": "2026-12-13T01:22:23Z",
       "updated_at": "2026-12-13T01:22:23Z"
+    },
+    {
+      "id": "93f2932d-db00-4f53-a1d9-d5bf37214f40",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-105: tinting Status, Type, and Custom board columns with semantic status and type colors.",
+      "created_at": "2026-12-13T02:42:36Z",
+      "updated_at": "2026-12-13T02:42:36Z"
+    },
+    {
+      "id": "7e48a0c3-aab2-4a3e-9fb5-94278f8e89f5",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-105 in v0.1.99: added `resolveBoardColumnColor` and `tintedColumnStyle` in `taxonomyColors.ts`, `.koma-tinted-column` and `.koma-tinted-column-header` CSS tokens/rules in `index.css`, wired them into `BoardColumn` in `ProjectBoardView.tsx` (with crisp drag-target override), and added tests in `taxonomyColors.test.ts`. Verified with `.\\Scripts\\Check.cmd` and `npm --prefix koma run build`.",
+      "created_at": "2026-12-13T02:46:57Z",
+      "updated_at": "2026-12-13T02:46:57Z"
     }
   ],
   "effort": "s",
   "template": "improvement",
+  "review_since": "2026-12-13T02:46:57Z",
+  "changelog_entry": "Added subtle theme-aware status and type color washes to board columns and headers across Status, Type, and Custom boards.",
   "created_at": "2026-12-13T00:42:12Z",
-  "updated_at": "2026-12-13T01:22:23Z",
+  "updated_at": "2026-12-13T02:46:57Z",
   "closed_at": null
 }

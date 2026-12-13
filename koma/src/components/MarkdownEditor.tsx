@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
-import { Compartment, EditorState, Transaction } from "@codemirror/state"
+import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state"
 import { EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import {
@@ -308,6 +308,67 @@ export function MarkdownEditor({
     const state = EditorState.create({
       doc: initial.value,
       extensions: [
+        // Give custom submit/shortcut/mention handlers priority over defaultKeymap (e.g. Mod-Enter).
+        Prec.highest(
+          EditorView.domEventHandlers({
+            keydown(event) {
+              // Mention autocomplete controls when popup is open.
+              if (isPopupOpenRef.current && candidatesRef.current.length > 0) {
+                const list = candidatesRef.current
+                const currentIdx = clampedHighlightRef.current
+                if (event.key === "ArrowDown") {
+                  event.preventDefault()
+                  setHighlightedIndex((currentIdx + 1) % list.length)
+                  return true
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault()
+                  setHighlightedIndex((currentIdx - 1 + list.length) % list.length)
+                  return true
+                }
+                if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault()
+                  selectCandidateRef.current(list[currentIdx])
+                  return true
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const match = activeMatchRef.current
+                  if (match) {
+                    setDismissedStartIndex(match.startIndex)
+                  }
+                  return true
+                }
+              }
+
+              // Guard Ctrl chords for BÉPO azerty-ctrl using physical VK codes while skipping AltGr/Meta.
+              if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+                if (event.code === "Enter" || event.code === "NumpadEnter") {
+                  if (onSubmitRef.current) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onSubmitRef.current()
+                    return true
+                  }
+                } else if (event.code === "KeyB") {
+                  event.preventDefault()
+                  applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "**"))
+                  return true
+                } else if (event.code === "KeyI") {
+                  event.preventDefault()
+                  applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "*"))
+                  return true
+                } else if (event.code === "KeyE") {
+                  event.preventDefault()
+                  applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "`"))
+                  return true
+                }
+              }
+              return false
+            },
+          }),
+        ),
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         markdown({ base: markdownLanguage, extensions: GFM }),
@@ -339,63 +400,6 @@ export function MarkdownEditor({
           } else if (update.selectionSet) {
             setCaretIndex(update.state.selection.main.head)
           }
-        }),
-        EditorView.domEventHandlers({
-          keydown(event) {
-            // Mention autocomplete controls when popup is open.
-            if (isPopupOpenRef.current && candidatesRef.current.length > 0) {
-              const list = candidatesRef.current
-              const currentIdx = clampedHighlightRef.current
-              if (event.key === "ArrowDown") {
-                event.preventDefault()
-                setHighlightedIndex((currentIdx + 1) % list.length)
-                return true
-              }
-              if (event.key === "ArrowUp") {
-                event.preventDefault()
-                setHighlightedIndex((currentIdx - 1 + list.length) % list.length)
-                return true
-              }
-              if (event.key === "Enter" || event.key === "Tab") {
-                event.preventDefault()
-                selectCandidateRef.current(list[currentIdx])
-                return true
-              }
-              if (event.key === "Escape") {
-                event.preventDefault()
-                event.stopPropagation()
-                const match = activeMatchRef.current
-                if (match) {
-                  setDismissedStartIndex(match.startIndex)
-                }
-                return true
-              }
-            }
-
-            // Guard Ctrl chords for BÉPO azerty-ctrl using physical VK codes while skipping AltGr/Meta.
-            if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
-              if (event.code === "Enter" || event.code === "NumpadEnter") {
-                if (onSubmitRef.current) {
-                  event.preventDefault()
-                  onSubmitRef.current()
-                  return true
-                }
-              } else if (event.code === "KeyB") {
-                event.preventDefault()
-                applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "**"))
-                return true
-              } else if (event.code === "KeyI") {
-                event.preventDefault()
-                applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "*"))
-                return true
-              } else if (event.code === "KeyE") {
-                event.preventDefault()
-                applyTransformRef.current((t, f, to) => toggleInlineWrap(t, f, to, "`"))
-                return true
-              }
-            }
-            return false
-          },
         }),
       ],
     })

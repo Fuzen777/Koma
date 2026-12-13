@@ -2,6 +2,22 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.99 - 2026-12-13
+
+### Added
+
+- KOMA-102. Added neutral title-bar count badges to the `Concerns` (open concerns), `Parked`, and `Archive` project tabs (hidden when zero, animated with `AnimatedCount`) so waiting items stand out at a glance alongside `Checks`.
+
+### Changed
+
+- KOMA-105. Added subtle theme-aware semantic color washes to board column borders, backgrounds, and headers across Status, Type, and Custom boards while leaving neutral columns untouched and preserving a distinct drop highlight.
+- KOMA-106. Switched the Task Drawer Changelog Entry box to always-fitting auto-grow (`useAutoGrow`) so multi-line entries stay readable without clicking into the field.
+- KOMA-107. Matched New Task template selection to column/menu `typeOverride` on open and kept **Template → Type** synced one-way until **Type** is manually changed.
+
+### Fixed
+
+- KOMA-110. Gave `MarkdownEditor`'s custom keymap highest CodeMirror precedence (`Prec.highest`) so `Ctrl+Enter` submits comments (and New Task descriptions) cleanly instead of inserting a blank line via `defaultKeymap`.
+
 ## 0.1.98 - 2026-12-13
 
 ### Fixed

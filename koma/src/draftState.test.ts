@@ -149,4 +149,90 @@ describe("draftState", () => {
     expect(loadedExternal.savedText).toBe("Agent added verification summary")
     expect(loadedExternal.externalConflict).toBeNull()
   })
+
+  it("matches preferredTypeId to a template on initial open while keeping explicit templates first", () => {
+    const projectBugTemplate: Template = {
+      id: "proj-bug",
+      name: "Project Bug",
+      title_prefix: null,
+      default_type: "bug",
+      default_status: null,
+      default_priority: 7,
+      default_labels: [],
+      body: "## Project Bug",
+    }
+    const mergedTemplates = [...SAMPLE_TEMPLATES, projectBugTemplate]
+    const withProjectTemplate = {
+      ...SAMPLE_PROJECT,
+      config: {
+        ...SAMPLE_PROJECT.config,
+        default_template: null,
+        templates: [projectBugTemplate],
+      },
+    }
+
+    const fromBugColumn = buildInitialNewTaskDraft(
+      withProjectTemplate,
+      mergedTemplates,
+      null,
+      "feature-spec",
+      null,
+      "bug",
+    )
+    expect(fromBugColumn.templateId).toBe("proj-bug")
+
+    const withExplicitFollowUp = buildInitialNewTaskDraft(
+      withProjectTemplate,
+      mergedTemplates,
+      "feature-spec",
+      null,
+      null,
+      "bug",
+    )
+    expect(withExplicitFollowUp.templateId).toBe("feature-spec")
+  })
+
+  it("syncs Type on template switch unless manually overridden and leaves Type intact when default_type is unset", () => {
+    const blankTemplate: Template = {
+      id: "blank",
+      name: "Blank",
+      title_prefix: null,
+      default_type: null,
+      default_status: null,
+      default_priority: null,
+      default_labels: [],
+      body: "",
+    }
+    const initial = buildInitialNewTaskDraft(
+      SAMPLE_PROJECT,
+      SAMPLE_TEMPLATES,
+      null,
+      null,
+      null,
+      "bug",
+    )
+    expect(initial.taskType).toBe("bug")
+
+    // Switching template without manual type override updates taskType.
+    const autoSwitched = evaluateTemplateSwitch(initial, SAMPLE_TEMPLATES[1], false, false)
+    expect(autoSwitched.kind).toBe("apply")
+    if (autoSwitched.kind === "apply") {
+      expect(autoSwitched.nextDraft.taskType).toBe("feature")
+
+      // Switching to a template without default_type keeps the current taskType.
+      const unsetSwitched = evaluateTemplateSwitch(autoSwitched.nextDraft, blankTemplate, false, false)
+      expect(unsetSwitched.kind).toBe("apply")
+      if (unsetSwitched.kind === "apply") {
+        expect(unsetSwitched.nextDraft.taskType).toBe("feature")
+      }
+    }
+
+    // Once user manually sets Type, switching template preserves that choice.
+    const manualChoice = { ...initial, taskType: "task" }
+    const keptManual = evaluateTemplateSwitch(manualChoice, SAMPLE_TEMPLATES[1], false, true)
+    expect(keptManual.kind).toBe("apply")
+    if (keptManual.kind === "apply") {
+      expect(keptManual.nextDraft.taskType).toBe("task")
+    }
+  })
 })

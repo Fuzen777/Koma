@@ -447,7 +447,7 @@ function DrawerBody({
 
   const handleAddComment = async () => {
     const trimmed = commentBody.trim()
-    if (!trimmed) {
+    if (!trimmed || addComment.isPending) {
       return
     }
     try {

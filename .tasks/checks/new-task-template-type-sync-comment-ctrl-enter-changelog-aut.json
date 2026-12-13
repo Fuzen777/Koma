@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "new-task-template-type-sync-comment-ctrl-enter-changelog-aut",
+  "title": "New Task Template-Type Sync, Comment Ctrl+Enter & Changelog Auto-Grow",
+  "steps": "1. Type a comment in Task Drawer and press Ctrl+Enter (and press Ctrl+Enter inside New Task's Markdown description).\n2. Open a task with a multi-line Changelog Entry and verify it expands fully without focusing.\n3. Click `+` on a Type column (e.g. Bug or Improvement), verify matching template + Type are selected, switch Templates back and forth, then manually pick a Type and switch Template again.",
+  "expected": "1. Pressing Ctrl+Enter inside the Task Drawer comment MarkdownEditor submits the comment cleanly without inserting a blank line, and New Task description editors submit cleanly once.\n2. Changelog Entry box expands automatically to show multi-line entries without clicking into it and refits on drawer resize.\n3. Opening New Task from a Type column `+` selects its matching template + Type; changing Template syncs Type one-way until Type is manually changed, and switching templates never snaps back to the original column's Type.",
+  "tasks": [
+    "KOMA-106",
+    "KOMA-107",
+    "KOMA-110"
+  ],
+  "runs": [
+    {
+      "id": "372ec858-64bf-4fc6-92d5-650eb6bd771b",
+      "result": "passed",
+      "evidence": "Added Prec.highest keydown handling in MarkdownEditor + double-post guard in TaskDrawer + onSubmitShortcut in NewTaskModal (KOMA-110), switched ChangelogEntryField to useAutoGrow (KOMA-106), and updated draftState/NewTaskModal template-type syncing (KOMA-107). Verified via .\\Scripts\\Check.cmd (46 Vitest files / 188 tests passed, Rust/TS/ESLint green) and npm --prefix koma run build.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-13T02:46:56Z"
+    }
+  ],
+  "created_at": "2026-12-13T02:46:56Z",
+  "updated_at": "2026-12-13T02:46:56Z"
+}

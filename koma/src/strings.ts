@@ -110,6 +110,11 @@ export const strings = {
     checks: "Checks",
     parked: "Parked",
     archive: "Archive",
+    badgeTitles: {
+      concerns: "Open Concerns",
+      parked: "Parked Tasks",
+      archive: "Archived Tasks",
+    },
   },
 
   statuses: {

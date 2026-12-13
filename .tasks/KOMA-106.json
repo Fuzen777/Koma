@@ -5,7 +5,7 @@
   "title": "Always Auto-Grow Changelog Entry Field",
   "description": "## Current\n\n## Proposed\n\nDo that even if the box isn’t actively selected, so the user can read it without interacting with it.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -22,11 +22,29 @@
       "body": "## Design Decisions (2026-12-13)\n\nApproved as Already Clear without grilling.\n\n**Current state**: `ChangelogEntryField.tsx` uses `AutoGrowTextarea` (`useFocusAutoGrow`), which only expands while focused and collapses back to `rows={2}` on blur. `koma/src/useAutoGrow.ts` already exports an always-fitting `useAutoGrow(ref, value)` hook (used by the Task Title field) that refits on value and container-width changes.\n\n**Assumed, not discussed**: Switch `ChangelogEntryField.tsx` to always-fit `useAutoGrow` (or an always-fit mode on `AutoGrowTextarea`) while keeping `rows={2}` as the minimum resting height so the full changelog entry stays readable without focusing the field and refits when the drawer resizes/expands.\n\n**Effort (`xs`)**: Tiny frontend swap reusing the existing `useAutoGrow` hook plus a focused test.",
       "created_at": "2026-12-13T01:22:23Z",
       "updated_at": "2026-12-13T01:22:23Z"
+    },
+    {
+      "id": "cea5f043-ecd7-439b-9a0c-ece6b5c20529",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-106: switching `ChangelogEntryField` to always-fitting `useAutoGrow`.",
+      "created_at": "2026-12-13T02:42:36Z",
+      "updated_at": "2026-12-13T02:42:36Z"
+    },
+    {
+      "id": "a4b6c304-6fd1-44e5-b476-cc61032f4e3d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-106 in v0.1.99: updated `ChangelogEntryField.tsx` to use always-fitting `useAutoGrow` with `rows={2}` instead of focus-only `AutoGrowTextarea`, and added a regression test in `useAutoGrow.test.ts`. Verified with `.\\Scripts\\Check.cmd` and `npm --prefix koma run build`.",
+      "created_at": "2026-12-13T02:46:57Z",
+      "updated_at": "2026-12-13T02:46:57Z"
     }
   ],
   "effort": "xs",
   "template": "improvement",
+  "review_since": "2026-12-13T02:46:57Z",
+  "changelog_entry": "Switched the Task Drawer Changelog Entry field to always-fitting auto-grow so full entries stay readable without focusing.",
   "created_at": "2026-12-13T00:53:33Z",
-  "updated_at": "2026-12-13T01:22:23Z",
+  "updated_at": "2026-12-13T02:46:57Z",
   "closed_at": null
 }

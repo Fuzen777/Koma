@@ -1,3 +1,4 @@
+import { isConcern } from "./concerns"
 import { effortRank, matchesEffortFilter, type EffortFilterValue } from "./effort"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { StatusDef } from "./bindings/StatusDef"
@@ -281,6 +282,21 @@ export function selectArchiveTasks(tasks: ReadonlyArray<TaskRecord>): TaskRecord
         parseTimestampMs(b.task.closed_at ?? b.task.updated_at) -
         parseTimestampMs(a.task.closed_at ?? a.task.updated_at),
     )
+}
+
+export interface ProjectTabCounts {
+  concerns: number
+  parked: number
+  archive: number
+}
+
+/** Project-wide tab badge counts matching Concerns (open), Parked, and Archive tabs. */
+export function computeProjectTabCounts(tasks: ReadonlyArray<TaskRecord>): ProjectTabCounts {
+  return {
+    concerns: tasks.filter((rec) => isConcern(rec) && rec.status_group !== "done").length,
+    parked: tasks.filter((rec) => rec.status_group === "parked").length,
+    archive: selectArchiveTasks(tasks).length,
+  }
 }
 
 export function groupCommandCenterTasks(

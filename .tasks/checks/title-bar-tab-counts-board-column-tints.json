@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "title-bar-tab-counts-board-column-tints",
+  "title": "Title Bar Tab Counts & Board Column Tints",
+  "steps": "1. Open a project with open concerns, parked tasks, and done tasks; inspect the title-bar View Switcher badges and close all concerns / check an empty category to confirm hiding at 0.\n2. Switch Board between Group By Status, Type, and Custom; inspect column & header tints in both Dark and Light themes, and drag a card over a column (including a blue In Progress / Feature column) to check the drop highlight.",
+  "expected": "1. Concerns tab shows a neutral count pill when open concerns exist (hidden once closed), Parked shows total parked tasks, Archive shows exact done count (no 99+ cap), and Checks retains its distinct amber flask badge; all disappear at 0.\n2. Board columns across Status, Type, and Custom boards show subtle semantic color washes on borders, column backgrounds, and headers (with neutral columns staying uncolored), switching cleanly to a clear accent drop target on drag hover.",
+  "tasks": [
+    "KOMA-102",
+    "KOMA-105"
+  ],
+  "runs": [
+    {
+      "id": "68fc3557-1509-46b1-96d9-290be1bdea9d",
+      "result": "passed",
+      "evidence": "Implemented TabCountBadge + computeProjectTabCounts (KOMA-102) and resolveBoardColumnColor + .koma-tinted-column classes (KOMA-105). Verified via .\\Scripts\\Check.cmd (Rust fmt/clippy/178 passed + 1 ignored tests, tsc -b, eslint --max-warnings 0, 46 Vitest files / 188 tests passed) and npm --prefix koma run build.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-13T02:46:56Z"
+    }
+  ],
+  "created_at": "2026-12-13T02:46:56Z",
+  "updated_at": "2026-12-13T02:46:56Z"
+}
