@@ -8,7 +8,6 @@ import { AppearanceControls } from "../components/AppearanceControls"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
-import { McpTrustTips } from "../components/McpTrustTips"
 import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { OnboardingStep } from "../onboarding"
 import { useAppMeta, useSaveSettings, useSettings } from "../queries"
@@ -313,7 +312,6 @@ export function SettingsView({
 
         <CliPathRow />
         <McpSetupCard />
-        <McpTrustTips />
         <AgentsMdCard />
       </section>
     </div>

@@ -45,6 +45,21 @@ pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_list_templates",
 ];
 
+/// Destructive MCP tools disabled when running `koma mcp --no-destructive`.
+pub const MCP_DESTRUCTIVE_TOOL_NAMES: &[&str] = &["koma_move_task", "koma_delete_task"];
+
+/// Runtime options controlling `koma mcp` tool exposure and dispatch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct McpOptions {
+    /// When true, omits destructive tools from discovery and rejects calls to them.
+    pub no_destructive: bool,
+}
+
+/// Returns true when an MCP tool performs destructive deletions or cross-project moves.
+pub fn is_destructive_tool(name: &str) -> bool {
+    MCP_DESTRUCTIVE_TOOL_NAMES.contains(&name)
+}
+
 /// Incoming JSON-RPC 2.0 request or notification.
 #[derive(Debug, Clone, Deserialize)]
 pub struct JsonRpcRequest {
@@ -159,9 +174,19 @@ impl From<TaskRecord> for McpTaskSummary {
 
 /// Parses a single JSON-RPC line, dispatches against `Engine`, and serializes the response if expected.
 pub fn handle_json_line(engine: &Engine, default_cwd: &Path, raw_line: &str) -> Option<String> {
+    handle_json_line_with_options(engine, default_cwd, raw_line, McpOptions::default())
+}
+
+/// Parses a single JSON-RPC line with explicit [`McpOptions`] and serializes the response if expected.
+pub fn handle_json_line_with_options(
+    engine: &Engine,
+    default_cwd: &Path,
+    raw_line: &str,
+    options: McpOptions,
+) -> Option<String> {
     let parsed: Result<JsonRpcRequest, _> = serde_json::from_str(raw_line);
     let response = match parsed {
-        Ok(request) => handle_request(engine, default_cwd, request)?,
+        Ok(request) => handle_request_with_options(engine, default_cwd, request, options)?,
         Err(error) => JsonRpcResponse::err(
             Value::Null,
             PARSE_ERROR_CODE,
@@ -176,6 +201,16 @@ pub fn handle_request(
     engine: &Engine,
     default_cwd: &Path,
     request: JsonRpcRequest,
+) -> Option<JsonRpcResponse> {
+    handle_request_with_options(engine, default_cwd, request, McpOptions::default())
+}
+
+/// Processes a parsed JSON-RPC 2.0 request with explicit [`McpOptions`]. Returns `None` for notifications.
+pub fn handle_request_with_options(
+    engine: &Engine,
+    default_cwd: &Path,
+    request: JsonRpcRequest,
+    options: McpOptions,
 ) -> Option<JsonRpcResponse> {
     // JSON-RPC notifications omit `id` and must never produce a response line on stdout.
     let id = request.id?;
@@ -207,8 +242,8 @@ pub fn handle_request(
             )
         }
         "ping" => JsonRpcResponse::ok(id, json!({})),
-        "tools/list" => JsonRpcResponse::ok(id, json!({ "tools": tool_definitions() })),
-        "tools/call" => handle_tools_call(engine, default_cwd, id, request.params),
+        "tools/list" => JsonRpcResponse::ok(id, json!({ "tools": tool_definitions_for(options) })),
+        "tools/call" => handle_tools_call(engine, default_cwd, id, request.params, options),
         method => JsonRpcResponse::err(
             id,
             METHOD_NOT_FOUND_CODE,
@@ -224,6 +259,7 @@ fn handle_tools_call(
     default_cwd: &Path,
     id: Value,
     params: Option<Value>,
+    options: McpOptions,
 ) -> JsonRpcResponse {
     let Some(params_val) = params else {
         return JsonRpcResponse::err(id, INVALID_PARAMS_CODE, "Missing params for tools/call");
@@ -247,7 +283,17 @@ fn handle_tools_call(
         );
     }
 
-    match dispatch_tool(engine, default_cwd, name, arguments) {
+    if options.no_destructive && is_destructive_tool(name) {
+        return tool_error_response(
+            id,
+            "TOOL_DISABLED",
+            format!(
+                "Tool '{name}' is disabled because the Koma MCP server is running with --no-destructive."
+            ),
+        );
+    }
+
+    match dispatch_tool(engine, default_cwd, name, arguments, options) {
         Ok(payload) => match serde_json::to_string(&payload) {
             Ok(text) => JsonRpcResponse::ok(
                 id,
@@ -607,6 +653,7 @@ fn dispatch_tool(
     default_cwd: &Path,
     name: &str,
     arguments: Value,
+    options: McpOptions,
 ) -> KomaResult<Value> {
     match name {
         "koma_prime" => {
@@ -616,7 +663,10 @@ fn dispatch_tool(
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty());
-            let (payload, _) = crate::prime::build_prime(engine, default_cwd, project)?;
+            let (mut payload, _) = crate::prime::build_prime(engine, default_cwd, project)?;
+            if options.no_destructive {
+                payload.mcp_tools.retain(|tool| !is_destructive_tool(tool));
+            }
             Ok(serde_json::to_value(payload)?)
         }
         "koma_list_projects" => {
@@ -1045,6 +1095,19 @@ fn destructive_annotations(idempotent: bool) -> Value {
     })
 }
 
+/// Returns JSON Schema tool definitions advertised by `tools/list` for the given [`McpOptions`].
+pub fn tool_definitions_for(options: McpOptions) -> Vec<Value> {
+    let mut defs = tool_definitions();
+    if options.no_destructive {
+        defs.retain(|tool| {
+            tool.get("name")
+                .and_then(Value::as_str)
+                .is_none_or(|name| !is_destructive_tool(name))
+        });
+    }
+    defs
+}
+
 /// Returns JSON Schema tool definitions advertised by `tools/list`.
 pub fn tool_definitions() -> Vec<Value> {
     vec![
@@ -1470,9 +1533,17 @@ mod tests {
             } else if matches!(name, "koma_delete_task" | "koma_move_task") {
                 assert_eq!(annotations["readOnlyHint"], json!(false), "{name}");
                 assert_eq!(annotations["destructiveHint"], json!(true), "{name}");
+                assert!(
+                    is_destructive_tool(name),
+                    "{name} must be in MCP_DESTRUCTIVE_TOOL_NAMES"
+                );
             } else {
                 assert_eq!(annotations["readOnlyHint"], json!(false), "{name}");
                 assert_eq!(annotations["destructiveHint"], json!(false), "{name}");
+                assert!(
+                    !is_destructive_tool(name),
+                    "{name} must not be in MCP_DESTRUCTIVE_TOOL_NAMES"
+                );
             }
         }
         let changelog = tools
@@ -1944,5 +2015,102 @@ mod tests {
         assert_eq!(check["runs"][0]["author_type"], "agent");
         assert_eq!(check["runs"][0]["result"], "partial");
         assert_eq!(check["runs"][0]["evidence"], "Unit tests passed.");
+    }
+
+    #[test]
+    fn no_destructive_mode_filters_list_prime_and_rejects_calls() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("proj");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "NoDestruct", "NDST")
+            .expect("init");
+
+        let created = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Protected task" }),
+        ));
+        let task_id = created["task"]["id"].as_str().unwrap().to_string();
+
+        let safe_opts = McpOptions {
+            no_destructive: true,
+        };
+        let list_line = handle_json_line_with_options(
+            &engine,
+            &proj,
+            &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }).to_string(),
+            safe_opts,
+        )
+        .unwrap();
+        let list_resp: Value = serde_json::from_str(&list_line).unwrap();
+        let names: Vec<&str> = list_resp["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t.get("name").and_then(Value::as_str))
+            .collect();
+        assert_eq!(
+            names.len(),
+            MCP_TOOL_NAMES.len() - MCP_DESTRUCTIVE_TOOL_NAMES.len()
+        );
+        for destructive in MCP_DESTRUCTIVE_TOOL_NAMES {
+            assert!(!names.contains(destructive));
+        }
+
+        let prime_line = handle_json_line_with_options(
+            &engine,
+            &proj,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": { "name": "koma_prime", "arguments": {} }
+            })
+            .to_string(),
+            safe_opts,
+        )
+        .unwrap();
+        let prime_resp: Value = serde_json::from_str(&prime_line).unwrap();
+        let prime_payload = tool_payload(&prime_resp["result"]);
+        let prime_tools: Vec<&str> = prime_payload["mcp_tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for destructive in MCP_DESTRUCTIVE_TOOL_NAMES {
+            assert!(!prime_tools.contains(destructive));
+        }
+
+        for (req_id, tool_name, args) in [
+            (3, "koma_delete_task", json!({ "id": task_id })),
+            (
+                4,
+                "koma_move_task",
+                json!({ "id": task_id, "target_project": "NDST" }),
+            ),
+        ] {
+            let call_line = handle_json_line_with_options(
+                &engine,
+                &proj,
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "method": "tools/call",
+                    "params": { "name": tool_name, "arguments": args }
+                })
+                .to_string(),
+                safe_opts,
+            )
+            .unwrap();
+            let call_resp: Value = serde_json::from_str(&call_line).unwrap();
+            assert_eq!(call_resp["result"]["isError"], json!(true), "{tool_name}");
+            let body: Value =
+                serde_json::from_str(call_resp["result"]["content"][0]["text"].as_str().unwrap())
+                    .unwrap();
+            assert_eq!(body["code"], json!("TOOL_DISABLED"), "{tool_name}");
+        }
     }
 }

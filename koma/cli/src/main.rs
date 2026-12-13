@@ -203,7 +203,11 @@ enum Command {
     },
 
     /// Start the stdio JSON-RPC 2.0 MCP server.
-    Mcp,
+    Mcp {
+        /// Omit destructive tools (`koma_delete_task`, `koma_move_task`) and reject calls to them.
+        #[arg(long)]
+        no_destructive: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1519,9 +1523,13 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let (payload, human) = koma_core::prime::build_prime(&engine, &cwd, project_flag)?;
             RenderedOutput::from_data(payload, human)
         }
-        Command::Mcp => {
+        Command::Mcp { no_destructive } => {
             let (engine, cwd) = open_engine()?;
-            mcp_stdio::run(&engine, &cwd)?;
+            mcp_stdio::run_with_options(
+                &engine,
+                &cwd,
+                koma_core::mcp_core::McpOptions { no_destructive },
+            )?;
             Ok(RenderedOutput::Nothing)
         }
     }

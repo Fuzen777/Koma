@@ -1155,7 +1155,7 @@ export const strings = {
     mcpSetup: {
       heading: "MCP Client Config (koma mcp)",
       subtitle:
-        "Pick your AI client for setup steps, or copy a prompt and let your agent configure Koma for you.",
+        "Pick your AI client for setup steps, or copy a prompt and let your agent configure Koma and its permissions for you.",
       clientTabsLabel: "MCP Client",
       clients: {
         claude_code: "Claude Code",
@@ -1165,7 +1165,12 @@ export const strings = {
         other: "Other",
       },
       copyPrompt: "Copy Setup Prompt",
-      promptCopied: "Prompt Copied",
+      promptCopied: "Setup Prompt Copied",
+      copyPermissionPrompt: "Copy Permission Prompt",
+      permissionPromptCopied: "Permission Prompt Copied",
+      safeModeLabel: "Safe Mode (Omit Delete and Move)",
+      safeModeHint:
+        "Adds --no-destructive so agents cannot see or call koma_delete_task or koma_move_task, making server-wide trust safe.",
       cliCommandHeading: "Terminal Command",
       jsonConfigHeading: "JSON Configuration",
       instructions: {
@@ -1180,20 +1185,32 @@ export const strings = {
         other:
           "Add this mcpServers entry to your client's MCP configuration file, or click Copy Setup Prompt and paste it to your agent.",
       },
-    },
-
-    agentTrust: {
-      heading: "Reduce Permission Prompts",
-      summary:
-        "Read-only Koma tools are marked safe for automatic approval. Allow Koma in your MCP client to skip prompts for task updates too.",
-      show: "Show Tips",
-      hide: "Hide",
-      note:
-        "Koma only reads and writes local .tasks/ files and its SQLite mirror. You can allow all Koma tools while keeping delete and move prompted.",
-      claudeCodeHeading: "Claude Code Allowlist (settings.json)",
-      otherClientsHeading: "Other MCP Clients",
-      otherClientsBody:
-        "In Cursor, Antigravity, Codex, or other MCP clients, approve the koma server or its non-destructive tools in your client's MCP settings.",
+      permissionsHeading: "Reduce Permission Prompts",
+      permissionsShow: "Show Tips",
+      permissionsHide: "Hide",
+      permissionsSummary:
+        "Read-only Koma tools are already marked safe. Configure auto-approval for routine writes too without hand-typing 18 tool names.",
+      permissionSnippetHeadings: {
+        claude_code: "Claude Code Allowlist (settings.json)",
+        antigravity: "Antigravity and Gemini Safe Config (mcp_config.json)",
+        codex: "Codex Safe Config (~/.codex/config.toml)",
+        cursor: "Cursor Safe Config (mcp.json)",
+        other: "Safe Server Config (mcp.json)",
+      },
+      permissionGuidance: {
+        claude_code:
+          "Claude Code supports wildcards in settings.json so non-destructive Koma tools run automatically while delete and move still ask.",
+        antigravity:
+          "For Antigravity and Gemini, enable Safe Mode above (--no-destructive) for safe server-wide approval, paste Copy Permission Prompt into chat, or copy the 18 safe tool names below.",
+        codex:
+          "Use --no-destructive in ~/.codex/config.toml so destructive tools are omitted before trusting the server, or allowlist the 18 non-destructive tools below.",
+        cursor:
+          "Turn on Safe Mode above before trusting the koma server in Cursor Settings → MCP, or copy the 18 non-destructive tools below into your allowlist.",
+        other:
+          "If your client only supports server-wide trust, enable Safe Mode above (--no-destructive). Otherwise copy the 18 non-destructive tool names below into its allowlist.",
+      },
+      safeToolsHeading: "Non-Destructive Tools (18)",
+      safeToolsHint: "Excludes koma_delete_task and koma_move_task so delete and move stay gated.",
     },
 
     aboutHeading: "About",

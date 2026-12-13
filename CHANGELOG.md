@@ -2,6 +2,17 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.100 - 2026-12-13
+
+### Added
+
+- KOMA-096. Added `koma mcp --no-destructive` (`McpOptions`) to omit `koma_delete_task` and `koma_move_task` from `tools/list` and `koma_prime.mcp_tools` and reject calls to them with `TOOL_DISABLED`, allowing safe one-step server trust in MCP clients without per-tool allowlists.
+- KOMA-096. Added a **Safe Mode (Omit Delete and Move)** toggle, **Copy Permission Prompt** button, per-client permission snippets (Claude Code, Antigravity/Gemini, Codex TOML, Cursor, Other), and a copyable list of Koma's 18 non-destructive tools inside `McpSetupCard`.
+
+### Changed
+
+- KOMA-096. Merged the retired `McpTrustTips` card directly into `McpSetupCard` across both Settings and the Setup Wizard, and added a Vitest catalog-sync check verifying frontend tool lists match `koma/core/src/mcp_core.rs`.
+
 ## 0.1.99 - 2026-12-13
 
 ### Added

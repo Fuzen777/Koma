@@ -23,8 +23,16 @@
       "author": "Fuzen",
       "author_type": "human",
       "ran_at": "2026-12-12T00:45:16Z"
+    },
+    {
+      "id": "8a053ce7-7e62-444c-9ad6-045c4399465e",
+      "result": "passed",
+      "evidence": "v0.1.100: Added `koma mcp --no-destructive` (`McpOptions`), merged `McpTrustTips` directly into `McpSetupCard` across Settings and Setup Wizard with a Safe Mode checkbox, **Copy Permission Prompt**, per-client snippets (Claude Code, Antigravity/Gemini, Codex TOML, Cursor, Other), and a copyable 18-tool allowlist synced against `mcp_core.rs`. Verified via `.\\\\Scripts\\\\Check.cmd` (Rust fmt, clippy, 180 passed + 1 ignored tests including stdio `--no-destructive` integration test) and `npm --prefix koma run check && npm --prefix koma run build` after the final `strings.ts` typography tweak (tsc -b, eslint --max-warnings 0, 46 Vitest files / 189 tests passed). Live UI appearance and rebuilt client behavior remain for human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-13T03:02:03Z"
     }
   ],
   "created_at": "2026-12-08T12:16:36Z",
-  "updated_at": "2026-12-12T00:45:52Z"
+  "updated_at": "2026-12-13T03:02:03Z"
 }

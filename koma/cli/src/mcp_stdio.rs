@@ -7,10 +7,10 @@ use std::path::Path;
 
 use koma_core::engine::Engine;
 use koma_core::error::KomaResult;
-use koma_core::mcp_core::handle_json_line;
+use koma_core::mcp_core::{McpOptions, handle_json_line_with_options};
 
-/// Runs the blocking line-buffered MCP stdio server until stdin hits EOF.
-pub fn run(engine: &Engine, cwd: &Path) -> KomaResult<()> {
+/// Runs the blocking line-buffered MCP stdio server with explicit [`McpOptions`].
+pub fn run_with_options(engine: &Engine, cwd: &Path, options: McpOptions) -> KomaResult<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut reader = io::BufReader::new(stdin.lock());
@@ -27,7 +27,7 @@ pub fn run(engine: &Engine, cwd: &Path) -> KomaResult<()> {
         if trimmed.is_empty() {
             continue;
         }
-        if let Some(response) = handle_json_line(engine, cwd, trimmed) {
+        if let Some(response) = handle_json_line_with_options(engine, cwd, trimmed, options) {
             writeln!(writer, "{response}")?;
             writer.flush()?;
         }

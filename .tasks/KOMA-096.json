@@ -5,7 +5,7 @@
   "title": "Reduce MCP Permission Friction in Agent Setup and Workflows",
   "description": "## Current\n\nAgents trigger 6–8 separate permission prompts on a routine Koma task because Koma's 19 MCP tools omit MCP tool annotations, common paired mutations (update + comment, create check + record run) require separate tools, `AGENTS.md` mixes CLI priming (`koma prime`) with MCP usage, status inputs like `in_progress` fail against ID `current`, and Agent Setup gives no guidance on allowlisting Koma in MCP clients.\n\n## Proposed\n\n1. Add standard MCP tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) to every Koma MCP tool so hosts can auto-approve read-only tools.\n2. Add collapsible \"Reduce Permission Prompts\" trust guidance (including a copyable Claude Code allowlist snippet keeping destructive delete/move gated) to Setup Wizard → Agent Setup and Settings → Agent and MCP Setup.\n3. Add a read-only `koma_prime` MCP tool sharing logic with `koma prime`, switch the `AGENTS.md` template to prefer MCP over CLI (retiring the replaced lines cleanly), support optional `comment` on `koma_update_task` and optional initial agent `run` on `koma_create_check`, and accept separator-normalized status/type names (e.g. `in_progress` → `current`) with valid values listed on errors.",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -45,13 +45,29 @@
       "body": "## Design Decisions (2026-12-13)\n\nResolves the sent-back check feedback (\"Only Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config\"):\n\n1. **Client coverage**: Keep the existing 5 tabs in `McpSetupCard` (**Claude Code**, **Antigravity**, **Codex**, **Cursor**, **Other**), focusing Gemini's setup and permission guidance under **Antigravity** (no separate Gemini CLI tab).\n2. **Unified per-client permission UI**: Merge permission tips directly into `McpSetupCard`'s client tabs (retiring the separate `McpTrustTips` card below it) so setup and auto-approval live together per client in both Settings → Agent and MCP Setup and Setup Wizard → Agent Setup:\n   - 2-1. **Ready-to-paste per-client configs**: Provide copyable permission snippets per tab (Claude Code `settings.json` wildcard allow + ask delete/move; Antigravity safe-mode config + `/permissions` / pre-listed safe tool allowlist; Codex `config.toml` approval settings / safe tool list; Cursor `Auto-review` guidance + safe tool list; Other pre-listed 18 safe tool names).\n   - 2-2. **Copy Permission Prompt**: Add a copyable prompt button (or include permission setup alongside the setup prompt) so users can paste one prompt into any agent to configure auto-approval for Koma's safe tools without hand-typing tool names.\n   - 2-3. **Single source of truth**: Generate/verify safe tool lists against `koma/core/src/mcp_core.rs`'s canonical tool catalog (`destructiveHint: false` tools) with a test so snippets never drift when MCP tools change.\n3. **Safe MCP server mode (`koma mcp --no-destructive`)**:\n   - 3-1. Add a `--no-destructive` CLI flag to `koma mcp` (wired through `koma/cli` and `koma/core/src/mcp_core.rs`) that omits tools marked `destructiveHint: true` (`koma_delete_task`, `koma_move_task`) from `tools/list` and rejects calls to them with a clear error.\n   - 3-2. Expose a safe-mode server config option/snippet (`\"args\": [\"mcp\", \"--no-destructive\"]`) in `McpSetupCard` so clients that only offer server-level trust can trust the `koma` server in one step without exposing delete/move or enumerating 18 individual tool names.\n\n**Current state**: `0.1.86` shipped annotations on all 20 tools (`mcp_core.rs`), `koma_prime`, compound fields, and `McpTrustTips.tsx` (Claude Code snippet only). `McpSetupCard.tsx` (`KOMA-093`) already owns the 5 client tabs and `Copy Setup Prompt` in both Settings and OnboardingWizard.\n\n**Assumed, not discussed**: Keep this follow-up on `KOMA-096` (and refresh its existing manual check `mcp-permission-friction-and-agent-setup-tips` once shipped); Koma still never writes external client config files directly (matching @KOMA-093); all user-facing copy lives in `koma/src/strings.ts`.\n\n**Effort (`m`)**: Adds `--no-destructive` filtering in `koma-core`/`koma-cli` with tests, merges `McpTrustTips` into `McpSetupCard` with per-client snippets + Copy Permission Prompt, and adds catalog-sync tests.",
       "created_at": "2026-12-13T01:22:23Z",
       "updated_at": "2026-12-13T01:22:23Z"
+    },
+    {
+      "id": "f47fa043-caf6-471b-ada0-bb9106321cff",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting implementation of KOMA-096: adding `koma mcp --no-destructive`, merging permission tips into `McpSetupCard`, retiring `McpTrustTips`, and adding Copy Permission Prompt / Safe Mode toggle.",
+      "created_at": "2026-12-13T02:54:04Z",
+      "updated_at": "2026-12-13T02:54:04Z"
+    },
+    {
+      "id": "4af9f9ef-63cd-451d-ad14-e97c0668e29a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Follow-up shipped in `v0.1.100`:\n\n1. Added `koma mcp --no-destructive` (`McpOptions { no_destructive }` in `koma-core::mcp_core` and `--no-destructive` flag on `koma mcp` in `koma-cli`) to omit `koma_delete_task` and `koma_move_task` from `tools/list` and `koma_prime.mcp_tools`, and reject calls to them with `isError: true` and `code: \"TOOL_DISABLED\"`.\n2. Merged the separate `McpTrustTips` card directly into `McpSetupCard` across Settings → Agent and MCP Setup and Setup Wizard → Agent Setup (removing `McpTrustTips.tsx`), keeping the 5 tabs (Claude Code, Antigravity/Gemini, Codex, Cursor, Other).\n3. Added a **Safe Mode (Omit Delete and Move)** checkbox updating CLI/JSON snippets and Copy Setup Prompt dynamically, a **Copy Permission Prompt** button tailored per client, per-client permission snippets (Claude Code `settings.json`, Codex `~/.codex/config.toml`, JSON safe-mode configs), a copyable 18-tool allowlist for non-Claude clients, and a Vitest sync check against `mcp_core.rs`.\n4. Verified via `.\\Scripts\\Check.cmd` (Rust fmt, Clippy, 180 passed + 1 ignored tests) and `npm --prefix koma run check && npm --prefix koma run build` (`tsc -b`, `eslint --max-warnings 0`, 46 Vitest files / 189 tests passed). Recorded passing agent run on `mcp-permission-friction-and-agent-setup-tips`.\n\nReminder: rebuild the release CLI (`cargo build --release -p koma-cli` inside `koma/`, or `.\\Scripts\\Build.cmd`) and reconnect active MCP clients to use `koma mcp --no-destructive`.",
+      "created_at": "2026-12-13T03:02:15Z",
+      "updated_at": "2026-12-13T03:02:15Z"
     }
   ],
   "effort": "m",
   "template": "improvement",
-  "review_since": "2026-12-08T12:17:02Z",
-  "changelog_entry": "MCP tools now declare read-only and write annotations, add koma_prime and compound update/check fields, accept separator variants for statuses/types, and Agent Setup shows tips to reduce permission prompts.",
+  "review_since": "2026-12-13T03:02:15Z",
+  "changelog_entry": "MCP tools declare read-only/destructive hints and optional `--no-destructive` safe mode (`koma mcp --no-destructive`), while Agent Setup unifies per-client setup, Safe Mode toggle, Copy Permission Prompt, and pre-listed non-destructive tool names across Claude Code, Antigravity/Gemini, Codex, Cursor, and Other.",
   "created_at": "2026-12-08T12:05:57Z",
-  "updated_at": "2026-12-13T01:22:23Z",
+  "updated_at": "2026-12-13T03:02:15Z",
   "closed_at": null
 }

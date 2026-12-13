@@ -375,3 +375,130 @@ fn mcp_stdio_round_trip() {
     assert_eq!(syncs.len(), 1);
     assert!(syncs[0]["divergences"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn mcp_stdio_no_destructive_blocks_delete_and_move() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Kotodama");
+    fs::create_dir_all(&proj).expect("create proj dir");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--prefix", "KOTO", "--name", "Kotodama", "--json"],
+    );
+
+    let mut child = Command::new(KOMA_BIN)
+        .current_dir(&proj)
+        .env("KOMA_DATA_DIR", &data_dir)
+        .args(["mcp", "--no-destructive"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn koma mcp --no-destructive");
+
+    {
+        let mut stdin = child.stdin.take().expect("open stdin");
+        let requests = [
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/list"
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": { "name": "koma_create_task", "arguments": { "title": "Keep me" } }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": { "name": "koma_prime", "arguments": {} }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": { "name": "koma_delete_task", "arguments": { "id": "KOTO-001" } }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": { "name": "koma_move_task", "arguments": { "id": "KOTO-001", "target_project": "KOTO" } }
+            }),
+        ];
+
+        for req in requests {
+            writeln!(stdin, "{}", serde_json::to_string(&req).unwrap()).expect("write request");
+        }
+        stdin.flush().expect("flush stdin");
+    }
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        match child.try_wait().expect("poll koma mcp child") {
+            Some(exit) => break exit,
+            None if Instant::now() >= deadline => {
+                let _ = child.kill();
+                panic!("koma mcp --no-destructive exceeded 10-second test deadline");
+            }
+            None => thread::sleep(Duration::from_millis(25)),
+        }
+    };
+    assert!(
+        status.success(),
+        "koma mcp --no-destructive exited with {status:?}"
+    );
+
+    let stdout = child.stdout.take().expect("take stdout");
+    let lines: Vec<String> = BufReader::new(stdout)
+        .lines()
+        .collect::<Result<Vec<_>, _>>()
+        .expect("read stdout lines");
+    assert_eq!(lines.len(), 5);
+
+    let responses: Vec<Value> = lines
+        .iter()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+
+    let tool_names: Vec<&str> = responses[0]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t.get("name").and_then(Value::as_str))
+        .collect();
+    assert_eq!(tool_names.len(), 18);
+    assert!(!tool_names.contains(&"koma_delete_task"));
+    assert!(!tool_names.contains(&"koma_move_task"));
+
+    assert_eq!(responses[1]["result"]["isError"], false);
+
+    let prime_text = responses[2]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
+    let prime_val: Value = serde_json::from_str(prime_text).unwrap();
+    let prime_tools: Vec<&str> = prime_val["mcp_tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert_eq!(prime_tools.len(), 18);
+    assert!(!prime_tools.contains(&"koma_delete_task"));
+    assert!(!prime_tools.contains(&"koma_move_task"));
+
+    for (idx, tool_name) in [(3, "koma_delete_task"), (4, "koma_move_task")] {
+        assert_eq!(responses[idx]["result"]["isError"], true, "{tool_name}");
+        let err_text = responses[idx]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap();
+        let err_val: Value = serde_json::from_str(err_text).unwrap();
+        assert_eq!(err_val["code"], "TOOL_DISABLED", "{tool_name}");
+    }
+}

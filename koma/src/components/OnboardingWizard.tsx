@@ -13,7 +13,6 @@ import { AppearanceControls } from "./AppearanceControls"
 import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { McpSetupCard } from "./McpSetupCard"
-import { McpTrustTips } from "./McpTrustTips"
 import { ProjectIcon } from "./ProjectIcon"
 import { ProjectSourceActions } from "./ProjectSourceActions"
 
@@ -145,7 +144,6 @@ export function OnboardingWizard({
               )}
               <CliPathRow />
               <McpSetupCard />
-              <McpTrustTips />
             </>
           ) : null}
 
