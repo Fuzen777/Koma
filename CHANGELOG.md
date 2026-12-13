@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.97 - 2026-12-13
+
+### Fixed
+
+- KOMA-040. Stretched CodeMirror's editable surface (`.cm-content`) to the full height of empty and short `MarkdownEditor` boxes (with a host click fallback) so clicking anywhere inside the box focuses and places the caret instead of only the first line.
+
 ## 0.1.96 - 2026-12-12
 
 ### Added

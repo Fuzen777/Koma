@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-106",
+  "aliases": [],
+  "title": "Grow Changelog to fit its content",
+  "description": "## Current\n\n## Proposed\n\nDo that even if the box isn’t actively selected, so the user can read it without interacting with it.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 79000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "improvement",
+  "created_at": "2026-12-13T00:53:33Z",
+  "updated_at": "2026-12-13T00:53:33Z",
+  "closed_at": null
+}

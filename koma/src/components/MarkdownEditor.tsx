@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
 import { Compartment, EditorState, Transaction } from "@codemirror/state"
@@ -62,6 +62,7 @@ const VERTICAL_PADDING_PX = 20
 
 const editorTheme = EditorView.theme({
   "&": {
+    minHeight: "var(--koma-editor-min-height)",
     fontSize: "13px",
     fontFamily: "var(--font-sans)",
     color: "var(--color-fg)",
@@ -70,11 +71,19 @@ const editorTheme = EditorView.theme({
   "&.cm-focused": {
     outline: "none",
   },
+  ".cm-scroller": {
+    minHeight: "var(--koma-editor-min-height)",
+    fontFamily: "var(--font-sans)",
+    cursor: "inherit",
+  },
   ".cm-content": {
+    minHeight: "var(--koma-editor-min-height)",
+    boxSizing: "border-box",
     padding: "10px 12px",
     lineHeight: "1.6",
     caretColor: "var(--color-accent)",
     fontFamily: "var(--font-sans)",
+    cursor: "inherit",
   },
   ".cm-line": {
     padding: "0",
@@ -433,12 +442,11 @@ export function MarkdownEditor({
   }, [disabled, placeholder, ariaLabel, editableCompartment, placeholderCompartment, ariaCompartment])
 
   const minHeightPx = Math.max(56, rows * LINE_HEIGHT_PX + VERTICAL_PADDING_PX)
-  const scrollerStyle = autoHeight
-    ? { minHeight: `${minHeightPx}px` }
-    : {
-        minHeight: `${minHeightPx}px`,
-        maxHeight: focused ? "45vh" : `${minHeightPx + 18}px`,
-      }
+  const scrollerStyle = {
+    minHeight: `${minHeightPx}px`,
+    ...(autoHeight ? {} : { maxHeight: focused ? "45vh" : `${minHeightPx + 18}px` }),
+    ["--koma-editor-min-height" as string]: `${minHeightPx}px`,
+  } as CSSProperties
 
   return (
     <div className={`relative ${className}`}>
@@ -476,7 +484,21 @@ export function MarkdownEditor({
           <div
             ref={hostRef}
             style={scrollerStyle}
-            className="koma-cm-editor koma-scroll overflow-y-auto transition-[max-height] duration-150"
+            onMouseDown={(event) => {
+              if (disabled || event.target !== hostRef.current) {
+                return
+              }
+              const view = viewRef.current
+              if (!view) {
+                return
+              }
+              event.preventDefault()
+              view.dispatch({ selection: { anchor: view.state.doc.length } })
+              view.focus()
+            }}
+            className={`koma-cm-editor koma-scroll overflow-y-auto transition-[max-height] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+              disabled ? "cursor-default" : "cursor-text"
+            }`}
           />
         </MarkdownMentionScope>
       </div>

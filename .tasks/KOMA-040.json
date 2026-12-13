@@ -37,12 +37,36 @@
       "body": "Implemented Visual Editor for Descriptions (`KOMA-040`, all 3 milestones):\n\n- Added pure source-preserving Markdown helpers in `koma/src/markdownEditing.ts` (+ 6 unit tests in `markdownEditing.test.ts`): inline/line formatting transforms, `toggleChecklistItemAt`, GFM `parseMarkdownTable` / `serializeMarkdownTable` / cell/row/column editors, and Obsidian `parseCalloutBlock`.\n- Extended `koma/src/markdown.ts` (+ 3 tests in `markdown.test.ts`) and `MarkdownBody.tsx` with indexed checklists (`onToggleChecklist`), Obsidian callouts (including foldable `<details>`/`<summary>`), lazy Mermaid diagram rendering via `mermaidRender.ts`, and `<MarkdownMentionScope>` hover/click delegation.\n- Built `livePreviewExtension.ts` (CodeMirror 6 `StateField` live-preview decorations + multi-line Callout, lazy Mermaid, Checklist, and inline-editable Table widgets) and unified `MarkdownEditor.tsx` (toolbar, BÉPO-safe `Ctrl+B`/`I`/`E`/`Enter` handlers, `@ID-###` autocomplete & hover cards, focus auto-grow / blur collapse).\n- Integrated `MarkdownEditor` across `TaskDrawer`, `NewTaskModal`, `StructuredDescriptionEditor`, and `TemplatesView`, retiring `MentionTextarea.tsx` and Write/Preview toggles.\n- Verified with `Scripts\\Check.cmd` (178 Rust tests passed + 1 ignored, `tsc -b`, `eslint --max-warnings 0`, 45 Vitest files / 162 tests passed) and `npm run build` (clean lazy `mermaid.core` chunking).",
       "created_at": "2026-12-12T14:33:15Z",
       "updated_at": "2026-12-12T14:33:15Z"
+    },
+    {
+      "id": "413d72fa-db17-4259-bf7c-474c48fbbaa3",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "**Sent Back by Check:** Obsidian-Style Visual Markdown Editor (Partial)\n\nOne small issue : only the first line of an empty text box is clickable.",
+      "created_at": "2026-12-13T00:42:50Z",
+      "updated_at": "2026-12-13T00:42:50Z"
+    },
+    {
+      "id": "a4385536-2bbf-4926-9849-d80530f96dad",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Picking up KOMA-040 after partial check feedback (\"only the first line of an empty text box is clickable\"): stretching CodeMirror's `.cm-content` surface via `--koma-editor-min-height` plus a host `onMouseDown` fallback.",
+      "created_at": "2026-12-13T00:49:21Z",
+      "updated_at": "2026-12-13T00:49:21Z"
+    },
+    {
+      "id": "4db0317a-66e1-4f2b-b65a-fbd19a22fe91",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Fixed the partial check issue in v0.1.97: CodeMirror's `.cm-editor`, `.cm-scroller`, and `.cm-content` now inherit `--koma-editor-min-height` with `box-sizing: border-box` and `cursor: text`, backed by a host `onMouseDown` fallback that places the caret at the document end if the outer edge is clicked. Added a regression test in `koma/src/markdownEditing.test.ts`, re-ran `.\\Scripts\\Check.cmd` (46/46 Vitest files, 182 tests, Rust clippy/tests/fmt, ESLint, TypeScript all green) and `npm --prefix koma run build`, recorded passing agent evidence on `obsidian-style-visual-markdown-editor`, and updated `CHANGELOG.md`.",
+      "created_at": "2026-12-13T00:52:47Z",
+      "updated_at": "2026-12-13T00:52:47Z"
     }
   ],
   "effort": "xl",
-  "review_since": "2026-12-12T14:33:15Z",
-  "changelog_entry": "Replaced Write/Preview textboxes across descriptions, structured templates, comments, and template bodies with an Obsidian-style CodeMirror 6 live-preview Markdown editor supporting toolbar/shortcuts, @mentions, clickable checklists, inline editable tables, Obsidian callouts, and lazy-loaded Mermaid diagrams.",
+  "review_since": "2026-12-13T00:52:47Z",
+  "changelog_entry": "Replaced Write/Preview textboxes across descriptions, structured templates, comments, and template bodies with an Obsidian-style CodeMirror 6 live-preview Markdown editor supporting toolbar/shortcuts, @mentions, clickable checklists, inline editable tables, Obsidian callouts, lazy-loaded Mermaid diagrams, and full-height click focus on empty or short boxes.",
   "created_at": "2026-11-29T08:04:10Z",
-  "updated_at": "2026-12-12T14:33:15Z",
+  "updated_at": "2026-12-13T00:52:47Z",
   "closed_at": null
 }

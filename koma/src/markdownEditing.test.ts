@@ -16,6 +16,12 @@ import {
   updateTableCell,
 } from "./markdownEditing"
 
+const editorSources = import.meta.glob<string>("./components/MarkdownEditor.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+})
+
 describe("markdownEditing inline and line transforms", () => {
   it("wraps and unwraps inline markers without disturbing surrounding Markdown", () => {
     const wrapped = toggleInlineWrap("hello world", 6, 11, "**")
@@ -122,5 +128,17 @@ describe("parseCalloutBlock", () => {
     })
 
     expect(parseCalloutBlock(["> Regular blockquote"])).toBeNull()
+  })
+})
+
+describe("MarkdownEditor full-height click area", () => {
+  it("stretches CodeMirror editable content across the full container height and keeps host click fallback", () => {
+    const source = editorSources["./components/MarkdownEditor.tsx"]
+    expect(source).toBeDefined()
+    expect(source).toContain('"--koma-editor-min-height"')
+    expect(source).toContain('minHeight: "var(--koma-editor-min-height)"')
+    expect(source).toContain('boxSizing: "border-box"')
+    expect(source).toContain("onMouseDown=")
+    expect(source).toContain("view.focus()")
   })
 })

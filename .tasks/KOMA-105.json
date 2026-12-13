@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-105",
+  "aliases": [],
+  "title": "Column Colors",
+  "description": "## Current\n\n## Proposed\n\nSo colors are subtly tinted with their pill color - this also allows the user to progressively associate the color to the type.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 78000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "improvement",
+  "created_at": "2026-12-13T00:42:12Z",
+  "updated_at": "2026-12-13T00:42:12Z",
+  "closed_at": null
+}
