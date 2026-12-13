@@ -12,7 +12,7 @@ import {
   type NewTaskDraft,
 } from "../draftState"
 import { useCreateTask, useSettings, useTaskFileMutation } from "../queries"
-import { functionKeyLabel, matchNewTaskModalShortcut } from "../shortcuts"
+import { functionKeyLabel, isPlainEnterSubmit, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
 import { findSubproject, projectSubprojects } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
@@ -140,6 +140,7 @@ export function NewTaskModal({
   }
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
+  const submittingRef = useRef(false)
 
   // Grow the title field with its content so long titles stay fully visible.
   useAutoGrow(titleRef, draft.title)
@@ -254,9 +255,10 @@ export function NewTaskModal({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!selectedProject || !draft.title.trim()) {
+    if (submittingRef.current || !selectedProject || !draft.title.trim()) {
       return
     }
+    submittingRef.current = true
     try {
       const created = await createTask.mutateAsync({
         project_uid: selectedProject.uid,
@@ -293,6 +295,7 @@ export function NewTaskModal({
       })
       onCreated(withFiles)
     } catch (error) {
+      submittingRef.current = false
       pushToast({
         tone: "error",
         title: strings.newTaskModal.createFailedTitle,
@@ -445,9 +448,16 @@ export function NewTaskModal({
                     }))
                   }
                   onKeyDown={(event) => {
-                    const isPlainEnter =
-                      event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing
-                    if (isPlainEnter) {
+                    if (
+                      isPlainEnterSubmit({
+                        key: event.key,
+                        ctrlKey: event.ctrlKey,
+                        metaKey: event.metaKey,
+                        altKey: event.altKey,
+                        shiftKey: event.shiftKey,
+                        isComposing: event.nativeEvent.isComposing,
+                      })
+                    ) {
                       event.preventDefault()
                       event.currentTarget.form?.requestSubmit()
                     }

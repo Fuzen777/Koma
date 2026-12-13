@@ -7,7 +7,9 @@
   "type": "improvement",
   "status": "pending",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 1000.0,
   "parent": null,
   "blocked_by": [],
@@ -35,6 +37,14 @@
       "body": "**Sent Back by Check:** MCP Permission Friction and Agent Setup Tips (Partial)\n\nOnly Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config. Can’t we do more ?",
       "created_at": "2026-12-12T00:45:16Z",
       "updated_at": "2026-12-12T00:45:16Z"
+    },
+    {
+      "id": "f61ec279-791a-452e-9b27-854800678db9",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-13)\n\nResolves the sent-back check feedback (\"Only Claude Code has an easy setup for MCP tasks. Gemini for instance still needs the user to write every single permission in their MCP config\"):\n\n1. **Client coverage**: Keep the existing 5 tabs in `McpSetupCard` (**Claude Code**, **Antigravity**, **Codex**, **Cursor**, **Other**), focusing Gemini's setup and permission guidance under **Antigravity** (no separate Gemini CLI tab).\n2. **Unified per-client permission UI**: Merge permission tips directly into `McpSetupCard`'s client tabs (retiring the separate `McpTrustTips` card below it) so setup and auto-approval live together per client in both Settings → Agent and MCP Setup and Setup Wizard → Agent Setup:\n   - 2-1. **Ready-to-paste per-client configs**: Provide copyable permission snippets per tab (Claude Code `settings.json` wildcard allow + ask delete/move; Antigravity safe-mode config + `/permissions` / pre-listed safe tool allowlist; Codex `config.toml` approval settings / safe tool list; Cursor `Auto-review` guidance + safe tool list; Other pre-listed 18 safe tool names).\n   - 2-2. **Copy Permission Prompt**: Add a copyable prompt button (or include permission setup alongside the setup prompt) so users can paste one prompt into any agent to configure auto-approval for Koma's safe tools without hand-typing tool names.\n   - 2-3. **Single source of truth**: Generate/verify safe tool lists against `koma/core/src/mcp_core.rs`'s canonical tool catalog (`destructiveHint: false` tools) with a test so snippets never drift when MCP tools change.\n3. **Safe MCP server mode (`koma mcp --no-destructive`)**:\n   - 3-1. Add a `--no-destructive` CLI flag to `koma mcp` (wired through `koma/cli` and `koma/core/src/mcp_core.rs`) that omits tools marked `destructiveHint: true` (`koma_delete_task`, `koma_move_task`) from `tools/list` and rejects calls to them with a clear error.\n   - 3-2. Expose a safe-mode server config option/snippet (`\"args\": [\"mcp\", \"--no-destructive\"]`) in `McpSetupCard` so clients that only offer server-level trust can trust the `koma` server in one step without exposing delete/move or enumerating 18 individual tool names.\n\n**Current state**: `0.1.86` shipped annotations on all 20 tools (`mcp_core.rs`), `koma_prime`, compound fields, and `McpTrustTips.tsx` (Claude Code snippet only). `McpSetupCard.tsx` (`KOMA-093`) already owns the 5 client tabs and `Copy Setup Prompt` in both Settings and OnboardingWizard.\n\n**Assumed, not discussed**: Keep this follow-up on `KOMA-096` (and refresh its existing manual check `mcp-permission-friction-and-agent-setup-tips` once shipped); Koma still never writes external client config files directly (matching @KOMA-093); all user-facing copy lives in `koma/src/strings.ts`.\n\n**Effort (`m`)**: Adds `--no-destructive` filtering in `koma-core`/`koma-cli` with tests, merges `McpTrustTips` into `McpSetupCard` with per-client snippets + Copy Permission Prompt, and adds catalog-sync tests.",
+      "created_at": "2026-12-13T01:22:23Z",
+      "updated_at": "2026-12-13T01:22:23Z"
     }
   ],
   "effort": "m",
@@ -42,6 +52,6 @@
   "review_since": "2026-12-08T12:17:02Z",
   "changelog_entry": "MCP tools now declare read-only and write annotations, add koma_prime and compound update/check fields, accept separator variants for statuses/types, and Agent Setup shows tips to reduce permission prompts.",
   "created_at": "2026-12-08T12:05:57Z",
-  "updated_at": "2026-12-12T00:45:16Z",
+  "updated_at": "2026-12-13T01:22:23Z",
   "closed_at": null
 }

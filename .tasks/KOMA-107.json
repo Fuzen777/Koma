@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-107",
+  "aliases": [],
+  "title": "Sync New Task Template and Type Defaults",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 80000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "055fd6dc-54ae-40c6-8a52-ac88b1d8eb76",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-13)\n\n1. **Initial open with `typeOverride` (e.g. clicking `+` on a Type column or *New Task With Type*)**: When `typeOverride` is provided and no explicit `initialTemplateId` (such as a Follow-Up template) was passed, select the matching template whose `default_type` equals `typeOverride` (preferring a project template over a global template if multiple match), so clicking `+` on the Improvement column opens with both the Improvement template and the Improvement type.\n2. **One-way Template → Type sync**:\n   - 2-1. Track whether the user has manually changed **Type** in the current New Task modal session (via the Type `<select>` or `Ctrl+F1`–`Ctrl+F12`).\n   - 2-2. Switching **Template** updates `taskType` to `targetTemplate.default_type` only if the user has **not** manually changed Type yet.\n   - 2-3. Manually changing **Type** leaves the current **Template** untouched (one-way sync only).\n3. **`keepOverrides` scope**: Apply `statusOverride` / `typeOverride` on initial modal open and project switch, NOT on subsequent user template switches — switching Template after opening from a Type column must not snap `taskType` back to the original column's `typeOverride`.\n\n**Current state**: In `koma/src/components/NewTaskModal.tsx` (`lines 95–122, 187–208`), `buildInitialNewTaskDraft` ignores `typeOverride` when choosing the initial template and `keepOverrides` re-applies `typeOverride` on every `handleTemplateSelect` / `resolvePendingTemplate`. Meanwhile `applyTemplateToNewTaskDraft` in `koma/src/draftState.ts` (`line 123`) always overwrites `taskType` with `targetTemplate.default_type`.\n\n**Assumed, not discussed**: Switching to a template whose `default_type` is unset (`null`) preserves the current `taskType`; changing the selected project in the modal resets the manual-type-changed flag alongside the draft; unit tests in `draftState.test.ts` cover initial `typeOverride` template matching, untouched vs manually-changed Type on template switch, and switching away from a column's `typeOverride`.\n\n**Effort (`s`)**: Small, localized state update in `draftState.ts` and `NewTaskModal.tsx` with unit tests.",
+      "created_at": "2026-12-13T01:31:41Z",
+      "updated_at": "2026-12-13T01:31:41Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_at": "2026-12-13T01:16:24Z",
+  "updated_at": "2026-12-13T01:31:41Z",
+  "closed_at": null
+}

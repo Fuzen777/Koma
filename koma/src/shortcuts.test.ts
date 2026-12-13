@@ -7,6 +7,7 @@ import {
   formatNewTaskShortcutLabel,
   functionKeyLabel,
   hasCustomKeybinds,
+  isPlainEnterSubmit,
   matchGlobalShortcut,
   matchNewTaskModalShortcut,
   normalizeBinding,
@@ -14,6 +15,12 @@ import {
   setShortcutRecording,
   type ShortcutEventLike,
 } from "./shortcuts"
+
+const newTaskModalSources = import.meta.glob<string>("./components/NewTaskModal.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+})
 
 function makeEvent(overrides: Partial<ShortcutEventLike> = {}): ShortcutEventLike {
   return {
@@ -226,5 +233,38 @@ describe("matchNewTaskModalShortcut", () => {
     expect(functionKeyLabel(0, false)).toBe("F1")
     expect(functionKeyLabel(4, true)).toBe("Ctrl+F5")
     expect(functionKeyLabel(12, false)).toBeNull()
+  })
+
+  it("excludes modifier chords from plain-Enter submit so Ctrl+Enter fires only the modal shortcut", () => {
+    const plain = {
+      key: "Enter",
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      isComposing: false,
+    }
+    expect(isPlainEnterSubmit(plain)).toBe(true)
+    expect(isPlainEnterSubmit({ ...plain, ctrlKey: true })).toBe(false)
+    expect(isPlainEnterSubmit({ ...plain, metaKey: true })).toBe(false)
+    expect(isPlainEnterSubmit({ ...plain, altKey: true })).toBe(false)
+    expect(isPlainEnterSubmit({ ...plain, shiftKey: true })).toBe(false)
+    expect(isPlainEnterSubmit({ ...plain, isComposing: true })).toBe(false)
+
+    // Ctrl+Enter maps exclusively to the global modal shortcut, never plain-Enter submit.
+    expect(
+      matchNewTaskModalShortcut({
+        code: "Enter",
+        ctrlKey: true,
+        altKey: false,
+        metaKey: false,
+        shiftKey: false,
+      }),
+    ).toEqual({ kind: "submit" })
+
+    const modalSource = newTaskModalSources["./components/NewTaskModal.tsx"]
+    expect(modalSource).toBeDefined()
+    expect(modalSource).toContain("isPlainEnterSubmit")
+    expect(modalSource).toContain("submittingRef.current")
   })
 })

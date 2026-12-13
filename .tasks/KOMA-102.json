@@ -2,20 +2,31 @@
   "schema_version": 1,
   "id": "KOMA-102",
   "aliases": [],
-  "title": "Show a badge in the title bar for Concerns/Parked/Archive",
+  "title": "Show Title Bar Count Badges for Concerns, Parked, and Archive",
   "description": "## Goal\n\nInform the user if anything sits in these. Otherwise the only way to know is to actually check the tab itself.\n\n## Behavior\n\nNeutral color, it’s only informative.\n\n## Out of Scope\n",
   "type": "feature",
   "status": "pending",
   "priority": 5,
   "labels": [
-    "quick-win"
+    "quick-win",
+    "agent-ready"
   ],
   "order": 77000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4b9061e6-2a7c-4e9a-a4f3-75b7c180c7ae",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-13)\n\n1. **Count scope per tab** (all project-wide, matching what each tab displays):\n   - 1-1. **Concerns**: Open concerns only (`isConcern(rec) && rec.status_group !== \"done\"`), hiding the badge once all concerns are closed.\n   - 1-2. **Parked**: All parked tasks in the project (matching `ParkedView` / `status_group === \"parked\"`).\n   - 1-3. **Archive**: All Done tasks in the project (`selectArchiveTasks`), showing the exact count with no `99+` cap.\n2. **Appearance**: Neutral informative badge (matching `WaitingChecksBadge`'s compact height, `tabular-nums`, `text-[10px]`, and `AnimatedCount`, using neutral `border-line` / `text-fg-secondary` tokens with no icon so Checks' amber flask stays visually distinct). Hidden completely when count is `0`, with descriptive tooltips from `koma/src/strings.ts`.\n\n**Current state**: `WindowTitleBar.tsx` already accepts `badge?: ReactNode` per tab in `viewSwitcher.tabs` (`App.tsx:823-839`), currently populated only for `checks` (`WaitingChecksBadge`). `ConcernsView`, `ParkedView`, and `ArchiveView` do not take the subproject filter.\n\n**Assumed, not discussed**: Reuse a shared compact neutral tab-badge component (or helper) alongside `WaitingChecksBadge` rather than duplicating badge markup across three tabs.\n\n**Effort (`xs`)**: Small frontend addition in `App.tsx`, a compact neutral count badge component, `strings.ts`, and unit tests for the tab count selectors.",
+      "created_at": "2026-12-13T01:22:23Z",
+      "updated_at": "2026-12-13T01:22:23Z"
+    }
+  ],
+  "effort": "xs",
   "template": "feature",
   "created_at": "2026-12-12T02:25:19Z",
-  "updated_at": "2026-12-12T02:25:19Z",
+  "updated_at": "2026-12-13T01:22:23Z",
   "closed_at": null
 }

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "new-task-title-ctrl-enter-creates-single-task",
+  "title": "New Task Title Ctrl+Enter Creates Single Task",
+  "steps": "1. Open the New Task modal (`N` or `Ctrl+N`).\n2. Type a task title in the Title field, keeping focus inside Title.\n3. Press `Ctrl+Enter` to submit and check the board/list and toast notification.",
+  "expected": "Pressing Ctrl+Enter while focused in the New Task Title textarea creates exactly one task and closes the modal cleanly.",
+  "tasks": [
+    "KOMA-109"
+  ],
+  "runs": [
+    {
+      "id": "9583b1b3-ba6f-4149-9eb6-2c202a31d2bf",
+      "result": "passed",
+      "evidence": "Added isPlainEnterSubmit modifier guard, synchronous submittingRef lock in NewTaskModal.tsx, and unit + source regression tests in shortcuts.test.ts. Verified with .\\Scripts\\Check.cmd (Rust fmt/clippy/178 passed + 1 ignored tests, tsc -b, eslint --max-warnings 0, 46 Vitest files / 183 tests passed) and npm --prefix koma run build.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-13T02:26:56Z"
+    }
+  ],
+  "created_at": "2026-12-13T02:26:56Z",
+  "updated_at": "2026-12-13T02:26:56Z"
+}

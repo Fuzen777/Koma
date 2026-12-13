@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.98 - 2026-12-13
+
+### Fixed
+
+- KOMA-109. Prevented duplicate task creation when pressing `Ctrl+Enter` inside the New Task Title field by excluding modifier chords from plain-Enter submit and adding a synchronous in-flight submission guard.
+
 ## 0.1.97 - 2026-12-13
 
 ### Fixed

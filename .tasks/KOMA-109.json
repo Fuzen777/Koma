@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-109",
+  "aliases": [],
+  "title": "Prevent Duplicate Task Creation on Ctrl+Enter in New Task Title",
+  "description": "## Steps to Reproduce\n\n1. Open the New Task modal.\n2. Type a title in the Title field (keeping focus in the Title textarea).\n3. Press `Ctrl+Enter` to submit.\n\n## Expected\n\nExactly one task is created.\n\n## Actual\n\nTwo identical tasks are created with the exact same timestamp (observed when creating KOMA-107, which also spawned duplicate KOMA-108).",
+  "type": "bug",
+  "status": "review",
+  "priority": 10,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 81000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "9088c15a-b6a4-430f-87df-b578b9d0914c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-13)\n\nRoot cause verified in `koma/src/components/NewTaskModal.tsx`:\n\n1. **Modifier check on Title Enter**: Line 448 (`isPlainEnter`) checks `event.key === \"Enter\" && !event.shiftKey && !event.nativeEvent.isComposing` without excluding `!event.ctrlKey && !event.metaKey && !event.altKey`. Pressing `Ctrl+Enter` in the Title textarea fires `requestSubmit()` once there, then bubbles to the window `keydown` listener (`lines 226–239`), which calls `formRef.current?.requestSubmit()` a second time in the same tick.\n2. **Synchronous submit guard**: `handleSubmit` (`lines 255–261`) relies only on async React state (`createTask.isPending` on the Submit button), so two `requestSubmit()` calls in the same tick (or a rapid double-Enter before re-render) both call `createTask.mutateAsync`. Add a synchronous `submittingRef` guard (reset in `finally` on failure) so a modal session cannot fire concurrent create calls.\n3. **Regression test**: Add a unit/component test confirming `Ctrl+Enter` in the Title field and rapid back-to-back submits invoke task creation exactly once.\n\n**Current state**: `koma/src/components/NewTaskModal.tsx` lines 226–261 and 447–454.\n\n**Effort (`xs`)**: Two tiny guards in `NewTaskModal.tsx` plus a regression test.",
+      "created_at": "2026-12-13T01:32:00Z",
+      "updated_at": "2026-12-13T01:32:00Z"
+    },
+    {
+      "id": "04af8400-2d96-46cf-98a9-b22254b13764",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-109: excluding modifier keys from Title plain-Enter submit via `isPlainEnterSubmit` and adding a synchronous `submittingRef` guard in `NewTaskModal.tsx`.",
+      "created_at": "2026-12-13T02:23:52Z",
+      "updated_at": "2026-12-13T02:23:52Z"
+    },
+    {
+      "id": "9fff759c-e025-4f40-a9d8-2d5f7d6f9c06",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Fixed KOMA-109 in v0.1.98:\n\n1. Added `isPlainEnterSubmit` in `koma/src/shortcuts.ts` so `NewTaskModal.tsx`'s Title textarea ignores `Ctrl+Enter`, `Meta+Enter`, `Alt+Enter`, and `Shift+Enter` instead of firing alongside the window `Ctrl+Enter` modal submit shortcut.\n2. Added a synchronous `submittingRef` lock in `koma/src/components/NewTaskModal.tsx` (`handleSubmit`) so double-fires in the same tick or during exit animation cannot invoke concurrent `createTask` calls (reset only on error).\n3. Added regression tests in `koma/src/shortcuts.test.ts` (14/14 passing in `shortcuts.test.ts`; 46/46 Vitest files / 183 tests, `tsc -b`, `eslint --max-warnings 0`, and Rust clippy/tests all passed via `.\\Scripts\\Check.cmd`, plus `npm --prefix koma run build`). Updated `CHANGELOG.md` and added check `New Task Title Ctrl+Enter Creates Single Task`.",
+      "created_at": "2026-12-13T02:26:56Z",
+      "updated_at": "2026-12-13T02:26:56Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "bug",
+  "review_since": "2026-12-13T02:26:56Z",
+  "changelog_entry": "Prevented duplicate task creation when pressing Ctrl+Enter inside the New Task Title field by excluding modifier chords from plain-Enter submit and adding a synchronous in-flight submission guard.",
+  "created_at": "2026-12-13T01:31:41Z",
+  "updated_at": "2026-12-13T02:26:56Z",
+  "closed_at": null
+}

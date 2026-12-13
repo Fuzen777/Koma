@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Koma",
   "prefix": "KOMA",
-  "next_id": 107,
+  "next_id": 110,
   "default_template": "feature",
   "types": [
     {

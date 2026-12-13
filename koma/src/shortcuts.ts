@@ -622,3 +622,22 @@ export function functionKeyLabel(index: number, withCtrl: boolean): string | nul
   }
   return `${withCtrl ? "Ctrl+" : ""}F${index + 1}`
 }
+
+/** True only for an unmodified Enter press (never Ctrl/Meta/Alt/Shift+Enter or IME composition). */
+export function isPlainEnterSubmit(event: {
+  key: string
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+  isComposing?: boolean
+}): boolean {
+  return (
+    event.key === "Enter" &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.isComposing
+  )
+}
