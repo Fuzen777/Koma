@@ -11,6 +11,7 @@ import {
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { isAgentsMdOutdated } from "../agentsMdStatus"
+import { withEditedAgentNotes } from "../lineDiff"
 import { LineDiffView } from "./LineDiffView"
 import { ProjectIcon } from "./ProjectIcon"
 
@@ -106,7 +107,9 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
                 ? strings.onboarding.hideSection
                 : upToDate
                   ? strings.agentsMd.details
-                  : strings.onboarding.showSection}
+                  : outdated
+                    ? strings.onboarding.showDiff
+                    : strings.onboarding.showSection}
             </button>
             {showSection && !upToDate ? (
               <button
@@ -186,8 +189,15 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
             </div>
           ) : null}
           {upToDate ? null : preview.current_section ? (
-            // An existing section: show what the write changes in it.
-            <LineDiffView before={preview.current_section} after={preview.section} />
+            // An existing section: show what the write changes in it, including live notes edits.
+            <LineDiffView
+              before={preview.current_section}
+              after={
+                hasCustomLines
+                  ? withEditedAgentNotes(preview.section, project.config.agent_notes, notes)
+                  : preview.section
+              }
+            />
           ) : (
             <pre className="koma-scroll overflow-x-auto rounded-lg border border-line bg-card p-2.5 font-mono text-[11px] leading-relaxed text-fg-secondary">
               {preview.section}

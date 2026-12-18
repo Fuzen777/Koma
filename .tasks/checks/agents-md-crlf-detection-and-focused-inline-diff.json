@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "agents-md-crlf-detection-and-focused-inline-diff",
+  "title": "AGENTS.md CRLF Detection and Focused Inline Diff",
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-118"
+  ],
+  "runs": [
+    {
+      "id": "366e9f02-e2b4-4015-98b1-662dacb83704",
+      "result": "passed",
+      "evidence": "Verified Cargo unit/integration tests, ESLint, TypeScript check, Vitest suite, and Vite production build pass after v0.1.107 edits.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T19:38:24Z"
+    }
+  ],
+  "created_at": "2026-12-18T19:38:24Z",
+  "updated_at": "2026-12-18T19:38:39Z"
+}

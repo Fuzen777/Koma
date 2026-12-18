@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.107 - 2026-12-18
+
+### Improvements
+
+- Fixed false out-of-date `AGENTS.md` detection on Windows CRLF files by comparing normalized line endings while preserving each file's existing line-ending style when Koma writes or links `CLAUDE.md` (`KOMA-118`).
+- Focused `AGENTS.md` update previews (`Show Diff`) around changed lines by collapsing long unchanged runs behind an expandable toggle (`Show Full Section` / `Show Changes Only`), highlighting inline word changes, and updating the preview live while editing recovered custom lines (`KOMA-118`).
+
 ## 0.1.106 - 2026-12-18
 
 ### Changed

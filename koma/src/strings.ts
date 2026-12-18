@@ -364,6 +364,10 @@ export const strings = {
     linkClaudeMd: "Add @AGENTS.md to CLAUDE.md",
     claudeMdLinkedTitle: "CLAUDE.md Now Imports AGENTS.md",
     linkFailedTitle: "Could Not Update CLAUDE.md",
+    showFullSection: "Show Full Section",
+    showChangesOnly: "Show Changes Only",
+    unchangedLine: "Unchanged Line",
+    unchangedLines: "Unchanged Lines",
   },
 
   agentNotes: {
@@ -944,6 +948,7 @@ export const strings = {
       unchanged: "Up to Date",
     },
     showSection: "Show What It Writes",
+    showDiff: "Show Diff",
     hideSection: "Hide",
     writeSection: "Write to AGENTS.md",
     customLinesBody: "These lines aren't Koma's own. They move to this project's Agent Notes, so the section keeps them on every refresh.",

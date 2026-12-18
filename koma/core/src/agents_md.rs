@@ -110,6 +110,22 @@ pub fn claude_md_link(project_root: &Path) -> KomaResult<Option<ClaudeMdLink>> {
     )
 }
 
+fn normalize_lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+fn detect_line_ending(text: &str) -> &'static str {
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
+}
+
+fn apply_line_ending(text: &str, eol: &str) -> String {
+    if eol == "\r\n" {
+        normalize_lf(text).replace('\n', "\r\n")
+    } else {
+        normalize_lf(text)
+    }
+}
+
 /// Adds an `@AGENTS.md` import at the end of the project's CLAUDE.md (left alone when it already
 /// has one or doesn't exist).
 pub fn link_claude_md(project_root: &Path) -> KomaResult<()> {
@@ -120,14 +136,21 @@ pub fn link_claude_md(project_root: &Path) -> KomaResult<()> {
     if imports_agents_md(&content) {
         return Ok(());
     }
-    let separator = if content.is_empty() || content.ends_with("\n\n") {
-        ""
-    } else if content.ends_with('\n') {
-        "\n"
-    } else {
-        "\n\n"
-    };
-    fs::write(&path, format!("{content}{separator}{CLAUDE_MD_IMPORT}\n"))?;
+    let eol = detect_line_ending(&content);
+    let separator =
+        if content.is_empty() || content.ends_with("\r\n\r\n") || content.ends_with("\n\n") {
+            ""
+        } else if content.ends_with('\n') {
+            eol
+        } else if eol == "\r\n" {
+            "\r\n\r\n"
+        } else {
+            "\n\n"
+        };
+    fs::write(
+        &path,
+        format!("{content}{separator}{CLAUDE_MD_IMPORT}{eol}"),
+    )?;
     Ok(())
 }
 
@@ -175,17 +198,18 @@ fn append_notes(body: &mut String, raw: Option<&str>) {
     let Some(notes) = raw.map(str::trim).filter(|notes| !notes.is_empty()) else {
         return;
     };
+    let notes = normalize_lf(notes);
     let last_line = body
         .lines()
         .rev()
         .find(|line| !line.trim().is_empty())
         .unwrap_or("");
-    if starts_with_bullet(notes) && starts_with_bullet(last_line) {
+    if starts_with_bullet(&notes) && starts_with_bullet(last_line) {
         body.push('\n');
     } else {
         body.push_str("\n\n");
     }
-    body.push_str(notes);
+    body.push_str(&notes);
 }
 
 /// The block Koma writes: its instructions, then the global addendum, then the project's agent notes.
@@ -274,8 +298,11 @@ fn plan(content: Option<&str>, notes: AgentsMdNotes<'_>) -> Plan {
             custom_lines: Vec::new(),
         };
     };
+    let eol = detect_line_ending(text);
+    let written_block = apply_line_ending(&block, eol);
+    let double_eol = if eol == "\r\n" { "\r\n\r\n" } else { "\n\n" };
     if let Some((start, end)) = find_section(text) {
-        if text[start..end] == block {
+        if normalize_lf(&text[start..end]) == block {
             return Plan {
                 action: AgentsMdAction::Unchanged,
                 next: None,
@@ -284,34 +311,34 @@ fn plan(content: Option<&str>, notes: AgentsMdNotes<'_>) -> Plan {
         }
         return Plan {
             action: AgentsMdAction::Update,
-            next: Some(format!("{}{block}{}", &text[..start], &text[end..])),
+            next: Some(format!("{}{written_block}{}", &text[..start], &text[end..])),
             custom_lines: custom_lines(&text[start..end], notes),
         };
     }
     if let Some((start, end)) = find_hand_written_section(text) {
         // Keep the blank line that separated the old section from what follows it.
         let rest = &text[end..];
-        let separator = if rest.is_empty() { "\n" } else { "\n\n" };
+        let separator = if rest.is_empty() { eol } else { double_eol };
         return Plan {
             action: AgentsMdAction::Replace,
             next: Some(format!(
-                "{}{block}{separator}{}",
+                "{}{written_block}{separator}{}",
                 &text[..start],
                 rest.trim_start_matches(['\r', '\n'])
             )),
             custom_lines: custom_lines(&text[start..end], notes),
         };
     }
-    let separator = if text.is_empty() || text.ends_with("\n\n") {
+    let separator = if text.is_empty() || text.ends_with("\r\n\r\n") || text.ends_with("\n\n") {
         ""
     } else if text.ends_with('\n') {
-        "\n"
+        eol
     } else {
-        "\n\n"
+        double_eol
     };
     Plan {
         action: AgentsMdAction::Append,
-        next: Some(format!("{text}{separator}{block}\n")),
+        next: Some(format!("{text}{separator}{written_block}{eol}")),
         custom_lines: Vec::new(),
     }
 }
@@ -598,5 +625,51 @@ mod tests {
         assert!(opted_out.custom_lines.is_empty());
         assert!(!opted_out.section.contains("Old global rule."));
         assert!(opted_out.section.contains("- Keep project rule."));
+    }
+
+    #[test]
+    fn treats_matching_crlf_files_as_unchanged_and_preserves_crlf_on_write() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let path = root.join(AGENTS_MD_FILE);
+        let notes = AgentsMdNotes {
+            global: Some("- Global CRLF note.\r\n- Second global line."),
+            project: Some("- Project CRLF note."),
+            known_global_lines: &[],
+        };
+        let lf_block = section_block(notes.global, notes.project);
+        assert!(!lf_block.contains("\r\n"));
+
+        let crlf_file = format!("# Rules\r\n\r\n{}\r\n", lf_block.replace('\n', "\r\n"));
+        fs::write(&path, &crlf_file).unwrap();
+        let preview = preview_agents_md(root, notes).unwrap();
+        assert_eq!(preview.action, AgentsMdAction::Unchanged);
+        assert!(preview.custom_lines.is_empty());
+
+        // Appending and updating on CRLF files preserve CRLF throughout.
+        fs::write(&path, "# Rules\r\n\r\nKeep this.\r\n").unwrap();
+        assert_eq!(
+            preview_agents_md(root, AgentsMdNotes::default())
+                .unwrap()
+                .action,
+            AgentsMdAction::Append
+        );
+        write_agents_md(root, AgentsMdNotes::default(), None).unwrap();
+        let appended = fs::read_to_string(&path).unwrap();
+        assert!(appended.contains("\r\n<!-- koma:start -->\r\n"));
+        assert!(!appended.replace("\r\n", "").contains('\n'));
+
+        let stale = appended.replace("koma prime", "koma old");
+        fs::write(&path, stale).unwrap();
+        assert_eq!(
+            preview_agents_md(root, AgentsMdNotes::default())
+                .unwrap()
+                .action,
+            AgentsMdAction::Update
+        );
+        write_agents_md(root, AgentsMdNotes::default(), None).unwrap();
+        let updated = fs::read_to_string(&path).unwrap();
+        assert!(updated.contains("koma prime") && !updated.contains("koma old"));
+        assert!(!updated.replace("\r\n", "").contains('\n'));
     }
 }

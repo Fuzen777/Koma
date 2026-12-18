@@ -37,6 +37,7 @@
   --color-danger-fill-hover: light-dark(#931f19, #a32424);
   --color-danger-soft: light-dark(rgb(179 38 30 / 0.12), rgb(251 44 54 / 0.2));
   --color-danger-soft-hover: light-dark(rgb(179 38 30 / 0.2), rgb(251 44 54 / 0.3));
+  --color-danger-mark: light-dark(rgb(179 38 30 / 0.24), rgb(251 44 54 / 0.34));
   --color-danger-border: light-dark(rgb(179 38 30 / 0.3), rgb(251 44 54 / 0.3));
   --color-on-danger: #ffffff;
 
@@ -46,6 +47,7 @@
 
   --color-success: light-dark(#0f7b0f, #05df72);
   --color-success-soft: light-dark(rgb(15 123 15 / 0.12), rgb(5 223 114 / 0.15));
+  --color-success-mark: light-dark(rgb(15 123 15 / 0.24), rgb(5 223 114 / 0.3));
   --color-success-border: light-dark(rgb(15 123 15 / 0.3), rgb(5 223 114 / 0.3));
 
   /* Status-group colors (Koma-defined meanings, see DESIGN.md): Triage amber, Pending neutral, Active blue, Review teal.
