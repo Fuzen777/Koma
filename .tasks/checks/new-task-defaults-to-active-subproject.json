@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "new-task-defaults-to-active-subproject",
+  "title": "New Task Defaults to Active Subproject",
+  "steps": "1. Select a subproject in a project (or filter to one) and trigger New Task via Title Bar `+`, `N` / `Ctrl+N`, Command Palette *New Task*, Board column `+`, and column right-click.\n2. Switch templates (including one with a `default_subproject`) and verify the active folder subproject stays selected unless you manually change Subproject or Project.\n3. On a done task belonging to a subproject, click **Create Follow-Up…** and confirm it inherits that subproject.",
+  "expected": "Every New Task trigger inside a subproject preselects that subproject (unless viewing parent or No Subproject), switching templates preserves the active folder or manual subproject pick, switching projects clears the override, and **Create Follow-Up…** inherits the parent task's subproject.",
+  "tasks": [
+    "KOMA-114"
+  ],
+  "runs": [
+    {
+      "id": "7fb02394-64a6-4efc-a1b4-e8b436df8e1a",
+      "result": "passed",
+      "evidence": "v0.1.104: Added `activeSubprojectForNewTask` in `subprojects.ts`, `preserveSubproject` on `applyTemplateToNewTaskDraft` / `evaluateTemplateSwitch` in `draftState.ts`, folder/manual preservation in `NewTaskModal.tsx`, and `currentRouteSubproject` + `openFollowUp` inheritance in `App.tsx`. Verified via `.\\Scripts\\Check.cmd` (all Rust checks/tests + tsc + eslint + Vitest passing) and `npm --prefix koma run build`. Live modal preselection remains for human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T19:01:03Z"
+    }
+  ],
+  "created_at": "2026-12-18T19:01:03Z",
+  "updated_at": "2026-12-18T19:01:03Z"
+}

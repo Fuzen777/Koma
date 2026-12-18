@@ -105,7 +105,14 @@ export function NewTaskModal({
     }
   }
 
+  const resolvedInitialSubproject =
+    findSubproject(initialProject?.config, initialSubproject)?.id ?? null
   const [typeManuallySet, setTypeManuallySet] = useState(false)
+  const [folderSubprojectActive, setFolderSubprojectActive] = useState(
+    () => resolvedInitialSubproject !== null,
+  )
+  const [manualSubprojectChanged, setManualSubprojectChanged] = useState(false)
+  const preserveSubproject = manualSubprojectChanged || folderSubprojectActive
   const [draft, setDraft] = useState<NewTaskDraft>(() => {
     const initialDraft = buildInitialNewTaskDraft(
       initialProject,
@@ -118,8 +125,7 @@ export function NewTaskModal({
     return keepOverrides({
       ...initialDraft,
       parent: initialParent ?? "",
-      subproject:
-        findSubproject(initialProject?.config, initialSubproject)?.id ?? initialDraft.subproject,
+      subproject: resolvedInitialSubproject ?? initialDraft.subproject,
     })
   })
   const [pendingTemplateConfirm, setPendingTemplateConfirm] = useState<{
@@ -175,6 +181,8 @@ export function NewTaskModal({
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
     setTypeManuallySet(false)
+    setManualSubprojectChanged(false)
+    setFolderSubprojectActive(false)
     setDraft(
       keepOverrides(
         buildInitialNewTaskDraft(
@@ -193,7 +201,13 @@ export function NewTaskModal({
     const target = nextTemplateId
       ? availableTemplates.find((t) => t.id === nextTemplateId) ?? null
       : null
-    const decision = evaluateTemplateSwitch(draft, target, false, typeManuallySet)
+    const decision = evaluateTemplateSwitch(
+      draft,
+      target,
+      false,
+      typeManuallySet,
+      preserveSubproject,
+    )
     if (decision.kind === "apply") {
       setPendingTemplateConfirm({ open: false, targetId: null })
       setDraft(decision.nextDraft)
@@ -207,7 +221,13 @@ export function NewTaskModal({
       ? availableTemplates.find((t) => t.id === pendingTemplateConfirm.targetId) ?? null
       : null
     setDraft((prev) =>
-      applyTemplateToNewTaskDraft(prev, target, replaceDescription, typeManuallySet),
+      applyTemplateToNewTaskDraft(
+        prev,
+        target,
+        replaceDescription,
+        typeManuallySet,
+        preserveSubproject,
+      ),
     )
     setPendingTemplateConfirm({ open: false, targetId: null })
   }
@@ -536,7 +556,11 @@ export function NewTaskModal({
                     config={selectedProject?.config}
                     ariaLabel={strings.subprojects.label}
                     value={draft.subproject}
-                    onChange={(subproject) => setDraft((prev) => ({ ...prev, subproject }))}
+                    onChange={(subproject) => {
+                      setManualSubprojectChanged(true)
+                      setFolderSubprojectActive(false)
+                      setDraft((prev) => ({ ...prev, subproject }))
+                    }}
                     className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                   />
                 </label>

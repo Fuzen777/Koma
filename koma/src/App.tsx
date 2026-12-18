@@ -67,6 +67,7 @@ import {
   type ShortcutHandlers,
 } from "./shortcuts"
 import { strings } from "./strings"
+import { activeSubprojectForNewTask, findSubproject } from "./subprojects"
 import { getActiveTaskTarget } from "./taskHover"
 import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
 import { TabCountBadge } from "./components/TabCountBadge"
@@ -442,6 +443,14 @@ function KomaShell() {
     setPaletteSession((prev) => (prev === null ? 1 : prev + 1))
   }, [])
 
+  const currentRouteSubproject = useMemo(
+    () =>
+      nav.route.kind === "project"
+        ? activeSubprojectForNewTask(nav.subprojectByProject?.[nav.route.projectUid])
+        : null,
+    [nav.route, nav.subprojectByProject],
+  )
+
   const openNewTaskWithStatus = useCallback(
     (statusOverride: string | null, typeOverride?: string) => {
       setModalSession((prev) => ({
@@ -449,9 +458,10 @@ function KomaShell() {
         statusOverride,
         typeOverride: typeOverride ?? null,
         projectUid: null,
+        subproject: currentRouteSubproject,
       }))
     },
-    [],
+    [currentRouteSubproject],
   )
 
   const openNewTaskInProject = useCallback((projectUid: string, subprojectId?: string) => {
@@ -471,6 +481,11 @@ function KomaShell() {
     () => ({
       openFollowUp: (record: TaskRecord) => {
         const project = projects.find((candidate) => candidate.uid === record.project_uid)
+        const inheritedSubproject =
+          findSubproject(project?.config, record.task.subproject)?.id ??
+          (nav.route.kind === "project" && nav.route.projectUid === record.project_uid
+            ? currentRouteSubproject
+            : null)
         setModalSession((prev) => ({
           id: (prev?.id ?? 0) + 1,
           statusOverride: null,
@@ -481,10 +496,11 @@ function KomaShell() {
             project?.config.follow_up_template,
             followUpTemplateSetting,
           ),
+          subproject: inheritedSubproject,
         }))
       },
     }),
-    [projects, followUpTemplateSetting],
+    [projects, followUpTemplateSetting, nav.route, currentRouteSubproject],
   )
 
   const focusSearch = useCallback(() => {

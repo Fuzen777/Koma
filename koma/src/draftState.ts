@@ -143,6 +143,7 @@ export function applyTemplateToNewTaskDraft(
   targetTemplate: Template | null,
   replaceDescription: boolean,
   preserveType: boolean = false,
+  preserveSubproject: boolean = false,
 ): NewTaskDraft {
   const nextBody = targetTemplate?.body ?? ""
   const nextType = !preserveType && targetTemplate?.default_type ? targetTemplate.default_type : draft.taskType
@@ -172,7 +173,9 @@ export function applyTemplateToNewTaskDraft(
     status: nextStatus,
     priority: nextPriority,
     labels: nextLabels,
-    subproject: targetTemplate?.default_subproject ?? draft.subproject,
+    subproject: preserveSubproject
+      ? draft.subproject
+      : (targetTemplate?.default_subproject ?? draft.subproject),
   }
 }
 
@@ -181,6 +184,7 @@ export function evaluateTemplateSwitch(
   targetTemplate: Template | null,
   forceReplace: boolean = false,
   preserveType: boolean = false,
+  preserveSubproject: boolean = false,
 ): TemplateSwitchDecision {
   const targetBodyIsEmpty = (targetTemplate?.body ?? "").trim().length === 0
   if (!forceReplace && isNewTaskDescriptionDirty(draft)) {
@@ -188,7 +192,13 @@ export function evaluateTemplateSwitch(
       // Nothing to offer in place of the user's text: keep it and apply the other defaults.
       return {
         kind: "apply",
-        nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, false, preserveType),
+        nextDraft: applyTemplateToNewTaskDraft(
+          draft,
+          targetTemplate,
+          false,
+          preserveType,
+          preserveSubproject,
+        ),
       }
     }
     return {
@@ -198,7 +208,13 @@ export function evaluateTemplateSwitch(
   }
   return {
     kind: "apply",
-    nextDraft: applyTemplateToNewTaskDraft(draft, targetTemplate, true, preserveType),
+    nextDraft: applyTemplateToNewTaskDraft(
+      draft,
+      targetTemplate,
+      true,
+      preserveType,
+      preserveSubproject,
+    ),
   }
 }
 

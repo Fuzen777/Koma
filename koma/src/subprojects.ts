@@ -38,6 +38,16 @@ export function matchesSubprojectFilter(
   return subproject?.toLowerCase() === filter.toLowerCase()
 }
 
+/** Returns the active subproject ID to preselect on new tasks, excluding parent / "none" views. */
+export function activeSubprojectForNewTask(
+  subproject: string | null | undefined,
+): string | null {
+  if (!subproject || subproject === SUBPROJECT_NONE) {
+    return null
+  }
+  return subproject
+}
+
 /** Builds a unique ID for a new subproject from its name. */
 export function subprojectIdFromName(
   name: string,

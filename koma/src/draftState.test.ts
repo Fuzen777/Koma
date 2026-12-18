@@ -3,6 +3,7 @@ import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { Template } from "./bindings/Template"
 import {
   PRIORITY_STEPS,
+  applyTemplateToNewTaskDraft,
   buildInitialNewTaskDraft,
   clampPriority,
   createDrawerDescriptionState,
@@ -233,6 +234,42 @@ describe("draftState", () => {
     expect(keptManual.kind).toBe("apply")
     if (keptManual.kind === "apply") {
       expect(keptManual.nextDraft.taskType).toBe("task")
+    }
+  })
+
+  it("preserves active folder or manual subproject across template switches", () => {
+    const templateWithSubproject: Template = {
+      ...SAMPLE_TEMPLATES[1],
+      id: "desktop-feature",
+      default_subproject: "desktop",
+    }
+    const base = buildInitialNewTaskDraft(SAMPLE_PROJECT, SAMPLE_TEMPLATES)
+
+    // Without preserveSubproject, switching adopts the target template's default_subproject.
+    const adopted = applyTemplateToNewTaskDraft(base, templateWithSubproject, true, false, false)
+    expect(adopted.subproject).toBe("desktop")
+
+    // With preserveSubproject (folder override or manual pick), switching keeps the draft subproject.
+    const inAndroidFolder = { ...base, subproject: "android" }
+    const preservedDirect = applyTemplateToNewTaskDraft(
+      inAndroidFolder,
+      templateWithSubproject,
+      true,
+      false,
+      true,
+    )
+    expect(preservedDirect.subproject).toBe("android")
+
+    const preservedSwitch = evaluateTemplateSwitch(
+      inAndroidFolder,
+      templateWithSubproject,
+      false,
+      false,
+      true,
+    )
+    expect(preservedSwitch.kind).toBe("apply")
+    if (preservedSwitch.kind === "apply") {
+      expect(preservedSwitch.nextDraft.subproject).toBe("android")
     }
   })
 })

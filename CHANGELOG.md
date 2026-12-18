@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.104 - 2026-12-18
+
+### Added
+
+- KOMA-114. Preselected the active subproject across every New Task entry point (`+`, `N`/`Ctrl+N`, Command Palette, Board column `+`, and column right-click menus) and inherited the parent task's subproject on **Create Follow-Up…**, keeping the folder or manual subproject override across template switches until the project or Subproject selector changes.
+
 ## 0.1.103 - 2026-12-18
 
 ### Fixed

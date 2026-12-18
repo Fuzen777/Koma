@@ -5,7 +5,12 @@ import {
   selectSubprojectRoute,
   setSubprojectFilter,
 } from "./navigation"
-import { SUBPROJECT_NONE, matchesSubprojectFilter, subprojectIdFromName } from "./subprojects"
+import {
+  SUBPROJECT_NONE,
+  activeSubprojectForNewTask,
+  matchesSubprojectFilter,
+  subprojectIdFromName,
+} from "./subprojects"
 
 describe("subprojects", () => {
   it("matches a subproject, tasks without one, or everything", () => {
@@ -31,5 +36,13 @@ describe("subprojects", () => {
     expect(nav.subprojectByProject?.["proj-a"]).toBe("android")
     nav = setSubprojectFilter(nav, "proj-a", null)
     expect(nav.subprojectByProject?.["proj-a"]).toBeNull()
+  })
+
+  it("returns an active subproject for new tasks while ignoring parent and none views", () => {
+    expect(activeSubprojectForNewTask("android")).toBe("android")
+    expect(activeSubprojectForNewTask(SUBPROJECT_NONE)).toBeNull()
+    expect(activeSubprojectForNewTask(null)).toBeNull()
+    expect(activeSubprojectForNewTask(undefined)).toBeNull()
+    expect(activeSubprojectForNewTask("")).toBeNull()
   })
 })

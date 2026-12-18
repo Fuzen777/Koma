@@ -5,7 +5,7 @@
   "title": "Default New Task Subproject to Current Folder",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 9,
   "labels": [
     "agent-ready",
@@ -27,11 +27,29 @@
       "body": "## Design Decisions (2026-12-16)\n\nBlocked by @KOMA-116 (which fixes `createTask` dropping `subproject`); pairs with @KOMA-115.\n\n1. **All New Task entry points**: When creating a task while viewing a subproject (folder or subproject filter, excluding `\"none\"` / parent view), **every** New Task trigger in that project context preselects that subproject — Title Bar `+`, `N` / `Ctrl+N`, Command Palette *New Task*, Board column `+`, Column right-click *New Task Here* / *New Task With Type*, and Sidebar right-click → *New Task…* on a subproject.\n2. **Template precedence**:\n   - 2-1. The open subproject folder **wins** over a template's `default_subproject` on initial modal open and when switching templates, **unless** the user has manually changed the Subproject `<select>` in the modal.\n   - 2-2. Switching to a different project in the modal clears the folder override / manual flag and falls back to that project's template/draft defaults.\n3. **Create Follow-Up**: When using **Create Follow-Up…** from a done task (`newTaskLauncher.openFollowUp`), inherit the **parent task's `subproject`** (when present in the project, falling back to the open folder if the parent task has none).\n\n**Current state**: In `koma/src/App.tsx` (`lines 445–488`), only `openNewTaskInProject` (Sidebar RMB) passes `subproject` into `modalSession`; `openNewTask`, `openNewTaskWithStatus`, and `openFollowUp` omit it. In `koma/src/draftState.ts` (`applyTemplateToNewTaskDraft`), switching templates overwrites `subproject` with `targetTemplate.default_subproject`.\n\n**Assumed, not discussed**: Track `manualSubprojectChanged` in `NewTaskModal` (alongside the pattern from @KOMA-107) so template switches never overwrite an explicit user pick or an active folder override (`initialSubproject`), and add unit tests in `draftState.test.ts`.\n\n**Effort (`s`)**: Small wiring update in `App.tsx` (`openNewTaskWithStatus`, `openFollowUp`) and `NewTaskModal.tsx` / `draftState.ts` plus unit tests.",
       "created_at": "2026-12-16T01:27:08Z",
       "updated_at": "2026-12-16T01:27:08Z"
+    },
+    {
+      "id": "9d6ea66b-c4e1-40b4-bbd0-6923a738f42b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-114 (effort s): defaulting New Task subproject to the active project folder/filter across all creation entry points and preserving folder/manual overrides across template switches.",
+      "created_at": "2026-12-18T18:57:16Z",
+      "updated_at": "2026-12-18T18:57:16Z"
+    },
+    {
+      "id": "e171a52c-6aa8-4d21-bd55-9a4d75161349",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-114 in v0.1.104:\n\n1. Added `activeSubprojectForNewTask` in `koma/src/subprojects.ts` (ignoring `\"none\"` / parent views).\n2. Added `preserveSubproject` parameter to `applyTemplateToNewTaskDraft` and `evaluateTemplateSwitch` in `koma/src/draftState.ts`.\n3. Updated `NewTaskModal.tsx` to preserve initial folder overrides and manual `<SubprojectSelect>` picks across template switches, clearing them when switching projects.\n4. Wired `currentRouteSubproject` into `openNewTaskWithStatus` (covering Title Bar `+`, `N`/`Ctrl+N`, Command Palette, Board column `+`, and column menus) and inherited `record.task.subproject` (falling back to `currentRouteSubproject`) in `newTaskLauncher.openFollowUp` in `koma/src/App.tsx`.\n5. Added unit tests in `draftState.test.ts` and `subprojects.test.ts`. Verified via `.\\Scripts\\Check.cmd` and `npm --prefix koma run build`; created manual check `New Task Defaults to Active Subproject` and moved to Review.",
+      "created_at": "2026-12-18T19:01:03Z",
+      "updated_at": "2026-12-18T19:01:03Z"
     }
   ],
   "effort": "s",
   "template": "feature",
+  "review_since": "2026-12-18T19:01:03Z",
+  "changelog_entry": "Preselected the active subproject across all New Task entry points and inherited the parent task's subproject on Create Follow-Up, preserving folder or manual overrides across template switches.",
   "created_at": "2026-12-15T00:43:51Z",
-  "updated_at": "2026-12-16T01:27:08Z",
+  "updated_at": "2026-12-18T19:01:03Z",
   "closed_at": null
 }
