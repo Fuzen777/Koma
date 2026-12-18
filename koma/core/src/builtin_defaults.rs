@@ -18,7 +18,8 @@ use crate::model::{
 /// 1: KOMA-057 (In Progress, eight types, five labels, a template per type).
 /// 2: KOMA-091 (one Parked status; Maybe, Conditional and Later labels).
 /// 3: KOMA-092 (types and templates start with Feature, Bug, Improvement).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 3;
+/// 4: KOMA-117 (Concern template allows empty headers).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 4;
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
@@ -54,7 +55,7 @@ pub fn default_global_templates() -> Vec<Template> {
                 .join("\n"),
             discard_untouched_body: !headings.is_empty(),
             enforce_structure: !headings.is_empty(),
-            allow_empty_headers: false,
+            allow_empty_headers: id == "concern",
             default_subproject: None,
         })
         .collect()
@@ -333,6 +334,14 @@ pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
             .collect();
         sort_builtins_first(&mut settings.global_templates, &template_ids);
     }
+    if from < 4
+        && let Some(concern) = settings
+            .global_templates
+            .iter_mut()
+            .find(|template| same(&template.id, crate::model::CONCERN_TYPE_ID))
+    {
+        concern.allow_empty_headers = true;
+    }
     retire_layout_statuses(&mut settings.board_custom_layout);
     for prefs in settings
         .board_views
@@ -526,6 +535,32 @@ mod tests {
 "
         );
         assert_eq!(settings.global_templates.len(), 8);
+    }
+
+    #[test]
+    fn v4_upgrade_allows_empty_headers_on_concern_without_clobbering_body() {
+        let mut settings = AppSettings {
+            builtin_defaults_version: 3,
+            ..AppSettings::default()
+        };
+        let concern = settings
+            .global_templates
+            .iter_mut()
+            .find(|t| t.id == "concern")
+            .expect("built-in concern template exists");
+        concern.allow_empty_headers = false;
+        concern.body = "## Observation\n\n## Trigger to Act\n".to_string();
+
+        assert!(upgrade_settings(&mut settings));
+        assert_eq!(settings.builtin_defaults_version, 4);
+        let upgraded = settings
+            .global_templates
+            .iter()
+            .find(|t| t.id == "concern")
+            .unwrap();
+        assert!(upgraded.allow_empty_headers);
+        assert_eq!(upgraded.body, "## Observation\n\n## Trigger to Act\n");
+        assert!(!upgrade_settings(&mut settings));
     }
 
     #[test]

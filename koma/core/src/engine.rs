@@ -938,13 +938,41 @@ impl Engine {
         let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
         let mut config = read_project_config(&tasks_dir).unwrap_or_else(|_| project.config.clone());
 
-        let global_default = self.db.load_settings()?.default_template;
-        let template_id = input
+        let settings = self.db.load_settings()?;
+        let explicit_template = input
             .template_id
             .as_deref()
-            .or(config.default_template.as_deref())
-            .or(global_default.as_deref());
-        let template = self.resolve_template(&config, template_id)?;
+            .map(str::trim)
+            .filter(|id| !id.is_empty());
+        let explicit_type = input
+            .task_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(|raw| resolve_type_id(&config, raw))
+            .transpose()?;
+
+        let template = if let Some(template_id) = explicit_template {
+            self.resolve_template(&config, Some(template_id))?
+        } else if let Some(ref resolved_type) = explicit_type {
+            match resolve_template_for_type(&config, &settings, resolved_type) {
+                Some(tmpl) => Some(tmpl),
+                None => {
+                    let fallback_id = config
+                        .default_template
+                        .as_deref()
+                        .or(settings.default_template.as_deref());
+                    self.resolve_template(&config, fallback_id)?
+                        .filter(|tmpl| !template_conflicts_with_type(tmpl, resolved_type))
+                }
+            }
+        } else {
+            let fallback_id = config
+                .default_template
+                .as_deref()
+                .or(settings.default_template.as_deref());
+            self.resolve_template(&config, fallback_id)?
+        };
 
         let mut title = input.title.trim().to_string();
         if let Some(tmpl) = &template
@@ -977,10 +1005,8 @@ impl Engine {
         }
         let template_ref = template.as_ref().map(|t| t.id.clone());
 
-        let (fallback_status, fallback_type) =
-            crate::model::new_task_defaults(&config, &self.db.load_settings()?);
-        let raw_type = input
-            .task_type
+        let (fallback_status, fallback_type) = crate::model::new_task_defaults(&config, &settings);
+        let raw_type = explicit_type
             .or_else(|| template.as_ref().and_then(|t| t.default_type.clone()))
             .unwrap_or(fallback_type);
         let task_type = resolve_type_id(&config, &raw_type)?;
@@ -1283,15 +1309,32 @@ impl Engine {
         if let Some(title) = input.title {
             task.title = title.trim().to_string();
         }
+        let mut type_changed = false;
+        if let Some(task_type) = input.task_type {
+            let resolved_type = resolve_type_id(&project.config, &task_type)?;
+            if !resolved_type.eq_ignore_ascii_case(&task.task_type) {
+                task.task_type = resolved_type;
+                type_changed = true;
+            }
+        }
+        if type_changed {
+            let settings = self.db.load_settings()?;
+            task.template = resolve_template_for_type(&project.config, &settings, &task.task_type)
+                .map(|t| t.id);
+        } else if let Some(stored) =
+            self.resolve_template(&project.config, task.template.as_deref())?
+            && template_conflicts_with_type(&stored, &task.task_type)
+        {
+            let settings = self.db.load_settings()?;
+            task.template = resolve_template_for_type(&project.config, &settings, &task.task_type)
+                .map(|t| t.id);
+        }
         if let Some(description) = input.description {
             task.description =
                 match self.resolve_template(&project.config, task.template.as_deref())? {
                     Some(tmpl) => template_structure::drop_empty_sections(&tmpl, &description),
                     None => description,
                 };
-        }
-        if let Some(task_type) = input.task_type {
-            task.task_type = resolve_type_id(&project.config, &task_type)?;
         }
         if let Some(status) = input.status {
             let (resolved_id, resolved_group) = resolve_status_def(&project.config, &status)?;
@@ -1732,9 +1775,23 @@ impl Engine {
     }
 
     /// The template a task was created from, when it still exists (project templates win over global ones).
+    /// Ignores a stored template whose `default_type` conflicts with the task's actual type.
     pub fn task_template(&self, record: &TaskRecord) -> KomaResult<Option<Template>> {
         let project = self.require_project(&record.project_uid)?;
-        self.resolve_template(&project.config, record.task.template.as_deref())
+        let Some(stored) =
+            self.resolve_template(&project.config, record.task.template.as_deref())?
+        else {
+            return Ok(None);
+        };
+        if template_conflicts_with_type(&stored, &record.task.task_type) {
+            let settings = self.db.load_settings()?;
+            return Ok(resolve_template_for_type(
+                &project.config,
+                &settings,
+                &record.task.task_type,
+            ));
+        }
+        Ok(Some(stored))
     }
 
     /// How a task's description strays from its structured template (empty when it follows it or has none).
@@ -2243,6 +2300,40 @@ pub(crate) fn stamp_review_entry(task: &mut Task, from: StatusGroup, to: StatusG
 
 pub(crate) fn now_rfc3339() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+fn template_conflicts_with_type(template: &Template, type_id: &str) -> bool {
+    template
+        .default_type
+        .as_deref()
+        .is_some_and(|dt| !dt.eq_ignore_ascii_case(type_id))
+}
+
+fn resolve_template_for_type(
+    config: &ProjectConfig,
+    settings: &AppSettings,
+    type_id: &str,
+) -> Option<Template> {
+    let find_by_default_type = |templates: &[Template]| -> Option<Template> {
+        templates
+            .iter()
+            .find(|t| {
+                t.default_type
+                    .as_deref()
+                    .is_some_and(|dt| dt.eq_ignore_ascii_case(type_id))
+            })
+            .cloned()
+    };
+    let find_by_id = |templates: &[Template]| -> Option<Template> {
+        templates
+            .iter()
+            .find(|t| t.id.eq_ignore_ascii_case(type_id))
+            .cloned()
+    };
+    find_by_default_type(&config.templates)
+        .or_else(|| find_by_default_type(&settings.global_templates))
+        .or_else(|| find_by_id(&config.templates))
+        .or_else(|| find_by_id(&settings.global_templates))
 }
 
 #[cfg(test)]
@@ -3157,5 +3248,87 @@ mod tests {
         let p2_agents = fs::read_to_string(Path::new(&p2.path).join("AGENTS.md")).unwrap();
         assert!(!p2_agents.contains("- Global rule A."));
         assert!(p2_agents.contains("- P2 note."));
+    }
+
+    #[test]
+    fn explicit_type_picks_matching_template_and_repairs_mismatched_templates() {
+        let temp = TempDir::new().unwrap();
+        let (engine, p1, _) = make_two_projects(&temp);
+        let mut cfg = engine.require_project(&p1.uid).unwrap().config;
+        cfg.default_template = Some("feature".to_string());
+        engine.update_project_config(&p1.uid, cfg).unwrap();
+
+        // Creating a concern without template_id selects the built-in concern template, not feature.
+        let concern = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Watcher delay".to_string(),
+                task_type: Some("concern".to_string()),
+                description: Some("## Observation\n\nMay miss bursts.".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(concern.task.template.as_deref(), Some("concern"));
+        assert!(engine.structure_warnings(&concern).unwrap().is_empty());
+
+        // Custom type with no matching template ignores conflicting default_template ("feature").
+        let mut cfg = engine.require_project(&p1.uid).unwrap().config;
+        cfg.types.push(TypeDef {
+            id: "spike".to_string(),
+            label: "Spike".to_string(),
+            color: None,
+        });
+        engine.update_project_config(&p1.uid, cfg).unwrap();
+        let spike = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Prototype layout".to_string(),
+                task_type: Some("spike".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(spike.task.template, None);
+
+        // A task with a mismatched stored template (concern + template "feature") is ignored on
+        // read and repaired on update_task, while changing type updates template to match.
+        let corrupted = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Old concern".to_string(),
+                task_type: Some("concern".to_string()),
+                template_id: Some("feature".to_string()),
+                description: Some("## Observation\n\nLegacy.".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(engine.structure_warnings(&corrupted).unwrap().is_empty());
+        assert_eq!(
+            engine.task_template(&corrupted).unwrap().map(|t| t.id),
+            Some("concern".to_string())
+        );
+
+        let repaired = engine
+            .update_task(
+                &corrupted.task.id,
+                Some(&p1.uid),
+                UpdateTaskInput {
+                    title: Some("Old concern updated".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(repaired.task.template.as_deref(), Some("concern"));
+
+        let retyped = engine
+            .update_task(
+                &repaired.task.id,
+                Some(&p1.uid),
+                UpdateTaskInput {
+                    task_type: Some("bug".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(retyped.task.template.as_deref(), Some("bug"));
     }
 }

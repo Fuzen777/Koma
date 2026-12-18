@@ -17,6 +17,7 @@ import {
 import { useCreateTask, useSettings, useUpdateProjectConfig, useUpdateTask } from "../queries"
 import { EMPTY_TAXONOMY, followingEdits, legacyEdits } from "../taxonomyModel"
 import { strings } from "../strings"
+import { findTemplateForTaskType } from "../templateStructure"
 import { findStatusIdByGroup, formatShortDate, matchesTaskTextQuery } from "../taskUtils"
 import { useToast } from "../toast"
 
@@ -77,6 +78,12 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
     }
   }
 
+  const concernTemplate = findTemplateForTaskType(
+    CONCERN_TYPE_ID,
+    settings?.global_templates ?? [],
+    config.templates,
+  )
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!title.trim()) {
@@ -88,7 +95,11 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
         title: title.trim(),
         type: CONCERN_TYPE_ID,
         status: openStatus ?? undefined,
-        description: buildConcernDescription(sections),
+        template_id: concernTemplate?.id ?? undefined,
+        description: buildConcernDescription(
+          sections,
+          concernTemplate?.allow_empty_headers ?? true,
+        ),
       })
       setTitle("")
       setSections(["", "", ""])

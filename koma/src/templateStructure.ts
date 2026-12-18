@@ -181,6 +181,47 @@ export function findTemplate(
   )
 }
 
+/** Matching template for a task type (`default_type` first, then `id`), project templates winning. */
+export function findTemplateForTaskType(
+  taskType: string,
+  globalTemplates: ReadonlyArray<Template>,
+  projectTemplates: ReadonlyArray<Template>,
+): Template | null {
+  const wanted = taskType.toLowerCase()
+  const byDefaultType = (templates: ReadonlyArray<Template>) =>
+    templates.find((template) => template.default_type?.toLowerCase() === wanted)
+  const byId = (templates: ReadonlyArray<Template>) =>
+    templates.find((template) => template.id.toLowerCase() === wanted)
+  return (
+    byDefaultType(projectTemplates) ??
+    byDefaultType(globalTemplates) ??
+    byId(projectTemplates) ??
+    byId(globalTemplates) ??
+    null
+  )
+}
+
+/**
+ * Resolves a task's active template, ignoring a stored template whose `default_type` conflicts
+ * with `taskType` (e.g. a concern accidentally stamped with `feature`) and falling back to the
+ * matching template for `taskType`.
+ */
+export function resolveTaskTemplate(
+  taskType: string,
+  templateId: string | null | undefined,
+  globalTemplates: ReadonlyArray<Template>,
+  projectTemplates: ReadonlyArray<Template>,
+): Template | null {
+  const stored = findTemplate(templateId, globalTemplates, projectTemplates)
+  if (!stored) {
+    return null
+  }
+  if (stored.default_type && stored.default_type.toLowerCase() !== taskType.toLowerCase()) {
+    return findTemplateForTaskType(taskType, globalTemplates, projectTemplates)
+  }
+  return stored
+}
+
 /** With Allow Empty Headers, removes blank or untouched template sections and keeps everything else as written. */
 export function dropEmptySections(template: Template, description: string): string {
   if (!isStructuredTemplate(template) || !template.allow_empty_headers) {

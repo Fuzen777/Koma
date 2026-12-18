@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.103 - 2026-12-18
+
+### Fixed
+
+- KOMA-117. Matched task templates by explicit `type` when `template_id` is omitted (so projects with a `default_template` like `feature` no longer stamp `feature` onto concerns, bugs, improvements, or custom types), enabled **Allow Empty Headers** on the built-in `concern` template (`BUILTIN_DEFAULTS_VERSION = 4`), made `buildConcernDescription` and `ConcernsView` respect the active concern template, and added mismatched-template fallback and repair in `TaskDrawer`, `engine.rs`, and `standIns.ts` so concerns with blank sections never show **Off Template**.
+
 ## 0.1.102 - 2026-12-18
 
 ### Fixed

@@ -31,7 +31,12 @@ import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
-import { dropEmptySections, findTemplate } from "./templateStructure"
+import {
+  dropEmptySections,
+  findTemplate,
+  findTemplateForTaskType,
+  resolveTaskTemplate,
+} from "./templateStructure"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
@@ -116,7 +121,7 @@ function initialSettings(): AppSettings {
     backdrop: "off",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
-    builtin_defaults_version: 2,
+    builtin_defaults_version: 4,
     global_templates: [
       {
         id: "bug-repro",
@@ -137,6 +142,19 @@ function initialSettings(): AppSettings {
         default_priority: 6,
         default_labels: ["quick-win"],
         body: "## Goal\n- Small, self-contained cleanup.\n",
+      },
+      {
+        id: "concern",
+        name: "Concern",
+        title_prefix: null,
+        default_type: "concern",
+        default_status: null,
+        default_priority: null,
+        default_labels: [],
+        body: "## Observation\n\n## Why It Matters\n\n## Trigger to Act\n",
+        discard_untouched_body: true,
+        enforce_structure: true,
+        allow_empty_headers: true,
       },
     ],
     done_board_days: 14,
@@ -1185,13 +1203,35 @@ function standInTemplateDescription(
   proj: ProjectSummary,
   input: CreateTaskInput,
 ): { description: string; templateId: string | undefined; defaultSubproject: string | undefined } {
-  const templateId =
-    input.template_id ?? proj.config.default_template ?? store.settings.default_template ?? null
-  const template = templateId
-    ? [...proj.config.templates, ...store.settings.global_templates].find(
-        (candidate) => candidate.id.toLowerCase() === templateId.toLowerCase(),
-      )
-    : undefined
+  const allTemplates = [...proj.config.templates, ...store.settings.global_templates]
+  const byId = (id: string | null | undefined) =>
+    id ? allTemplates.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase()) : undefined
+  const fallbackId = proj.config.default_template ?? store.settings.default_template ?? null
+  const explicitTemplate = input.template_id?.trim()
+  let template: Template | undefined
+  if (explicitTemplate) {
+    template = byId(explicitTemplate)
+  } else if (input.type?.trim()) {
+    const matched = findTemplateForTaskType(
+      input.type.trim(),
+      store.settings.global_templates,
+      proj.config.templates,
+    )
+    if (matched) {
+      template = matched
+    } else {
+      const candidate = byId(fallbackId)
+      if (
+        candidate &&
+        (!candidate.default_type ||
+          candidate.default_type.toLowerCase() === input.type.trim().toLowerCase())
+      ) {
+        template = candidate
+      }
+    }
+  } else {
+    template = byId(fallbackId)
+  }
   const description = input.description ?? template?.body ?? ""
   const defaultSubproject = template?.default_subproject ?? undefined
   if (template?.discard_untouched_body && description.trim() === template.body.trim()) {
@@ -1275,8 +1315,37 @@ export function standInUpdateTask(
   if (input.title !== null) {
     row.task.title = input.title
   }
+  let typeChanged = false
+  if (input.type !== null) {
+    typeChanged = input.type.toLowerCase() !== row.task.type.toLowerCase()
+    row.task.type = input.type
+  }
+  if (typeChanged) {
+    row.task.template = findTemplateForTaskType(
+      row.task.type,
+      store.settings.global_templates,
+      proj?.config.templates ?? [],
+    )?.id
+  } else {
+    const storedTemplate = findTemplate(
+      row.task.template,
+      store.settings.global_templates,
+      proj?.config.templates ?? [],
+    )
+    if (
+      storedTemplate?.default_type &&
+      storedTemplate.default_type.toLowerCase() !== row.task.type.toLowerCase()
+    ) {
+      row.task.template = findTemplateForTaskType(
+        row.task.type,
+        store.settings.global_templates,
+        proj?.config.templates ?? [],
+      )?.id
+    }
+  }
   if (input.description !== null) {
-    const template = findTemplate(
+    const template = resolveTaskTemplate(
+      row.task.type,
       row.task.template,
       store.settings.global_templates,
       proj?.config.templates ?? [],
@@ -1284,9 +1353,6 @@ export function standInUpdateTask(
     row.task.description = template
       ? dropEmptySections(template, input.description)
       : input.description
-  }
-  if (input.type !== null) {
-    row.task.type = input.type
   }
   if (input.status !== null) {
     row.task.status = input.status

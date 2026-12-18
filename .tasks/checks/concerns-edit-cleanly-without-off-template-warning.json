@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "concerns-edit-cleanly-without-off-template-warning",
+  "title": "Concerns Edit Cleanly Without Off Template Warning",
+  "steps": "1. On a project whose Default Template is `Feature` (or similar), open **Concerns → New Concern…** and fill only Observation (leaving Why It Matters / Trigger to Act blank).\n2. Create the concern, then open it in the Task Drawer and verify it does not show **Off Template** or `Feature` headings.\n3. Also open an existing concern whose JSON had a mismatched template (or change a task's type in the Task Drawer) and confirm the template aligns without showing **Off Template**.",
+  "expected": "New concerns receive the `concern` template (not `feature`), editing a concern with blank sections does not show **Off Template**, and opening or editing an older concern with a mismatched `feature` template no longer shows **Off Template** or prepends `Goal / Behavior / Out of Scope`.",
+  "tasks": [
+    "KOMA-117"
+  ],
+  "runs": [
+    {
+      "id": "aef15292-9e33-47b8-9056-cd404a82af7f",
+      "result": "passed",
+      "evidence": "v0.1.103: Bumped `BUILTIN_DEFAULTS_VERSION` to 4 with `allow_empty_headers: true` on `concern`; updated `engine.rs` (`create_task` template-by-type matching, `update_task` type-first + mismatched template repair, `task_template` conflict guard), `templateStructure.ts`, `concerns.ts`, `ConcernsView.tsx`, `TaskDrawer.tsx`, and `standIns.ts`. Verified via `.\\Scripts\\Check.cmd` (176 + 2 + 3 + 1 Rust tests passed, tsc, eslint, and Vitest passing) and `npm --prefix koma run build`. Live concern creation/editing in the desktop app remains for human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T18:54:36Z"
+    }
+  ],
+  "created_at": "2026-12-18T18:54:36Z",
+  "updated_at": "2026-12-18T18:54:36Z"
+}

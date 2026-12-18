@@ -61,7 +61,11 @@ import { ExpandingIconButton } from "./ExpandingIconButton"
 import { QuickLabelButton } from "./QuickLabelButton"
 import { visibleProjectLabels } from "../ephemeralLabels"
 import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
-import { findTemplate, isOffTemplate, isStructuredTemplate } from "../templateStructure"
+import {
+  isOffTemplate,
+  isStructuredTemplate,
+  resolveTaskTemplate,
+} from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
@@ -148,7 +152,8 @@ function DrawerBody({
     () => projects.find((p) => p.uid === record.project_uid),
     [projects, record.project_uid],
   )
-  const taskTemplate = findTemplate(
+  const taskTemplate = resolveTaskTemplate(
+    task.type,
     task.template,
     settings?.global_templates ?? [],
     project?.config.templates ?? [],

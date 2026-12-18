@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest"
 import type { Template } from "./bindings/Template"
 import {
   dropEmptySections,
+  findTemplateForTaskType,
   initialStructuredDescription,
   isOffTemplate,
   isStructuredTemplate,
   parseStructuredDescription,
+  resolveTaskTemplate,
   serializeStructuredDescription,
   templateSections,
 } from "./templateStructure"
@@ -81,5 +83,41 @@ describe("templateStructure", () => {
       dropEmptySections(structured(BODY, true), "## Steps\n1.\n\n## Actual\nCrash\n\n## Extra\nKept"),
     ).toBe("## Actual\n\nCrash\n\n## Extra\n\nKept\n")
     expect(dropEmptySections(structured(BODY, false), "## Steps\n1.")).toBe("## Steps\n1.")
+  })
+
+  it("matches templates by task type and ignores conflicting stored templates", () => {
+    const globalFeature: Template = {
+      ...structured("## Goal\n\n## Behavior\n", true),
+      id: "feature",
+      name: "Feature",
+      default_type: "feature",
+    }
+    const globalConcern: Template = {
+      ...structured("## Observation\n\n## Why It Matters\n\n## Trigger to Act\n", true),
+      id: "concern",
+      name: "Concern",
+      default_type: "concern",
+    }
+    const projectConcern: Template = {
+      ...globalConcern,
+      id: "project-concern",
+      name: "Project Concern",
+    }
+
+    expect(
+      findTemplateForTaskType("concern", [globalFeature, globalConcern], [projectConcern])?.id,
+    ).toBe("project-concern")
+    expect(findTemplateForTaskType("concern", [globalFeature, globalConcern], [])?.id).toBe(
+      "concern",
+    )
+    expect(findTemplateForTaskType("spike", [globalFeature, globalConcern], [])).toBeNull()
+
+    expect(resolveTaskTemplate("concern", null, [globalFeature, globalConcern], [])).toBeNull()
+    expect(
+      resolveTaskTemplate("concern", "feature", [globalFeature, globalConcern], [])?.id,
+    ).toBe("concern")
+    expect(
+      resolveTaskTemplate("feature", "feature", [globalFeature, globalConcern], [])?.id,
+    ).toBe("feature")
   })
 })

@@ -25,11 +25,26 @@ export function withoutConcernType(project: ProjectSummary): ProjectSummary {
   return { ...project, config: { ...project.config, types } }
 }
 
-/** Builds a concern's Markdown description from its three sections, leaving empty ones out. */
-export function buildConcernDescription(sections: ReadonlyArray<string>): string {
-  return CONCERN_SECTIONS.map((heading, index) => [heading, (sections[index] ?? "").trim()])
-    .filter(([, body]) => body.length > 0)
-    .map(([heading, body]) => `## ${heading}\n\n${body}`)
+/** Builds a concern's Markdown description from its three sections, honoring Allow Empty Headers. */
+export function buildConcernDescription(
+  sections: ReadonlyArray<string>,
+  allowEmptyHeaders = true,
+): string {
+  const trimmed = CONCERN_SECTIONS.map((heading, index) => ({
+    heading,
+    body: (sections[index] ?? "").trim(),
+  }))
+  if (allowEmptyHeaders) {
+    return trimmed
+      .filter(({ body }) => body.length > 0)
+      .map(({ heading, body }) => `## ${heading}\n\n${body}`)
+      .join("\n\n")
+  }
+  if (trimmed.every(({ body }) => body.length === 0)) {
+    return ""
+  }
+  return trimmed
+    .map(({ heading, body }) => (body.length > 0 ? `## ${heading}\n\n${body}` : `## ${heading}`))
     .join("\n\n")
 }
 
