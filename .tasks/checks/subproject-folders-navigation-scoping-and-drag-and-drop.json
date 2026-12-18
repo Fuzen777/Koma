@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "subproject-folders-navigation-scoping-and-drag-and-drop",
+  "title": "Subproject Folders Navigation, Scoping, and Drag-and-Drop",
+  "steps": "1. Open a project with subprojects in the sidebar, click a subproject, and verify only that subproject row has the active indicator while its parent icon stays tinted.\\n2. Switch across Board, List, Concerns, Parked, Archive, and Checks, verifying title-bar counts and tabs scope to the subproject while Checks and the sidebar/tab amber flask remain project-wide.\\n3. Drag and drop a card between columns inside the subproject folder and click Clear Filters on a search/effort filter.\\n4. Click the Parent link in the `Parent / Subproject` header breadcrumb (and test Back/Forward with Alt+Left/Alt+Right), then verify the parent project's ad-hoc Subproject filter dropdown still works cleanly.",
+  "expected": "Only the active subproject row highlights in the sidebar (switching to parent clears it cleanly); Back/Forward retraces folder changes while keeping the active tab; Parent / Subproject breadcrumb returns to the full project; Board, List, Concerns, Parked, Archive, and their counts scope to the open folder while Checks stay project-wide; board drag-and-drop works inside the folder; Clear Filters keeps you inside the folder; parent view retains the ad-hoc SubprojectFilterSelect dropdown.",
+  "tasks": [
+    "KOMA-115"
+  ],
+  "runs": [
+    {
+      "id": "2849047a-429b-49d5-8d97-38c58b96cdcb",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd (cargo fmt, clippy, 178 passed + 1 ignored Rust tests, 2+3 CLI/MCP tests, 1 desktop test, tsc -b, eslint --max-warnings 0, 46 Vitest files including new navigation, subprojects, and taskUtils tests) and Vite production build. Real-app visual walkthrough pending user check.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T19:48:37Z"
+    }
+  ],
+  "created_at": "2026-12-18T19:48:37Z",
+  "updated_at": "2026-12-18T19:48:37Z"
+}

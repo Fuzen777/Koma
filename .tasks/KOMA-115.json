@@ -5,7 +5,7 @@
   "title": "Treat Subprojects as Folders Rather Than Filters",
   "description": "## Current\n\nCurrently, we have to clear filters to go back to the parent.\n\n## Proposed\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -24,11 +24,29 @@
       "body": "## Design Decisions (2026-12-16)\n\n1. **Folder navigation & parent return**:\n   - 1-1. Clicking the **parent project** in the sidebar (or clicking the parent name in the header breadcrumb) returns to the full project view showing everything under the project (all tasks, including subprojects).\n   - 1-2. Clicking a **subproject** in the sidebar enters that subproject folder; switching between parent project and subprojects is recorded in session navigation history so Back / Forward (`Alt+Left` / `Alt+Right` / mouse side buttons) works cleanly between folders.\n   - 1-3. In `Sidebar.tsx`, when a subproject folder is open, only that subproject row shows the active highlight (`bg-active` + left accent bar), not both parent and child simultaneously.\n2. **Header breadcrumb & Board/List toolbar**:\n   - 2-1. When inside a subproject folder, show a clickable `Parent / Subproject` breadcrumb in the project header (and title context) so clicking `Parent` navigates up to the full project view.\n   - 2-2. Keep `SubprojectFilterSelect` in the Board/List toolbars when viewing the parent project so users can still filter ad-hoc by a subproject or **No Subproject**; hide it (or sync cleanly without acting as a transient filter) while inside a subproject folder.\n3. **Tab scope**:\n   - 3-1. Scope **all task-list tabs** (**Board**, **List**, **Concerns**, **Parked**, **Archive**) — plus the title bar `TabCountBadge` counts for Concerns, Parked, and Archive — to the open subproject folder.\n   - 3-2. Keep the **Checks** tab (and its `WaitingChecksBadge`) project-wide.\n4. **Board drag-and-drop & Clear Filters**:\n   - 4-1. Entering a subproject folder is **not** treated as `isFiltered`: card and sub-group drag-and-drop remain fully enabled inside a subproject folder (moving columns and reordering against visible column neighbors).\n   - 4-2. Clicking **Clear Filters** clears only search, Quick Win, Effort, and parent-level dropdown filters without exiting the open subproject folder.\n\n**Current state**: `koma/src/navigation.ts` (`selectProjectRoute` / `selectSubprojectRoute`) keeps `subprojectByProject` outside `Route`, so clicking the parent project leaves the subproject active and history ignores folder switches; `Sidebar.tsx` highlights both parent and subproject; `ProjectBoardView.tsx` includes `subprojectFilter !== null` in `isFiltered` (disabling drag-and-drop); `ConcernsView`, `ParkedView`, and `ArchiveView` ignore the active subproject.\n\n**Assumed, not discussed**: Include optional `subproject?: string | null` on the `project` `Route` (or equivalent route identity in `sameRoute` / `navigation.ts`) so history and `TabCountBadge` / workspace views receive the active folder directly; keep the parent-view `SubprojectFilterSelect` dropdown as a board/list filter when viewing the parent project.\n\n**Effort (`m`)**: Touches `navigation.ts`, `App.tsx`, `Sidebar.tsx`, `ProjectBoardView.tsx`, `ProjectListView.tsx`, `ConcernsView.tsx`, `ParkedView.tsx`, `ArchiveView.tsx`, `strings.ts`, and unit tests.",
       "created_at": "2026-12-16T01:27:08Z",
       "updated_at": "2026-12-16T01:27:08Z"
+    },
+    {
+      "id": "ddc3525c-e78f-4838-8750-6579be28e119",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-115 (effort m): converting subprojects from passive Board/List filters into navigable project folders with URL/route state, parent/folder scoping across tabs and counts, preserved drag-and-drop, and clickable header breadcrumbs.",
+      "created_at": "2026-12-18T19:39:09Z",
+      "updated_at": "2026-12-18T19:39:09Z"
+    },
+    {
+      "id": "eb775f1f-e3de-4374-a205-052e2643aab3",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-115 (v0.1.108).\n\n1. Route & History (`koma/src/navigation.ts`): added optional `subproject` to project `Route` so folder changes enter session Back/Forward history; preserved active tabs across folder switches; updated `selectProjectRoute` to return to the full project and reset parent-level `subprojectByProject`; updated `isProjectActive` and added `activeSubprojectOf`.\n2. Sidebar (`koma/src/components/Sidebar.tsx`): ensured only the active parent or active subproject row highlights with the gliding `layoutId=\"sidebar-active-indicator\"` bar, kept parent icon tinted while inside a child folder, and transferred highlight cleanly if the sidebar or subproject list collapses.\n3. Workspace & Views (`App.tsx`, `ProjectBoardView.tsx`, `ProjectListView.tsx`, `ConcernsView.tsx`, `ParkedView.tsx`, `strings.ts`): added a clickable `Parent / Subproject` header breadcrumb and folder subtitle, scoped Board/List/Concerns/Parked/Archive and their title-bar `TabCountBadge` counts to the open folder while keeping Checks project-wide, resolved blockers against full `allProjectTasks`, kept board drag-and-drop active inside folders, hid `SubprojectFilterSelect` inside folders while keeping it on parent views, kept Clear Filters inside folders, and tagged new Concerns/follow-ups created inside a folder with its subproject.\n4. Tests & Release: updated `subprojects.test.ts` and added tests in `navigation.test.ts` and `taskUtils.test.ts`; updated `FEATURES.md` and `CHANGELOG.md`; bumped to `v0.1.108`; ran `Check.cmd` and Vite build cleanly.",
+      "created_at": "2026-12-18T19:48:37Z",
+      "updated_at": "2026-12-18T19:48:37Z"
     }
   ],
   "effort": "m",
   "template": "improvement",
+  "review_since": "2026-12-18T19:48:37Z",
+  "changelog_entry": "Treated subprojects as navigable project folders rather than passive filters, scoping task tabs and counts to the open folder while keeping Checks project-wide, board drag-and-drop active, Clear Filters inside the folder, Back/Forward history accurate, and a clickable Parent / Subproject header breadcrumb.",
   "created_at": "2026-12-15T00:52:16Z",
-  "updated_at": "2026-12-16T01:27:08Z",
+  "updated_at": "2026-12-18T19:48:37Z",
   "closed_at": null
 }

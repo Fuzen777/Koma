@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import {
+  activeSubprojectOf,
   createInitialNavigationState,
+  isProjectActive,
+  selectProjectRoute,
   selectProjectView,
   selectSubprojectRoute,
   setSubprojectFilter,
@@ -29,12 +32,31 @@ describe("subprojects", () => {
     expect(subprojectIdFromName("None", [])).toBe("none-1")
   })
 
-  it("opens the board filtered to a subproject and keeps the filter across tabs", () => {
+  it("treats subprojects as navigable folders while leaving parent-level filters independent", () => {
     let nav = selectSubprojectRoute(createInitialNavigationState(), "proj-a", "android")
-    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "board" })
+    expect(nav.route).toEqual({
+      kind: "project",
+      projectUid: "proj-a",
+      tab: "board",
+      subproject: "android",
+    })
+    expect(isProjectActive(nav.route, "proj-a")).toBe(false)
+    expect(activeSubprojectOf(nav.route, "proj-a")).toBe("android")
+
     nav = selectProjectView(nav, "list")
-    expect(nav.subprojectByProject?.["proj-a"]).toBe("android")
-    nav = setSubprojectFilter(nav, "proj-a", null)
+    expect(nav.route).toEqual({
+      kind: "project",
+      projectUid: "proj-a",
+      tab: "list",
+      subproject: "android",
+    })
+
+    // Returning to the parent project exits the folder and clears parent-level subproject filter.
+    nav = setSubprojectFilter(nav, "proj-a", SUBPROJECT_NONE)
+    nav = selectProjectRoute(nav, "proj-a")
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "list" })
+    expect(isProjectActive(nav.route, "proj-a")).toBe(true)
+    expect(activeSubprojectOf(nav.route, "proj-a")).toBeNull()
     expect(nav.subprojectByProject?.["proj-a"]).toBeNull()
   })
 

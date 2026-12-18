@@ -68,6 +68,9 @@ const HEADER_FOR_KEY: Partial<Record<SortKey, ListSortField>> = Object.fromEntri
 interface ProjectListViewProps {
   project: ProjectSummary
   tasks: TaskRecord[]
+  /** Full project task list used for cross-folder blocker resolution when viewing a subproject folder. */
+  allProjectTasks?: TaskRecord[]
+  inSubprojectFolder?: boolean
   searchFocusTrigger: number
   onSelectTask: (record: TaskRecord) => void
   /** Limits the list to these tasks (the open work the Custom board leaves out) until cleared. */
@@ -83,6 +86,8 @@ const PRIORITY_VALUES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const
 export function ProjectListView({
   project,
   tasks,
+  allProjectTasks,
+  inSubprojectFolder = false,
   searchFocusTrigger,
   onSelectTask,
   onlyTaskUids = null,
@@ -127,10 +132,13 @@ export function ProjectListView({
     }
   }, [searchFocusTrigger])
 
+  const blockerTasks = allProjectTasks ?? tasks
+  const effectiveSubprojectFilter = inSubprojectFolder ? null : subprojectFilter
+
   const rows = useMemo(() => {
     const onlyUids = onlyTaskUids ? new Set(onlyTaskUids) : null
     const source = (onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks).filter(
-      (rec) => matchesSubprojectFilter(rec.task.subproject, subprojectFilter),
+      (rec) => matchesSubprojectFilter(rec.task.subproject, effectiveSubprojectFilter),
     )
     if (headerSort) {
       return filterAndSortListTasks(source, filters, headerSort)
@@ -139,15 +147,16 @@ export function ProjectListView({
     const statusOrder = [...project.config.statuses]
       .sort((a, b) => a.order - b.order)
       .map((status) => status.id)
-    return sortTasks(sortByManualOrder(filtered, statusOrder), sharedSort, tasks)
+    return sortTasks(sortByManualOrder(filtered, statusOrder), sharedSort, blockerTasks)
   }, [
     tasks,
+    blockerTasks,
     filters,
     headerSort,
     sharedSort,
     onlyTaskUids,
     project.config.statuses,
-    subprojectFilter,
+    effectiveSubprojectFilter,
   ])
 
   /** The header showing the current sort, and its direction. */
@@ -172,7 +181,7 @@ export function ProjectListView({
     filters.label !== null ||
     filters.minPriority !== null ||
     filters.effort !== null ||
-    subprojectFilter !== null ||
+    effectiveSubprojectFilter !== null ||
     filters.quickWinOnly ||
     filters.includeDone
 
@@ -345,11 +354,13 @@ export function ProjectListView({
           onChange={(effort) => setFilters((prev) => ({ ...prev, effort }))}
         />
 
-        <SubprojectFilterSelect
-          config={project.config}
-          value={subprojectFilter}
-          onChange={(value) => onSubprojectFilterChange?.(value)}
-        />
+        {!inSubprojectFolder ? (
+          <SubprojectFilterSelect
+            config={project.config}
+            value={subprojectFilter}
+            onChange={(value) => onSubprojectFilterChange?.(value)}
+          />
+        ) : null}
 
         <ExpandingIconButton
           actionId="quickWin"
@@ -428,7 +439,9 @@ export function ProjectListView({
             label={strings.actions.clearFilters}
             onClick={() => {
               setFilters(createDefaultListFilter())
-              onSubprojectFilterChange?.(null)
+              if (!inSubprojectFolder) {
+                onSubprojectFilterChange?.(null)
+              }
             }}
           />
         ) : null}
@@ -459,7 +472,7 @@ export function ProjectListView({
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((rec) => {
-                const blocked = isTaskBlocked(rec, tasks)
+                const blocked = isTaskBlocked(rec, blockerTasks)
                 const isQuickWin = hasActiveQuickWin(rec.task.labels)
                 const otherLabels = rec.task.labels.filter(
                   (l) => l.toLowerCase() !== QUICK_WIN_LABEL,

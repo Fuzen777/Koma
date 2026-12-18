@@ -29,6 +29,7 @@ function makeTaskRecord(overrides: {
   closedAt?: string | null
   title?: string
   effort?: Effort
+  subproject?: string
 }): TaskRecord {
   const group = overrides.group ?? "pending"
   return {
@@ -57,6 +58,7 @@ function makeTaskRecord(overrides: {
       updated_at: "2026-11-25T10:00:00Z",
       closed_at: overrides.closedAt ?? null,
       effort: overrides.effort,
+      subproject: overrides.subproject,
     },
   }
 }
@@ -231,6 +233,22 @@ describe("computeProjectTabCounts", () => {
     expect(computeProjectTabCounts([])).toEqual({
       concerns: 0,
       parked: 0,
+      archive: 0,
+    })
+  })
+
+  it("produces folder-scoped counts when given tasks filtered to one subproject", () => {
+    const tasks = [
+      makeTaskRecord({ id: "KOMA-C1", type: "concern", group: "pending", subproject: "android" }),
+      makeTaskRecord({ id: "KOMA-C2", type: "concern", group: "pending", subproject: "desktop" }),
+      makeTaskRecord({ id: "KOMA-P1", group: "parked", status: "parked", subproject: "android" }),
+      makeTaskRecord({ id: "KOMA-D1", group: "done", status: "done", subproject: "desktop" }),
+    ]
+    expect(
+      computeProjectTabCounts(tasks.filter((rec) => rec.task.subproject === "android")),
+    ).toEqual({
+      concerns: 1,
+      parked: 1,
       archive: 0,
     })
   })

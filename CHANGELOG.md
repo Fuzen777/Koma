@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.108 - 2026-12-18
+
+### Improvements
+
+- Treated subprojects as navigable project folders rather than passive filters: clicking a subproject enters its folder route (recorded in Back/Forward history while preserving the active tab and single-row sidebar indicator), clicking the parent project or the header `Parent / Subproject` breadcrumb returns to the full project, and **Board**, **List**, **Concerns**, **Parked**, **Archive**, and their title-bar counts scope to the open folder while **Checks** stay project-wide, board drag-and-drop stays enabled, **Clear Filters** stays inside the folder, and parent view keeps the ad-hoc subproject filter dropdown (`KOMA-115`).
+
 ## 0.1.107 - 2026-12-18
 
 ### Improvements

@@ -24,6 +24,7 @@ import { useToast } from "../toast"
 interface ConcernsViewProps {
   project: ProjectSummary
   tasks: TaskRecord[]
+  activeSubprojectId?: string | null
   onSelectTask: (record: TaskRecord) => void
 }
 
@@ -31,7 +32,12 @@ const fieldClass =
   "rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
 
 /** Per-project list of concerns (observations, risks, open questions), kept apart from the board. */
-export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps) {
+export function ConcernsView({
+  project,
+  tasks,
+  activeSubprojectId = null,
+  onSelectTask,
+}: ConcernsViewProps) {
   const [search, setSearch] = useState("")
   const [composing, setComposing] = useState(false)
   const [title, setTitle] = useState("")
@@ -95,6 +101,7 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
         title: title.trim(),
         type: CONCERN_TYPE_ID,
         status: openStatus ?? undefined,
+        subproject: activeSubprojectId ?? undefined,
         template_id: concernTemplate?.id ?? undefined,
         description: buildConcernDescription(
           sections,
@@ -125,6 +132,7 @@ export function ConcernsView({ project, tasks, onSelectTask }: ConcernsViewProps
         project_uid: project.uid,
         title: record.task.title,
         type: followUpTypeFor(config),
+        subproject: record.task.subproject ?? activeSubprojectId ?? undefined,
         description: `${strings.concerns.fromConcernPrefix} @${record.task.id}.`,
         related: [record.task.id],
       })

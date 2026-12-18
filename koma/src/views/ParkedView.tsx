@@ -22,6 +22,8 @@ import { useToast } from "../toast"
 interface ParkedViewProps {
   project: ProjectSummary
   tasks: TaskRecord[]
+  /** Full project task list used for cross-folder blocker resolution when viewing a subproject folder. */
+  allProjectTasks?: TaskRecord[]
   searchFocusTrigger: number
   onSelectTask: (record: TaskRecord) => void
 }
@@ -53,9 +55,11 @@ function DeferralSummary({ record }: { record: TaskRecord }) {
 export function ParkedView({
   project,
   tasks,
+  allProjectTasks,
   searchFocusTrigger,
   onSelectTask,
 }: ParkedViewProps) {
+  const blockerTasks = allProjectTasks ?? tasks
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
@@ -180,7 +184,7 @@ export function ParkedView({
                         <TaskCard
                           record={item}
                           projectConfig={project.config}
-                          isBlocked={isTaskBlocked(item, tasks)}
+                          isBlocked={isTaskBlocked(item, blockerTasks)}
                           onSelect={onSelectTask}
                           onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
                         />

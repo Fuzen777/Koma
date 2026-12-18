@@ -111,6 +111,9 @@ import { useToast } from "../toast"
 interface ProjectBoardViewProps {
   project: ProjectSummary
   tasks: TaskRecord[]
+  /** Full project task list used for cross-folder blocker resolution when viewing a subproject folder. */
+  allProjectTasks?: TaskRecord[]
+  inSubprojectFolder?: boolean
   doneBoardDays: number
   doneBoardLimit: number
   searchFocusTrigger: number
@@ -626,6 +629,8 @@ function BoardColumn({
 export function ProjectBoardView({
   project: fullProject,
   tasks: allTasks,
+  allProjectTasks,
+  inSubprojectFolder = false,
   doneBoardDays,
   doneBoardLimit,
   searchFocusTrigger,
@@ -636,6 +641,11 @@ export function ProjectBoardView({
   subprojectFilter = null,
   onSubprojectFilterChange,
 }: ProjectBoardViewProps) {
+  const blockerTasks = useMemo(
+    () => allProjectTasks ?? allTasks,
+    [allProjectTasks, allTasks],
+  )
+  const effectiveSubprojectFilter = inSubprojectFolder ? null : subprojectFilter
   // Concerns are observations, not work: the board leaves them (and their type column) out
   // unless Show Concerns is on.
   const [showConcerns, setShowConcerns] = useState(false)
@@ -756,7 +766,7 @@ export function ProjectBoardView({
     search.trim().length > 0 ||
     quickWinOnly ||
     effortFilter !== null ||
-    subprojectFilter !== null
+    effectiveSubprojectFilter !== null
 
   const filteredTasks = useMemo(() => {
     if (!isFiltered) {
@@ -769,12 +779,12 @@ export function ProjectBoardView({
       if (!matchesEffortFilter(rec.task.effort, effortFilter)) {
         return false
       }
-      if (!matchesSubprojectFilter(rec.task.subproject, subprojectFilter)) {
+      if (!matchesSubprojectFilter(rec.task.subproject, effectiveSubprojectFilter)) {
         return false
       }
       return matchesTaskTextQuery(rec, search)
     })
-  }, [tasks, isFiltered, quickWinOnly, effortFilter, subprojectFilter, search])
+  }, [tasks, isFiltered, quickWinOnly, effortFilter, effectiveSubprojectFilter, search])
 
   const subGroupDefs = useMemo(
     () =>
@@ -811,7 +821,7 @@ export function ProjectBoardView({
     ) =>
       column.statusGroup === "done"
         ? filterBoardDoneTasks(columnTasks, doneBoardDays, doneBoardLimit)
-        : { visible: sortTasks(columnTasks, columnSort, tasks), hiddenCount: 0 }
+        : { visible: sortTasks(columnTasks, columnSort, blockerTasks), hiddenCount: 0 }
 
     const resolveSortForColumn = (column: BoardColumnDef) => {
       const allowOverride = canOverrideColumnSort(column)
@@ -909,7 +919,7 @@ export function ProjectBoardView({
     doneBoardLimit,
     sort,
     viewPrefs.column_sorts,
-    tasks,
+    blockerTasks,
   ])
 
   /** Where each shown card sits, so a drop on a card lands in that card's column and sub-group. */
@@ -1207,11 +1217,13 @@ export function ProjectBoardView({
             />
           ) : null}
 
-          <SubprojectFilterSelect
-            config={project.config}
-            value={subprojectFilter}
-            onChange={(value) => onSubprojectFilterChange?.(value)}
-          />
+          {!inSubprojectFolder ? (
+            <SubprojectFilterSelect
+              config={project.config}
+              value={subprojectFilter}
+              onChange={(value) => onSubprojectFilterChange?.(value)}
+            />
+          ) : null}
 
           {isFiltered ? (
             <ExpandingIconButton
@@ -1221,7 +1233,9 @@ export function ProjectBoardView({
                 setSearch("")
                 setQuickWinOnly(false)
                 setEffortFilter(null)
-                onSubprojectFilterChange?.(null)
+                if (!inSubprojectFolder) {
+                  onSubprojectFilterChange?.(null)
+                }
               }}
             />
           ) : null}
@@ -1285,7 +1299,7 @@ export function ProjectBoardView({
                   dropTarget={dropTarget}
                   totalCount={rendered.totalCount}
                   hiddenDoneCount={rendered.hiddenDoneCount}
-                  allTasks={tasks}
+                  allTasks={blockerTasks}
                   dragDisabled={isFiltered}
                   isBoardDragging={isDragging}
                   isDropTarget={
@@ -1320,7 +1334,7 @@ export function ProjectBoardView({
                 <TaskCard
                   record={activeTask}
                   projectConfig={project.config}
-                  isBlocked={isTaskBlocked(activeTask, tasks)}
+                  isBlocked={isTaskBlocked(activeTask, blockerTasks)}
                   isOverlay
                 />
               </div>

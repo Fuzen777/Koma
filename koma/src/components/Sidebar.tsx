@@ -27,6 +27,7 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { COLLAPSE_MOTION, MOTION_SPRING } from "../motion"
 import {
+  activeSubprojectOf,
   isProjectActive,
   isProjectsSectionActive,
   type ProjectSettingsSection,
@@ -48,8 +49,6 @@ import { SubprojectDialog } from "./SubprojectDialog"
 interface SidebarProps {
   collapsed: boolean
   route: Route
-  /** Subproject each project is filtered to, to highlight it in the list. */
-  subprojectByProject?: Record<string, string | null>
   projects: ProjectSummary[]
   totalReviewCount: number
   isRescanning: boolean
@@ -164,6 +163,7 @@ function SidebarProjectButton({
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const [subprojectsOpen, setSubprojectsOpen] = useState(true)
   const subprojects = collapsed ? [] : (project.config.subprojects ?? [])
+  const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   return (
     <div {...rowProps} className="flex flex-col">
       <div className="group/project relative flex items-center">
@@ -175,19 +175,19 @@ function SidebarProjectButton({
             event.preventDefault()
             onOpenMenu({ x: event.clientX, y: event.clientY })
           }}
-          aria-current={active ? "page" : undefined}
+          aria-current={parentHighlighted ? "page" : undefined}
           title={`${project.name} (${project.prefix}) — ${project.path}`}
           className={`relative flex h-8 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
             collapsed
               ? "justify-center px-0"
               : `justify-between gap-2 pr-2.5 ${subprojects.length > 0 ? "pl-6" : "pl-2.5"}`
           } ${
-            active
+            parentHighlighted
               ? "bg-active font-medium text-fg"
               : "text-fg-secondary hover:bg-input hover:text-fg"
           } ${isDragging ? "bg-input shadow-lg" : ""}`}
         >
-          {active ? (
+          {parentHighlighted ? (
             <motion.span
               layoutId="sidebar-active-indicator"
               transition={MOTION_SPRING.settle}
@@ -196,7 +196,7 @@ function SidebarProjectButton({
             />
           ) : null}
           <span className="flex min-w-0 items-center gap-2">
-            <ProjectIcon config={project.config} muted={!active} />
+            <ProjectIcon config={project.config} muted={!active && activeSubproject === null} />
             {!collapsed ? <span className="truncate">{project.name}</span> : null}
           </span>
 
@@ -243,7 +243,7 @@ function SidebarProjectButton({
           >
             <div className="flex flex-col gap-0.5 py-0.5 pl-5">
               {subprojects.map((sub) => {
-                const isCurrent = active && activeSubproject?.toLowerCase() === sub.id.toLowerCase()
+                const isCurrent = activeSubproject?.toLowerCase() === sub.id.toLowerCase()
                 return (
                   <button
                     key={sub.id}
@@ -262,7 +262,9 @@ function SidebarProjectButton({
                     }`}
                   >
                     {isCurrent ? (
-                      <span
+                      <motion.span
+                        layoutId="sidebar-active-indicator"
+                        transition={MOTION_SPRING.settle}
                         aria-hidden="true"
                         className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
                       />
@@ -291,7 +293,6 @@ function SidebarProjectButton({
 export function Sidebar({
   collapsed,
   route,
-  subprojectByProject,
   projects,
   totalReviewCount,
   isRescanning,
@@ -578,7 +579,7 @@ export function Sidebar({
                     key={project.uid}
                     project={project}
                     active={isProjectActive(route, project.uid)}
-                    activeSubproject={subprojectByProject?.[project.uid] ?? null}
+                    activeSubproject={activeSubprojectOf(route, project.uid)}
                     collapsed={collapsed}
                     onSelect={() => onSelectProject(project.uid)}
                     onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}

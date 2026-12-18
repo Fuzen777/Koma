@@ -5,7 +5,7 @@ export type ProjectSettingsSection = "subprojects"
 
 export type Route =
   | { kind: "command-center" }
-  | { kind: "project"; projectUid: string; tab: ProjectViewTab }
+  | { kind: "project"; projectUid: string; tab: ProjectViewTab; subproject?: string }
   | { kind: "projects" }
   | { kind: "global-settings" }
   | { kind: "project-settings"; projectUid: string; section?: ProjectSettingsSection }
@@ -107,17 +107,20 @@ export function setSubprojectFilter(
   }
 }
 
-/** Opens a project's board filtered to one subproject, as clicking it in the sidebar does. */
+/** Opens one of a project's subproject folders, keeping the current tab when already inside the project. */
 export function selectSubprojectRoute(
   state: NavigationState,
   projectUid: string,
   subprojectId: string,
 ): NavigationState {
-  const filtered = setSubprojectFilter(state, projectUid, subprojectId)
+  const tab =
+    state.route.kind === "project" && state.route.projectUid === projectUid
+      ? state.route.tab
+      : (state.tabByProject[projectUid] ?? "board")
   return {
-    ...filtered,
-    route: { kind: "project", projectUid, tab: "board" },
-    tabByProject: { ...filtered.tabByProject, [projectUid]: "board" },
+    ...state,
+    route: { kind: "project", projectUid, tab, subproject: subprojectId },
+    tabByProject: { ...state.tabByProject, [projectUid]: tab },
   }
 }
 
@@ -125,7 +128,10 @@ export function selectProjectRoute(
   state: NavigationState,
   projectUid: string,
 ): NavigationState {
-  const rememberedTab = state.tabByProject[projectUid] ?? "board"
+  const rememberedTab =
+    state.route.kind === "project" && state.route.projectUid === projectUid
+      ? state.route.tab
+      : (state.tabByProject[projectUid] ?? "board")
   return {
     ...state,
     route: {
@@ -133,6 +139,7 @@ export function selectProjectRoute(
       projectUid,
       tab: rememberedTab,
     },
+    subprojectByProject: { ...state.subprojectByProject, [projectUid]: null },
   }
 }
 
@@ -143,14 +150,21 @@ export function selectProjectView(
   if (state.route.kind !== "project") {
     return state
   }
-  const { projectUid } = state.route
+  const { projectUid, subproject } = state.route
   return {
     ...state,
-    route: {
-      kind: "project",
-      projectUid,
-      tab,
-    },
+    route: subproject
+      ? {
+          kind: "project",
+          projectUid,
+          tab,
+          subproject,
+        }
+      : {
+          kind: "project",
+          projectUid,
+          tab,
+        },
     tabByProject: {
       ...state.tabByProject,
       [projectUid]: tab,
@@ -192,5 +206,11 @@ export function isProjectsSectionActive(route: Route): boolean {
 }
 
 export function isProjectActive(route: Route, projectUid: string): boolean {
+  return route.kind === "project" && route.projectUid === projectUid && !route.subproject
+}
+
+export function activeSubprojectOf(route: Route, projectUid: string): string | null {
   return route.kind === "project" && route.projectUid === projectUid
+    ? (route.subproject ?? null)
+    : null
 }

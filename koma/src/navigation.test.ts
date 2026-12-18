@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  activeSubprojectOf,
   canGoBack,
   canGoForward,
   createInitialNavigationState,
@@ -12,6 +13,7 @@ import {
   selectProjectRoute,
   selectProjectSettingsRoute,
   selectProjectView,
+  selectSubprojectRoute,
   selectTopLevelRoute,
 } from "./navigation"
 
@@ -85,5 +87,38 @@ describe("navigation history", () => {
     // Staying on the same page records nothing.
     const same = visit(nav, selectTopLevelRoute(nav, "templates"))
     expect(same.history?.back.length).toBe(nav.history?.back.length)
+  })
+
+  it("records subproject folder switches in history and preserves active tabs", () => {
+    const visit = (state: NavigationState, next: NavigationState) => recordNavigation(state, next)
+    let nav = createInitialNavigationState()
+    nav = visit(nav, selectProjectRoute(nav, "proj-a"))
+    nav = visit(nav, selectProjectView(nav, "concerns"))
+    nav = visit(nav, selectSubprojectRoute(nav, "proj-a", "android"))
+    expect(nav.route).toEqual({
+      kind: "project",
+      projectUid: "proj-a",
+      tab: "concerns",
+      subproject: "android",
+    })
+    expect(isProjectActive(nav.route, "proj-a")).toBe(false)
+    expect(activeSubprojectOf(nav.route, "proj-a")).toBe("android")
+
+    nav = visit(nav, selectSubprojectRoute(nav, "proj-a", "desktop"))
+    nav = visit(nav, selectProjectRoute(nav, "proj-a"))
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "concerns" })
+    expect(isProjectActive(nav.route, "proj-a")).toBe(true)
+
+    nav = goBack(nav)
+    expect(nav.route).toEqual({
+      kind: "project",
+      projectUid: "proj-a",
+      tab: "concerns",
+      subproject: "desktop",
+    })
+    nav = goBack(nav)
+    expect(activeSubprojectOf(nav.route, "proj-a")).toBe("android")
+    nav = goForward(nav)
+    expect(activeSubprojectOf(nav.route, "proj-a")).toBe("desktop")
   })
 })

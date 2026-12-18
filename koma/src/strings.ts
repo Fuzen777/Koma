@@ -395,6 +395,8 @@ export const strings = {
     hint: "Parts of this project a task can belong to. The folder and description are given to agents with the task.",
     showList: "Show Subprojects",
     hideList: "Hide Subprojects",
+    breadcrumbLabel: "Project Folder",
+    backToProject: "Back to Full Project",
   },
 
   effort: {

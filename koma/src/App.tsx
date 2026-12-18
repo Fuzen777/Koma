@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ChevronRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { formatApiError, showMainWindow } from "./api"
 import { VIEW_ENTER_MOTION } from "./motion"
@@ -7,6 +8,7 @@ import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
+import type { SubprojectDef } from "./bindings/SubprojectDef"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { ThemeMode } from "./bindings/ThemeMode"
 import type { WatchEvent } from "./bindings/WatchEvent"
@@ -67,7 +69,7 @@ import {
   type ShortcutHandlers,
 } from "./shortcuts"
 import { strings } from "./strings"
-import { activeSubprojectForNewTask, findSubproject } from "./subprojects"
+import { activeSubprojectForNewTask, findSubproject, matchesSubprojectFilter } from "./subprojects"
 import { getActiveTaskTarget } from "./taskHover"
 import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
 import { TabCountBadge } from "./components/TabCountBadge"
@@ -109,10 +111,12 @@ function projectTabLabel(tab: ProjectViewTab): string {
 
 function ProjectWorkspace({
   project,
+  activeSubproject,
   activeTab,
   doneBoardDays,
   doneBoardLimit,
   searchFocusTrigger,
+  onReturnToParent,
   onSelectTab,
   onSelectTask,
   onNewTaskInStatus,
@@ -120,12 +124,14 @@ function ProjectWorkspace({
   onSubprojectFilterChange,
 }: {
   project: ProjectSummary
+  activeSubproject: SubprojectDef | null
   activeTab: ProjectViewTab
   subprojectFilter: string | null
   onSubprojectFilterChange: (subprojectId: string | null) => void
   doneBoardDays: number
   doneBoardLimit: number
   searchFocusTrigger: number
+  onReturnToParent: () => void
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
@@ -134,6 +140,13 @@ function ProjectWorkspace({
     project_uid: project.uid,
     include_archived: true,
   })
+  const folderTasks = useMemo(
+    () =>
+      activeSubproject
+        ? tasks.filter((rec) => matchesSubprojectFilter(rec.task.subproject, activeSubproject.id))
+        : tasks,
+    [tasks, activeSubproject],
+  )
   const { data: syncStatus } = useProjectSyncStatus(project.uid)
   const [syncModalState, setSyncModalState] = useState<{
     open: boolean
@@ -141,8 +154,16 @@ function ProjectWorkspace({
     session: number
   }>({ open: false, confirmDirection: null, session: 0 })
   /** Tasks the Custom board leaves out, shown alone in the List until cleared. */
-  const [listOnly, setListOnly] = useState<{ projectUid: string; uids: string[] } | null>(null)
-  const listOnlyUids = listOnly?.projectUid === project.uid ? listOnly.uids : null
+  const [listOnly, setListOnly] = useState<{
+    projectUid: string
+    subprojectId: string | null
+    uids: string[]
+  } | null>(null)
+  const activeSubprojectId = activeSubproject?.id ?? null
+  const listOnlyUids =
+    listOnly?.projectUid === project.uid && listOnly.subprojectId === activeSubprojectId
+      ? listOnly.uids
+      : null
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -158,7 +179,25 @@ function ProjectWorkspace({
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <ProjectIcon config={project.config} className="size-5" />
-              <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
+              {activeSubproject ? (
+                <nav
+                  aria-label={strings.subprojects.breadcrumbLabel}
+                  className="flex min-w-0 items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    onClick={onReturnToParent}
+                    title={strings.subprojects.backToProject}
+                    className="truncate rounded px-1 py-0.5 text-xl font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fill"
+                  >
+                    {project.name}
+                  </button>
+                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                  <h1 className="truncate text-xl font-semibold text-fg">{activeSubproject.name}</h1>
+                </nav>
+              ) : (
+                <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
+              )}
               <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
                 {project.prefix}
               </span>
@@ -168,7 +207,11 @@ function ProjectWorkspace({
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 truncate font-mono text-xs text-fg-muted">{project.path}</p>
+            <p className="mt-1 truncate font-mono text-xs text-fg-muted">
+              {activeSubproject?.folder
+                ? `${project.path} · ${activeSubproject.folder}`
+                : project.path}
+            </p>
           </div>
 
         </div>
@@ -194,14 +237,16 @@ function ProjectWorkspace({
       </div>
 
       <motion.div
-        key={activeTab}
+        key={`${activeTab}:${activeSubprojectId ?? ""}`}
         {...VIEW_ENTER_MOTION}
         className="flex min-h-0 flex-1 flex-col"
       >
         {activeTab === "board" ? (
           <ProjectBoardView
             project={project}
-            tasks={tasks}
+            tasks={folderTasks}
+            allProjectTasks={tasks}
+            inSubprojectFolder={Boolean(activeSubproject)}
             doneBoardDays={doneBoardDays}
             doneBoardLimit={doneBoardLimit}
             searchFocusTrigger={searchFocusTrigger}
@@ -209,17 +254,19 @@ function ProjectWorkspace({
             onSelectTask={onSelectTask}
             onNewTaskInStatus={onNewTaskInStatus}
             onShowHiddenTasks={(uids) => {
-              setListOnly({ projectUid: project.uid, uids })
+              setListOnly({ projectUid: project.uid, subprojectId: activeSubprojectId, uids })
               onSelectTab("list")
             }}
-            subprojectFilter={subprojectFilter}
+            subprojectFilter={activeSubproject ? null : subprojectFilter}
             onSubprojectFilterChange={onSubprojectFilterChange}
           />
         ) : activeTab === "list" ? (
           <ProjectListView
             project={project}
-            tasks={tasks}
-            subprojectFilter={subprojectFilter}
+            tasks={folderTasks}
+            allProjectTasks={tasks}
+            inSubprojectFolder={Boolean(activeSubproject)}
+            subprojectFilter={activeSubproject ? null : subprojectFilter}
             onSubprojectFilterChange={onSubprojectFilterChange}
             searchFocusTrigger={searchFocusTrigger}
             onSelectTask={onSelectTask}
@@ -235,18 +282,24 @@ function ProjectWorkspace({
             onSelectTask={onSelectTask}
           />
         ) : activeTab === "concerns" ? (
-          <ConcernsView project={project} tasks={tasks} onSelectTask={onSelectTask} />
+          <ConcernsView
+            project={project}
+            tasks={folderTasks}
+            activeSubprojectId={activeSubprojectId}
+            onSelectTask={onSelectTask}
+          />
         ) : activeTab === "parked" ? (
           <ParkedView
             project={project}
-            tasks={tasks}
+            tasks={folderTasks}
+            allProjectTasks={tasks}
             searchFocusTrigger={searchFocusTrigger}
             onSelectTask={onSelectTask}
           />
         ) : (
           <ArchiveView
             project={project}
-            tasks={tasks}
+            tasks={folderTasks}
             searchFocusTrigger={searchFocusTrigger}
             onSelectTask={onSelectTask}
           />
@@ -443,13 +496,20 @@ function KomaShell() {
     setPaletteSession((prev) => (prev === null ? 1 : prev + 1))
   }, [])
 
-  const currentRouteSubproject = useMemo(
-    () =>
-      nav.route.kind === "project"
-        ? activeSubprojectForNewTask(nav.subprojectByProject?.[nav.route.projectUid])
-        : null,
-    [nav.route, nav.subprojectByProject],
-  )
+  const currentRouteSubproject = useMemo(() => {
+    if (nav.route.kind !== "project") {
+      return null
+    }
+    const { projectUid, subproject } = nav.route
+    if (subproject) {
+      const proj = projects.find((candidate) => candidate.uid === projectUid)
+      const matched = findSubproject(proj?.config, subproject)
+      if (matched) {
+        return matched.id
+      }
+    }
+    return activeSubprojectForNewTask(nav.subprojectByProject?.[projectUid])
+  }, [nav.route, nav.subprojectByProject, projects])
 
   const openNewTaskWithStatus = useCallback(
     (statusOverride: string | null, typeOverride?: string) => {
@@ -765,15 +825,37 @@ function KomaShell() {
     },
     Boolean(selectedProject),
   )
+  const activeSubproject = useMemo(
+    () =>
+      route.kind === "project" && selectedProject && route.subproject
+        ? (findSubproject(selectedProject.config, route.subproject) ?? null)
+        : null,
+    [route, selectedProject],
+  )
+  const selectedFolderTasks = useMemo(
+    () =>
+      activeSubproject
+        ? selectedProjectTasks.filter((rec) =>
+            matchesSubprojectFilter(rec.task.subproject, activeSubproject.id),
+          )
+        : selectedProjectTasks,
+    [selectedProjectTasks, activeSubproject],
+  )
   const projectTabCounts = useMemo(
-    () => computeProjectTabCounts(selectedProjectTasks),
-    [selectedProjectTasks],
+    () => computeProjectTabCounts(selectedFolderTasks),
+    [selectedFolderTasks],
   )
 
   const settingsProject =
     route.kind === "project-settings"
       ? projects.find((proj) => proj.uid === route.projectUid) ?? null
       : null
+
+  const projectHeaderLabel = selectedProject
+    ? activeSubproject
+      ? `${selectedProject.name} / ${activeSubproject.name}`
+      : selectedProject.name
+    : null
 
   const contextTitle =
     route.kind === "command-center"
@@ -788,8 +870,8 @@ function KomaShell() {
               ? strings.globalSettings.title
               : route.kind === "project-settings"
               ? `${settingsProject?.name ?? strings.projectsPage.title} · ${strings.projectsPage.configure}`
-              : selectedProject
-            ? `${selectedProject.name} · ${projectTabLabel(route.tab)}`
+              : projectHeaderLabel && route.kind === "project"
+            ? `${projectHeaderLabel} · ${projectTabLabel(route.tab)}`
             : strings.views.commandCenterTitle
 
   useEffect(() => {
@@ -844,7 +926,7 @@ function KomaShell() {
       <div className="flex h-full flex-col">
         <WindowTitleBar
           contextTitle={
-            route.kind === "project" && selectedProject ? selectedProject.name : contextTitle
+            route.kind === "project" && projectHeaderLabel ? projectHeaderLabel : contextTitle
           }
           sidebarCollapsed={sidebarCollapsed}
           newTaskShortcutLabel={newTaskShortcutLabel}
@@ -852,7 +934,7 @@ function KomaShell() {
           viewSwitcher={
             route.kind === "project" && selectedProject
               ? {
-                  label: selectedProject.name,
+                  label: projectHeaderLabel ?? selectedProject.name,
                   tabs: PROJECT_VIEW_TABS.map((tab) => ({
                     id: tab,
                     label: projectTabLabel(tab),
@@ -910,7 +992,6 @@ function KomaShell() {
             }
             onSelectProjects={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
             onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
-            subprojectByProject={nav.subprojectByProject}
             onSelectSubproject={(uid, subId) =>
               setNav((prev) => selectSubprojectRoute(prev, uid, subId))
             }
@@ -930,10 +1011,14 @@ function KomaShell() {
               {route.kind === "project" && selectedProject ? (
                 <ProjectWorkspace
                   project={selectedProject}
+                  activeSubproject={activeSubproject}
                   activeTab={route.tab}
                   doneBoardDays={settings?.done_board_days ?? 14}
                   doneBoardLimit={settings?.done_board_limit ?? 15}
                   searchFocusTrigger={searchFocusTrigger}
+                  onReturnToParent={() =>
+                    setNav((prev) => selectProjectRoute(prev, selectedProject.uid))
+                  }
                   onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
                   onSelectTask={handleSelectTask}
                   onNewTaskInStatus={openNewTaskWithStatus}
