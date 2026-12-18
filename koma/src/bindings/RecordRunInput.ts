@@ -5,4 +5,9 @@ import type { CheckResult } from "./CheckResult";
 /**
  * A run to record.
  */
-export type RecordRunInput = { result: CheckResult, evidence: string, author: string, author_type: AuthorType, };
+export type RecordRunInput = { result: CheckResult, evidence: string, author: string, author_type: AuthorType, 
+/**
+ * Optional task IDs to send back to the project's New Task Status atomically with this run
+ * (stripping `agent-ready` and appending a Sent Back by Check comment).
+ */
+send_back_tasks?: Array<string>, };

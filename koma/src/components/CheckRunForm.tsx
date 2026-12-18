@@ -1,28 +1,20 @@
 import { useState } from "react"
 import { FlaskConical, LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
-import { addComment, formatApiError, getTaskDetail, recordCheckRun } from "../api"
+import { formatApiError, getTaskDetail, recordCheckRun } from "../api"
 import {
   allTaskChecksPassed,
   pendingDoneBadge,
-  sentBackComment,
   suggestedMove,
   type CheckRunMove,
   type OtherOutstandingChecks,
 } from "../checkRunActions"
-import { newTaskDefaults } from "../newTaskDefaults"
 import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { SegmentedControl } from "./SegmentedControl"
-
-const resultLabels: Record<CheckResult, string> = {
-  passed: strings.checks.passed,
-  partial: strings.checks.partial,
-  failed: strings.checks.failed,
-}
 
 const secondaryButton =
   "relative h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
@@ -39,14 +31,12 @@ const primaryButton =
 export function CheckRunForm({
   projectUid,
   checkId,
-  checkTitle,
   gatedTaskIds = [],
   otherOutstanding,
   onDone,
 }: {
   projectUid: string
   checkId: string
-  checkTitle: string
   /** Tasks in Review this check still holds back from Done. */
   gatedTaskIds?: ReadonlyArray<string>
   /** Remaining outstanding checks on gated tasks, for the badge beside Record & Mark Done. */
@@ -71,40 +61,26 @@ export function CheckRunForm({
     if (!config || move === "none") {
       return []
     }
-    const targetStatus =
-      move === "done"
-        ? findStatusIdByGroup(config, "done")
-        : (newTaskDefaults(config, config, settings).status?.id ?? null)
+    if (move === "back") {
+      return [...gatedTaskIds]
+    }
+    const targetStatus = findStatusIdByGroup(config, "done")
     if (!targetStatus) {
       return []
     }
     const moved: string[] = []
     for (const taskId of gatedTaskIds) {
-      if (move === "done") {
-        // Re-check fresh details after recording the run; skip silently if anything is still outstanding.
-        const detail = await getTaskDetail(taskId, projectUid)
-        if (detail.record.status_group === "done" || !allTaskChecksPassed(detail.checks)) {
-          continue
-        }
+      // Re-check fresh details after recording the run; skip silently if anything is still outstanding.
+      const detail = await getTaskDetail(taskId, projectUid)
+      if (detail.record.status_group === "done" || !allTaskChecksPassed(detail.checks)) {
+        continue
       }
       const record = await updateTask.mutateAsync({
         idOrAlias: taskId,
         projectUid,
         input: { status: targetStatus },
       })
-      if (move === "back") {
-        await addComment(taskId, projectUid, {
-          author,
-          author_type: "human",
-          body: sentBackComment(
-            strings.checks.sentBackCommentHeading,
-            checkTitle,
-            resultLabels[result],
-            evidence,
-          ),
-        })
-        moved.push(taskId)
-      } else if (record.status_group === "done") {
+      if (record.status_group === "done") {
         moved.push(taskId)
       }
     }
@@ -116,7 +92,13 @@ export function CheckRunForm({
     try {
       await mutation.mutateAsync({
         run: () =>
-          recordCheckRun(projectUid, checkId, { result, evidence, author, author_type: "human" }),
+          recordCheckRun(projectUid, checkId, {
+            result,
+            evidence,
+            author,
+            author_type: "human",
+            send_back_tasks: move === "back" && gatedTaskIds.length > 0 ? [...gatedTaskIds] : undefined,
+          }),
       })
       const moved = await moveGatedTasks(move)
       if (moved.length > 0) {

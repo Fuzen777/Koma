@@ -205,7 +205,6 @@ export function ChecksView({
     <CheckRunForm
       projectUid={project.uid}
       checkId={summary.check.id}
-      checkTitle={summary.check.title}
       gatedTaskIds={summary.outstanding_for}
       otherOutstanding={otherOutstandingChecksFromSummaries(
         summary.check.id,

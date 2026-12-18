@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.106 - 2026-12-18
+
+### Changed
+
+- KOMA-112. Added atomic `send_back_tasks` support on `RecordRunInput` / `record_check_run` (wired from `CheckRunForm` and mirrored in `standIns.ts`) so **Record & Send Back** atomically moves gated tasks back to the project's New Task Status, strips `agent-ready` from their labels, and appends the **Sent Back by Check** comment.
+
 ## 0.1.105 - 2026-12-18
 
 ### Changed

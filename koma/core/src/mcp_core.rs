@@ -940,6 +940,7 @@ fn dispatch_tool(
                         evidence: run.evidence,
                         author: run.author.unwrap_or_default(),
                         author_type: AuthorType::Agent,
+                        send_back_tasks: None,
                     },
                 )?
             } else {
@@ -964,6 +965,7 @@ fn dispatch_tool(
                     evidence: args.evidence,
                     author: args.author.unwrap_or_default(),
                     author_type: AuthorType::Agent,
+                    send_back_tasks: None,
                 },
             )?;
             Ok(serde_json::to_value(check)?)

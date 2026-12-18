@@ -101,7 +101,6 @@ export function TaskChecksSection({
                 <CheckRunForm
                   projectUid={record.project_uid}
                   checkId={check.check_id}
-                  checkTitle={check.title}
                   gatedTaskIds={check.outstanding ? [record.task.id] : []}
                   otherOutstanding={
                     check.outstanding

@@ -1315,6 +1315,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                             evidence,
                             author: author.unwrap_or_default(),
                             author_type: AuthorType::Agent,
+                            send_back_tasks: None,
                         },
                     )?;
                     let human = format!("Recorded a run of {}", check.id);

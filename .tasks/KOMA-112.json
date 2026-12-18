@@ -5,7 +5,7 @@
   "title": "Strip Agent Ready Label When a Check Sends a Task Back",
   "description": "## Current\n\nWhen a human records a `partial` or `failed` check run that sends a task back from **Review** to **Pending**, the task keeps its `agent-ready` label even though it failed verification and needs re-design or re-grilling (e.g., `TSUN-009` stayed marked `agent-ready` after being sent back with \"needs a new round of design\").\n\n## Proposed\n\nAutomatically remove the `agent-ready` label whenever recording a check run sends a task back to **Pending** (across both the Koma UI and `koma_record_check_run` / CLI), so sent-back tasks automatically re-enter `/koma-grill` and triage rather than looking ready for immediate implementation.",
   "type": "improvement",
-  "status": "pending",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -22,11 +22,28 @@
       "body": "## Design Decisions (2026-12-14)\n\n1. **Atomic label strip on check send-back**: Whenever recording a check run triggers a send-back to `Pending` (human `partial` or `failed` check run), atomically remove `\"agent-ready\"` from the task's `labels` alongside the status change and `\"Sent Back by Check\"` comment.\n2. **All entry points**: Apply uniformly across the Koma core send-back logic so the desktop UI, `koma_record_check_run` MCP tool, and CLI all behave identically.\n\n**Effort (`s`)**: Small backend/store update on the check send-back path plus unit test covering UI/MCP/CLI persistence.",
       "created_at": "2026-12-14T13:54:31Z",
       "updated_at": "2026-12-14T13:54:31Z"
+    },
+    {
+      "id": "86a848de-462c-4c5a-bfeb-8f72172a13b8",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-112 (effort s): adding atomic send_back_tasks support to RecordRunInput / record_check_run so check send-backs move tasks to the project's New Task Status, append the Sent Back by Check comment, and strip the agent-ready label across UI, MCP, CLI, and stand-ins.",
+      "created_at": "2026-12-18T19:09:13Z",
+      "updated_at": "2026-12-18T19:09:13Z"
+    },
+    {
+      "id": "ccfdf4bc-d668-4bfb-830f-22b6592dbc8a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-112 in v0.1.106:\n\n1. Added `send_back_tasks: Option<Vec<String>>` to `RecordRunInput` (`koma/core/src/checks.rs` + regenerated `koma/src/bindings/RecordRunInput.ts`) and `Engine::send_back_tasks_from_check` inside `record_check_run` to atomically move each task to `new_task_defaults` status, strip `LABEL_AGENT_READY`, and append the `**Sent Back by Check:**` comment under `lock_io`.\n2. Updated `CheckRunForm.tsx` to send `send_back_tasks` directly on **Record & Send Back** (removing the separate non-atomic `updateTask` + `addComment` calls), updated `useCheckMutation` in `queries.ts` to also invalidate `[\"readyTasks\"]` and `queryKeys.projects`, and mirrored the behavior in `standInRecordCheckRun` (`standIns.ts`).\n3. Added Rust tests in `koma/core/src/checks.rs` and Vitest tests in `koma/src/standIns.test.ts`. Verified via `.\\Scripts\\Check.cmd` (177+2+3+1 Rust tests passed, tsc, eslint, and Vitest passing) and `npm --prefix koma run build`. Moving directly to Done (atomic backend/state fix fully verified by automated tests).",
+      "created_at": "2026-12-18T19:32:28Z",
+      "updated_at": "2026-12-18T19:32:28Z"
     }
   ],
   "effort": "s",
   "template": "feature",
+  "changelog_entry": "Stripped the `agent-ready` label atomically alongside the status move and comment whenever a check run sends tasks back to the project's New Task Status.",
   "created_at": "2026-12-14T13:54:02Z",
-  "updated_at": "2026-12-14T13:54:31Z",
-  "closed_at": null
+  "updated_at": "2026-12-18T19:32:28Z",
+  "closed_at": "2026-12-18T19:32:28Z"
 }

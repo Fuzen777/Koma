@@ -185,7 +185,9 @@ export function useCheckMutation() {
     mutationFn: (args: { run: () => Promise<unknown> }) => args.run(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
 }

@@ -11,11 +11,13 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use crate::engine::{Engine, now_rfc3339};
+use crate::engine::{Engine, now_rfc3339, resolve_status_def, stamp_review_entry};
 use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
 use crate::id::normalize_lookup_key;
-use crate::model::{AuthorType, StatusGroup, TaskRecord};
+use crate::model::{
+    AuthorType, Comment, LABEL_AGENT_READY, StatusGroup, TaskRecord, new_task_defaults,
+};
 
 /// Folder under `.tasks/` holding one JSON file per check.
 pub const CHECKS_DIR_NAME: &str = "checks";
@@ -139,6 +141,11 @@ pub struct RecordRunInput {
     pub evidence: String,
     pub author: String,
     pub author_type: AuthorType,
+    /// Optional task IDs to send back to the project's New Task Status atomically with this run
+    /// (stripping `agent-ready` and appending a Sent Back by Check comment).
+    #[serde(default)]
+    #[ts(optional)]
+    pub send_back_tasks: Option<Vec<String>>,
 }
 
 /// Result of importing a TESTING.md table.
@@ -417,6 +424,8 @@ impl Engine {
     }
 
     /// Records a run. Agent runs are kept as evidence; only human Passed runs clear a check.
+    /// When `send_back_tasks` is set, atomically sends each listed task back to the project's New
+    /// Task Status, strips `agent-ready`, and logs a **Sent Back by Check:** comment.
     pub fn record_check_run(
         &self,
         project_uid: &str,
@@ -425,25 +434,127 @@ impl Engine {
     ) -> KomaResult<Check> {
         let (root, mut check) = self.load_check(project_uid, check_id)?;
         let author = input.author.trim();
+        let resolved_author = if author.is_empty() {
+            match input.author_type {
+                AuthorType::Human => "Human".to_string(),
+                AuthorType::Agent => "Agent".to_string(),
+            }
+        } else {
+            author.to_string()
+        };
+        let evidence = input.evidence.trim().to_string();
         let now = now_rfc3339();
         check.runs.push(CheckRun {
             id: Uuid::new_v4().to_string(),
             result: input.result,
-            evidence: input.evidence.trim().to_string(),
-            author: if author.is_empty() {
-                match input.author_type {
-                    AuthorType::Human => "Human".to_string(),
-                    AuthorType::Agent => "Agent".to_string(),
-                }
-            } else {
-                author.to_string()
-            },
+            evidence: evidence.clone(),
+            author: resolved_author.clone(),
             author_type: input.author_type,
             ran_at: now.clone(),
         });
         check.updated_at = now;
         write_check(&root, &check)?;
+        if let Some(task_ids) = input.send_back_tasks.as_deref()
+            && !task_ids.is_empty()
+        {
+            self.send_back_tasks_from_check(
+                project_uid,
+                &check,
+                &input,
+                &resolved_author,
+                task_ids,
+            )?;
+        }
         Ok(check)
+    }
+
+    fn send_back_tasks_from_check(
+        &self,
+        project_uid: &str,
+        check: &Check,
+        input: &RecordRunInput,
+        author: &str,
+        task_ids: &[String],
+    ) -> KomaResult<()> {
+        let _guard = self.lock_io()?;
+        let project = self.require_project(project_uid)?;
+        let settings = self.db.load_settings()?;
+        let (default_status, _) = new_task_defaults(&project.config, &settings);
+        let (resolved_status, resolved_group) =
+            resolve_status_def(&project.config, &default_status)?;
+
+        let result_label = match input.result {
+            CheckResult::Passed => "Passed",
+            CheckResult::Partial => "Partial",
+            CheckResult::Failed => "Failed",
+        };
+        let lead = format!("**Sent Back by Check:** {} ({result_label})", check.title);
+        let evidence = input.evidence.trim();
+        let comment_body = if evidence.is_empty() {
+            lead
+        } else {
+            format!("{lead}\n\n{evidence}")
+        };
+        let comment_author =
+            if author.eq_ignore_ascii_case("human") && input.author_type == AuthorType::Human {
+                "human".to_string()
+            } else {
+                author.to_string()
+            };
+
+        let mut seen: Vec<String> = Vec::new();
+        for task_id in task_ids {
+            let trimmed = task_id.trim();
+            if trimmed.is_empty()
+                || seen
+                    .iter()
+                    .any(|existing| existing.eq_ignore_ascii_case(trimmed))
+            {
+                continue;
+            }
+            seen.push(trimmed.to_string());
+
+            let row = self
+                .db
+                .find_task_by_id_or_alias(trimmed, Some(project_uid))?
+                .ok_or_else(|| KomaError::NotFound(format!("Task '{trimmed}' not found")))?;
+            let now = now_rfc3339();
+            let mut task = row.task.clone();
+            task.status = resolved_status.clone();
+            stamp_review_entry(&mut task, row.status_group, resolved_group, &now);
+            match (
+                row.status_group == StatusGroup::Done,
+                resolved_group == StatusGroup::Done,
+            ) {
+                (false, true) => {
+                    task.closed_at = Some(now.clone());
+                    task.done_version = crate::changelog::project_version(
+                        Path::new(&project.path),
+                        &project.config,
+                    );
+                }
+                (true, false) => {
+                    task.closed_at = None;
+                    task.done_version = None;
+                }
+                _ => {}
+            }
+            task.labels
+                .retain(|label| !label.eq_ignore_ascii_case(LABEL_AGENT_READY));
+            task.comments.push(Comment {
+                id: Uuid::new_v4().to_string(),
+                author: comment_author.clone(),
+                author_type: input.author_type,
+                body: comment_body.clone(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+                github_comment_id: None,
+            });
+            task.updated_at = now;
+            task.validate()?;
+            self.persist_task_mutation(&project, &row, &task, resolved_group)?;
+        }
+        Ok(())
     }
 
     /// One-time import of a TESTING.md "Pending Checks" table (`| Version | Area | Steps and
@@ -508,6 +619,7 @@ impl Engine {
                         evidence: format!("Imported from TESTING.md ({version}): {status}"),
                         author: "TESTING.md".to_string(),
                         author_type: AuthorType::Agent,
+                        send_back_tasks: None,
                     },
                 )?;
             }
@@ -613,6 +725,7 @@ mod tests {
                     evidence: "Synthetic drop passed".to_string(),
                     author: "Claude".to_string(),
                     author_type: AuthorType::Agent,
+                    send_back_tasks: None,
                 },
             )
             .unwrap();
@@ -628,6 +741,7 @@ mod tests {
                     evidence: "Firefox, Chrome and Edge".to_string(),
                     author: String::new(),
                     author_type: AuthorType::Human,
+                    send_back_tasks: None,
                 },
             )
             .unwrap();
@@ -679,5 +793,99 @@ mod tests {
             engine.import_testing_md(&koma.uid).unwrap().skipped.len(),
             1
         );
+    }
+
+    #[test]
+    fn sending_back_a_task_from_a_check_strips_agent_ready_and_logs_comment() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("Koma");
+        let engine = Engine::open_in_memory().unwrap();
+        let koma = engine.init_project(&root, "Koma", "KOMA").unwrap();
+
+        let with_label = engine
+            .create_task(CreateTaskInput {
+                project_uid: koma.uid.clone(),
+                title: "Verify tray restore".to_string(),
+                status: Some("review".to_string()),
+                labels: Some(vec!["agent-ready".to_string(), "quick-win".to_string()]),
+                ..Default::default()
+            })
+            .unwrap();
+        let without_label = engine
+            .create_task(CreateTaskInput {
+                project_uid: koma.uid.clone(),
+                title: "Verify tray menu".to_string(),
+                status: Some("review".to_string()),
+                labels: Some(vec!["quick-win".to_string()]),
+                ..Default::default()
+            })
+            .unwrap();
+
+        let check = engine
+            .create_check(
+                &koma.uid,
+                CreateCheckInput {
+                    title: "Tray Restore Check".to_string(),
+                    tasks: Some(vec![
+                        with_label.task.id.clone(),
+                        without_label.task.id.clone(),
+                    ]),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        // Recording a run without send_back_tasks leaves status and agent-ready intact.
+        engine
+            .record_check_run(
+                &koma.uid,
+                &check.id,
+                RecordRunInput {
+                    result: CheckResult::Failed,
+                    evidence: "Agent check only".to_string(),
+                    author: "Gemini".to_string(),
+                    author_type: AuthorType::Agent,
+                    send_back_tasks: None,
+                },
+            )
+            .unwrap();
+        let untouched = engine
+            .get_task(&with_label.task.id, Some(&koma.uid))
+            .unwrap();
+        assert_eq!(untouched.task.status, "review");
+        assert!(untouched.task.labels.contains(&"agent-ready".to_string()));
+
+        // Failed and Partial send-backs move to pending, strip agent-ready, keep other labels, and comment.
+        engine
+            .record_check_run(
+                &koma.uid,
+                &check.id,
+                RecordRunInput {
+                    result: CheckResult::Partial,
+                    evidence: "Needs another design pass".to_string(),
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    send_back_tasks: Some(vec![
+                        with_label.task.id.clone(),
+                        without_label.task.id.clone(),
+                    ]),
+                },
+            )
+            .unwrap();
+
+        for id in [&with_label.task.id, &without_label.task.id] {
+            let fetched = engine.get_task(id, Some(&koma.uid)).unwrap();
+            assert_eq!(fetched.task.status, "pending");
+            assert_eq!(fetched.task.labels, vec!["quick-win".to_string()]);
+            assert_eq!(
+                fetched.task.comments.last().unwrap().body,
+                "**Sent Back by Check:** Tray Restore Check (Partial)\n\nNeeds another design pass"
+            );
+            let (on_disk, _) =
+                crate::files::read_task_file(&root.join(".tasks").join(format!("{id}.json")))
+                    .unwrap();
+            assert_eq!(on_disk.status, "pending");
+            assert_eq!(on_disk.labels, vec!["quick-win".to_string()]);
+        }
     }
 }

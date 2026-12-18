@@ -26,6 +26,7 @@ import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import { buildDeferralComment } from "./deferral"
+import { sentBackComment } from "./checkRunActions"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
@@ -1837,14 +1838,47 @@ export function standInRecordCheckRun(
   input: RecordRunInput,
 ): Check {
   const check = standInFindCheck(projectUid, checkId)
+  const author = input.author || (input.author_type === "human" ? "Human" : "Agent")
+  const now = nowIso()
   check.runs.push({
     id: crypto.randomUUID(),
     result: input.result,
     evidence: input.evidence,
-    author: input.author || (input.author_type === "human" ? "Human" : "Agent"),
+    author,
     author_type: input.author_type,
-    ran_at: nowIso(),
+    ran_at: now,
   })
+  check.updated_at = now
+
+  if (input.send_back_tasks && input.send_back_tasks.length > 0) {
+    const proj = store.projects.find((p) => p.uid === projectUid)
+    const targetStatus =
+      (proj ? newTaskDefaults(proj.config, proj.config, store.settings).status?.id : null) ??
+      "pending"
+    const nextGroup: StatusGroup =
+      proj?.config.statuses.find((s) => s.id === targetStatus)?.group ?? "pending"
+    const resultLabel =
+      input.result === "passed" ? "Passed" : input.result === "failed" ? "Failed" : "Partial"
+    const body = sentBackComment("Sent Back by Check", check.title, resultLabel, input.evidence)
+    for (const taskId of input.send_back_tasks) {
+      const row = findStandInTask(taskId, projectUid)
+      row.task.status = targetStatus
+      row.status_group = nextGroup
+      row.task.closed_at = nextGroup === "done" ? now : null
+      row.task.labels = row.task.labels.filter((label) => label.toLowerCase() !== "agent-ready")
+      row.task.comments.push({
+        id: `c-${crypto.randomUUID()}`,
+        author,
+        author_type: input.author_type,
+        body,
+        created_at: now,
+        updated_at: now,
+      })
+      row.task.updated_at = now
+    }
+    recalculateProjectCounts()
+  }
+
   return structuredClone(check)
 }
 

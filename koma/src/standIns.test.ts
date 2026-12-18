@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
+  createCheck,
   createTask,
+  getTask,
   listProjectsSummary,
   listTasks,
   listTemplates,
   readyTasks,
+  recordCheckRun,
   syncStatusAll,
   upsertProjectTemplate,
 } from "./api"
@@ -101,5 +104,35 @@ describe("stand-in workspace fixtures", () => {
     const afterAndroidPending =
       updatedKoto.subproject_counts?.find((c) => c.subproject === "android")?.pending ?? 0
     expect(afterAndroidPending).toBe(beforeAndroidPending + 2)
+  })
+
+  it("strips agent-ready atomically when recordCheckRun sends a task back", async () => {
+    const projects = await listProjectsSummary()
+    const koto = projects.find((p) => p.prefix === "KOTO")!
+    const task = await createTask({
+      project_uid: koto.uid,
+      title: "Review audio check",
+      status: "review",
+      labels: ["agent-ready", "quick-win"],
+    })
+    const check = await createCheck(koto.uid, {
+      title: "Audio Playback",
+      tasks: [task.task.id],
+    })
+
+    await recordCheckRun(koto.uid, check.id, {
+      result: "failed",
+      evidence: "Distorted output",
+      author: "Fuzen",
+      author_type: "human",
+      send_back_tasks: [task.task.id],
+    })
+
+    const updated = await getTask(task.task.id, koto.uid)
+    expect(updated.task.status).toBe("pending")
+    expect(updated.task.labels).toEqual(["quick-win"])
+    expect(updated.task.comments.at(-1)?.body).toBe(
+      "**Sent Back by Check:** Audio Playback (Failed)\n\nDistorted output",
+    )
   })
 })
