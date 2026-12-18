@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.101 - 2026-12-18
+
+### Fixed
+
+- KOMA-116. Forwarded `subproject` (alongside `effort` and `changelog_entry`) in `api.ts`'s `createTask` payload and added `default_subproject` template fallback in `standInCreateTask` so creating a task in the desktop UI or browser preview no longer drops its selected subproject.
+
 ## 0.1.100 - 2026-12-13
 
 ### Added

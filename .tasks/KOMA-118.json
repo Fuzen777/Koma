@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-118",
+  "aliases": [],
+  "title": "Fix AGENTS.md CRLF False-Positives and Show Focused Inline Diffs",
+  "description": "",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 89000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f499078d-4fa7-48d9-90e2-7ec188ad6b1a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-18)\n\n1. **CRLF false-positive fix & line-ending preservation (`koma/core/src/agents_md.rs`)**:\n   - 1-1. Normalize `\\r\\n` to `\\n` when comparing the existing Koma section (`text[start..end]`) against `section_block(...)` in `plan()` (`line 278`), so Windows CRLF files with identical content (reproduced live on `Tsundoku\\AGENTS.md`) report `AgentsMdAction::Unchanged` instead of falsely flagging **Out of Date** with an empty diff.\n   - 1-2. When updating or appending to an existing file that uses `\\r\\n`, preserve `\\r\\n` line endings in the written section so Koma never introduces spurious CRLF/LF git diffs.\n2. **Live custom-notes diff (`koma/src/components/AgentsMdRow.tsx`)**:\n   - 2-1. When `hasCustomLines` is true and the user views or edits the `Agent Notes` textarea (`notesDraft`), compute the diff against the effective section including those notes (matching `section_block` bullet/paragraph joining) so lines being kept do not falsely appear deleted in red.\n3. **Focused diff & inline word highlights (`lineDiff.ts` + `LineDiffView.tsx` + `AgentsMdRow.tsx`)**:\n   - 3-1. Show **only changed lines plus 1 line of surrounding context** by default, collapsing unchanged stretches with a toggle button to view/hide the full section (`strings.ts`).\n   - 3-2. Pair adjacent removed/added lines and render **inline word-level highlights** (stronger tint on the changed tokens inside the red/green line) using theme CSS tokens in `index.css` so small edits inside long bullets stand out immediately.\n   - 3-3. Label the expand button **Show Diff** when `action` is `update` or `replace` (keeping **Show What It Writes** for `create` / `append`).\n\n**Current state**: `agents_md.rs:278` compares raw bytes against LF (`\\n`) while `lineDiff.ts:11` splits on `/\\r?\\n/`, producing a blank diff on CRLF files; `AgentsMdRow.tsx:190` diffs against stale `preview.section` without `notesDraft`; `LineDiffView.tsx` shows every unchanged line with whole-line shading only.\n\n**Assumed, not discussed**: All new UI labels live in `koma/src/strings.ts` (Title Case labels) and inline highlight colors use `index.css` tokens (`light-dark` / `color-mix`, no raw hex in React); add Rust tests in `agents_md.rs` (CRLF unchanged + CRLF preserved on write) and Vitest tests in `lineDiff.test.ts` (hunk collapsing + inline word diffs).\n\n**Effort (`s`)**: Small backend line-ending fix in `agents_md.rs` plus focused diff/word-highlight upgrade in `lineDiff.ts`, `LineDiffView.tsx`, and `AgentsMdRow.tsx`.",
+      "created_at": "2026-12-18T18:16:07Z",
+      "updated_at": "2026-12-18T18:16:07Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_at": "2026-12-18T01:01:00Z",
+  "updated_at": "2026-12-18T18:16:07Z",
+  "closed_at": null
+}

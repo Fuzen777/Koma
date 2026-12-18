@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-117",
+  "aliases": [],
+  "title": "Fix Concerns Showing as Off Template on Edit",
+  "description": "",
+  "type": "bug",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 88000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "7d2bde73-ef5d-4149-af5e-b50b3bd7346a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-18)\n\n1. **Template resolution on creation (`ConcernsView.tsx` + `koma/core/src/engine.rs`)**:\n   - 1-1. `ConcernsView.tsx` (`submit`) explicitly passes `template_id` for the project/global `concern` template (when present) instead of omitting it.\n   - 1-2. In `koma/core/src/engine.rs` (`create_task`, `lines 941–947`), when `input.template_id` is `None` and `input.type` is explicitly provided, look for a template matching `input.type` (preferring project templates over global templates, matching `default_type == input.type` or `id == input.type`) before falling back to `config.default_template` / `global_default`. Only fall back to `default_template` when its `default_type` is unset or matches `input.type` — preventing `\"feature\"` from being stamped onto `concern`, `bug`, `improvement`, or `task` items across UI, CLI, MCP, and `ConcernsView.createTaskFrom`.\n2. **Mismatched template guard in `TaskDrawer.tsx`**:\n   - 2-1. When opening a task whose stored `task.template` resolves to a template whose `default_type` conflicts with `task.type` (such as `TSUN-106`, which has `type: \"concern\"` + `template: \"feature\"`), ignore the conflicting template and fall back to the matching template for `task.type` (if any) so `TaskDrawer` never flags it `Off Template` against the wrong structure or prepends `Goal / Behavior / Out of Scope`.\n   - 2-2. When changing a task's `type` in `TaskDrawer` (or saving edits on a task with a previously mismatched template), update `task.template` to the matching template ID (or clear it if none matches) so disk state stays consistent.\n3. **Empty concern sections (`builtin_defaults.rs` + `concerns.ts`)**:\n   - 3-1. Set `allow_empty_headers: true` on the built-in `concern` template in `koma/core/src/builtin_defaults.rs` and bump `BUILTIN_DEFAULTS_VERSION` so existing global configurations upgrade cleanly without clobbering user-edited bodies.\n   - 3-2. Have `buildConcernDescription` (`koma/src/concerns.ts`) respect the active concern template's `allow_empty_headers` setting (omitting blank sections when `true`, emitting empty `## Heading` lines only if a user customized their concern template with `allow_empty_headers: false`).\n\n**Current state**: `ConcernsView.tsx:86` omits `template_id`, `engine.rs:942` falls back to `default_template` (`feature`) regardless of `input.type`, `TaskDrawer.tsx:151-158` uses stored `task.template` unconditionally, and `concerns.ts:29` strips empty sections while `builtin_defaults.rs:57` sets `allow_empty_headers: false` on `concern`.\n\n**Assumed, not discussed**: Existing corrupted task descriptions in other repos (such as `TSUN-106`'s already-saved empty `Goal/Behavior/Out of Scope/Notes` headings) are not retroactively mutated by Koma code; cover creation matching, defaults upgrade, mismatched-template fallback, and empty concern sections with Rust and Vitest tests.\n\n**Effort (`s`)**: Focused fixes in `engine.rs`, `builtin_defaults.rs`, `concerns.ts`, `ConcernsView.tsx`, and `TaskDrawer.tsx` plus unit tests.",
+      "created_at": "2026-12-18T18:16:07Z",
+      "updated_at": "2026-12-18T18:16:07Z"
+    }
+  ],
+  "effort": "s",
+  "template": "bug",
+  "created_at": "2026-12-16T23:59:36Z",
+  "updated_at": "2026-12-18T18:16:07Z",
+  "closed_at": null
+}

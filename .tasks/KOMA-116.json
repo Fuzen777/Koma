@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-116",
+  "aliases": [],
+  "title": "Fix Subproject Dropped When Creating a Task",
+  "description": "",
+  "type": "bug",
+  "status": "done",
+  "priority": 9,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 87000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "39a4c99c-25d8-46ea-a1ab-918131ff8c90",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-16)\n\nApproved as Already Clear without grilling; priority bumped to 9 because this blocks @KOMA-114.\n\n**Current state**:\n- `koma/src/api.ts` (`createTask`, `lines 381–393`) constructs `CreateTaskInput` without forwarding `subproject: input.subproject`, while `updateTask` (`line 418`) and `koma/core/src/engine.rs` (`create_task`, `lines 1000–1004`) already accept and persist `subproject`.\n- `koma/src/standIns.ts` (`standInCreateTask`, `lines 1206–1245`) also omits `subproject` from the created `TaskRecord`.\n\n**Assumed, not discussed**:\n- Forward `subproject: input.subproject` in `createTask` (`koma/src/api.ts`).\n- Support `input.subproject` (falling back to the resolved template's `default_subproject`) in `standInCreateTask` (`koma/src/standIns.ts`).\n- Add unit tests verifying `createTask` / `standInCreateTask` preserve the selected subproject.\n\n**Effort (`xs`)**: One-line payload fix in `api.ts`, matching stand-in fix in `standIns.ts`, and unit tests.",
+      "created_at": "2026-12-16T01:27:08Z",
+      "updated_at": "2026-12-16T01:27:08Z"
+    },
+    {
+      "id": "72c93f71-26d0-4154-a9b3-8525ecba37df",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-116 (effort xs): forwarding subproject in createTask and supporting subproject + template default_subproject in standInCreateTask.",
+      "created_at": "2026-12-18T18:29:45Z",
+      "updated_at": "2026-12-18T18:29:45Z"
+    },
+    {
+      "id": "85343fb5-7bb4-4c83-b227-222348e34ae4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Fixed KOMA-116 in v0.1.101:\n\n1. Forwarded `subproject`, `effort`, and `changelog_entry` in `createTask` (`koma/src/api.ts`).\n2. Updated `standInTemplateDescription` and `standInCreateTask` (`koma/src/standIns.ts`) to resolve explicit subprojects (by ID or name) and fall back to the resolved template's `default_subproject`.\n3. Added unit/source tests in `koma/src/standIns.test.ts` verifying payload forwarding, ID/name resolution, template default fallback, and `subproject_counts` updates.\n4. Verified via `.\\Scripts\\Check.cmd` (Rust fmt, Clippy, 174 + 2 + 3 + 1 passed tests, `tsc -b`, `eslint --max-warnings 0`, 46 Vitest files / 190 tests passed) and `npm --prefix koma run build`. Moving directly to Done (pure payload fix fully covered by automated tests).",
+      "created_at": "2026-12-18T18:38:46Z",
+      "updated_at": "2026-12-18T18:38:46Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "bug",
+  "changelog_entry": "Forwarded `subproject` (alongside `effort` and `changelog_entry`) when creating tasks in the desktop app and browser preview so selected subprojects are no longer dropped.",
+  "created_at": "2026-12-15T00:53:15Z",
+  "updated_at": "2026-12-18T18:38:46Z",
+  "closed_at": "2026-12-18T18:38:46Z"
+}

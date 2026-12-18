@@ -1184,7 +1184,7 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
 function standInTemplateDescription(
   proj: ProjectSummary,
   input: CreateTaskInput,
-): { description: string; templateId: string | undefined } {
+): { description: string; templateId: string | undefined; defaultSubproject: string | undefined } {
   const templateId =
     input.template_id ?? proj.config.default_template ?? store.settings.default_template ?? null
   const template = templateId
@@ -1193,12 +1193,14 @@ function standInTemplateDescription(
       )
     : undefined
   const description = input.description ?? template?.body ?? ""
+  const defaultSubproject = template?.default_subproject ?? undefined
   if (template?.discard_untouched_body && description.trim() === template.body.trim()) {
-    return { description: "", templateId: template.id }
+    return { description: "", templateId: template.id, defaultSubproject }
   }
   return {
     description: template ? dropEmptySections(template, description) : description,
     templateId: template?.id,
+    defaultSubproject,
   }
 }
 
@@ -1209,6 +1211,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
     throw new Error(`Project '${input.project_uid}' not found`)
   }
   const fromTemplate = standInTemplateDescription(proj, input)
+  const rawSubproject = input.subproject?.trim() || fromTemplate.defaultSubproject?.trim()
   const nextNum = proj.next_id
   proj.next_id += 1
   proj.config.next_id = proj.next_id
@@ -1241,12 +1244,13 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       related: input.related ?? [],
       effort: input.effort ?? undefined,
       subproject:
-        proj.config.subprojects?.find(
-          (sub) =>
-            input.subproject !== undefined &&
-            (sub.id.toLowerCase() === input.subproject.toLowerCase() ||
-              sub.name.toLowerCase() === input.subproject.toLowerCase()),
-        )?.id ?? undefined,
+        rawSubproject
+          ? proj.config.subprojects?.find(
+              (sub) =>
+                sub.id.toLowerCase() === rawSubproject.toLowerCase() ||
+                sub.name.toLowerCase() === rawSubproject.toLowerCase(),
+            )?.id ?? undefined
+          : undefined,
       comments: [],
       template: fromTemplate.templateId,
       created_at: now,

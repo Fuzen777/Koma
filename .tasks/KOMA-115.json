@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-115",
+  "aliases": [],
+  "title": "Treat Subprojects as Folders Rather Than Filters",
+  "description": "## Current\n\nCurrently, we have to clear filters to go back to the parent.\n\n## Proposed\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 86000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-114"
+  ],
+  "comments": [
+    {
+      "id": "e477ca88-797a-4661-a617-bcfb929df239",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-16)\n\n1. **Folder navigation & parent return**:\n   - 1-1. Clicking the **parent project** in the sidebar (or clicking the parent name in the header breadcrumb) returns to the full project view showing everything under the project (all tasks, including subprojects).\n   - 1-2. Clicking a **subproject** in the sidebar enters that subproject folder; switching between parent project and subprojects is recorded in session navigation history so Back / Forward (`Alt+Left` / `Alt+Right` / mouse side buttons) works cleanly between folders.\n   - 1-3. In `Sidebar.tsx`, when a subproject folder is open, only that subproject row shows the active highlight (`bg-active` + left accent bar), not both parent and child simultaneously.\n2. **Header breadcrumb & Board/List toolbar**:\n   - 2-1. When inside a subproject folder, show a clickable `Parent / Subproject` breadcrumb in the project header (and title context) so clicking `Parent` navigates up to the full project view.\n   - 2-2. Keep `SubprojectFilterSelect` in the Board/List toolbars when viewing the parent project so users can still filter ad-hoc by a subproject or **No Subproject**; hide it (or sync cleanly without acting as a transient filter) while inside a subproject folder.\n3. **Tab scope**:\n   - 3-1. Scope **all task-list tabs** (**Board**, **List**, **Concerns**, **Parked**, **Archive**) — plus the title bar `TabCountBadge` counts for Concerns, Parked, and Archive — to the open subproject folder.\n   - 3-2. Keep the **Checks** tab (and its `WaitingChecksBadge`) project-wide.\n4. **Board drag-and-drop & Clear Filters**:\n   - 4-1. Entering a subproject folder is **not** treated as `isFiltered`: card and sub-group drag-and-drop remain fully enabled inside a subproject folder (moving columns and reordering against visible column neighbors).\n   - 4-2. Clicking **Clear Filters** clears only search, Quick Win, Effort, and parent-level dropdown filters without exiting the open subproject folder.\n\n**Current state**: `koma/src/navigation.ts` (`selectProjectRoute` / `selectSubprojectRoute`) keeps `subprojectByProject` outside `Route`, so clicking the parent project leaves the subproject active and history ignores folder switches; `Sidebar.tsx` highlights both parent and subproject; `ProjectBoardView.tsx` includes `subprojectFilter !== null` in `isFiltered` (disabling drag-and-drop); `ConcernsView`, `ParkedView`, and `ArchiveView` ignore the active subproject.\n\n**Assumed, not discussed**: Include optional `subproject?: string | null` on the `project` `Route` (or equivalent route identity in `sameRoute` / `navigation.ts`) so history and `TabCountBadge` / workspace views receive the active folder directly; keep the parent-view `SubprojectFilterSelect` dropdown as a board/list filter when viewing the parent project.\n\n**Effort (`m`)**: Touches `navigation.ts`, `App.tsx`, `Sidebar.tsx`, `ProjectBoardView.tsx`, `ProjectListView.tsx`, `ConcernsView.tsx`, `ParkedView.tsx`, `ArchiveView.tsx`, `strings.ts`, and unit tests.",
+      "created_at": "2026-12-16T01:27:08Z",
+      "updated_at": "2026-12-16T01:27:08Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "created_at": "2026-12-15T00:52:16Z",
+  "updated_at": "2026-12-16T01:27:08Z",
+  "closed_at": null
+}

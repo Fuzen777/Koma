@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-114",
+  "aliases": [],
+  "title": "Default New Task Subproject to Current Folder",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 9,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 85000.0,
+  "parent": null,
+  "blocked_by": [
+    "KOMA-116"
+  ],
+  "related": [
+    "KOMA-115"
+  ],
+  "comments": [
+    {
+      "id": "13a53774-f0b9-4908-99c5-b0169aede624",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-16)\n\nBlocked by @KOMA-116 (which fixes `createTask` dropping `subproject`); pairs with @KOMA-115.\n\n1. **All New Task entry points**: When creating a task while viewing a subproject (folder or subproject filter, excluding `\"none\"` / parent view), **every** New Task trigger in that project context preselects that subproject — Title Bar `+`, `N` / `Ctrl+N`, Command Palette *New Task*, Board column `+`, Column right-click *New Task Here* / *New Task With Type*, and Sidebar right-click → *New Task…* on a subproject.\n2. **Template precedence**:\n   - 2-1. The open subproject folder **wins** over a template's `default_subproject` on initial modal open and when switching templates, **unless** the user has manually changed the Subproject `<select>` in the modal.\n   - 2-2. Switching to a different project in the modal clears the folder override / manual flag and falls back to that project's template/draft defaults.\n3. **Create Follow-Up**: When using **Create Follow-Up…** from a done task (`newTaskLauncher.openFollowUp`), inherit the **parent task's `subproject`** (when present in the project, falling back to the open folder if the parent task has none).\n\n**Current state**: In `koma/src/App.tsx` (`lines 445–488`), only `openNewTaskInProject` (Sidebar RMB) passes `subproject` into `modalSession`; `openNewTask`, `openNewTaskWithStatus`, and `openFollowUp` omit it. In `koma/src/draftState.ts` (`applyTemplateToNewTaskDraft`), switching templates overwrites `subproject` with `targetTemplate.default_subproject`.\n\n**Assumed, not discussed**: Track `manualSubprojectChanged` in `NewTaskModal` (alongside the pattern from @KOMA-107) so template switches never overwrite an explicit user pick or an active folder override (`initialSubproject`), and add unit tests in `draftState.test.ts`.\n\n**Effort (`s`)**: Small wiring update in `App.tsx` (`openNewTaskWithStatus`, `openFollowUp`) and `NewTaskModal.tsx` / `draftState.ts` plus unit tests.",
+      "created_at": "2026-12-16T01:27:08Z",
+      "updated_at": "2026-12-16T01:27:08Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_at": "2026-12-15T00:43:51Z",
+  "updated_at": "2026-12-16T01:27:08Z",
+  "closed_at": null
+}

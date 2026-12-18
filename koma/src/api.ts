@@ -390,6 +390,9 @@ export async function createTask(
     parent: input.parent ?? null,
     blocked_by: input.blocked_by ?? null,
     related: input.related,
+    effort: input.effort,
+    subproject: input.subproject,
+    changelog_entry: input.changelog_entry,
   }
   if (!isTauri()) {
     return standInCreateTask(payload)
