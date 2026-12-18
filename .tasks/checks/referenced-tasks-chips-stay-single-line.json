@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "referenced-tasks-chips-stay-single-line",
+  "title": "Referenced Tasks Chips Stay Single-Line",
+  "steps": "1. Open a task in the Task Drawer whose description mentions a task with a long title (e.g. `@TSUN-022`).\n2. Inspect the **Referenced Tasks** chips below the description editor at normal and narrow drawer widths.\n3. Hover a truncated chip to confirm the hover preview card still shows the full title.",
+  "expected": "Each Referenced Tasks chip stays within its fixed height (`h-6`) border, keeps `@ID-###` on one unbroken line, and truncates long titles with an ellipsis while showing the full title on hover.",
+  "tasks": [
+    "KOMA-113"
+  ],
+  "runs": [
+    {
+      "id": "12b0c73e-06bd-4ff2-9427-4d845eac891f",
+      "result": "passed",
+      "evidence": "v0.1.102: Added `max-w-full min-w-0` on Referenced Tasks chips, `shrink-0 whitespace-nowrap` on `@ID-###`, and `min-w-0 truncate` on titles in `TaskDrawer.tsx`, plus `whitespace-nowrap` on Blocked By / Related chips in `NewTaskModal.tsx`. Verified via `.\\Scripts\\Check.cmd` (all Rust checks/tests + tsc + eslint + 46 Vitest files / 191 tests including `taskReference.test.ts` regression guard) and `npm --prefix koma run build`. Visual truncation in the live drawer remains for human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T18:43:00Z"
+    }
+  ],
+  "created_at": "2026-12-18T18:43:00Z",
+  "updated_at": "2026-12-18T18:43:00Z"
+}

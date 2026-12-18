@@ -644,7 +644,7 @@ export function NewTaskModal({
                     <TaskReference
                       key={blockerId}
                       taskId={blockerId}
-                      className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 font-mono text-[11px] text-danger"
+                      className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-danger-border bg-danger-soft px-2 font-mono text-[11px] text-danger"
                     >
                       <TaskId id={blockerId} />
                       <button
@@ -689,7 +689,7 @@ export function NewTaskModal({
                       <TaskReference
                         key={relatedId}
                         taskId={relatedId}
-                        className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 font-mono text-[11px] text-fg-secondary"
+                        className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-line bg-input px-2 font-mono text-[11px] text-fg-secondary"
                       >
                         <TaskId id={relatedId} />
                         <button

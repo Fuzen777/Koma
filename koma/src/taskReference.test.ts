@@ -110,3 +110,16 @@ describe("findTaskRecord", () => {
     expect(findTaskRecord(tasks, "  ")).toBeNull()
   })
 })
+
+describe("referenced task chip truncation", () => {
+  it("keeps TaskDrawer mention chips single-line with unbroken IDs and truncated titles", () => {
+    const drawerSource = sources["./components/TaskDrawer.tsx"] ?? ""
+    expect(drawerSource).toMatch(
+      /mentions\.map\(\(mention\) => \([\s\S]*?max-w-full min-w-0[\s\S]*?shrink-0 whitespace-nowrap[\s\S]*?min-w-0 truncate/,
+    )
+
+    const modalSource = sources["./components/NewTaskModal.tsx"] ?? ""
+    expect(modalSource).toMatch(/taskId=\{blockerId\}[\s\S]*?whitespace-nowrap/)
+    expect(modalSource).toMatch(/taskId=\{relatedId\}[\s\S]*?whitespace-nowrap/)
+  })
+})

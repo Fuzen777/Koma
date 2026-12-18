@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.102 - 2026-12-18
+
+### Fixed
+
+- KOMA-113. Constrained Referenced Tasks chips in `TaskDrawer` to single-line truncation (`max-w-full min-w-0` on the chip, `shrink-0 whitespace-nowrap` on `@ID-###`, and `min-w-0 truncate` on the title) and added `whitespace-nowrap` on Blocked By / Related chips in `NewTaskModal` so IDs never wrap across hyphens or overflow fixed chip borders.
+
 ## 0.1.101 - 2026-12-18
 
 ### Fixed

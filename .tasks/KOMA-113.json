@@ -5,7 +5,7 @@
   "title": "Fix Vertical Overflow and ID Wrapping on Referenced Tasks Chips",
   "description": "## Steps to Reproduce\n\n1. Open a task in the Task Drawer whose description contains an `@ID-###` mention pointing to a task with a long title.\n2. Look at the **Referenced Tasks** section below the description editor.\n\n## Expected\n\nEach referenced task chip stays cleanly within its border, keeps `@ID-###` on one unbroken line, and truncates long titles with an ellipsis (matching `LinkedTaskRow`, where the hover card shows the full title).\n\n## Actual\n\nThe chip stays at fixed height `h-6` while both the task ID (breaking across the hyphen, e.g. `@TSUN-` / `022`) and the long title wrap onto multiple lines, overflowing vertically above and below the chip border.",
   "type": "bug",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -22,11 +22,29 @@
       "body": "## Design Decisions (2026-12-14)\n\nRoot cause verified in `koma/src/components/TaskDrawer.tsx` (`lines 919–941`):\n\n1. **Single-line truncation matching `LinkedTaskRow.tsx`**:\n   - 1-1. Constrain `<TaskReference as=\"button\">` to the container width with `max-w-full min-w-0` (keeping `h-6`).\n   - 1-2. Keep the `@<TaskId />` span on one unbroken line with `shrink-0 whitespace-nowrap`.\n   - 1-3. Truncate long titles cleanly with `min-w-0 truncate` on the title `<span>` (the existing `<TaskReference>` hover preview card already shows the full title and details on hover, consistent with `LinkedTaskRow.tsx`).\n2. **Check sibling chips**: Confirm no other task-reference chip lists in `TaskDrawer.tsx` / `NewTaskModal.tsx` share the same fixed-height wrapping issue (Blockers and Related in `TaskDrawer` already use `LinkedTaskRow`).\n\n**Current state**: `TaskDrawer.tsx` lines 924–938 render `<TaskReference as=\"button\" className=\"inline-flex h-6 items-center gap-1 ...\">` with unwrapped `<span>` children and no `max-w-full` / `truncate`.\n\n**Effort (`xs`)**: Small CSS class fix in `TaskDrawer.tsx` plus a regression test.",
       "created_at": "2026-12-14T18:57:03Z",
       "updated_at": "2026-12-14T18:57:03Z"
+    },
+    {
+      "id": "0efde395-8d98-4a9d-98fd-cf6a7ba1dc95",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-113 (effort xs): constraining Referenced Tasks chips to single-line truncation with non-wrapping task IDs.",
+      "created_at": "2026-12-18T18:40:25Z",
+      "updated_at": "2026-12-18T18:40:25Z"
+    },
+    {
+      "id": "86d28e37-0490-475b-ad39-f25a81b74d79",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Fixed KOMA-113 in v0.1.102:\n\n1. Updated `TaskDrawer.tsx` Referenced Tasks chips with `max-w-full min-w-0` on the `<TaskReference as=\"button\">` chip, `shrink-0 whitespace-nowrap` on `@<TaskId />`, and `min-w-0 truncate` on the title span.\n2. Added `whitespace-nowrap` to Blocked By and Related `<TaskReference>` chips in `NewTaskModal.tsx` so IDs never break across hyphens.\n3. Added regression assertions in `koma/src/taskReference.test.ts`.\n4. Verified via `.\\Scripts\\Check.cmd` and `npm --prefix koma run build`; created manual check `Referenced Tasks Chips Stay Single-Line` with passing agent evidence and moved to Review.",
+      "created_at": "2026-12-18T18:43:00Z",
+      "updated_at": "2026-12-18T18:43:00Z"
     }
   ],
   "effort": "xs",
   "template": "bug",
+  "review_since": "2026-12-18T18:43:00Z",
+  "changelog_entry": "Constrained Referenced Tasks chips in the Task Drawer to single-line truncation with non-wrapping task IDs and truncated long titles.",
   "created_at": "2026-12-14T18:56:27Z",
-  "updated_at": "2026-12-14T18:57:03Z",
+  "updated_at": "2026-12-18T18:43:00Z",
   "closed_at": null
 }

@@ -929,12 +929,14 @@ function DrawerBody({
                   taskId={mention.id}
                   projectUid={mention.project_uid}
                   onClick={() => onOpenTask(mention.id, mention.project_uid)}
-                  className="inline-flex h-6 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 font-mono text-[11px] font-medium text-accent transition-colors hover:text-accent-hover"
+                  className="inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 font-mono text-[11px] font-medium text-accent transition-colors hover:text-accent-hover"
                 >
-                  <span>
+                  <span className="shrink-0 whitespace-nowrap">
                     @<TaskId id={mention.id} />
                   </span>
-                  <span className="font-sans text-fg-secondary">{mention.title}</span>
+                  <span className="min-w-0 truncate font-sans text-fg-secondary">
+                    {mention.title}
+                  </span>
                 </TaskReference>
               ))}
             </div>
