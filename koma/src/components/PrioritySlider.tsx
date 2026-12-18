@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
-import { PRIORITY_STEPS, clampPriority } from "../draftState"
+import {
+  PRIORITY_STEPS,
+  clampPriority,
+  nextPriorityFromKey,
+  stepTabIndex,
+} from "../draftState"
 import { strings } from "../strings"
 import { PriorityBadge } from "./PriorityBadge"
 
@@ -32,6 +37,7 @@ export function PrioritySlider({
   const previewStep = disabled || hoveredStep === safeValue ? null : hoveredStep
 
   const pulseTimerRef = useRef<number | null>(null)
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   useEffect(
     () => () => {
@@ -57,13 +63,13 @@ export function PrioritySlider({
     if (disabled) {
       return
     }
-    if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-      event.preventDefault()
-      onChange(clampPriority(safeValue - 1))
-    } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-      event.preventDefault()
-      onChange(clampPriority(safeValue + 1))
+    const next = nextPriorityFromKey(event.key, safeValue)
+    if (next === null) {
+      return
     }
+    event.preventDefault()
+    onChange(next)
+    buttonRefs.current[next - 1]?.focus()
   }
 
   return (
@@ -71,7 +77,11 @@ export function PrioritySlider({
       role="group"
       aria-label={strings.prioritySlider.groupLabel}
       onKeyDown={handleKeyDown}
-      onBlur={onBlur}
+      onBlur={(event) => {
+        if (onBlur && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          onBlur()
+        }
+      }}
       className="flex flex-col gap-1.5"
     >
       <div className="flex items-center gap-2">
@@ -90,7 +100,11 @@ export function PrioritySlider({
             return (
               <button
                 key={step}
+                ref={(el) => {
+                  buttonRefs.current[step - 1] = el
+                }}
                 type="button"
+                tabIndex={stepTabIndex(step, safeValue)}
                 disabled={disabled}
                 aria-pressed={isExact}
                 aria-label={`${strings.prioritySlider.stepPrefix} ${step}`}

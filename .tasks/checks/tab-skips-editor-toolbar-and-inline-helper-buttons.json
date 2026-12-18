@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "tab-skips-editor-toolbar-and-inline-helper-buttons",
+  "title": "Tab Skips Editor Toolbar and Inline Helper Buttons",
+  "steps": "1. Open New Task (with a structured template like Feature or Bug) and press `Tab` / `Shift+Tab` from Title through Type, Status, Priority (use Left/Right arrows), Subproject, Pickers, and Description boxes.\n2. In a `MarkdownEditor` containing a checklist and table, press `Tab` inside or past the editor and confirm toolbar buttons, `+ Row` / `+ Column` / `Edit Source`, and checklist checkboxes are skipped while table cells and fields remain tabbable.\n3. Verify all toolbar buttons, chip `×` buttons, and picker helper buttons still work on click.",
+  "expected": "`Tab` / `Shift+Tab` moves directly between actual form fields, `PrioritySlider` takes a single Tab stop (with arrow keys stepping 1–10 and moving focus), and `MarkdownEditor` toolbar buttons, table action buttons, checklists, `TaskPicker` clear/All Projects buttons, and chip `×` buttons are skipped by Tab while remaining mouse-clickable.",
+  "tasks": [
+    "KOMA-111"
+  ],
+  "runs": [
+    {
+      "id": "d055e1b3-8405-42c6-bcec-37389dd945f3",
+      "result": "passed",
+      "evidence": "v0.1.105: Added `tabIndex={-1}` across `MarkdownEditor.tsx` toolbar buttons, `livePreviewExtension.ts` `ChecklistWidget` & `TableWidget` controls, `TaskPicker.tsx` clear & All Projects buttons, `NewTaskModal.tsx` chip dismiss buttons, and `LinkedTaskRow.tsx` dismiss button, plus roving `tabIndex` + arrow-key focus movement in `PrioritySlider.tsx` / `draftState.ts`. Verified via `.\\Scripts\\Check.cmd` (Rust checks/tests + tsc + eslint + Vitest unit & source regression tests) and `npm --prefix koma run build`. Live Tab/Shift+Tab traversal remains for human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-18T19:07:14Z"
+    }
+  ],
+  "created_at": "2026-12-18T19:07:14Z",
+  "updated_at": "2026-12-18T19:07:14Z"
+}

@@ -471,6 +471,7 @@ export function MarkdownEditor({
                 <button
                   key={btn.id}
                   type="button"
+                  tabIndex={-1}
                   title={btn.hint}
                   aria-label={btn.label}
                   onMouseDown={(event) => event.preventDefault()}

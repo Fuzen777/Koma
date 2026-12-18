@@ -51,6 +51,7 @@ export function LinkedTaskRow({
       {title ? <span className="min-w-0 flex-1 truncate text-fg-secondary">{title}</span> : <span className="flex-1" />}
       <button
         type="button"
+        tabIndex={-1}
         aria-label={`${strings.actions.dismiss} ${taskId}`}
         onClick={onRemove}
         className="shrink-0 hover:text-fg"

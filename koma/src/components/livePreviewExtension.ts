@@ -59,6 +59,7 @@ class ChecklistWidget extends WidgetType {
   toDOM(view: EditorView) {
     const input = document.createElement("input")
     input.type = "checkbox"
+    input.tabIndex = -1
     input.className = "koma-checklist-box cm-live-checkbox"
     input.checked = this.checked
     input.setAttribute("aria-label", strings.markdown.toolbar.checklist)
@@ -324,6 +325,7 @@ class TableWidget extends WidgetType {
     const makeAction = (label: string, onClick: () => void) => {
       const btn = document.createElement("button")
       btn.type = "button"
+      btn.tabIndex = -1
       btn.textContent = label
       btn.className = "cm-live-table-btn"
       btn.addEventListener("mousedown", (event) => event.preventDefault())

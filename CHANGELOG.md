@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.105 - 2026-12-18
+
+### Changed
+
+- KOMA-111. Excluded `MarkdownEditor` toolbar buttons, live-preview table/checklist controls, `TaskPicker` clear and **All Projects** buttons, and Blocked By / Related chip dismiss buttons from Tab order (`tabIndex={-1}`), and converted `PrioritySlider` to a single roving Tab stop (`tabIndex={0}` on the selected step with arrow-key focus tracking) so `Tab` / `Shift+Tab` moves cleanly between fields.
+
 ## 0.1.104 - 2026-12-18
 
 ### Added

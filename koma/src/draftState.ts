@@ -13,6 +13,23 @@ export function clampPriority(value: number): number {
   return Math.min(10, Math.max(1, Math.round(value)))
 }
 
+/** Roving tabIndex for `PrioritySlider`: only the selected step is in Tab order. */
+export function stepTabIndex(step: number, selectedValue: number): 0 | -1 {
+  return step === clampPriority(selectedValue) ? 0 : -1
+}
+
+/** Next clamped priority for an arrow key press, or null for unrelated keys. */
+export function nextPriorityFromKey(key: string, currentValue: number): number | null {
+  const safe = clampPriority(currentValue)
+  if (key === "ArrowLeft" || key === "ArrowDown") {
+    return clampPriority(safe - 1)
+  }
+  if (key === "ArrowRight" || key === "ArrowUp") {
+    return clampPriority(safe + 1)
+  }
+  return null
+}
+
 export interface NewTaskDraft {
   projectUid: string
   templateId: string | null

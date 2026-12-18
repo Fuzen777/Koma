@@ -7,7 +7,7 @@
   "title": "Skip Editor Buttons When Tabbing Between Fields",
   "description": "## Current\n\n## Proposed\n\nTab in a text field moves to the next, not to the editor buttons. Editor buttons should be excluded from tabbing.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -48,12 +48,29 @@
       "body": "## Design Decisions (2026-12-14 — Koma Scope)\n\nSupersedes the 2026-12-13 comments above (which applied to Tsundoku when this task was `TSUN-037` before moving to Koma). Cleared the leftover Tsundoku `changelog_entry`.\n\n1. **`MarkdownEditor` controls excluded from Tab (`tabIndex={-1}`)**:\n   - 1-1. All 12 formatting toolbar buttons (`Bold` through `Callout`) in `koma/src/components/MarkdownEditor.tsx` (`lines 468–483`).\n   - 1-2. Inline live-preview controls in `koma/src/components/livePreviewExtension.ts`: `TableWidget` buttons (`+ Row`, `+ Column`, `Edit Source`, `lines 324–356`) and `ChecklistWidget` checkboxes (`lines 60–65`).\n   - 1-3. Applies everywhere `MarkdownEditor` is mounted (`StructuredDescriptionEditor` sections `Goal` → `Behavior` → `Out of Scope` → `Notes`, free descriptions in `NewTaskModal` / `TaskDrawer`, Task Drawer comments, and `TemplatesView`).\n2. **Inline form helper controls excluded from Tab (`tabIndex={-1}`)**:\n   - 2-1. `TaskPicker` clear `×` button (and dropdown `All Projects` button) in `koma/src/components/TaskPicker.tsx`.\n   - 2-2. Blocked By and Related chip dismiss `×` buttons in `koma/src/components/NewTaskModal.tsx` and `koma/src/components/TaskDrawer.tsx`.\n3. **`PrioritySlider` single roving Tab stop**:\n   - 3-1. In `koma/src/components/PrioritySlider.tsx`, use roving `tabIndex`: only the currently selected step button has `tabIndex={0}` while the other 9 steps have `tabIndex={-1}`.\n   - 3-2. Pressing `ArrowLeft`/`ArrowDown` or `ArrowRight`/`ArrowUp` continues to adjust priority 1–10 and moves focus to the newly selected step button so keyboard users stay on the active step while `Tab` / `Shift+Tab` traverses the entire slider in one stop.\n4. **Preserved behaviors**:\n   - 4-1. All excluded controls remain mouse-clickable.\n   - 4-2. `Ctrl+B`/`Ctrl+I`/`Ctrl+E` editor shortcuts and `Tab`-to-accept inside the `@` mention autocomplete popup stay unchanged.\n   - 4-3. Actual form inputs, selects, checkboxes, label toggles, and primary form actions (`Cancel`, `Create Task`, `Save`) remain naturally tabbable.\n\n**Current state**: None of the 12 toolbar buttons in `MarkdownEditor.tsx`, live-preview table/checklist controls in `livePreviewExtension.ts`, `TaskPicker` clear buttons, or chip `×` buttons set `tabIndex={-1}`, and `PrioritySlider.tsx` puts all 10 step buttons in the Tab sequence.\n\n**Assumed, not discussed**: Add Vitest tests verifying `tabIndex={-1}` on `MarkdownEditor` toolbar/widget controls and inline helper `×` buttons, plus roving `tabIndex` (exactly one `tabIndex={0}` step + arrow focus movement) on `PrioritySlider`.\n\n**Effort (`s`)**: Small, localized `tabIndex` updates across `MarkdownEditor.tsx`, `livePreviewExtension.ts`, `TaskPicker.tsx`, `NewTaskModal.tsx`, `TaskDrawer.tsx`, and `PrioritySlider.tsx`, plus Vitest coverage.",
       "created_at": "2026-12-14T00:31:47Z",
       "updated_at": "2026-12-14T00:31:47Z"
+    },
+    {
+      "id": "e462c328-79e1-4687-9603-b6f3678d2a1f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-111 (effort s): excluding MarkdownEditor toolbar buttons, live-preview table/checklist controls, TaskPicker clear/All Projects buttons, and chip dismiss buttons from Tab order, and making PrioritySlider a single roving Tab stop.",
+      "created_at": "2026-12-18T19:02:51Z",
+      "updated_at": "2026-12-18T19:02:51Z"
+    },
+    {
+      "id": "86a73059-80dd-4c1d-b2f8-144fe465b6cd",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented KOMA-111 in v0.1.105:\n\n1. Added `tabIndex={-1}` to all 12 formatting toolbar buttons in `koma/src/components/MarkdownEditor.tsx`, `ChecklistWidget` checkboxes and `TableWidget` action buttons (`+ Row`, `+ Column`, `Edit Source`) in `koma/src/components/livePreviewExtension.ts` (keeping table cell inputs tabbable), `TaskPicker.tsx` clear `×` and **All Projects** buttons, `NewTaskModal.tsx` Blocked By / Related chip `×` buttons, and `LinkedTaskRow.tsx` dismiss `×` buttons.\n2. Converted `PrioritySlider.tsx` to a single roving Tab stop (`stepTabIndex` in `draftState.ts` giving `tabIndex={0}` only to the active step, `nextPriorityFromKey` moving focus on arrow keys, and `contains(relatedTarget)` guarding group `onBlur`).\n3. Added unit and source regression tests in `draftState.test.ts` and `markdownEditing.test.ts`. Verified via `.\\Scripts\\Check.cmd` and `npm --prefix koma run build`; created manual check `Tab Skips Editor Toolbar and Inline Helper Buttons` and moved to Review.",
+      "created_at": "2026-12-18T19:07:14Z",
+      "updated_at": "2026-12-18T19:07:14Z"
     }
   ],
   "effort": "s",
   "template": "improvement",
-  "review_since": "2026-12-13T03:44:10Z",
+  "review_since": "2026-12-18T19:07:14Z",
+  "changelog_entry": "Excluded MarkdownEditor toolbar buttons, live-preview table/checklist controls, TaskPicker helper buttons, and chip dismiss buttons from Tab order, and made PrioritySlider a single roving Tab stop.",
   "created_at": "2026-12-13T01:36:40Z",
-  "updated_at": "2026-12-14T00:31:47Z",
+  "updated_at": "2026-12-18T19:07:14Z",
   "closed_at": null
 }

@@ -16,11 +16,14 @@ import {
   updateTableCell,
 } from "./markdownEditing"
 
-const editorSources = import.meta.glob<string>("./components/MarkdownEditor.tsx", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-})
+const editorSources = import.meta.glob<string>(
+  ["./components/MarkdownEditor.tsx", "./components/livePreviewExtension.ts"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+)
 
 describe("markdownEditing inline and line transforms", () => {
   it("wraps and unwraps inline markers without disturbing surrounding Markdown", () => {
@@ -142,5 +145,10 @@ describe("MarkdownEditor full-height click area", () => {
     expect(source).toContain("view.focus()")
     expect(source).toContain("Prec.highest(")
     expect(source).toContain("event.stopPropagation()")
+    expect(source).toMatch(/TOOLBAR_ITEMS\.map[\s\S]*?tabIndex=\{-1\}/)
+
+    const livePreviewSource = editorSources["./components/livePreviewExtension.ts"] ?? ""
+    expect(livePreviewSource).toContain("input.tabIndex = -1")
+    expect(livePreviewSource).toContain("btn.tabIndex = -1")
   })
 })

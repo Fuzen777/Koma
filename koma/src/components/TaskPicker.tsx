@@ -125,6 +125,7 @@ export function TaskPicker({
         {value && onClear ? (
           <button
             type="button"
+            tabIndex={-1}
             aria-label={strings.taskPicker.clear}
             title={strings.taskPicker.clear}
             onMouseDown={(event) => event.preventDefault()}
@@ -147,6 +148,7 @@ export function TaskPicker({
             <div className="flex justify-end px-1 pt-0.5 pb-1">
               <button
                 type="button"
+                tabIndex={-1}
                 aria-pressed={showAllProjects}
                 // Keeps focus in the field so the dropdown stays open.
                 onMouseDown={(event) => event.preventDefault()}

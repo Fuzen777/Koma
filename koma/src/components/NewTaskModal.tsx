@@ -673,6 +673,7 @@ export function NewTaskModal({
                       <TaskId id={blockerId} />
                       <button
                         type="button"
+                        tabIndex={-1}
                         aria-label={`${strings.actions.dismiss} ${blockerId}`}
                         onClick={() =>
                           setDraft((prev) => ({
@@ -718,6 +719,7 @@ export function NewTaskModal({
                         <TaskId id={relatedId} />
                         <button
                           type="button"
+                          tabIndex={-1}
                           aria-label={`${strings.actions.dismiss} ${relatedId}`}
                           onClick={() =>
                             setDraft((prev) => ({

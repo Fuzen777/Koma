@@ -8,10 +8,26 @@ import {
   clampPriority,
   createDrawerDescriptionState,
   evaluateTemplateSwitch,
+  nextPriorityFromKey,
   reconcileExternalDescription,
   resolveConflictLoadExternal,
   resolveConflictOverwriteMine,
+  stepTabIndex,
 } from "./draftState"
+
+const tabIndexSources = import.meta.glob<string>(
+  [
+    "./components/PrioritySlider.tsx",
+    "./components/TaskPicker.tsx",
+    "./components/NewTaskModal.tsx",
+    "./components/LinkedTaskRow.tsx",
+  ],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+)
 
 const SAMPLE_TEMPLATES: Template[] = [
   {
@@ -271,5 +287,33 @@ describe("draftState", () => {
     if (preservedSwitch.kind === "apply") {
       expect(preservedSwitch.nextDraft.subproject).toBe("android")
     }
+  })
+
+  it("uses roving tabIndex and clamped arrow stepping on PrioritySlider and excludes inline helpers from Tab", () => {
+    const tabStops = PRIORITY_STEPS.map((step) => stepTabIndex(step, 5))
+    expect(tabStops.filter((tabIndex) => tabIndex === 0)).toHaveLength(1)
+    expect(tabStops[4]).toBe(0)
+    expect(tabStops.filter((tabIndex) => tabIndex === -1)).toHaveLength(9)
+
+    expect(nextPriorityFromKey("ArrowLeft", 1)).toBe(1)
+    expect(nextPriorityFromKey("ArrowDown", 5)).toBe(4)
+    expect(nextPriorityFromKey("ArrowRight", 5)).toBe(6)
+    expect(nextPriorityFromKey("ArrowUp", 10)).toBe(10)
+    expect(nextPriorityFromKey("Tab", 5)).toBeNull()
+
+    const sliderSource = tabIndexSources["./components/PrioritySlider.tsx"] ?? ""
+    expect(sliderSource).toContain("tabIndex={stepTabIndex(step, safeValue)}")
+    expect(sliderSource).toContain("buttonRefs.current[next - 1]?.focus()")
+
+    const pickerSource = tabIndexSources["./components/TaskPicker.tsx"] ?? ""
+    expect(pickerSource).toMatch(/aria-label=\{strings\.taskPicker\.clear\}[\s\S]*?tabIndex=\{-1\}|tabIndex=\{-1\}[\s\S]*?aria-label=\{strings\.taskPicker\.clear\}/)
+    expect(pickerSource).toMatch(/tabIndex=\{-1\}[\s\S]*?aria-pressed=\{showAllProjects\}/)
+
+    const modalSource = tabIndexSources["./components/NewTaskModal.tsx"] ?? ""
+    expect(modalSource).toMatch(/tabIndex=\{-1\}[\s\S]*?blockerId/)
+    expect(modalSource).toMatch(/tabIndex=\{-1\}[\s\S]*?relatedId/)
+
+    const linkedRowSource = tabIndexSources["./components/LinkedTaskRow.tsx"] ?? ""
+    expect(linkedRowSource).toMatch(/tabIndex=\{-1\}[\s\S]*?strings\.actions\.dismiss/)
   })
 })
