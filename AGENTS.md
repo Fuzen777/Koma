@@ -49,11 +49,19 @@ title: AGENTS
 | `Scripts\Dev.cmd` | Launches `npm run tauri dev` (Vite on port `1422`) |
 | `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
 | `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
+| `Scripts\Remove-Worktree.ps1 <worktree>` | Removes a worktree whose work is on main, with its build folder: see Build Folders and Worktrees |
 
 - On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` and sets `KOMA_DATA_DIR = D:\Dev\koma\data` so build artifacts stay out of Google Drive.
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
 - Run `cargo build --release -p koma-cli` inside `koma/` to build the standalone release `koma.exe` CLI/MCP binary.
 - Bump the version together in `koma/package.json` and `[workspace.package]` of `koma/Cargo.toml`.
+
+### Build Folders and Worktrees
+
+- A worktree's build folder outlives it unless something deletes it: the three worktrees of the 2026-12-05 batch (`D:\Dev\koma\wt\A`, `B`, `D`) left 69 GB in `D:\Dev\koma\target-a`, `target-d` and `target-wtB` after their work was merged.
+- A thread working in a worktree lets it build into its own `koma\target` (no `.cargo\config.toml` in it) rather than making a new `D:\Dev\koma\target-*` folder.
+- Once its work is on main, the thread runs `Scripts\Remove-Worktree.ps1 <worktree>` (copied from Tsundoku's). It refuses the main checkout, a worktree whose HEAD isn't in main and one with uncommitted changes. Otherwise it removes the links in it (only the links), deletes its build folder when that's inside it or a `target-*` folder beside the checkout's that no other worktree builds into (never the checkout's own), then runs `git worktree remove` and `git worktree prune`.
+- A weekly scheduled task, Cap Build Folders (`PowerShell\Build Folders` in the Coding folder), cleans any build folder under `D:\Dev` that is over 40 GB while no build holds its lock, third-party crates included.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)
