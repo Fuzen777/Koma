@@ -29,6 +29,7 @@ import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import { buildDeferralComment } from "./deferral"
+import { isConcern } from "./concerns"
 import { sentBackComment } from "./checkRunActions"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
@@ -634,15 +635,16 @@ function nowIso(): string {
 function recalculateProjectCounts(): void {
   for (const proj of store.projects) {
     const owned = store.tasks.filter((t) => t.project_uid === proj.uid)
-    proj.open_count = owned.filter(
+    const work = owned.filter((t) => !isConcern(t))
+    proj.open_count = work.filter(
       (t) => t.status_group !== "done" && t.status_group !== "parked",
     ).length
-    proj.review_count = owned.filter((t) => t.status_group === "review").length
-    proj.triage_count = owned.filter((t) => t.status_group === "triage").length
-    proj.active_count = owned.filter((t) => t.status_group === "active").length
+    proj.review_count = work.filter((t) => t.status_group === "review").length
+    proj.triage_count = work.filter((t) => t.status_group === "triage").length
+    proj.active_count = work.filter((t) => t.status_group === "active").length
     proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
     proj.subproject_counts = (proj.config.subprojects ?? []).map((sub) => {
-      const mine = owned.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase())
+      const mine = work.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase())
       const inGroup = (group: string) => mine.filter((t) => t.status_group === group).length
       return {
         subproject: sub.id,

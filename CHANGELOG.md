@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.112 - 2026-12-19
+
+### Improvements
+
+- Excluded `concern` items from `ProjectSummary` open, triage, active, review, and subproject counts (removing them consistently from Sidebar project/subproject badges, Command Center total Review badge, All Projects cards, Command Palette counts, and `koma prime` / `koma_list_projects`) while preserving `divergence_count`, `last_activity`, and the dedicated **Concerns** tab count (`KOMA-124`).
+
 ## 0.1.111 - 2026-12-19
 
 ### Features

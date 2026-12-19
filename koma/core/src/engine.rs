@@ -2063,34 +2063,40 @@ impl Engine {
             .collect();
 
         for row in &rows {
-            if let Some(counts) = row.task.subproject.as_deref().and_then(|id| {
-                subproject_counts
-                    .iter_mut()
-                    .find(|counts| counts.subproject.eq_ignore_ascii_case(id))
-            }) {
+            let is_concern = row
+                .task
+                .task_type
+                .eq_ignore_ascii_case(crate::model::CONCERN_TYPE_ID);
+            if !is_concern {
+                if let Some(counts) = row.task.subproject.as_deref().and_then(|id| {
+                    subproject_counts
+                        .iter_mut()
+                        .find(|counts| counts.subproject.eq_ignore_ascii_case(id))
+                }) {
+                    match row.status_group {
+                        StatusGroup::Triage => counts.triage += 1,
+                        StatusGroup::Pending => counts.pending += 1,
+                        StatusGroup::Active => counts.active += 1,
+                        StatusGroup::Review => counts.review += 1,
+                        StatusGroup::Done | StatusGroup::Parked => {}
+                    }
+                }
                 match row.status_group {
-                    StatusGroup::Triage => counts.triage += 1,
-                    StatusGroup::Pending => counts.pending += 1,
-                    StatusGroup::Active => counts.active += 1,
-                    StatusGroup::Review => counts.review += 1,
+                    StatusGroup::Triage => {
+                        open_count += 1;
+                        triage_count += 1;
+                    }
+                    StatusGroup::Pending => open_count += 1,
+                    StatusGroup::Active => {
+                        open_count += 1;
+                        active_count += 1;
+                    }
+                    StatusGroup::Review => {
+                        open_count += 1;
+                        review_count += 1;
+                    }
                     StatusGroup::Done | StatusGroup::Parked => {}
                 }
-            }
-            match row.status_group {
-                StatusGroup::Triage => {
-                    open_count += 1;
-                    triage_count += 1;
-                }
-                StatusGroup::Pending => open_count += 1,
-                StatusGroup::Active => {
-                    open_count += 1;
-                    active_count += 1;
-                }
-                StatusGroup::Review => {
-                    open_count += 1;
-                    review_count += 1;
-                }
-                StatusGroup::Done | StatusGroup::Parked => {}
             }
             if row.sync_state != SyncState::Synced {
                 divergence_count += 1;
@@ -3390,5 +3396,93 @@ mod tests {
             )
             .unwrap();
         assert_eq!(retyped.task.template.as_deref(), Some("bug"));
+    }
+
+    #[test]
+    fn excludes_concerns_from_summary_and_subproject_counts_but_tracks_activity_and_divergence() {
+        let sandbox = TempDir::new().expect("tempdir");
+        let proj_dir = sandbox.path().join("SummaryProj");
+        let engine = Engine::open_in_memory().expect("engine");
+        let proj = engine
+            .init_project(&proj_dir, "SummaryProj", "SUM")
+            .unwrap();
+
+        let mut config = proj.config.clone();
+        config.subprojects.push(crate::model::SubprojectDef {
+            id: "ui".to_string(),
+            name: "UI".to_string(),
+            folder: None,
+            description: None,
+        });
+        engine.update_project_config(&proj.uid, config).unwrap();
+
+        // One regular pending task in the UI subproject.
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Normal task".to_string(),
+                status: Some("pending".to_string()),
+                subproject: Some("ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Concerns across triage, pending, active, and review (some with subproject).
+        for (status, sub) in [
+            ("triage", Some("ui")),
+            ("pending", None),
+            ("current", Some("ui")),
+            ("review", Some("ui")),
+        ] {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: proj.uid.clone(),
+                    title: format!("Concern in {status}"),
+                    task_type: Some("concern".to_string()),
+                    status: Some(status.to_string()),
+                    subproject: sub.map(str::to_string),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+
+        let summary = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == proj.uid)
+            .unwrap();
+        assert_eq!(summary.open_count, 1);
+        assert_eq!(summary.triage_count, 0);
+        assert_eq!(summary.active_count, 0);
+        assert_eq!(summary.review_count, 0);
+        assert!(summary.last_activity.is_some());
+        let ui_counts = summary
+            .subproject_counts
+            .iter()
+            .find(|c| c.subproject == "ui")
+            .unwrap();
+        assert_eq!(ui_counts.triage, 0);
+        assert_eq!(ui_counts.pending, 1);
+        assert_eq!(ui_counts.active, 0);
+        assert_eq!(ui_counts.review, 0);
+
+        // Diverging a concern file on disk must still raise divergence_count.
+        let concern_file = proj_dir.join(".tasks").join("SUM-002.json");
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&concern_file).unwrap()).unwrap();
+        raw["title"] = serde_json::json!("Edited concern on disk");
+        raw["updated_at"] = serde_json::json!("2099-01-01T00:00:00Z");
+        fs::write(&concern_file, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
+        engine.scan_project_sync(&proj.uid).unwrap();
+
+        let after_sync = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == proj.uid)
+            .unwrap();
+        assert_eq!(after_sync.divergence_count, 1);
+        assert_eq!(after_sync.open_count, 1);
     }
 }

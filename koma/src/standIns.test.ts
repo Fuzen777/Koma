@@ -163,4 +163,29 @@ describe("stand-in workspace fixtures", () => {
     expect(restoredClaude.state).toBe("outdated")
     expect(restoredClaude.current_content).toContain("Custom user note")
   })
+
+  it("excludes concerns from project summary and subproject counts while updating last_activity", async () => {
+    const before = (await listProjectsSummary()).find((p) => p.prefix === "KOTO")!
+    const beforeAndroid = before.subproject_counts?.find((c) => c.subproject === "android")
+    expect(beforeAndroid).toBeDefined()
+
+    const created = await createTask({
+      project_uid: before.uid,
+      title: "Track possible regression",
+      type: "concern",
+      status: "review",
+      subproject: "android",
+    })
+
+    const after = (await listProjectsSummary()).find((p) => p.uid === before.uid)!
+    const afterAndroid = after.subproject_counts?.find((c) => c.subproject === "android")
+    expect(after.open_count).toBe(before.open_count)
+    expect(after.triage_count).toBe(before.triage_count)
+    expect(after.active_count).toBe(before.active_count)
+    expect(after.review_count).toBe(before.review_count)
+    expect(afterAndroid).toEqual(beforeAndroid)
+    expect(Date.parse(after.last_activity ?? "")).toBeGreaterThanOrEqual(
+      Date.parse(created.task.updated_at),
+    )
+  })
 })
