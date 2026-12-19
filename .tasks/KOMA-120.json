@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-120",
+  "aliases": [],
+  "title": "Document Build-Portable CLI Publishing and Swap cli\\koma.exe In Place",
+  "description": "Document Scripts\\Koma - Build-Portable.cmd in AGENTS.md and update Publish-Portable.ps1 so Koma's cli\\koma.exe is swapped in place inside cli\\ without being blocked by running MCP server processes.",
+  "type": "chore",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "36145f2b-548d-40ba-af08-a3886557b9c1",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-120.\n\n1. Updated `AGENTS.md` to list `Scripts\\Koma - Build-Portable.cmd` in Layout and Building and Testing, explaining that it builds and publishes both `Koma.exe` and standalone `cli\\koma.exe` to `D:\\Apps\\Fuzen\\Koma` via `..\\Publish-Portable.ps1` (with `cargo build --release -p koma-cli` kept for manual CLI-only builds).\n2. Updated `..\\Publish-Portable.ps1` so Koma's `cli` directory swaps files in place (sweeping stale `*.old`, renaming running `koma.exe` to `koma.exe.<8hex>.old`, moving the replacement in with rollback support, and deleting `.old` immediately when unlocked or leaving a short note for the next publish's sweep while cleaning up `.publish-*`).\n3. Verified with PowerShell AST parse check (0 errors) and an isolated temp-folder live test using a running `koma.exe mcp` process: in-place swap succeeded while running, replacement `--help` exited 0, `.publish-test` removed cleanly, locked `.old` stayed quietly until process exit, post-exit sweep deleted it, and rollback restored the original binary.",
+      "created_at": "2026-12-19T09:28:14Z",
+      "updated_at": "2026-12-19T09:28:14Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "chore",
+  "created_at": "2026-12-19T09:27:28Z",
+  "updated_at": "2026-12-19T09:28:14Z",
+  "closed_at": "2026-12-19T09:28:14Z"
+}

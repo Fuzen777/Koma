@@ -37,7 +37,7 @@ title: AGENTS
 | `koma/cli` | `koma`: standalone CLI (`--json`) and stdio MCP server (`koma mcp`) over `koma-core` |
 | `koma/src-tauri` | Thin Tauri v2 shell (`koma-desktop` binary + `koma_lib` rlib; bundled as `Koma.exe`): frameless Mica window, IPC commands, watcher event bridge |
 | `koma/src` | React 19 + TypeScript + Tailwind v4 UI (`strings.ts`, `api.ts`, `standIns.ts`, `index.css`, `bindings/`, `components/`, `views/`) |
-| `Scripts/` | `Check.cmd`, `Dev.cmd`, `Build.cmd`, and `Prune-Build.ps1` |
+| `Scripts/` | `Check.cmd`, `Dev.cmd`, `Build.cmd`, `Koma - Build-Portable.cmd`, `Prune-Build.ps1`, and `Remove-Worktree.ps1` |
 
 ---
 
@@ -48,12 +48,13 @@ title: AGENTS
 | `Scripts\Check.cmd` | Runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm run check`, and `Prune-Build.ps1` |
 | `Scripts\Dev.cmd` | Launches `npm run tauri dev` (Vite on port `1422`) |
 | `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
+| `Scripts\Koma - Build-Portable.cmd` | Builds and publishes release `Koma.exe` and standalone `cli\koma.exe` to `D:\Apps\Fuzen\Koma` via `..\Publish-Portable.ps1`, swapping `cli\koma.exe` in place even while MCP servers are running |
 | `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
 | `Scripts\Remove-Worktree.ps1 <worktree>` | Removes a worktree whose work is on main, with its build folder: see Build Folders and Worktrees |
 
 - On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` and sets `KOMA_DATA_DIR = D:\Dev\koma\data` so build artifacts stay out of Google Drive.
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
-- Run `cargo build --release -p koma-cli` inside `koma/` to build the standalone release `koma.exe` CLI/MCP binary.
+- Run `Scripts\Koma - Build-Portable.cmd` to publish both `Koma.exe` and `cli\koma.exe` to `D:\Apps\Fuzen\Koma` (or run `cargo build --release -p koma-cli` inside `koma/` for a standalone CLI-only build in Cargo's target directory).
 - Bump the version together in `koma/package.json` and `[workspace.package]` of `koma/Cargo.toml`.
 
 ### Build Folders and Worktrees
