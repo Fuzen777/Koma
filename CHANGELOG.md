@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.109 - 2026-12-19
+
+### Features
+
+- Added status sub-group reordering for Custom board Type columns in both the **Custom Layout Editor** (preserving selection order, appending newly selected statuses, and supporting mouse/keyboard drag on selected chips) and directly on the **Custom** board by dragging sub-group headers (saving to the project's override or the active global layout, while preserving hidden or Status-claimed statuses) (`KOMA-119`).
+
 ## 0.1.108 - 2026-12-18
 
 ### Improvements

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-119",
+  "aliases": [],
+  "title": "Reorder Sub-Groups in Custom Board View",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "3b12c952-e3b3-4671-bd0b-8fa46ec06d8e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-19)\n\n1. **Target (\"subfolders\")**: Refers to the collapsible status **sub-groups** inside Type columns on the Custom board (`CustomBoardColumn.statuses`), not sidebar subprojects.\n2. **Reordering surfaces**: Support both:\n   - **Custom Layout Editor** (`koma/src/components/CustomLayoutEditor.tsx`, shared by Global Settings `CustomBoardCard` and Project Settings `ProjectSettingsView`): preserve `column.statuses` order when toggling statuses (appending newly enabled statuses to the end instead of re-sorting to workflow-reversed order) and allow drag-and-drop (plus keyboard) reordering of selected statuses within each Type column.\n   - **Direct Custom board drag** (`koma/src/views/ProjectBoardView.tsx`): enable sub-group header dragging on the Custom board (`sectionsReorderable` enabled for `\"custom\"` as well), matching Status and Type boards.\n3. **Global vs per-project save scope on direct board drag**: Dragging a sub-group header on the Custom board updates whichever Custom layout is currently active for that project — `viewPrefs.custom_layout` when the project has its own override (`projectCustomLayout !== null`), or the global `settings.board_custom_layout` when the project inherits the global layout (avoiding silently detaching the project from future global layout edits).\n4. **Per-column ordering**: Each Type column keeps its own independent `statuses` order (matching the existing `CustomBoardColumn.statuses` data model — no Rust schema migration required).\n\n**Current state**: `CustomBoardColumn.statuses` in `koma/core/src/model.rs` and `buildCustomBoard` in `koma/src/boardMath.ts` already render Type column sub-groups in `statuses` order. However, `CustomLayoutEditor.tsx` re-sorts toggled statuses to `statuses` (most-advanced-first) order on every click, and `ProjectBoardView.tsx` sets `sectionsReorderable={grouping !== \"custom\"}` while `handleDragStart` and `reorderSubGroups` only consult `subGroupDefs` / `boardAxis` (which are empty/`null` on `\"custom\"`). Note when reordering on the Custom board: preserve any configured statuses in `entry.statuses` that are currently hidden or claimed by a Status column, and ensure nested drag contexts in `CustomLayoutEditor.tsx` do not conflict with dragging outer column rows.\n\n**Assumed, not discussed**:\n- Adding a status in `CustomLayoutEditor` appends it to the end of `column.statuses`.\n- Type columns with zero selected statuses keep today's behavior (all open statuses shown flat without sub-groups).\n- Title tightened from *\"Custom view ⇒ Change subfolders order\"* to *\"Reorder Sub-Groups in Custom Board View\"*.\n\n**Effort (`s`)**: Pure frontend change (`CustomLayoutEditor.tsx`, `ProjectBoardView.tsx`, helper + unit tests in `boardMath.ts`/`boardMath.test.ts`, `strings.ts`, `FEATURES.md`, `CHANGELOG.md`); data model and `buildCustomBoard` already respect `CustomBoardColumn.statuses` order.",
+      "created_at": "2026-12-19T17:49:16Z",
+      "updated_at": "2026-12-19T17:49:16Z"
+    },
+    {
+      "id": "dad8c428-565d-4510-b231-2dba04eb4ec4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-119 (effort s): preserving and reordering Custom board Type column status sub-groups in CustomLayoutEditor and enabling direct sub-group header dragging on the Custom board.",
+      "created_at": "2026-12-19T17:57:08Z",
+      "updated_at": "2026-12-19T17:57:08Z"
+    },
+    {
+      "id": "b44f2790-e51a-4ce4-8ee2-3a310e8d9015",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-119 (v0.1.109).\n\n1. Added `toggleCustomColumnStatus` (preserves remaining order, appends new statuses) and `reorderCustomColumnSubGroups` (reorders per Type column while preserving hidden/Status-claimed statuses) in `koma/src/boardMath.ts`, with unit tests in `koma/src/boardMath.test.ts`.\n2. Updated `koma/src/components/CustomLayoutEditor.tsx` with a nested `SortableList` and `SortableStatusChip` (dedicated grip handle + remove button) for selected statuses and unselected add pills below.\n3. Enabled `sectionsReorderable` on the Custom board in `koma/src/views/ProjectBoardView.tsx`, updated `handleDragStart` to resolve custom sub-group labels, and updated `reorderSubGroups` to persist to `viewPrefs.custom_layout` (when overridden) or global `settings.board_custom_layout` (when inherited).\n4. Updated `strings.ts`, `FEATURES.md`, `CHANGELOG.md`, bumped to `v0.1.109`, and verified `Check.cmd` + Vite production build cleanly.",
+      "created_at": "2026-12-19T18:01:03Z",
+      "updated_at": "2026-12-19T18:01:03Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "review_since": "2026-12-19T18:01:03Z",
+  "changelog_entry": "Added status sub-group reordering for Custom board Type columns in both the Custom Layout Editor (preserving selection order and supporting drag-and-drop on selected status chips) and directly on the Custom board by dragging sub-group headers.",
+  "created_at": "2026-12-19T01:45:02Z",
+  "updated_at": "2026-12-19T18:01:03Z",
+  "closed_at": null
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "reorder-sub-groups-in-custom-board-view",
+  "title": "Reorder Sub-Groups in Custom Board View",
+  "steps": "1. Open Settings > Custom Board (or a project's Custom Board override) and add a Type column with multiple statuses in a non-default order.\\n2. Drag selected status chips via their grip handle (and via keyboard Space/Arrow keys) to reorder them, and remove/re-add a status to verify order is preserved and new statuses append.\\n3. Open the project's Board, switch to Group By Custom, and drag a sub-group header above/below another inside the same Type column; verify it saves to the project override when enabled or global layout when inheriting.",
+  "expected": "1. Newly added statuses append to the end instead of re-sorting to workflow-reversed order; removing one preserves the remaining order.\\n2. Selected status chips drag to reorder (mouse and keyboard) without dragging the outer column row, and each Type column keeps its own order.\\n3. Dragging sub-group headers on the Custom board reorders sections immediately and persists to the project override (if enabled) or active global layout (if inheriting), preserving any hidden or Status-claimed statuses.",
+  "tasks": [
+    "KOMA-119"
+  ],
+  "runs": [
+    {
+      "id": "c27a2f36-768d-4027-b656-3c9c07a74b80",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd (cargo fmt, clippy, 178 passed + 1 ignored Rust core tests, 2+3 CLI/MCP tests, 1 desktop test, tsc -b, eslint --max-warnings 0, 46 Vitest files including new boardMath tests) and Vite production build. Live drag interaction pending user check.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-19T18:01:02Z"
+    }
+  ],
+  "created_at": "2026-12-19T18:01:02Z",
+  "updated_at": "2026-12-19T18:01:02Z"
+}

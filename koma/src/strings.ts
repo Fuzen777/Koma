@@ -926,10 +926,11 @@ export const strings = {
     statusesGroup: "Statuses",
     typesGroup: "Types",
     removeColumn: "Remove",
+    removeStatus: "Remove Status",
     hideWhenEmpty: "Hide When Empty",
     emptyLayout: "No columns yet.",
     allOpenStatusesHint: "Shows every open status. Pick statuses to show only those, as sub-groups.",
-    subGroupStatusesHint: "Shown as sub-groups, in this order.",
+    subGroupStatusesHint: "Shown as sub-groups in this order — drag to reorder.",
     saveFailedTitle: "Could Not Save Custom Board",
   },
 

@@ -16,11 +16,13 @@ import {
   moveSubGroup,
   orderSubGroups,
   parseSubGroupDropId,
+  reorderCustomColumnSubGroups,
   resolveBoardDropTarget,
   resolveDropFields,
   resolveDropType,
   splitIntoSubGroups,
   subGroupDropId,
+  toggleCustomColumnStatus,
   withColumnWidth,
 } from "./boardMath"
 
@@ -329,5 +331,32 @@ describe("custom board", () => {
     expect(columns[1].subGroups?.map((def) => def.id)).toEqual(["pending", "current"])
     expect(columns[2].tasks).toEqual([currentTask])
     expect(hiddenTasks).toEqual([pendingTask])
+  })
+
+  it("preserves custom sub-group order when toggling statuses and appends new ones", () => {
+    expect(toggleCustomColumnStatus(["pending", "review"], "triage")).toEqual([
+      "pending",
+      "review",
+      "triage",
+    ])
+    expect(toggleCustomColumnStatus(["pending", "review", "triage"], "REVIEW")).toEqual([
+      "pending",
+      "triage",
+    ])
+  })
+
+  it("reorders sub-groups per type column while preserving hidden or claimed statuses", () => {
+    const layout = [
+      { kind: "status" as const, id: "triage", statuses: [] },
+      { kind: "type" as const, id: "bug", statuses: ["triage", "pending", "current"] },
+      { kind: "type" as const, id: "task", statuses: ["pending", "current"] },
+    ]
+    const updated = reorderCustomColumnSubGroups(layout, "bug", "current", "pending")
+    expect(updated).not.toBeNull()
+    expect(updated?.[1].statuses).toEqual(["triage", "current", "pending"])
+    expect(updated?.[2].statuses).toEqual(["pending", "current"])
+    expect(reorderCustomColumnSubGroups(layout, "bug", "current", "current")).toBeNull()
+    expect(reorderCustomColumnSubGroups(layout, "missing", "current", "pending")).toBeNull()
+    expect(reorderCustomColumnSubGroups(layout, "bug", "done", "pending")).toBeNull()
   })
 })

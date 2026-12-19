@@ -1,14 +1,56 @@
 import { GripVertical, X } from "lucide-react"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
-import { moveSubGroup, type SubGroupDef } from "../boardMath"
+import { moveSubGroup, toggleCustomColumnStatus, type SubGroupDef } from "../boardMath"
 import { strings } from "../strings"
 import { useSortableRow } from "../useSortableRow"
 import { SortableList } from "./SortableList"
 
 const columnKey = (column: CustomBoardColumn) => `${column.kind}:${column.id.toLowerCase()}`
+const subStatusKey = (column: CustomBoardColumn, statusId: string) =>
+  `substatus:${columnKey(column)}:${statusId.toLowerCase()}`
 
 function labelOf(options: ReadonlyArray<SubGroupDef>, id: string): string {
   return options.find((option) => option.id.toLowerCase() === id.toLowerCase())?.label ?? id
+}
+
+function SortableStatusChip({
+  chipId,
+  label,
+  onRemove,
+}: {
+  chipId: string
+  label: string
+  onRemove: () => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableRow(chipId)
+  return (
+    <span
+      {...rowProps}
+      className={`inline-flex h-6 items-center gap-0.5 rounded border border-line-strong bg-active pl-1 pr-0.5 text-[11px] font-medium text-fg ${
+        isDragging ? "z-10 shadow-md" : ""
+      }`}
+    >
+      <button
+        type="button"
+        {...handleProps}
+        aria-label={`${strings.projectOrder.dragHandle}: ${label}`}
+        title={strings.projectOrder.dragHandle}
+        className="flex h-full cursor-grab touch-none items-center rounded text-fg-muted hover:text-fg active:cursor-grabbing"
+      >
+        <GripVertical className="size-3" aria-hidden="true" />
+      </button>
+      <span className="px-0.5">{label}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`${strings.customLayout.removeStatus}: ${label}`}
+        title={`${strings.customLayout.removeStatus}: ${label}`}
+        className="flex size-4 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+      >
+        <X className="size-2.5" aria-hidden="true" />
+      </button>
+    </span>
+  )
 }
 
 function LayoutRow({
@@ -29,16 +71,25 @@ function LayoutRow({
   const removeLabel = `${strings.customLayout.removeColumn} ${label}`
 
   const toggleStatus = (statusId: string) => {
-    const shown = new Set(column.statuses.map((id) => id.toLowerCase()))
-    if (shown.has(statusId.toLowerCase())) {
-      shown.delete(statusId.toLowerCase())
-    } else {
-      shown.add(statusId.toLowerCase())
-    }
-    // Sub-groups follow the order the statuses are listed in.
     onChange({
       ...column,
-      statuses: statuses.filter((status) => shown.has(status.id.toLowerCase())).map((s) => s.id),
+      statuses: toggleCustomColumnStatus(column.statuses, statusId),
+    })
+  }
+
+  const selectedKeys = new Set(column.statuses.map((id) => id.toLowerCase()))
+  const unselectedStatuses = statuses.filter((status) => !selectedKeys.has(status.id.toLowerCase()))
+  const statusChipIds = column.statuses.map((id) => subStatusKey(column, id))
+
+  const handleStatusReorder = (activeKey: string, overKey: string) => {
+    const activeId = column.statuses.find((id) => subStatusKey(column, id) === activeKey)
+    const overId = column.statuses.find((id) => subStatusKey(column, id) === overKey)
+    if (!activeId || !overId) {
+      return
+    }
+    onChange({
+      ...column,
+      statuses: moveSubGroup(column.statuses, activeId, overId),
     })
   }
 
@@ -76,29 +127,41 @@ function LayoutRow({
           </label>
         </div>
         {column.kind === "type" ? (
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap gap-1">
-              {statuses.map((status) => {
-                const shown = column.statuses.some(
-                  (id) => id.toLowerCase() === status.id.toLowerCase(),
-                )
-                return (
+          <div className="flex flex-col gap-1.5">
+            {column.statuses.length > 0 ? (
+              <SortableList
+                itemIds={statusChipIds}
+                withKeyboard
+                layout="grid"
+                onReorder={handleStatusReorder}
+              >
+                <div className="flex flex-wrap gap-1">
+                  {column.statuses.map((statusId) => (
+                    <SortableStatusChip
+                      key={subStatusKey(column, statusId)}
+                      chipId={subStatusKey(column, statusId)}
+                      label={labelOf(statuses, statusId)}
+                      onRemove={() => toggleStatus(statusId)}
+                    />
+                  ))}
+                </div>
+              </SortableList>
+            ) : null}
+            {unselectedStatuses.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {unselectedStatuses.map((status) => (
                   <button
                     key={status.id}
                     type="button"
-                    aria-pressed={shown}
+                    aria-pressed={false}
                     onClick={() => toggleStatus(status.id)}
-                    className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
-                      shown
-                        ? "border-line-strong bg-active text-fg"
-                        : "border-line bg-input text-fg-muted hover:text-fg"
-                    }`}
+                    className="h-6 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg"
                   >
                     {status.label}
                   </button>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            ) : null}
             <p className="text-[11px] text-fg-muted">
               {column.statuses.length === 0
                 ? strings.customLayout.allOpenStatusesHint

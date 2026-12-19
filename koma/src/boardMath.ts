@@ -514,6 +514,60 @@ export function buildCustomBoard(
 }
 
 /**
+ * Toggles a status ID inside a Custom board Type column's sub-group list without re-sorting:
+ * removing preserves the remaining order, and adding appends to the end.
+ */
+export function toggleCustomColumnStatus(
+  current: ReadonlyArray<string>,
+  statusId: string,
+): string[] {
+  const key = statusId.toLowerCase()
+  if (current.some((id) => id.toLowerCase() === key)) {
+    return current.filter((id) => id.toLowerCase() !== key)
+  }
+  return [...current, statusId]
+}
+
+/**
+ * Moves a status sub-group onto another inside one Custom board Type column, preserving any other
+ * configured statuses (such as hidden ones or ones claimed by a Status column). Returns `null`
+ * when the column is missing or the order does not change.
+ */
+export function reorderCustomColumnSubGroups(
+  layout: ReadonlyArray<CustomBoardColumn>,
+  columnValueId: string,
+  activeSubGroupId: string,
+  overSubGroupId: string,
+): CustomBoardColumn[] | null {
+  if (activeSubGroupId.toLowerCase() === overSubGroupId.toLowerCase()) {
+    return null
+  }
+  const columnIndex = layout.findIndex(
+    (entry) => entry.kind === "type" && entry.id.toLowerCase() === columnValueId.toLowerCase(),
+  )
+  if (columnIndex === -1) {
+    return null
+  }
+  const entry = layout[columnIndex]
+  if (entry.statuses.length < 2) {
+    return null
+  }
+  const hasActive = entry.statuses.some((id) => id.toLowerCase() === activeSubGroupId.toLowerCase())
+  const hasOver = entry.statuses.some((id) => id.toLowerCase() === overSubGroupId.toLowerCase())
+  if (!hasActive || !hasOver) {
+    return null
+  }
+  const nextStatuses = moveSubGroup(entry.statuses, activeSubGroupId, overSubGroupId)
+  const changed = nextStatuses.some((id, index) => id !== entry.statuses[index])
+  if (!changed) {
+    return null
+  }
+  return layout.map((col, index) =>
+    index === columnIndex ? { ...col, statuses: nextStatuses } : col,
+  )
+}
+
+/**
  * The statuses and types a Custom layout can use, merged by ID across the given project
  * configurations in first-seen order. Statuses come most advanced first, as sub-groups do.
  */

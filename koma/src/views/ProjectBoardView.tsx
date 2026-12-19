@@ -57,6 +57,7 @@ import {
   otherAxis,
   parseColumnDropId,
   parseSubGroupDropId,
+  reorderCustomColumnSubGroups,
   resolveBoardDropTarget,
   resolveDropFields,
   sortColumnTasks,
@@ -960,9 +961,16 @@ export function ProjectBoardView({
   const handleDragStart = (event: DragStartEvent) => {
     if (dragKindOf(event.active.data) === "sub-group") {
       const parsed = parseSubGroupDropId(String(event.active.id))
-      const def = subGroupDefs.find(
-        (entry) => entry.id.toLowerCase() === parsed?.subGroupId.toLowerCase(),
-      )
+      const def =
+        grouping === "custom"
+          ? renderedColumns
+              .find((col) => col.column.id.toLowerCase() === parsed?.columnId.toLowerCase())
+              ?.subGroups?.find(
+                (sg) => sg.def.id.toLowerCase() === parsed?.subGroupId.toLowerCase(),
+              )?.def
+          : subGroupDefs.find(
+              (entry) => entry.id.toLowerCase() === parsed?.subGroupId.toLowerCase(),
+            )
       setActiveSubGroup(def ? { id: def.id, label: def.label } : null)
       return
     }
@@ -1042,7 +1050,46 @@ export function ProjectBoardView({
   const reorderSubGroups = (activeId: string, overId: string) => {
     const active = parseSubGroupDropId(activeId)
     const over = parseSubGroupDropId(overId)
-    if (boardAxis === null || !active || !over || active.subGroupId === over.subGroupId) {
+    if (!active || !over || active.subGroupId.toLowerCase() === over.subGroupId.toLowerCase()) {
+      return
+    }
+    if (grouping === "custom") {
+      if (active.columnId.toLowerCase() !== over.columnId.toLowerCase()) {
+        return
+      }
+      const targetColumn = renderedColumns.find(
+        (col) => col.column.id.toLowerCase() === active.columnId.toLowerCase(),
+      )
+      if (!targetColumn) {
+        return
+      }
+      const nextLayout = reorderCustomColumnSubGroups(
+        customLayout,
+        targetColumn.column.valueId,
+        active.subGroupId,
+        over.subGroupId,
+      )
+      if (!nextLayout) {
+        return
+      }
+      if (projectCustomLayout !== null && projectCustomLayout !== undefined) {
+        saveViewPrefs({ custom_layout: nextLayout })
+      } else {
+        patchSettings.mutate(
+          { board_custom_layout: nextLayout },
+          {
+            onError: (error) =>
+              pushToast({
+                tone: "error",
+                title: strings.customLayout.saveFailedTitle,
+                message: formatApiError(error),
+              }),
+          },
+        )
+      }
+      return
+    }
+    if (boardAxis === null) {
       return
     }
     saveViewPrefs({
@@ -1293,7 +1340,7 @@ export function ProjectBoardView({
                   manualOrder={rendered.manualOrder}
                   columnSort={rendered.columnSort}
                   hasSortOverride={rendered.hasSortOverride}
-                  sectionsReorderable={grouping !== "custom"}
+                  sectionsReorderable
                   collapsedSubGroups={collapsedSubGroups}
                   showEmptySubGroups={isDragging}
                   dropTarget={dropTarget}
