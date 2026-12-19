@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-123",
+  "aliases": [],
+  "title": "Manage Subprojects Through the MCP and CLI",
+  "description": "## Goal\n\nLet agents create, rename and remove a project's subprojects through Koma itself. Today they can file tasks under a subproject (`subproject` on `koma_create_task` / `koma create --subproject`) but can't manage the subprojects. The only way is to hand-edit `subprojects` in `.tasks/project.json`, which goes against the \"change Koma only through Koma\" rule.\n\nSeen 2026-12-19 when moving Kotodama's TODO.md into Koma: 24 area subprojects had to be written into `.tasks/project.json` by hand before the 210 tasks could be filed.\n\n## Behavior\n\n- An MCP tool (e.g. `koma_manage_subprojects`, or a `subprojects` field on a project-update tool) adds, renames and removes subprojects: `id`, `name`, optional `folder`.\n- A matching CLI command (e.g. `koma subproject add|rename|remove|list`).\n- One call can change several subprojects, so a migration doesn't need one call per area.\n- `koma_prime` / `koma_list_projects` show the change right away.\n\n## Out of Scope\n\n- The app's own UI for subprojects (KOMA-073 covers right-click → Create Subproject).\n\n## Notes\n\nOpen questions:\n\n- Removing a subproject that still has tasks: refuse, clear their `subproject`, or move them to another one?\n- Renaming an `id`: rewrite the tasks that use it, or only allow changing `name`?",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-003",
+    "KOMA-073"
+  ],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-19T18:12:10Z",
+  "updated_at": "2026-12-19T18:12:28Z",
+  "closed_at": null
+}
