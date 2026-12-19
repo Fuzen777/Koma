@@ -629,6 +629,66 @@ impl Engine {
             .ok_or_else(|| KomaError::NotFound("No AGENTS.md backup yet".to_string()))
     }
 
+    fn skill_home_dir(&self) -> KomaResult<PathBuf> {
+        std::env::var_os("KOMA_SKILL_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(dirs::home_dir)
+            .ok_or_else(|| KomaError::NotFound("Could not locate user home directory".to_string()))
+    }
+
+    fn skill_backup_root(&self) -> Option<PathBuf> {
+        self.data_dir
+            .as_ref()
+            .map(|dir| dir.join("backups").join("skills"))
+    }
+
+    /// Inspects Koma's bundled `koma-grill` skill across managed global skill directories.
+    pub fn bundled_skill_status(&self) -> KomaResult<crate::skills::BundledSkillOverview> {
+        let home = self.skill_home_dir()?;
+        let backups = self.skill_backup_root();
+        Ok(crate::skills::inspect_bundled_skill(
+            &home,
+            backups.as_deref(),
+        ))
+    }
+
+    /// Installs or updates the bundled `koma-grill` skill for one target directory.
+    pub fn install_bundled_skill(
+        &self,
+        target: crate::skills::SkillTargetId,
+    ) -> KomaResult<crate::skills::SkillTargetStatus> {
+        let home = self.skill_home_dir()?;
+        let backups = self.skill_backup_root();
+        crate::skills::install_bundled_skill(&home, backups.as_deref(), target)
+    }
+
+    /// Updates all already-installed outdated `koma-grill` skill copies (never auto-installs missing ones).
+    pub fn update_outdated_skills(&self) -> KomaResult<crate::skills::BundledSkillOverview> {
+        let home = self.skill_home_dir()?;
+        let backups = self.skill_backup_root();
+        Ok(crate::skills::update_outdated_skills(
+            &home,
+            backups.as_deref(),
+        ))
+    }
+
+    /// Restores one target's `SKILL.md` from Koma's saved backup.
+    pub fn restore_skill_backup(
+        &self,
+        target: crate::skills::SkillTargetId,
+    ) -> KomaResult<crate::skills::SkillTargetStatus> {
+        let home = self.skill_home_dir()?;
+        let backups = self.skill_backup_root();
+        crate::skills::restore_skill_backup(&home, backups.as_deref(), target)
+    }
+
+    /// Returns the saved backup file path for one skill target, for opening it.
+    pub fn skill_backup_file(&self, target: crate::skills::SkillTargetId) -> KomaResult<PathBuf> {
+        let backups = self.skill_backup_root();
+        crate::skills::skill_backup_file(backups.as_deref(), target)
+    }
+
     /// Adds or refreshes Koma's section in the project's `AGENTS.md` (created when missing). When
     /// `agent_notes` is given, it first becomes the project's agent notes (empty clears them), so
     /// lines found in the replaced section can be kept.

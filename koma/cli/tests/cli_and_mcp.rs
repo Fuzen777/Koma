@@ -502,3 +502,49 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         assert_eq!(err_val["code"], "TOOL_DISABLED", "{tool_name}");
     }
 }
+
+#[test]
+fn cli_skill_status_and_install_respect_skill_home() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let skill_home = sandbox.path().join("home");
+    let cwd = sandbox.path().join("work");
+    fs::create_dir_all(&skill_home).expect("create home");
+    fs::create_dir_all(&cwd).expect("create cwd");
+
+    let run_with_home = |args: &[&str]| -> Value {
+        let output = Command::new(KOMA_BIN)
+            .current_dir(&cwd)
+            .env("KOMA_DATA_DIR", &data_dir)
+            .env("KOMA_SKILL_HOME", &skill_home)
+            .args(args)
+            .output()
+            .expect("run koma skill command");
+        assert!(
+            output.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let parsed: Value = serde_json::from_slice(&output.stdout).expect("parse JSON");
+        assert_eq!(parsed["ok"], true);
+        parsed["data"].clone()
+    };
+
+    let before = run_with_home(&["skill", "status", "--json"]);
+    assert_eq!(before["skill_id"], "koma-grill");
+    assert_eq!(before["targets"][0]["state"], "not_installed");
+
+    let installed = run_with_home(&["skill", "install", "--json"]);
+    assert_eq!(installed["target"], "agents");
+    assert_eq!(installed["state"], "up_to_date");
+
+    let skill_file = skill_home
+        .join(".agents")
+        .join("skills")
+        .join("koma-grill")
+        .join("SKILL.md");
+    assert!(skill_file.is_file());
+    let after = run_with_home(&["skill", "status", "--json"]);
+    assert_eq!(after["targets"][0]["state"], "up_to_date");
+    assert_eq!(after["targets"][1]["state"], "not_installed");
+}

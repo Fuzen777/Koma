@@ -23,6 +23,7 @@ use koma_core::model::{
     TaskFilter, TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
+use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
 use tauri::State;
@@ -268,6 +269,52 @@ pub async fn open_agents_md_backup(
     project_uid: String,
 ) -> Result<(), CommandError> {
     let path = state.engine.agents_md_backup_file(&project_uid)?;
+    tauri_plugin_opener::open_path(path, None::<&str>).map_err(opener_error)
+}
+
+#[tauri::command]
+pub async fn bundled_skill_status(
+    state: State<'_, AppState>,
+) -> Result<BundledSkillOverview, CommandError> {
+    state.engine.bundled_skill_status().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn install_bundled_skill(
+    state: State<'_, AppState>,
+    target: SkillTargetId,
+) -> Result<SkillTargetStatus, CommandError> {
+    state
+        .engine
+        .install_bundled_skill(target)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_outdated_skills(
+    state: State<'_, AppState>,
+) -> Result<BundledSkillOverview, CommandError> {
+    state.engine.update_outdated_skills().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn restore_skill_backup(
+    state: State<'_, AppState>,
+    target: SkillTargetId,
+) -> Result<SkillTargetStatus, CommandError> {
+    state
+        .engine
+        .restore_skill_backup(target)
+        .map_err(Into::into)
+}
+
+/// Opens Koma's backup of one skill target's `SKILL.md` in the default editor.
+#[tauri::command]
+pub async fn open_skill_backup(
+    state: State<'_, AppState>,
+    target: SkillTargetId,
+) -> Result<(), CommandError> {
+    let path = state.engine.skill_backup_file(target)?;
     tauri_plugin_opener::open_path(path, None::<&str>).map_err(opener_error)
 }
 

@@ -34,6 +34,7 @@ import {
   type Route,
 } from "../navigation"
 import { strings } from "../strings"
+import { formatGrillProjectCommand, formatGrillSubprojectCommand } from "../taskUtils"
 import { useOutstandingChecks, useSettings } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
 import { AnimatedCount } from "./AnimatedCount"
@@ -411,6 +412,16 @@ export function Sidebar({
           icon: <Copy className="size-3.5" aria-hidden="true" />,
           onSelect: () => copyText(project.prefix, strings.projectMenu.copiedPrefixTitle),
         },
+        {
+          id: "copy-grill-command",
+          label: strings.projectMenu.copyGrillCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatGrillProjectCommand(project.prefix),
+              strings.projectMenu.copiedGrillCommandTitle,
+            ),
+        },
       ],
     },
     {
@@ -444,6 +455,21 @@ export function Sidebar({
           label: strings.projectMenu.renameSubproject,
           icon: <Pencil className="size-3.5" aria-hidden="true" />,
           onSelect: () => setSubprojectDialog({ project, subproject }),
+        },
+      ],
+    },
+    {
+      id: "copy",
+      items: [
+        {
+          id: "copy-grill-command",
+          label: strings.projectMenu.copyGrillCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatGrillSubprojectCommand(project.prefix, subproject.name),
+              strings.projectMenu.copiedGrillCommandTitle,
+            ),
         },
       ],
     },

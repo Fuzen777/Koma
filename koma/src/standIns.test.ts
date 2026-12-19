@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest"
 import {
   createCheck,
   createTask,
+  getBundledSkillStatus,
   getTask,
+  installBundledSkill,
   listProjectsSummary,
   listTasks,
   listTemplates,
   readyTasks,
   recordCheckRun,
+  restoreSkillBackup,
   syncStatusAll,
+  updateOutdatedSkills,
   upsertProjectTemplate,
 } from "./api"
 
@@ -134,5 +138,29 @@ describe("stand-in workspace fixtures", () => {
     expect(updated.task.comments.at(-1)?.body).toBe(
       "**Sent Back by Check:** Audio Playback (Failed)\n\nDistorted output",
     )
+  })
+
+  it("manages bundled koma-grill skill status, update-only refresh, install, and backup restore", async () => {
+    const initial = await getBundledSkillStatus()
+    expect(initial.skill_id).toBe("koma-grill")
+    expect(initial.targets.map((t) => [t.target, t.state])).toEqual([
+      ["agents", "not_installed"],
+      ["claude", "outdated"],
+      ["cursor", "not_installed"],
+    ])
+
+    // Update all refreshes outdated Claude copy with backup, leaving missing targets untouched.
+    const refreshed = await updateOutdatedSkills()
+    expect(refreshed.targets.find((t) => t.target === "claude")?.state).toBe("up_to_date")
+    expect(refreshed.targets.find((t) => t.target === "claude")?.backup_path).toBeDefined()
+    expect(refreshed.targets.find((t) => t.target === "agents")?.state).toBe("not_installed")
+    expect(refreshed.targets.find((t) => t.target === "cursor")?.state).toBe("not_installed")
+
+    const installedAgents = await installBundledSkill("agents")
+    expect(installedAgents.state).toBe("up_to_date")
+
+    const restoredClaude = await restoreSkillBackup("claude")
+    expect(restoredClaude.state).toBe("outdated")
+    expect(restoredClaude.current_content).toContain("Custom user note")
   })
 })

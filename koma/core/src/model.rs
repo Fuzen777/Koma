@@ -1267,6 +1267,10 @@ pub struct AppSettings {
     /// Koma starts on a new version.
     #[serde(default)]
     pub auto_refresh_agents_md: bool,
+    /// Refresh already-installed bundled skills (each backed up first) when Koma starts on a new
+    /// version. Never auto-installs targets that are not already installed.
+    #[serde(default)]
+    pub auto_refresh_skills: bool,
     /// The Koma version that last ran, to notice an update. Empty before the first run.
     #[serde(default)]
     pub last_run_version: String,
@@ -1374,6 +1378,7 @@ impl Default for AppSettings {
             project_order: Vec::new(),
             top_pinned_projects: Vec::new(),
             auto_refresh_agents_md: false,
+            auto_refresh_skills: false,
             last_run_version: String::new(),
             project_sort: ProjectSort::default(),
             board_type_view_projects: Vec::new(),

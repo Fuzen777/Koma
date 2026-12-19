@@ -3,12 +3,16 @@ import type { Effort } from "./bindings/Effort"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
+  canCopyGrillTaskCommand,
   collectRelatedLinks,
   clampCardTitleLines,
   computeProjectTabCounts,
   createDefaultListFilter,
   filterAndSortListTasks,
   filterBoardDoneTasks,
+  formatGrillProjectCommand,
+  formatGrillSubprojectCommand,
+  formatGrillTaskCommand,
   formatTaskIdAndTitle,
   groupCommandCenterTasks,
   isTaskBlocked,
@@ -251,5 +255,22 @@ describe("computeProjectTabCounts", () => {
       parked: 1,
       archive: 0,
     })
+  })
+})
+
+describe("/koma-grill copy helpers", () => {
+  it("formats task, project, and subproject commands and hides done/concern tasks", () => {
+    expect(formatGrillTaskCommand("KOMA-122", "  Bundle Skill  ")).toBe(
+      "/koma-grill KOMA-122 - Bundle Skill",
+    )
+    expect(formatGrillProjectCommand(" KOMA ")).toBe("/koma-grill KOMA")
+    expect(formatGrillSubprojectCommand("KOMA", " Android App ")).toBe(
+      "/koma-grill KOMA Android App",
+    )
+    expect(canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-1", group: "pending" }))).toBe(true)
+    expect(canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-2", group: "done" }))).toBe(false)
+    expect(
+      canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-3", group: "pending", type: "concern" })),
+    ).toBe(false)
   })
 })

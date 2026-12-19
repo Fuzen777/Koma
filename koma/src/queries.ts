@@ -52,6 +52,10 @@ import {
   linkClaudeMd,
   restoreAgentsMdBackup,
   updateAllAgentsMd,
+  getBundledSkillStatus,
+  installBundledSkill,
+  updateOutdatedSkills,
+  restoreSkillBackup,
   cliPathStatus,
   addCliToPath,
   builtinTaxonomy,
@@ -608,6 +612,40 @@ export function useRestoreAgentsMdBackup() {
   return useMutation({
     mutationFn: restoreAgentsMdBackup,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["agentsMd"] }),
+  })
+}
+
+export function useBundledSkillStatus(enabled = true) {
+  return useQuery({
+    queryKey: ["bundledSkill", "koma-grill"],
+    queryFn: getBundledSkillStatus,
+    enabled,
+    staleTime: 0,
+    refetchOnMount: "always",
+  })
+}
+
+export function useInstallBundledSkill() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: installBundledSkill,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
+  })
+}
+
+export function useUpdateOutdatedSkills() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updateOutdatedSkills,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
+  })
+}
+
+export function useRestoreSkillBackup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: restoreSkillBackup,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
   })
 }
 

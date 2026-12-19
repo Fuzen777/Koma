@@ -19,6 +19,7 @@ pub mod model;
 pub mod order;
 pub mod prime;
 pub mod similar;
+pub mod skills;
 pub mod sync;
 pub mod task_files;
 pub mod template_structure;

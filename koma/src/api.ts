@@ -20,6 +20,9 @@ import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
+import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
+import type { SkillTargetId } from "./bindings/SkillTargetId"
+import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
@@ -84,6 +87,10 @@ import {
   standInPreviewAllAgentsMd,
   standInRestoreAgentsMdBackup,
   standInUpdateAllAgentsMd,
+  standInBundledSkillStatus,
+  standInInstallBundledSkill,
+  standInUpdateOutdatedSkills,
+  standInRestoreSkillBackup,
   standInCliPathStatus,
   standInAddCliToPath,
   standInBuiltinTaxonomy,
@@ -281,6 +288,42 @@ export async function openAgentsMdBackup(projectUid: string): Promise<void> {
     return
   }
   await invoke<void>("open_agents_md_backup", { projectUid })
+}
+
+export async function getBundledSkillStatus(): Promise<BundledSkillOverview> {
+  if (!isTauri()) {
+    return standInBundledSkillStatus()
+  }
+  return invoke<BundledSkillOverview>("bundled_skill_status")
+}
+
+export async function installBundledSkill(target: SkillTargetId): Promise<SkillTargetStatus> {
+  if (!isTauri()) {
+    return standInInstallBundledSkill(target)
+  }
+  return invoke<SkillTargetStatus>("install_bundled_skill", { target })
+}
+
+export async function updateOutdatedSkills(): Promise<BundledSkillOverview> {
+  if (!isTauri()) {
+    return standInUpdateOutdatedSkills()
+  }
+  return invoke<BundledSkillOverview>("update_outdated_skills")
+}
+
+export async function restoreSkillBackup(target: SkillTargetId): Promise<SkillTargetStatus> {
+  if (!isTauri()) {
+    return standInRestoreSkillBackup(target)
+  }
+  return invoke<SkillTargetStatus>("restore_skill_backup", { target })
+}
+
+export async function openSkillBackup(target: SkillTargetId): Promise<void> {
+  if (!isTauri()) {
+    console.info(`Open skill backup for ${target}`)
+    return
+  }
+  await invoke<void>("open_skill_backup", { target })
 }
 
 /** Writes Koma's section; `agentNotes`, when given, first becomes the project's agent notes. */

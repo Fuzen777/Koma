@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.111 - 2026-12-19
+
+### Features
+
+- Bundled the `koma-grill` skill (`koma/core/skills/koma-grill/SKILL.md`) in `koma-core` with LF-normalized status checks, backup-before-overwrite, restore, CRLF preservation, per-target install/update across `~/.agents`, `~/.claude`, and `~/.cursor` (no symlinks), a global **Refresh Installed Skills After Koma Updates** setting (`auto_refresh_skills`, never auto-installing missing targets), `BundledSkillCard` in Settings and the Setup Wizard, and `koma skill status` / `koma skill install` CLI commands (`KOMA-122`).
+- Added **Copy /koma-grill Command** to right-click context menus on non-Done, non-Concern task cards (`/koma-grill ID - Title`), sidebar projects (`/koma-grill PREFIX`), and sidebar subprojects (`/koma-grill PREFIX Subproject Name`) (`KOMA-122`).
+
 ## 0.1.110 - 2026-12-19
 
 ### Improvements

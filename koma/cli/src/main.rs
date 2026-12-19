@@ -20,6 +20,7 @@ use koma_core::model::{
     Template, UpdateTaskInput,
 };
 use koma_core::similar::SimilarTasksQuery;
+use koma_core::skills::{SkillInstallState, SkillTargetId};
 use serde::Serialize;
 
 const DB_FILE_NAME: &str = "koma.db";
@@ -202,11 +203,52 @@ enum Command {
         write: bool,
     },
 
+    /// Inspect or install Koma's bundled `koma-grill` agent skill.
+    Skill {
+        #[command(subcommand)]
+        action: SkillAction,
+    },
+
     /// Start the stdio JSON-RPC 2.0 MCP server.
     Mcp {
         /// Omit destructive tools (`koma_delete_task`, `koma_move_task`) and reject calls to them.
         #[arg(long)]
         no_destructive: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliSkillTarget {
+    Agents,
+    Claude,
+    Cursor,
+}
+
+impl From<CliSkillTarget> for SkillTargetId {
+    fn from(value: CliSkillTarget) -> Self {
+        match value {
+            CliSkillTarget::Agents => SkillTargetId::Agents,
+            CliSkillTarget::Claude => SkillTargetId::Claude,
+            CliSkillTarget::Cursor => SkillTargetId::Cursor,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+enum SkillAction {
+    /// Show bundled `koma-grill` skill status across managed user directories.
+    Status,
+    /// Install or update the bundled `koma-grill` skill.
+    Install {
+        /// Target directory to install or update (defaults to `agents`).
+        #[arg(long, value_enum)]
+        target: Option<CliSkillTarget>,
+        /// Update only already-installed outdated copies (never auto-install missing targets).
+        #[arg(long)]
+        update_only: bool,
+        /// Install into `agents` plus all detected client folders.
+        #[arg(long)]
+        all_detected: bool,
     },
 }
 
@@ -1523,6 +1565,64 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let (engine, cwd) = open_engine()?;
             let (payload, human) = koma_core::prime::build_prime(&engine, &cwd, project_flag)?;
             RenderedOutput::from_data(payload, human)
+        }
+        Command::Skill { action } => {
+            let (engine, _cwd) = open_engine()?;
+            match action {
+                SkillAction::Status => {
+                    let overview = engine.bundled_skill_status()?;
+                    let human = overview
+                        .targets
+                        .iter()
+                        .map(|t| {
+                            let state = match t.state {
+                                SkillInstallState::NotInstalled => "not installed",
+                                SkillInstallState::UpToDate => "up to date",
+                                SkillInstallState::Outdated => "outdated",
+                            };
+                            let detected = if t.detected { " [detected]" } else { "" };
+                            format!("{}{}: {} ({})", t.label, detected, state, t.path)
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    RenderedOutput::from_data(overview, human)
+                }
+                SkillAction::Install {
+                    target,
+                    update_only,
+                    all_detected,
+                } => {
+                    if update_only {
+                        let overview = engine.update_outdated_skills()?;
+                        let human = overview
+                            .targets
+                            .iter()
+                            .map(|t| format!("{}: {:?}", t.label, t.state))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        RenderedOutput::from_data(overview, human)
+                    } else if all_detected {
+                        let initial = engine.bundled_skill_status()?;
+                        let mut results = Vec::new();
+                        for entry in initial.targets {
+                            if entry.target == SkillTargetId::Agents || entry.detected {
+                                results.push(engine.install_bundled_skill(entry.target)?);
+                            }
+                        }
+                        let human = results
+                            .iter()
+                            .map(|t| format!("{}: installed ({})", t.label, t.path))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        RenderedOutput::from_data(results, human)
+                    } else {
+                        let selected = target.map(Into::into).unwrap_or(SkillTargetId::Agents);
+                        let status = engine.install_bundled_skill(selected)?;
+                        let human = format!("{}: up to date ({})", status.label, status.path);
+                        RenderedOutput::from_data(status, human)
+                    }
+                }
+            }
         }
         Command::Mcp { no_destructive } => {
             let (engine, cwd) = open_engine()?;

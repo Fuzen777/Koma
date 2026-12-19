@@ -20,6 +20,9 @@ import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
+import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
+import type { SkillTargetId } from "./bindings/SkillTargetId"
+import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -165,6 +168,7 @@ function initialSettings(): AppSettings {
     project_order: [],
     top_pinned_projects: [],
     auto_refresh_agents_md: false,
+    auto_refresh_skills: false,
     last_run_version: "",
     project_sort: "manual",
     board_type_view_projects: [],
@@ -900,6 +904,104 @@ export function standInLinkClaudeMd(projectUid: string): AgentsMdPreview {
 export function standInRestoreAgentsMdBackup(projectUid: string): AgentsMdPreview {
   standInAgentsMdWritten.delete(projectUid)
   return standInPreviewAgentsMd(projectUid)
+}
+
+const STAND_IN_SKILL_ID = "koma-grill"
+const STAND_IN_SKILL_MD =
+  "---\nname: koma-grill\ndescription: Refine Koma backlog tasks until agent-ready.\n---\n\n# Koma Grill\n"
+
+const standInSkillContent = new Map<SkillTargetId, string>([
+  ["claude", "# Old Koma Grill\nCustom user note.\n"],
+])
+const standInSkillBackups = new Map<SkillTargetId, string>()
+
+const STAND_IN_SKILL_TARGETS: ReadonlyArray<{
+  target: SkillTargetId
+  label: string
+  path: string
+  detected: boolean
+}> = [
+  {
+    target: "agents",
+    label: "Shared Agents",
+    path: "C:\\Users\\Preview\\.agents\\skills\\koma-grill\\SKILL.md",
+    detected: true,
+  },
+  {
+    target: "claude",
+    label: "Claude Code",
+    path: "C:\\Users\\Preview\\.claude\\skills\\koma-grill\\SKILL.md",
+    detected: true,
+  },
+  {
+    target: "cursor",
+    label: "Cursor",
+    path: "C:\\Users\\Preview\\.cursor\\skills\\koma-grill\\SKILL.md",
+    detected: false,
+  },
+]
+
+function buildStandInSkillTargetStatus(target: SkillTargetId): SkillTargetStatus {
+  const meta = STAND_IN_SKILL_TARGETS.find((entry) => entry.target === target)!
+  const existing = standInSkillContent.get(target)
+  const backupPath = standInSkillBackups.has(target)
+    ? `D:\\Dev\\koma\\data\\backups\\skills\\koma-grill-${target}.md`
+    : undefined
+  if (existing === undefined) {
+    return {
+      ...meta,
+      state: "not_installed",
+      backup_path: backupPath,
+    }
+  }
+  if (existing.replace(/\r\n/g, "\n") === STAND_IN_SKILL_MD) {
+    return {
+      ...meta,
+      state: "up_to_date",
+      backup_path: backupPath,
+    }
+  }
+  return {
+    ...meta,
+    state: "outdated",
+    current_content: existing,
+    backup_path: backupPath,
+  }
+}
+
+export function standInBundledSkillStatus(): BundledSkillOverview {
+  return {
+    skill_id: STAND_IN_SKILL_ID,
+    bundled_content: STAND_IN_SKILL_MD,
+    targets: STAND_IN_SKILL_TARGETS.map((entry) => buildStandInSkillTargetStatus(entry.target)),
+  }
+}
+
+export function standInInstallBundledSkill(target: SkillTargetId): SkillTargetStatus {
+  const existing = standInSkillContent.get(target)
+  if (existing !== undefined && existing.replace(/\r\n/g, "\n") !== STAND_IN_SKILL_MD) {
+    standInSkillBackups.set(target, existing)
+  }
+  standInSkillContent.set(target, STAND_IN_SKILL_MD)
+  return buildStandInSkillTargetStatus(target)
+}
+
+export function standInUpdateOutdatedSkills(): BundledSkillOverview {
+  for (const entry of STAND_IN_SKILL_TARGETS) {
+    if (buildStandInSkillTargetStatus(entry.target).state === "outdated") {
+      standInInstallBundledSkill(entry.target)
+    }
+  }
+  return standInBundledSkillStatus()
+}
+
+export function standInRestoreSkillBackup(target: SkillTargetId): SkillTargetStatus {
+  const backup = standInSkillBackups.get(target)
+  if (backup === undefined) {
+    throw new Error(`No backup for ${target} skill target yet`)
+  }
+  standInSkillContent.set(target, backup)
+  return buildStandInSkillTargetStatus(target)
 }
 
 export function standInRemoveProject(projectUid: string): boolean {

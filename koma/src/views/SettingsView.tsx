@@ -5,6 +5,7 @@ import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
 import { AgentsMdCard } from "../components/AgentsMdCard"
 import { AppearanceControls } from "../components/AppearanceControls"
+import { BundledSkillCard } from "../components/BundledSkillCard"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
@@ -312,6 +313,7 @@ export function SettingsView({
 
         <CliPathRow />
         <McpSetupCard />
+        <BundledSkillCard />
         <AgentsMdCard />
       </section>
     </div>

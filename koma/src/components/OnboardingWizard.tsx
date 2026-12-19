@@ -10,6 +10,7 @@ import { strings } from "../strings"
 import { useToast } from "../toast"
 import { AgentsMdRow } from "./AgentsMdRow"
 import { AppearanceControls } from "./AppearanceControls"
+import { BundledSkillCard } from "./BundledSkillCard"
 import { CliPathRow } from "./CliPathRow"
 import { CommitTextInput } from "./CommitTextInput"
 import { McpSetupCard } from "./McpSetupCard"
@@ -144,6 +145,7 @@ export function OnboardingWizard({
               )}
               <CliPathRow />
               <McpSetupCard />
+              <BundledSkillCard compact />
             </>
           ) : null}
 

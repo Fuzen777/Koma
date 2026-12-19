@@ -5,7 +5,12 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { useNewTaskLauncher } from "../newTaskLauncher"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
-import { findStatusIdByGroup, formatTaskIdAndTitle } from "../taskUtils"
+import {
+  canCopyGrillTaskCommand,
+  findStatusIdByGroup,
+  formatGrillTaskCommand,
+  formatTaskIdAndTitle,
+} from "../taskUtils"
 import { useToast } from "../toast"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 
@@ -151,6 +156,21 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
               strings.taskMenu.copyIdAndTitleFailedTitle,
             ),
         },
+        ...(canCopyGrillTaskCommand(record)
+          ? [
+              {
+                id: "copy-grill-command",
+                label: strings.taskMenu.copyGrillCommand,
+                icon: <Copy className="size-3.5" aria-hidden="true" />,
+                onSelect: () =>
+                  copyText(
+                    formatGrillTaskCommand(record.task.id, record.task.title),
+                    strings.taskMenu.copiedGrillCommandTitle,
+                    strings.taskMenu.copyGrillCommandFailedTitle,
+                  ),
+              },
+            ]
+          : []),
       ],
     },
   ]

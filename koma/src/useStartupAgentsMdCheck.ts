@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react"
-import { formatApiError, previewAllAgentsMd, updateAllAgentsMd } from "./api"
+import {
+  formatApiError,
+  getBundledSkillStatus,
+  previewAllAgentsMd,
+  updateAllAgentsMd,
+  updateOutdatedSkills,
+} from "./api"
 import { agentsMdErrors, countOutdatedAgentsMd } from "./agentsMdStatus"
 import { useAppMeta, usePatchSettings, useSettings } from "./queries"
 import { strings } from "./strings"
 import { useToast } from "./toast"
 
 /**
- * Once per start, in the background: records the running version and checks every project's
- * AGENTS.md. Right after a Koma update with Refresh After Koma Updates on, out-of-date sections
- * are refreshed (each file backed up first) and a toast says so; otherwise a toast warns about
- * them, with Review opening Settings.
+ * Once per start, in the background: records the running version, checks every project's
+ * AGENTS.md, and (after a Koma update with Refresh Installed Skills on) refreshes outdated
+ * installed `koma-grill` skill copies without auto-installing missing targets.
  */
 export function useStartupAgentsMdCheck({
   projectsLoaded,
@@ -39,10 +44,49 @@ export function useStartupAgentsMdCheck({
     if (previousVersion !== meta.version) {
       patchSettings.mutate({ last_run_version: meta.version })
     }
+    const justUpdated = previousVersion !== "" && previousVersion !== meta.version
+
+    if (justUpdated && settings.auto_refresh_skills) {
+      const refreshSkills = async () => {
+        const before = await getBundledSkillStatus()
+        const outdatedBefore = before.targets.filter((t) => t.state === "outdated").length
+        if (outdatedBefore === 0) {
+          return
+        }
+        const after = await updateOutdatedSkills()
+        const errors = after.targets
+          .filter((t) => t.error)
+          .map((t) => `${t.label}: ${t.error}`)
+        if (errors.length > 0) {
+          pushToast({
+            tone: "error",
+            title: strings.skills.installFailedTitle,
+            message: errors.join("\n"),
+          })
+        }
+        const outdatedAfter = after.targets.filter((t) => t.state === "outdated").length
+        if (outdatedBefore > outdatedAfter) {
+          pushToast({
+            tone: "success",
+            title: strings.skills.autoRefreshedTitle,
+            message: `${outdatedBefore - outdatedAfter} ${strings.skills.autoRefreshedBody} ${meta.version}.`,
+            durationMs: 10000,
+            action: { label: strings.agentsMd.review, onClick: () => onReviewRef.current() },
+          })
+        }
+      }
+      void refreshSkills().catch((error: unknown) =>
+        pushToast({
+          tone: "error",
+          title: strings.skills.installFailedTitle,
+          message: formatApiError(error),
+        }),
+      )
+    }
+
     if (projectCount === 0) {
       return
     }
-    const justUpdated = previousVersion !== "" && previousVersion !== meta.version
     const refresh = justUpdated && settings.auto_refresh_agents_md
 
     const run = async () => {

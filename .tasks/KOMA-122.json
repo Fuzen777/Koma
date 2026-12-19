@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-122",
+  "aliases": [],
+  "title": "Bundle koma-grill Skill and Add Right-Click Copy Commands",
+  "description": "## Goal\n\nStreamline the usage of the app, with a one-click install (and update) of the skill.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "fb7c8249-fcfa-42a8-8edd-a0911a705a31",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-19)\n\n1. **Combined scope**: Keep both halves (bundling/installing the `koma-grill` skill and adding right-click `/koma-grill` copy commands) together in `KOMA-122`.\n2. **Bundled skill asset**: Commit `koma-grill/SKILL.md` inside the Koma repository (seeded from the current global `C:\\Users\\Fuzen\\.agents\\skills\\koma-grill\\SKILL.md`) and embed it into `koma-core` via `include_str!`. Use LF-normalized content comparison so Windows CRLF never triggers false \"Update Available\" warnings.\n3. **Managed global skill targets**: Manage direct file writes (no symlink privileges required on Windows) across:\n   - Shared cross-agent standard: `~/.agents/skills/koma-grill/SKILL.md` (default/primary target — covers Antigravity, Codex, OpenKnowledge, and standard skill loaders).\n   - Detected/selectable client folders: Claude Code (`~/.claude/skills/koma-grill/SKILL.md`) and Cursor (`~/.cursor/skills/koma-grill/SKILL.md`), auto-detecting which client config folders exist while letting the user check/install/update each target individually (and Update All for outdated installed targets).\n   - Back up any existing differing `SKILL.md` under Koma's data dir (`KOMA_DATA_DIR/backups/skills/...`) before overwriting, with restore support mirroring `agents_md.rs`.\n4. **Settings, Setup Wizard & auto-update**:\n   - Add a dedicated bundled skill card to **Settings → Agent and MCP Setup** (`koma/src/views/SettingsView.tsx`) and the **Agents** step of the Setup Wizard (`koma/src/components/OnboardingWizard.tsx`), alongside `CliPathRow`, `McpSetupCard`, and `AgentsMdCard`.\n   - Include a **global-only** `AppSettings` toggle (e.g., `auto_refresh_skills`, mirroring `auto_refresh_agents_md`) that automatically updates already-installed `koma-grill` copies on app launch when Koma bundles a newer version (never auto-installing into targets the user has not installed).\n5. **Right-click `/koma-grill` copy commands**:\n   - **Task cards** (`koma/src/components/TaskContextMenu.tsx` — Board, Parked, Archive): inside the `clipboard` group alongside *Copy Task ID* and *Copy Task ID & Title*, visible on non-Done, non-Concern tasks (`record.status_group !== \"done\" && !isConcern(record)`). Copies `/koma-grill ${formatTaskIdAndTitle(record.task.id, record.task.title)}` (i.e. `/koma-grill ID - Title`).\n   - **Sidebar projects** (`koma/src/components/Sidebar.tsx`): inside the `copy` group alongside *Copy Path* and *Copy Prefix*. Copies `/koma-grill <PREFIX>`.\n   - **Sidebar subprojects** (`koma/src/components/Sidebar.tsx`): add a `copy` group copying `/koma-grill <PREFIX> <Subproject Name>`.\n   - Use Title Case menu labels in `koma/src/strings.ts` (e.g. `Copy /koma-grill Command`) and show the copied command in the confirmation toast.\n\n**Current state**: `koma/src/views/SettingsView.tsx` and `koma/src/components/OnboardingWizard.tsx` already compose `CliPathRow`, `McpSetupCard`, and `AgentsMdCard`. `koma/core/src/agents_md.rs` provides the exact Rust pattern for status inspection, LF-normalized comparison, backup-before-overwrite, restore, and launch auto-refresh. `koma/src/components/TaskContextMenu.tsx` already exposes `Copy Task ID` and `Copy Task ID & Title` using `formatTaskIdAndTitle`, and `koma/src/components/Sidebar.tsx` owns project and subproject context menus.\n\n**Assumed, not discussed**:\n- Expose thin `koma skill status [--json]` and `koma skill install` commands in `koma-cli` over the same UI-free `koma-core` module.\n- New `AppSettings` auto-update field is **global only** and follows the same default/launch-refresh lifecycle as `auto_refresh_agents_md`.\n- Title tightened from *\"Bundle the koma-grill skill + copy \\\"copy /koma-grill + command\\\" RMB.\"* to *\"Bundle koma-grill Skill and Add Right-Click Copy Commands\"*.\n\n**Effort (`m`)**: Cross-stack feature spanning a new `koma-core` skill module + bundled `SKILL.md` + `AppSettings` global field + `ts-rs` bindings + Tauri IPC commands + `api.ts`/`standIns.ts` + `koma-cli` commands + Settings/Onboarding skill card + 3 RMB menu additions + Rust & frontend tests.",
+      "created_at": "2026-12-19T17:49:17Z",
+      "updated_at": "2026-12-19T17:49:17Z"
+    },
+    {
+      "id": "899d3da7-c9dc-4dd9-96c5-cf7e0302ec1f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-122 (effort m): embedding koma-grill/SKILL.md in koma-core with LF-normalized status/install/update/backup/restore, global auto_refresh_skills setting, Tauri IPC + CLI skill commands, Settings/Onboarding BundledSkillCard, startup auto-refresh, and right-click /koma-grill copy commands.",
+      "created_at": "2026-12-19T18:05:20Z",
+      "updated_at": "2026-12-19T18:05:20Z"
+    },
+    {
+      "id": "4da69e7d-2fad-4036-98c0-de2287050ceb",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-122 (v0.1.111).\n\n1. Bundled `koma/core/skills/koma-grill/SKILL.md` via `include_str!` and added `koma/core/src/skills.rs` with LF-normalized status inspection, CRLF-preserving atomic install/update, backup-before-overwrite, restore, and update-only refresh across `~/.agents`, `~/.claude`, and `~/.cursor` (no symlinks), plus Rust unit tests.\n2. Added global-only `auto_refresh_skills: bool` to `AppSettings`, exposed engine methods using `KOMA_SKILL_HOME` / `dirs::home_dir` and `backups/skills`, added 5 Tauri IPC commands in `src-tauri`, and added `koma skill status` / `koma skill install` (`--target`, `--update-only`, `--all-detected`) in `koma-cli` with an integration test.\n3. Wired regenerated `ts-rs` bindings, `api.ts`, `standIns.ts`, `queries.ts`, `BundledSkillCard.tsx` (Settings + compact in Setup Wizard), and startup auto-refresh in `useStartupAgentsMdCheck.ts` (never auto-installing missing targets).\n4. Added pure `/koma-grill` command helpers in `taskUtils.ts` and `Copy /koma-grill Command` to `TaskContextMenu.tsx` (non-Done, non-Concern tasks) and `Sidebar.tsx` (projects and subprojects), plus Vitest coverage in `taskUtils.test.ts` and `standIns.test.ts`.\n5. Updated `FEATURES.md`, `CHANGELOG.md`, bumped to `v0.1.111`, and verified `Check.cmd` + Vite production build cleanly.",
+      "created_at": "2026-12-19T18:10:45Z",
+      "updated_at": "2026-12-19T18:10:45Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-19T18:10:45Z",
+  "changelog_entry": "Bundled the koma-grill skill in koma-core with per-target install/update/backup/restore across ~/.agents, ~/.claude, and ~/.cursor (Settings, Setup Wizard, auto_refresh_skills, and CLI skill commands), and added Copy /koma-grill Command to task, project, and subproject right-click menus.",
+  "created_at": "2026-12-19T17:36:33Z",
+  "updated_at": "2026-12-19T18:10:45Z",
+  "closed_at": null
+}

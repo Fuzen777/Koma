@@ -435,3 +435,19 @@ export function formatShortDate(iso: string | null): string {
     day: "numeric",
   }).format(ms)
 }
+
+export function canCopyGrillTaskCommand(record: TaskRecord): boolean {
+  return record.status_group !== "done" && !isConcern(record)
+}
+
+export function formatGrillTaskCommand(taskId: string, title: string): string {
+  return `/koma-grill ${formatTaskIdAndTitle(taskId, title)}`
+}
+
+export function formatGrillProjectCommand(prefix: string): string {
+  return `/koma-grill ${prefix.trim()}`
+}
+
+export function formatGrillSubprojectCommand(prefix: string, subprojectName: string): string {
+  return `/koma-grill ${prefix.trim()} ${subprojectName.trim()}`
+}

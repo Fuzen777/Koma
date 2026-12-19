@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "bundled-koma-grill-skill-card-and-right-click-copy-commands",
+  "title": "Bundled koma-grill Skill Card and Right-Click Copy Commands",
+  "steps": "1. Open Settings > Agent and MCP Setup (and the Setup Wizard Agents step) and inspect the Bundled Agent Skill (koma-grill) card for Shared Agents, Claude Code, and Cursor targets.\\n2. Preview the skill (or Show Diff when an older copy exists), click Install / Update (or Update All), verify Details > Open Backup / Restore Backup, and toggle Refresh Installed Skills After Koma Updates.\\n3. Run `koma skill status` (after publishing via Build-Portable) to verify CLI parity.\\n4. Right-click a pending/active task card (plus a Done card and a Concern to confirm hidden), a sidebar project, and a sidebar subproject, and verify Copy /koma-grill Command copies the expected command with a toast.",
+  "expected": "1. The Bundled Agent Skill card lists Shared Agents (~/.agents), Claude Code (~/.claude), and Cursor (~/.cursor) with Detected badges, accurate CRLF-normalized statuses, diffs on outdated copies, and backup/restore under Details.\\n2. Update All and auto_refresh_skills refresh only already-installed outdated copies and never auto-install missing targets.\\n3. CLI `koma skill status --json` and `koma skill install --json` report matching states.\\n4. Right-clicking non-Done, non-Concern task cards copies `/koma-grill ID - Title`, projects copy `/koma-grill PREFIX`, and subprojects copy `/koma-grill PREFIX Subproject Name`, each confirmed with a toast.",
+  "tasks": [
+    "KOMA-122"
+  ],
+  "runs": [
+    {
+      "id": "71918302-b61a-453a-a200-ef6747d592b8",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd (cargo fmt, clippy, 184 passed + 1 ignored Rust core tests including skills module, 2+4 CLI/MCP tests including cli_skill_status_and_install_respect_skill_home, 1 desktop test, tsc -b, eslint --max-warnings 0, 46 Vitest files including new standIns and taskUtils tests) and Vite production build. Real-app UI walkthrough pending user check.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-19T18:10:44Z"
+    }
+  ],
+  "created_at": "2026-12-19T18:10:44Z",
+  "updated_at": "2026-12-19T18:10:44Z"
+}

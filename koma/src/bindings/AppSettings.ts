@@ -36,6 +36,11 @@ project_order: Array<string>,
  */
 auto_refresh_agents_md: boolean, 
 /**
+ * Refresh already-installed bundled skills (each backed up first) when Koma starts on a new
+ * version. Never auto-installs targets that are not already installed.
+ */
+auto_refresh_skills: boolean, 
+/**
  * The Koma version that last ran, to notice an update. Empty before the first run.
  */
 last_run_version: string, 
