@@ -19,11 +19,13 @@ import {
   Table2,
 } from "lucide-react"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { openExternalUrl } from "../api"
 import {
   insertCalloutTemplate,
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
+  normalizeExternalHref,
   toggleInlineWrap,
   toggleLinePrefix,
   type TextTransformResult,
@@ -219,6 +221,7 @@ export function MarkdownEditor({
   const clampedHighlightRef = useRef(0)
   const activeMatchRef = useRef<ActiveMentionMatch | null>(null)
   const isPopupOpenRef = useRef(false)
+  const lastOpenedLinkAtRef = useRef(0)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -311,6 +314,39 @@ export function MarkdownEditor({
         // Give custom submit/shortcut/mention handlers priority over defaultKeymap (e.g. Mod-Enter).
         Prec.highest(
           EditorView.domEventHandlers({
+            mousedown(event) {
+              if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) {
+                return false
+              }
+              const target = event.target as HTMLElement | null
+              const link = target?.closest<HTMLElement>("a[href], [data-href]")
+              if (!link) {
+                return false
+              }
+              const rawHref = link.getAttribute("href") ?? link.getAttribute("data-href")
+              const normalized = rawHref ? normalizeExternalHref(rawHref) : null
+              if (!normalized) {
+                return false
+              }
+              event.preventDefault()
+              event.stopPropagation()
+              lastOpenedLinkAtRef.current = Date.now()
+              void openExternalUrl(normalized)
+              return true
+            },
+            click(event) {
+              const target = event.target as HTMLElement | null
+              if (
+                Date.now() - lastOpenedLinkAtRef.current < 1000 &&
+                target?.closest("a[href], [data-href]")
+              ) {
+                lastOpenedLinkAtRef.current = 0
+                event.preventDefault()
+                event.stopPropagation()
+                return true
+              }
+              return false
+            },
             keydown(event) {
               // Mention autocomplete controls when popup is open.
               if (isPopupOpenRef.current && candidatesRef.current.length > 0) {
@@ -444,6 +480,37 @@ export function MarkdownEditor({
       ],
     })
   }, [disabled, placeholder, ariaLabel, editableCompartment, placeholderCompartment, ariaCompartment])
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) {
+      return
+    }
+    const setModHeld = (held: boolean) => {
+      host.classList.toggle("koma-cm-mod-held", held)
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      setModHeld(event.ctrlKey || event.metaKey)
+    }
+    const handlePointer = (event: globalThis.MouseEvent) => {
+      setModHeld(event.ctrlKey || event.metaKey)
+    }
+    const handleWindowBlur = () => {
+      setModHeld(false)
+    }
+    window.addEventListener("keydown", handleKey)
+    window.addEventListener("keyup", handleKey)
+    window.addEventListener("blur", handleWindowBlur)
+    host.addEventListener("mouseenter", handlePointer)
+    host.addEventListener("mousemove", handlePointer)
+    return () => {
+      window.removeEventListener("keydown", handleKey)
+      window.removeEventListener("keyup", handleKey)
+      window.removeEventListener("blur", handleWindowBlur)
+      host.removeEventListener("mouseenter", handlePointer)
+      host.removeEventListener("mousemove", handlePointer)
+    }
+  }, [])
 
   const minHeightPx = Math.max(56, rows * LINE_HEIGHT_PX + VERTICAL_PADDING_PX)
   const scrollerStyle = {

@@ -5,6 +5,8 @@ import { renderMarkdownToHtml } from "../markdown"
 import {
   addTableColumn,
   addTableRow,
+  findBareUrlsInText,
+  normalizeExternalHref,
   parseCalloutBlock,
   parseMarkdownTable,
   serializeMarkdownTable,
@@ -382,9 +384,21 @@ function extractMermaidBody(raw: string): string {
   return inner.join("\n")
 }
 
+function linkMarkAttributes(href: string): Record<string, string> {
+  return {
+    "data-href": href,
+    title: `${href} (${strings.markdown.linkOpenHint})`,
+  }
+}
+
+function rangesOverlap(ranges: ReadonlyArray<{ from: number; to: number }>, from: number, to: number): boolean {
+  return ranges.some((r) => from < r.to && to > r.from)
+}
+
 function buildLivePreviewDecorations(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = []
   const excludedMentionRanges: Array<{ from: number; to: number }> = []
+  const excludedLinkRanges: Array<{ from: number; to: number }> = []
   const bulletWidget = new BulletWidget()
 
   syntaxTree(state).iterate({
@@ -394,6 +408,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
       // Multi-line Table widget
       if (name === "Table") {
         excludedMentionRanges.push({ from: node.from, to: node.to })
+        excludedLinkRanges.push({ from: node.from, to: node.to })
         if (!selectionTouches(state, node.from, node.to) && isTopLevelBlockRange(state, node.from, node.to)) {
           const table = parseMarkdownTable(state.sliceDoc(node.from, node.to).split("\n"))
           if (table) {
@@ -412,6 +427,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
       // Fenced code blocks & Mermaid diagram preview
       if (name === "FencedCode") {
         excludedMentionRanges.push({ from: node.from, to: node.to })
+        excludedLinkRanges.push({ from: node.from, to: node.to })
         const firstLine = state.doc.lineAt(node.from).text
         if (
           MERMAID_OPEN_RE.test(firstLine) &&
@@ -439,6 +455,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
 
       if (name === "CodeBlock") {
         excludedMentionRanges.push({ from: node.from, to: node.to })
+        excludedLinkRanges.push({ from: node.from, to: node.to })
         return false
       }
 
@@ -448,6 +465,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
           const callout = parseCalloutBlock(state.sliceDoc(node.from, node.to).split("\n"))
           if (callout) {
             excludedMentionRanges.push({ from: node.from, to: node.to })
+            excludedLinkRanges.push({ from: node.from, to: node.to })
             decorations.push(
               Decoration.replace({
                 widget: new CalloutWidget(callout, node.from),
@@ -491,6 +509,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
       if (name === "StrongEmphasis" || name === "Emphasis" || name === "Strikethrough" || name === "InlineCode") {
         if (name === "InlineCode") {
           excludedMentionRanges.push({ from: node.from, to: node.to })
+          excludedLinkRanges.push({ from: node.from, to: node.to })
         }
         const markClass =
           name === "StrongEmphasis"
@@ -517,25 +536,62 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
 
       // Links
       if (name === "Link") {
+        excludedLinkRanges.push({ from: node.from, to: node.to })
         const urlNode = node.node.getChild("URL")
-        const href = urlNode ? state.sliceDoc(urlNode.from, urlNode.to) : ""
+        const rawHref = urlNode ? state.sliceDoc(urlNode.from, urlNode.to) : ""
+        const href = rawHref ? normalizeExternalHref(rawHref) : null
         if (urlNode) {
           excludedMentionRanges.push({ from: urlNode.from, to: urlNode.to })
         }
         const marks = node.node.getChildren("LinkMark")
         const textStart = marks[0]?.to ?? node.from
         const textEnd = marks[1]?.from ?? node.to
+        const attrs = href ? linkMarkAttributes(href) : {}
         if (textEnd > textStart) {
           decorations.push(
             Decoration.mark({
               class: "cm-live-link",
-              attributes: href ? { "data-href": href } : {},
+              attributes: attrs,
             }).range(textStart, textEnd),
           )
         }
-        if (!selectionTouches(state, node.from, node.to) && marks.length >= 2) {
+        const expanded = selectionTouches(state, node.from, node.to)
+        if (!expanded && marks.length >= 2) {
           decorations.push(Decoration.replace({}).range(node.from, marks[0].to))
           decorations.push(Decoration.replace({}).range(marks[1].from, node.to))
+        } else if (expanded && urlNode && href && urlNode.to > urlNode.from) {
+          decorations.push(
+            Decoration.mark({
+              class: "cm-live-link",
+              attributes: attrs,
+            }).range(urlNode.from, urlNode.to),
+          )
+        }
+        return
+      }
+
+      // Autolinks (<https://...> or <mailto:...>)
+      if (name === "Autolink") {
+        excludedLinkRanges.push({ from: node.from, to: node.to })
+        excludedMentionRanges.push({ from: node.from, to: node.to })
+        const raw = state.sliceDoc(node.from, node.to)
+        const href = normalizeExternalHref(raw)
+        if (href) {
+          const hasAngles = raw.startsWith("<") && raw.endsWith(">") && raw.length > 2
+          const innerFrom = hasAngles ? node.from + 1 : node.from
+          const innerTo = hasAngles ? node.to - 1 : node.to
+          if (innerTo > innerFrom) {
+            decorations.push(
+              Decoration.mark({
+                class: "cm-live-link",
+                attributes: linkMarkAttributes(href),
+              }).range(innerFrom, innerTo),
+            )
+          }
+          if (hasAngles && !selectionTouches(state, node.from, node.to)) {
+            decorations.push(Decoration.replace({}).range(node.from, node.from + 1))
+            decorations.push(Decoration.replace({}).range(node.to - 1, node.to))
+          }
         }
         return
       }
@@ -575,8 +631,22 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
     },
   })
 
-  // Task ID @mentions outside code blocks and inline code
+  // Bare URLs and mailto links outside code, Markdown links, and autolinks
   const docText = state.doc.toString()
+  for (const bare of findBareUrlsInText(docText)) {
+    if (rangesOverlap(excludedLinkRanges, bare.from, bare.to)) {
+      continue
+    }
+    excludedMentionRanges.push({ from: bare.from, to: bare.to })
+    decorations.push(
+      Decoration.mark({
+        class: "cm-live-link",
+        attributes: linkMarkAttributes(bare.href),
+      }).range(bare.from, bare.to),
+    )
+  }
+
+  // Task ID @mentions outside code blocks, inline code, and URLs
   MENTION_MATCH_RE.lastIndex = 0
   let match: RegExpExecArray | null
   while ((match = MENTION_MATCH_RE.exec(docText)) !== null) {

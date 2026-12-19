@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-121",
+  "aliases": [],
+  "title": "Make Links Clickable in Markdown Editors",
+  "description": "## Current\n\nNot clickable in edit mode, unsure about new task mode.\n\n## Proposed\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "622a1bad-c365-4903-9940-fa2d763a4221",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-19)\n\n1. **Click gesture in editors**: **`Ctrl+Click`** (or `Cmd+Click` on macOS) opens links inside all `MarkdownEditor` instances, consistent with `@ID-###` task mentions. Plain click always places the caret to edit the link text/URL.\n2. **Visual cues & clean interception**:\n   - Show a hover tooltip on links containing the target URL and `Ctrl+Click` hint (localized via `koma/src/strings.ts`).\n   - Switch link cursor to `pointer` when `Ctrl` (or `Meta`) is held over the editor (staying `text` cursor during normal editing).\n   - Intercept `Ctrl+mousedown` (primary button) on links in CodeMirror cleanly so clicking to open does not place a cursor, trigger multi-selection, expand raw `[label](url)` Markdown syntax, or drop the click event before opening (and avoid double-opening between CodeMirror's handler and `MarkdownMentionScope`).\n3. **Supported link formats & schemes**:\n   - Recognize Markdown `[label](url)` links, `<url>` autolinks, and bare GFM URLs (`https://...`, `http://...`, `www....`, and `mailto:...`) outside inline code and fenced code blocks.\n   - Share a single URL validation/normalization helper across `MarkdownEditor` / `livePreviewExtension.ts` and `MarkdownBody.tsx` that allows `http://`, `https://`, `mailto:`, and `www.` (normalized to `https://www.` on open), matching what Tauri's `opener:default` capability permits while keeping read-only comments/checks aligned.\n4. **Scope**: Applies to every `MarkdownEditor` instance (Task Drawer freeform & structured template fields, New Task modal, comment composer, Templates editor) plus `MarkdownBody` scheme parity; single-line plain inputs (title, changelog entry) stay unchanged.\n\n**Current state**: `koma/src/components/MarkdownEditor.tsx` wraps CodeMirror 6 in `<MarkdownMentionScope onOpenTask={onOpenTask} requireModifierToOpen>`, and `koma/src/components/livePreviewExtension.ts` only decorates `Link` (`[label](url)`) nodes with `.cm-live-link` + `data-href` (ignoring bare URLs and `Autolink` nodes completely). `koma/src/index.css` styles `.cm-live-link` without a pointer cursor, no hover `title` attribute is set, and `koma/src/components/MarkdownBody.tsx` restricts href opening to `/^https?:\\/\\//i`.\n\n**Assumed, not discussed**:\n- Links inside inline `` `code` `` and fenced code blocks remain plain non-clickable text.\n- Trailing sentence punctuation (e.g. `.`, `,`, `)`, `;`) is not swallowed into bare URLs.\n- Title tightened from *\"Make links in text fields clickable\"* to *\"Make Links Clickable in Markdown Editors\"*.\n\n**Effort (`s`)**: Self-contained frontend work across `livePreviewExtension.ts`, `MarkdownEditor.tsx`, `MarkdownBody.tsx`, `index.css`, `strings.ts`, and Vitest coverage in `markdownEditing.test.ts` (no Rust or Tauri capability changes required since `opener:default` already permits `http`, `https`, and `mailto`).",
+      "created_at": "2026-12-19T17:49:16Z",
+      "updated_at": "2026-12-19T17:49:16Z"
+    },
+    {
+      "id": "3e88879c-98db-4db3-8def-394744d52a3f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-121 (effort s): adding shared external URL normalization and bare URL detection, Ctrl+Click opening with tooltip and modifier cursor in MarkdownEditor, and scheme parity in MarkdownBody.",
+      "created_at": "2026-12-19T18:02:55Z",
+      "updated_at": "2026-12-19T18:02:55Z"
+    },
+    {
+      "id": "8bf62662-102f-4923-8319-7788de4686d4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-121 (v0.1.110).\n\n1. Added shared `normalizeExternalHref` and `findBareUrlsInText` helpers in `koma/src/markdownEditing.ts` accepting `http://`, `https://`, `www.` (normalized to `https://www.`), and `mailto:` while rejecting unsafe/invalid schemes and trimming trailing sentence punctuation while preserving balanced parentheses.\n2. Updated `koma/src/components/livePreviewExtension.ts` to decorate `Link` labels (plus raw URLs while expanded), `Autolink` nodes (hiding `<` and `>` when unfocused), and bare URLs outside code blocks/inline code with `cm-live-link`, `data-href`, and localized `title` tooltip (`strings.markdown.linkOpenHint`).\n3. Updated `koma/src/components/MarkdownEditor.tsx` to intercept primary `Ctrl/Cmd+mousedown` cleanly without caret placement or double-opening via `MarkdownMentionScope`, and toggle `.koma-cm-mod-held` for pointer cursor styling in `koma/src/index.css`.\n4. Updated `koma/src/components/MarkdownBody.tsx` to share `normalizeExternalHref`, added Vitest coverage in `koma/src/markdownEditing.test.ts`, updated `FEATURES.md` and `CHANGELOG.md`, bumped to `v0.1.110`, and verified `Check.cmd` + Vite production build cleanly.",
+      "created_at": "2026-12-19T18:04:50Z",
+      "updated_at": "2026-12-19T18:04:50Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "review_since": "2026-12-19T18:04:50Z",
+  "changelog_entry": "Made Markdown links, autolinks, and bare http/https/www/mailto URLs Ctrl+Click-able across all MarkdownEditor instances with URL tooltips, modifier pointer cursors, clean mousedown interception, and shared URL validation in MarkdownBody.",
+  "created_at": "2026-12-19T16:31:53Z",
+  "updated_at": "2026-12-19T18:04:50Z",
+  "closed_at": null
+}

@@ -418,3 +418,93 @@ export function parseCalloutBlock(rawLines: ReadonlyArray<string>): ParsedCallou
     body: stripped.slice(1).join("\n").trimEnd(),
   }
 }
+
+const MAILTO_RE = /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i
+const BARE_URL_RE = /(?:https?:\/\/|mailto:[^\s@]+@[^\s@]+\.[^\s@]+|www\.)[^\s<>]*/gi
+const TRAILING_PUNCT_RE = /[.,;:!?'"]$/
+
+/**
+ * Validates and normalizes an external link target for opening through the system shell.
+ * Accepts `http://`, `https://`, `mailto:`, and `www.` (normalized to `https://www.`).
+ * Rejects unsafe or relative schemes (`javascript:`, `file:`, `data:`, etc.).
+ */
+export function normalizeExternalHref(raw: string): string | null {
+  let candidate = raw.trim()
+  if (candidate.startsWith("<") && candidate.endsWith(">")) {
+    candidate = candidate.slice(1, -1).trim()
+  }
+  if (!candidate || /\s/.test(candidate)) {
+    return null
+  }
+  if (/^mailto:/i.test(candidate)) {
+    return MAILTO_RE.test(candidate) ? candidate : null
+  }
+  const withScheme = /^www\./i.test(candidate) ? `https://${candidate}` : candidate
+  if (!/^https?:\/\//i.test(withScheme)) {
+    return null
+  }
+  try {
+    const parsed = new URL(withScheme)
+    if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname) {
+      return null
+    }
+    return withScheme
+  } catch {
+    return null
+  }
+}
+
+function trimBareUrlCandidate(raw: string): string {
+  let trimmed = raw
+  while (trimmed.length > 0) {
+    if (TRAILING_PUNCT_RE.test(trimmed) || /[\]}>]$/.test(trimmed)) {
+      trimmed = trimmed.slice(0, -1)
+      continue
+    }
+    if (trimmed.endsWith(")")) {
+      const openCount = (trimmed.match(/\(/g) ?? []).length
+      const closeCount = (trimmed.match(/\)/g) ?? []).length
+      if (closeCount > openCount) {
+        trimmed = trimmed.slice(0, -1)
+        continue
+      }
+    }
+    break
+  }
+  return trimmed
+}
+
+export interface BareUrlMatch {
+  from: number
+  to: number
+  raw: string
+  href: string
+}
+
+/**
+ * Finds bare `http://`, `https://`, `www.`, and `mailto:` links inside raw Markdown text,
+ * excluding trailing sentence punctuation and preserving balanced parentheses.
+ */
+export function findBareUrlsInText(text: string): BareUrlMatch[] {
+  const matches: BareUrlMatch[] = []
+  BARE_URL_RE.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = BARE_URL_RE.exec(text)) !== null) {
+    const start = match.index
+    const prev = start > 0 ? text[start - 1] : ""
+    const startsWithWww = /^www\./i.test(match[0])
+    if (prev && (/[A-Za-z0-9]/.test(prev) || (startsWithWww && prev === "."))) {
+      continue
+    }
+    const raw = trimBareUrlCandidate(match[0])
+    if (!raw) {
+      continue
+    }
+    const href = normalizeExternalHref(raw)
+    if (!href) {
+      continue
+    }
+    matches.push({ from: start, to: start + raw.length, raw, href })
+  }
+  return matches
+}

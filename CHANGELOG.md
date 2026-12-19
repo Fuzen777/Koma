@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.110 - 2026-12-19
+
+### Improvements
+
+- Made links (`[label](url)`, `<url>` autolinks, and bare `http://`, `https://`, `www.`, and `mailto:` URLs outside code) `Ctrl+Click` / `Cmd+Click`-able across all `MarkdownEditor` instances with a URL tooltip, modifier pointer cursor, clean `mousedown` interception (no caret jump or double-open), and shared URL validation in `MarkdownBody` (`KOMA-121`).
+
 ## 0.1.109 - 2026-12-19
 
 ### Features

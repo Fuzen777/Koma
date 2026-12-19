@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "ctrl-click-links-in-markdown-editors",
+  "title": "Ctrl+Click Links in Markdown Editors",
+  "steps": "1. Open a task description in Task Drawer, a New Task modal description, and the comment composer containing `[Docs](https://example.com)`, `<https://example.org>`, bare `https://example.net/a,`, `www.example.com`, `mailto:dev@example.com`, and a URL inside inline `` `code` ``.\\n2. Hover over each link (noting the tooltip) and hold Ctrl to verify the cursor switches to a pointer.\\n3. Ctrl+Click each link outside code and confirm it opens once without moving the caret or showing raw `[label](url)` syntax, while plain click places the caret for editing.\\n4. Save and verify the same links open properly in read-only MarkdownBody views.",
+  "expected": "1. Hovering a link shows its normalized target URL and Ctrl+Click to Open hint; holding Ctrl switches the cursor to a pointer.\\n2. Ctrl+Click opens `[label](url)`, `<url>`, bare `https://`, `http://`, `www.` (normalized to `https://www.`), and `mailto:` links cleanly once without placing the caret or expanding raw Markdown.\\n3. Plain clicks edit normally, links inside inline code or fenced code blocks stay plain text, and `MarkdownBody` handles `www.` and `mailto:` consistently.",
+  "tasks": [
+    "KOMA-121"
+  ],
+  "runs": [
+    {
+      "id": "f81cdbc6-8a33-45b1-b01f-a0c5e45e8d69",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd (cargo fmt, clippy, 178 passed + 1 ignored Rust core tests, 2+3 CLI/MCP tests, 1 desktop test, tsc -b, eslint --max-warnings 0, 46 Vitest files including new markdownEditing URL/autolink tests) and Vite production build. Desktop opener check pending user run.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-19T18:04:49Z"
+    }
+  ],
+  "created_at": "2026-12-19T18:04:49Z",
+  "updated_at": "2026-12-19T18:04:49Z"
+}

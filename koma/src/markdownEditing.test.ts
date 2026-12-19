@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest"
 import {
   addTableColumn,
   addTableRow,
+  findBareUrlsInText,
   insertCalloutTemplate,
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
+  normalizeExternalHref,
   parseCalloutBlock,
   parseMarkdownTable,
   removeTableRow,
@@ -17,7 +19,11 @@ import {
 } from "./markdownEditing"
 
 const editorSources = import.meta.glob<string>(
-  ["./components/MarkdownEditor.tsx", "./components/livePreviewExtension.ts"],
+  [
+    "./components/MarkdownEditor.tsx",
+    "./components/MarkdownBody.tsx",
+    "./components/livePreviewExtension.ts",
+  ],
   {
     query: "?raw",
     import: "default",
@@ -150,5 +156,37 @@ describe("MarkdownEditor full-height click area", () => {
     const livePreviewSource = editorSources["./components/livePreviewExtension.ts"] ?? ""
     expect(livePreviewSource).toContain("input.tabIndex = -1")
     expect(livePreviewSource).toContain("btn.tabIndex = -1")
+    expect(livePreviewSource).toContain('name === "Autolink"')
+    expect(livePreviewSource).toContain("findBareUrlsInText")
+    expect(source).toContain("mousedown(event)")
+    expect(source).toContain("koma-cm-mod-held")
+    const bodySource = editorSources["./components/MarkdownBody.tsx"] ?? ""
+    expect(bodySource).toContain("normalizeExternalHref")
+  })
+})
+
+describe("external link normalization and bare URL detection", () => {
+  it("normalizes safe external schemes and rejects unsafe or invalid targets", () => {
+    expect(normalizeExternalHref("https://example.com/docs")).toBe("https://example.com/docs")
+    expect(normalizeExternalHref("http://example.com")).toBe("http://example.com")
+    expect(normalizeExternalHref("www.example.com/path")).toBe("https://www.example.com/path")
+    expect(normalizeExternalHref("<https://example.com>")).toBe("https://example.com")
+    expect(normalizeExternalHref("mailto:dev@example.com")).toBe("mailto:dev@example.com")
+    expect(normalizeExternalHref("javascript:alert(1)")).toBeNull()
+    expect(normalizeExternalHref("file:///C:/secret.txt")).toBeNull()
+    expect(normalizeExternalHref("/relative/path")).toBeNull()
+    expect(normalizeExternalHref("not a url")).toBeNull()
+  })
+
+  it("finds bare URLs without swallowing trailing punctuation or breaking balanced parens", () => {
+    const text =
+      "See https://example.com/a, (www.example.org/b), https://en.wikipedia.org/wiki/Rust_(programming_language). Also mailto:team@example.com! Ignore foo.www.bar.com."
+    const found = findBareUrlsInText(text)
+    expect(found.map((entry) => entry.href)).toEqual([
+      "https://example.com/a",
+      "https://www.example.org/b",
+      "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "mailto:team@example.com",
+    ])
   })
 })

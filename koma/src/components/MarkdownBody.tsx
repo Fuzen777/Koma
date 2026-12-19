@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type ChangeEvent, type MouseEvent, type ReactNode } from "react"
 import { openExternalUrl } from "../api"
 import { renderMarkdownToHtml } from "../markdown"
-import { toggleChecklistItemAt } from "../markdownEditing"
+import { normalizeExternalHref, toggleChecklistItemAt } from "../markdownEditing"
 import { isDocumentDarkTheme, renderMermaidSvg } from "../mermaidRender"
 import { strings } from "../strings"
 import { useTaskHover } from "../taskHover"
@@ -45,10 +45,11 @@ export function MarkdownMentionScope({
     const link = target?.closest<HTMLAnchorElement>("a[href], [data-href]")
     if (link) {
       const href = link.getAttribute("href") ?? link.getAttribute("data-href")
-      if (href && /^https?:\/\//i.test(href)) {
+      const normalized = href ? normalizeExternalHref(href) : null
+      if (normalized) {
         event.preventDefault()
         event.stopPropagation()
-        void openExternalUrl(href)
+        void openExternalUrl(normalized)
       }
     }
   }

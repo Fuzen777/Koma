@@ -488,6 +488,16 @@ select optgroup {
   text-underline-offset: 2px;
 }
 
+.koma-cm-editor .cm-live-link:hover {
+  color: var(--color-accent-hover);
+}
+
+.koma-cm-editor.koma-cm-mod-held .cm-live-link,
+.koma-cm-editor.koma-cm-mod-held .koma-mention-chip,
+.koma-cm-editor.koma-cm-mod-held a[href] {
+  cursor: pointer;
+}
+
 .koma-cm-editor .cm-live-bullet {
   color: var(--color-fg-muted);
   font-weight: 600;
