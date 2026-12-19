@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.113 - 2026-12-19
+
+### Features
+
+- Added atomic batch subproject management (`Engine::update_project`) supporting adding (auto-slugified unique IDs or explicit IDs, reserving `"none"`), updating (`name`, nullable `folder`, nullable `description`, keeping `id` immutable), and removing subprojects (refusing removal by default when tasks remain unless `on_tasks: "clear"` or `move_to` is specified; updating matching `template.default_subproject` references) (`KOMA-123`).
+- Added the `koma_update_project` MCP tool (registered in `MCP_SAFE_TOOLS`, allowing `add`/`update` under `--no-destructive` while rejecting non-empty `subprojects.remove` with `TOOL_DISABLED`) and `koma subproject list|add|update|remove|apply` CLI commands (`--file`/`--stdin` batch JSON, `--clear-tasks`/`--move-to`) (`KOMA-123`).
+
 ## 0.1.112 - 2026-12-19
 
 ### Improvements

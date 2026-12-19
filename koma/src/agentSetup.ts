@@ -2,6 +2,7 @@
 export const MCP_SAFE_TOOLS = [
   "koma_prime",
   "koma_list_projects",
+  "koma_update_project",
   "koma_list_tasks",
   "koma_ready_tasks",
   "koma_get_task",

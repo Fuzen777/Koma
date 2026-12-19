@@ -342,7 +342,7 @@ fn mcp_stdio_round_trip() {
     assert_eq!(responses[1]["id"], 2);
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        20
+        21
     );
 
     let ready_text = responses[3]["result"]["content"][0]["text"]
@@ -431,6 +431,18 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
                 "method": "tools/call",
                 "params": { "name": "koma_move_task", "arguments": { "id": "KOTO-001", "target_project": "KOTO" } }
             }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": { "name": "koma_update_project", "arguments": { "subprojects": { "add": [{ "name": "Audio" }] } } }
+            }),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": { "name": "koma_update_project", "arguments": { "subprojects": { "remove": [{ "id": "audio" }] } } }
+            }),
         ];
 
         for req in requests {
@@ -460,7 +472,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .lines()
         .collect::<Result<Vec<_>, _>>()
         .expect("read stdout lines");
-    assert_eq!(lines.len(), 5);
+    assert_eq!(lines.len(), 7);
 
     let responses: Vec<Value> = lines
         .iter()
@@ -473,7 +485,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(|t| t.get("name").and_then(Value::as_str))
         .collect();
-    assert_eq!(tool_names.len(), 18);
+    assert_eq!(tool_names.len(), 19);
     assert!(!tool_names.contains(&"koma_delete_task"));
     assert!(!tool_names.contains(&"koma_move_task"));
 
@@ -489,7 +501,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    assert_eq!(prime_tools.len(), 18);
+    assert_eq!(prime_tools.len(), 19);
     assert!(!prime_tools.contains(&"koma_delete_task"));
     assert!(!prime_tools.contains(&"koma_move_task"));
 
@@ -501,6 +513,97 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         let err_val: Value = serde_json::from_str(err_text).unwrap();
         assert_eq!(err_val["code"], "TOOL_DISABLED", "{tool_name}");
     }
+    assert_eq!(responses[5]["result"]["isError"], false);
+    assert_eq!(responses[6]["result"]["isError"], true);
+    let remove_err: Value = serde_json::from_str(
+        responses[6]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(remove_err["code"], "TOOL_DISABLED");
+}
+
+#[test]
+fn cli_subproject_crud_and_stdin_batch() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Kotodama");
+    fs::create_dir_all(&proj).expect("create proj dir");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--prefix", "KOTO", "--name", "Kotodama", "--json"],
+    );
+
+    let added = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "add",
+            "Audio Engine",
+            "--folder",
+            "src/audio",
+            "--json",
+        ],
+    );
+    assert_eq!(added["added"], json!(["audio-engine"]));
+
+    let listed = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["id"], "audio-engine");
+
+    let updated = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "update",
+            "audio-engine",
+            "--name",
+            "Audio",
+            "--clear-folder",
+            "--json",
+        ],
+    );
+    assert_eq!(updated["subprojects"][0]["name"], "Audio");
+    assert!(updated["subprojects"][0].get("folder").is_none());
+
+    // Batch apply via stdin.
+    let mut child = Command::new(KOMA_BIN)
+        .current_dir(&proj)
+        .env("KOMA_DATA_DIR", &data_dir)
+        .args(["subproject", "apply", "--stdin", "--json"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn koma subproject apply");
+    {
+        let mut stdin = child.stdin.take().unwrap();
+        let patch = json!({
+            "add": [{ "id": "ui", "name": "UI" }],
+            "remove": [{ "id": "audio-engine" }]
+        });
+        write!(stdin, "{patch}").unwrap();
+    }
+    let out = child.wait_with_output().expect("wait apply");
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let parsed: Value = serde_json::from_slice(&out.stdout).expect("parse apply JSON");
+    assert_eq!(parsed["ok"], true);
+    assert_eq!(parsed["data"]["added"], json!(["ui"]));
+    assert_eq!(parsed["data"]["removed"], json!(["audio-engine"]));
+
+    let removed = run_koma(&data_dir, &proj, &["subproject", "remove", "ui", "--json"]);
+    assert_eq!(removed["removed"], json!(["ui"]));
+    let final_list = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert!(final_list.as_array().unwrap().is_empty());
 }
 
 #[test]

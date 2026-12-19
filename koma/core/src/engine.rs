@@ -30,8 +30,10 @@ use crate::inheritance::{
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
     MoveTaskInput, MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary,
-    ReorderTaskInput, StatusGroup, SubprojectCounts, SyncState, Task, TaskDetail, TaskFilter,
-    TaskPreview, TaskRecord, Template, UpdateTaskInput, validate_priority,
+    ReorderTaskInput, SUBPROJECT_NONE, StatusGroup, SubprojectCounts, SubprojectDef,
+    SubprojectTaskHandling, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord,
+    Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, subproject_id_from_name,
+    validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::template_structure;
@@ -831,6 +833,247 @@ impl Engine {
         }
 
         self.build_project_summary(&stored)
+    }
+
+    /// Applies an atomic batch patch to a project (currently `subprojects`: add, update, remove).
+    /// Validates every change before writing `.tasks/project.json`, task files, or SQLite.
+    pub fn update_project(
+        &self,
+        project_uid: &str,
+        input: UpdateProjectInput,
+    ) -> KomaResult<UpdateProjectResult> {
+        let _guard = self.lock_io()?;
+        let mut stored = self.require_project(project_uid)?;
+        let mut next_config = stored.config.clone();
+        let project_tasks = self.db.list_project_tasks(&stored.uid)?;
+
+        let mut added = Vec::new();
+        let mut updated = Vec::new();
+        let mut removed = Vec::new();
+        let mut reassignments: Vec<(String, Option<String>)> = Vec::new();
+        let mut templates_updated = 0_usize;
+
+        let find_subproject_index = |subs: &[SubprojectDef], needle: &str| -> Option<usize> {
+            let trimmed = needle.trim();
+            subs.iter()
+                .position(|s| s.id.eq_ignore_ascii_case(trimmed))
+                .or_else(|| {
+                    subs.iter()
+                        .position(|s| s.name.eq_ignore_ascii_case(trimmed))
+                })
+        };
+
+        let normalize_opt_text = |value: Option<String>| -> Option<String> {
+            value
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+
+        if let Some(patch) = input.subprojects {
+            // 1. Adds.
+            for entry in patch.add {
+                let name = entry.name.trim().to_string();
+                if name.is_empty() {
+                    return Err(KomaError::Validation(
+                        "Subproject name cannot be empty".to_string(),
+                    ));
+                }
+                let id = match entry.id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(raw_id) => {
+                        if raw_id.eq_ignore_ascii_case(SUBPROJECT_NONE) {
+                            return Err(KomaError::Validation(format!(
+                                "'{SUBPROJECT_NONE}' is reserved and cannot be a subproject id"
+                            )));
+                        }
+                        if next_config
+                            .subprojects
+                            .iter()
+                            .any(|s| s.id.eq_ignore_ascii_case(raw_id))
+                        {
+                            return Err(KomaError::Validation(format!(
+                                "Duplicate subproject id: {raw_id}"
+                            )));
+                        }
+                        raw_id.to_string()
+                    }
+                    None => subproject_id_from_name(&name, &next_config.subprojects),
+                };
+                next_config.subprojects.push(SubprojectDef {
+                    id: id.clone(),
+                    name,
+                    folder: normalize_opt_text(entry.folder),
+                    description: normalize_opt_text(entry.description),
+                });
+                added.push(id);
+            }
+
+            // 2. Updates (subproject ID stays immutable).
+            for entry in patch.update {
+                let target = entry.id.trim();
+                let Some(idx) = find_subproject_index(&next_config.subprojects, target) else {
+                    return Err(KomaError::Validation(format!(
+                        "Subproject '{target}' not found"
+                    )));
+                };
+                let sub = &mut next_config.subprojects[idx];
+                if let Some(raw_name) = entry.name {
+                    let trimmed = raw_name.trim().to_string();
+                    if trimmed.is_empty() {
+                        return Err(KomaError::Validation(format!(
+                            "Subproject '{}' name cannot be empty",
+                            sub.id
+                        )));
+                    }
+                    sub.name = trimmed;
+                }
+                if let Some(folder) = entry.folder {
+                    sub.folder = normalize_opt_text(folder);
+                }
+                if let Some(description) = entry.description {
+                    sub.description = normalize_opt_text(description);
+                }
+                updated.push(sub.id.clone());
+            }
+
+            // 3. Removals (validated completely before building final list).
+            let mut removed_indices = HashSet::new();
+            let mut pending_removals = Vec::with_capacity(patch.remove.len());
+            for entry in patch.remove {
+                if entry.on_tasks.is_some() && entry.move_to.is_some() {
+                    return Err(KomaError::Validation(format!(
+                        "Pass at most one of on_tasks or move_to when removing subproject '{}'",
+                        entry.id
+                    )));
+                }
+                let target = entry.id.trim();
+                let Some(idx) = find_subproject_index(&next_config.subprojects, target) else {
+                    return Err(KomaError::Validation(format!(
+                        "Subproject '{target}' not found"
+                    )));
+                };
+                if !removed_indices.insert(idx) {
+                    return Err(KomaError::Validation(format!(
+                        "Subproject '{}' is listed for removal more than once",
+                        next_config.subprojects[idx].id
+                    )));
+                }
+                pending_removals.push((
+                    next_config.subprojects[idx].id.clone(),
+                    entry.on_tasks,
+                    entry.move_to,
+                ));
+            }
+
+            let remaining_subs: Vec<SubprojectDef> = next_config
+                .subprojects
+                .iter()
+                .enumerate()
+                .filter(|(idx, _)| !removed_indices.contains(idx))
+                .map(|(_, sub)| sub.clone())
+                .collect();
+
+            for (old_id, on_tasks, move_to) in pending_removals {
+                let matching_count = project_tasks
+                    .iter()
+                    .filter(|row| {
+                        row.task
+                            .subproject
+                            .as_deref()
+                            .is_some_and(|s| s.eq_ignore_ascii_case(&old_id))
+                    })
+                    .count();
+
+                let destination = if let Some(raw_dest) = move_to {
+                    let dest_trimmed = raw_dest.trim();
+                    if dest_trimmed.is_empty() {
+                        return Err(KomaError::Validation(format!(
+                            "move_to cannot be empty when removing subproject '{old_id}'"
+                        )));
+                    }
+                    let Some(dest_idx) = find_subproject_index(&remaining_subs, dest_trimmed)
+                    else {
+                        return Err(KomaError::Validation(format!(
+                            "Destination subproject '{dest_trimmed}' not found (or also being removed)"
+                        )));
+                    };
+                    Some(remaining_subs[dest_idx].id.clone())
+                } else if on_tasks == Some(SubprojectTaskHandling::Clear) || matching_count == 0 {
+                    None
+                } else {
+                    return Err(KomaError::Validation(format!(
+                        "Subproject '{old_id}' still has {matching_count} task(s). Pass on_tasks='clear' or move_to='<subproject>' to remove it."
+                    )));
+                };
+
+                removed.push(old_id.clone());
+                reassignments.push((old_id, destination));
+            }
+
+            next_config.subprojects = remaining_subs;
+
+            // 4. Update matching template default_subproject references.
+            for template in &mut next_config.templates {
+                if let Some(default_sub) = template.default_subproject.as_deref()
+                    && let Some((_, replacement)) = reassignments
+                        .iter()
+                        .find(|(old_id, _)| old_id.eq_ignore_ascii_case(default_sub))
+                {
+                    template.default_subproject = replacement.clone();
+                    templates_updated += 1;
+                }
+            }
+        }
+
+        // Validate completely before touching disk or SQLite.
+        regenerate_snapshot(&mut next_config, &self.db.load_settings()?.global_taxonomy);
+        next_config.validate()?;
+
+        let mut tasks_updated = 0_usize;
+        let has_changes = !added.is_empty()
+            || !updated.is_empty()
+            || !removed.is_empty()
+            || templates_updated > 0;
+        if has_changes {
+            let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
+            self.self_writes
+                .record_write(&project_config_path(&tasks_dir));
+            write_project_config(&tasks_dir, &next_config)?;
+
+            stored.config = next_config.clone();
+            stored.updated_at = now_rfc3339();
+            self.db.upsert_project(&stored)?;
+
+            if !reassignments.is_empty() {
+                let now = now_rfc3339();
+                for row in &project_tasks {
+                    let Some(current_sub) = row.task.subproject.as_deref() else {
+                        continue;
+                    };
+                    if let Some((_, replacement)) = reassignments
+                        .iter()
+                        .find(|(old_id, _)| old_id.eq_ignore_ascii_case(current_sub))
+                    {
+                        let mut task = row.task.clone();
+                        task.subproject = replacement.clone();
+                        task.updated_at = now.clone();
+                        self.persist_task_mutation(&stored, row, &task, row.status_group)?;
+                        tasks_updated += 1;
+                    }
+                }
+            }
+        }
+
+        Ok(UpdateProjectResult {
+            project_uid: stored.uid,
+            project_name: stored.name,
+            project_prefix: stored.prefix,
+            subprojects: next_config.subprojects,
+            added,
+            updated,
+            removed,
+            tasks_updated,
+            templates_updated,
+        })
     }
 
     /// Resolves a project by explicit selector, upward `.tasks/project.json` scan, or registered path prefix.
@@ -3484,5 +3727,194 @@ mod tests {
             .unwrap();
         assert_eq!(after_sync.divergence_count, 1);
         assert_eq!(after_sync.open_count, 1);
+    }
+
+    #[test]
+    fn update_project_applies_atomic_subproject_batches_and_template_updates() {
+        use crate::model::{
+            AddSubprojectInput, RemoveSubprojectInput, SubprojectsPatch, UpdateSubprojectInput,
+        };
+
+        let sandbox = TempDir::new().expect("tempdir");
+        let proj_dir = sandbox.path().join("BatchProj");
+        let engine = Engine::open_in_memory().expect("engine");
+        let proj = engine.init_project(&proj_dir, "BatchProj", "BAT").unwrap();
+
+        // Batch add with auto-slug, explicit ID, and reserved "none" rejection.
+        assert!(
+            engine
+                .update_project(
+                    &proj.uid,
+                    UpdateProjectInput {
+                        subprojects: Some(SubprojectsPatch {
+                            add: vec![
+                                AddSubprojectInput {
+                                    name: "Valid Area".to_string(),
+                                    ..Default::default()
+                                },
+                                AddSubprojectInput {
+                                    id: Some("none".to_string()),
+                                    name: "Reserved".to_string(),
+                                    ..Default::default()
+                                },
+                            ],
+                            ..Default::default()
+                        }),
+                    },
+                )
+                .is_err()
+        );
+        // Atomic: nothing written when a batch entry fails validation.
+        assert!(
+            engine
+                .require_project(&proj.uid)
+                .unwrap()
+                .config
+                .subprojects
+                .is_empty()
+        );
+
+        let added = engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        add: vec![
+                            AddSubprojectInput {
+                                name: "Audio Engine".to_string(),
+                                folder: Some("src/audio".to_string()),
+                                description: Some("Playback pipeline".to_string()),
+                                ..Default::default()
+                            },
+                            AddSubprojectInput {
+                                id: Some("ui".to_string()),
+                                name: "UI".to_string(),
+                                ..Default::default()
+                            },
+                        ],
+                        ..Default::default()
+                    }),
+                },
+            )
+            .unwrap();
+        assert_eq!(added.added, vec!["audio-engine", "ui"]);
+        assert_eq!(added.subprojects.len(), 2);
+
+        // Attach a template default_subproject and tasks.
+        let mut cfg = engine.require_project(&proj.uid).unwrap().config;
+        cfg.templates.push(Template {
+            id: "audio-tpl".to_string(),
+            name: "Audio".to_string(),
+            title_prefix: None,
+            default_type: Some("feature".to_string()),
+            default_status: Some("pending".to_string()),
+            default_priority: None,
+            default_labels: Vec::new(),
+            body: String::new(),
+            discard_untouched_body: false,
+            enforce_structure: false,
+            allow_empty_headers: false,
+            default_subproject: Some("audio-engine".to_string()),
+        });
+        engine.update_project_config(&proj.uid, cfg).unwrap();
+
+        let task_a = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Audio task".to_string(),
+                subproject: Some("audio-engine".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let task_ui = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "UI task".to_string(),
+                subproject: Some("ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Removing a subproject that still has tasks refuses by default.
+        assert!(
+            engine
+                .update_project(
+                    &proj.uid,
+                    UpdateProjectInput {
+                        subprojects: Some(SubprojectsPatch {
+                            remove: vec![RemoveSubprojectInput {
+                                id: "audio-engine".to_string(),
+                                ..Default::default()
+                            }],
+                            ..Default::default()
+                        }),
+                    },
+                )
+                .is_err()
+        );
+
+        let batch = engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        add: vec![AddSubprojectInput {
+                            id: Some("core-audio".to_string()),
+                            name: "Core Audio".to_string(),
+                            ..Default::default()
+                        }],
+                        update: vec![UpdateSubprojectInput {
+                            id: "Audio Engine".to_string(),
+                            folder: Some(None),
+                            description: Some(Some("Updated".to_string())),
+                            ..Default::default()
+                        }],
+                        remove: vec![
+                            RemoveSubprojectInput {
+                                id: "audio-engine".to_string(),
+                                move_to: Some("core-audio".to_string()),
+                                ..Default::default()
+                            },
+                            RemoveSubprojectInput {
+                                id: "ui".to_string(),
+                                on_tasks: Some(SubprojectTaskHandling::Clear),
+                                ..Default::default()
+                            },
+                        ],
+                    }),
+                },
+            )
+            .unwrap();
+        assert_eq!(batch.added, vec!["core-audio"]);
+        assert_eq!(batch.updated, vec!["audio-engine"]);
+        assert_eq!(batch.removed, vec!["audio-engine", "ui"]);
+        assert_eq!(batch.tasks_updated, 2);
+        assert_eq!(batch.templates_updated, 1);
+        assert_eq!(batch.subprojects.len(), 1);
+        assert_eq!(batch.subprojects[0].id, "core-audio");
+
+        assert_eq!(
+            engine
+                .get_task(&task_a.task.id, Some(&proj.uid))
+                .unwrap()
+                .task
+                .subproject
+                .as_deref(),
+            Some("core-audio")
+        );
+        assert_eq!(
+            engine
+                .get_task(&task_ui.task.id, Some(&proj.uid))
+                .unwrap()
+                .task
+                .subproject,
+            None
+        );
+        assert_eq!(
+            engine.require_project(&proj.uid).unwrap().config.templates[0]
+                .default_subproject
+                .as_deref(),
+            Some("core-audio")
+        );
     }
 }

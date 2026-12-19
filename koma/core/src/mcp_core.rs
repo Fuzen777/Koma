@@ -11,7 +11,8 @@ use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
-    MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateTaskInput,
+    MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
+    UpdateTaskInput,
 };
 use crate::similar::SimilarTasksQuery;
 use crate::template_structure;
@@ -25,6 +26,7 @@ const METHOD_NOT_FOUND_CODE: i64 = -32601;
 pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_prime",
     "koma_list_projects",
+    "koma_update_project",
     "koma_list_tasks",
     "koma_ready_tasks",
     "koma_get_task",
@@ -290,6 +292,22 @@ fn handle_tools_call(
             format!(
                 "Tool '{name}' is disabled because the Koma MCP server is running with --no-destructive."
             ),
+        );
+    }
+
+    if options.no_destructive
+        && name == "koma_update_project"
+        && arguments
+            .get("subprojects")
+            .and_then(|s| s.get("remove"))
+            .and_then(Value::as_array)
+            .is_some_and(|arr| !arr.is_empty())
+    {
+        return tool_error_response(
+            id,
+            "TOOL_DISABLED",
+            "Removing subprojects via 'koma_update_project' is disabled because the Koma MCP server is running with --no-destructive."
+                .to_string(),
         );
     }
 
@@ -593,6 +611,14 @@ struct OptionalProjectArgs {
     project: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct UpdateProjectArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(flatten)]
+    input: UpdateProjectInput,
+}
+
 fn parse_tool_args<T: for<'de> Deserialize<'de>>(arguments: Value) -> KomaResult<T> {
     serde_json::from_value(arguments)
         .map_err(|err| KomaError::Validation(format!("Invalid tool arguments: {err}")))
@@ -676,6 +702,12 @@ fn dispatch_tool(
                 projects.retain(|proj| !proj.is_archived);
             }
             Ok(serde_json::to_value(projects)?)
+        }
+        "koma_update_project" => {
+            let args: UpdateProjectArgs = parse_tool_args(arguments)?;
+            let project_uid = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let result = engine.update_project(&project_uid, args.input)?;
+            Ok(serde_json::to_value(result)?)
         }
         "koma_list_tasks" => {
             let args: ListTasksArgs = parse_tool_args(arguments)?;
@@ -1133,6 +1165,65 @@ pub fn tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "include_archived": { "type": "boolean", "description": "Also list archived projects." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_update_project",
+            "description": "Apply an atomic batch patch to a project's settings (currently subprojects: add, update, remove). Subproject IDs are immutable after creation (omit id on add to slugify uniquely from name). Removing a subproject that still has tasks refuses by default unless on_tasks='clear' or move_to='<subproject>' is passed; matching template default_subproject values update too. Under --no-destructive, add and update remain available while non-empty subprojects.remove is rejected with TOOL_DISABLED.",
+            "annotations": local_write_annotations(false),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
+                    "subprojects": {
+                        "type": "object",
+                        "properties": {
+                            "add": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": { "type": "string", "description": "Optional unique ID (auto-slugified from name when omitted; 'none' is reserved)." },
+                                        "name": { "type": "string" },
+                                        "folder": { "type": "string" },
+                                        "description": { "type": "string" }
+                                    },
+                                    "required": ["name"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "update": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": { "type": "string", "description": "Existing subproject ID or name (ID stays immutable)." },
+                                        "name": { "type": "string" },
+                                        "folder": { "type": ["string", "null"], "description": "Pass null to clear." },
+                                        "description": { "type": ["string", "null"], "description": "Pass null to clear." }
+                                    },
+                                    "required": ["id"],
+                                    "additionalProperties": false
+                                }
+                            },
+                            "remove": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": { "type": "string", "description": "Existing subproject ID or name." },
+                                        "on_tasks": { "type": "string", "enum": ["clear"], "description": "Clear subproject on assigned tasks." },
+                                        "move_to": { "type": "string", "description": "Reassign tasks to another existing or newly added subproject ID or name." }
+                                    },
+                                    "required": ["id"],
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
                 },
                 "additionalProperties": false
             }
@@ -2114,5 +2205,104 @@ mod tests {
                     .unwrap();
             assert_eq!(body["code"], json!("TOOL_DISABLED"), "{tool_name}");
         }
+
+        // Safe mode allows koma_update_project add/update but rejects subprojects.remove.
+        let allowed_req = json!({
+            "jsonrpc": "2.0",
+            "id": 98,
+            "method": "tools/call",
+            "params": {
+                "name": "koma_update_project",
+                "arguments": {
+                    "subprojects": { "add": [{ "name": "Audio" }] }
+                }
+            }
+        });
+        let allowed_line =
+            handle_json_line_with_options(&engine, &proj, &allowed_req.to_string(), safe_opts)
+                .expect("response");
+        let allowed_resp: Value = serde_json::from_str(&allowed_line).unwrap();
+        assert_eq!(allowed_resp["result"]["isError"], json!(false));
+
+        let blocked_remove_req = json!({
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "tools/call",
+            "params": {
+                "name": "koma_update_project",
+                "arguments": {
+                    "subprojects": { "remove": [{ "id": "audio" }] }
+                }
+            }
+        });
+        let blocked_remove_line = handle_json_line_with_options(
+            &engine,
+            &proj,
+            &blocked_remove_req.to_string(),
+            safe_opts,
+        )
+        .expect("response");
+        let blocked_remove_resp: Value = serde_json::from_str(&blocked_remove_line).unwrap();
+        assert_eq!(blocked_remove_resp["result"]["isError"], json!(true));
+        let blocked_body: Value = serde_json::from_str(
+            blocked_remove_resp["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(blocked_body["code"], json!("TOOL_DISABLED"));
+    }
+
+    #[test]
+    fn update_project_tool_updates_prime_and_list_projects_immediately() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("proj");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+
+        let res = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_update_project",
+            json!({
+                "subprojects": {
+                    "add": [
+                        { "name": "Android App", "folder": "android" },
+                        { "id": "cli", "name": "CLI" }
+                    ]
+                }
+            }),
+            McpOptions::default(),
+        )
+        .expect("koma_update_project");
+        assert_eq!(res["added"], json!(["android-app", "cli"]));
+
+        let prime = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_prime",
+            json!({}),
+            McpOptions::default(),
+        )
+        .expect("koma_prime");
+        assert_eq!(
+            prime["active_project"]["subprojects"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+
+        let listed = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_list_projects",
+            json!({}),
+            McpOptions::default(),
+        )
+        .expect("koma_list_projects");
+        assert_eq!(listed[0]["subproject_counts"].as_array().unwrap().len(), 2);
     }
 }

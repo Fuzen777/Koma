@@ -148,6 +148,128 @@ pub struct SubprojectDef {
     pub description: Option<String>,
 }
 
+/// Generates a unique slugified subproject ID from `name`, avoiding the reserved `"none"` ID
+/// and any existing IDs (case-insensitive). Mirrors `subprojectIdFromName` in the frontend.
+pub fn subproject_id_from_name(name: &str, existing: &[SubprojectDef]) -> String {
+    let mut base = String::new();
+    let mut prev_dash = false;
+    for ch in name.trim().to_ascii_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() {
+            base.push(ch);
+            prev_dash = false;
+        } else if !base.is_empty() && !prev_dash {
+            base.push('-');
+            prev_dash = true;
+        }
+    }
+    while base.ends_with('-') {
+        base.pop();
+    }
+    if base.is_empty() {
+        base = "subproject".to_string();
+    }
+    let safe_base = if base.eq_ignore_ascii_case(SUBPROJECT_NONE) {
+        format!("{base}-1")
+    } else {
+        base
+    };
+    let mut candidate = safe_base.clone();
+    let mut suffix = 2_u32;
+    while existing
+        .iter()
+        .any(|sub| sub.id.eq_ignore_ascii_case(&candidate))
+    {
+        candidate = format!("{safe_base}-{suffix}");
+        suffix += 1;
+    }
+    candidate
+}
+
+/// Input entry for adding a subproject through `Engine::update_project`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddSubprojectInput {
+    #[serde(default)]
+    pub id: Option<String>,
+    pub name: String,
+    #[serde(default)]
+    pub folder: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+/// Explicit policy for tasks still assigned to a subproject being removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubprojectTaskHandling {
+    Clear,
+}
+
+/// Input entry for editing an existing subproject (`id` stays immutable).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateSubprojectInput {
+    #[serde(alias = "target")]
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    pub folder: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    pub description: Option<Option<String>>,
+}
+
+/// Input entry for removing a subproject, with explicit task reassignment/clearing options.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoveSubprojectInput {
+    #[serde(alias = "target")]
+    pub id: String,
+    #[serde(default)]
+    pub on_tasks: Option<SubprojectTaskHandling>,
+    #[serde(default)]
+    pub move_to: Option<String>,
+}
+
+/// Batch patch for adding, updating, and removing a project's subprojects atomically.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubprojectsPatch {
+    #[serde(default)]
+    pub add: Vec<AddSubprojectInput>,
+    #[serde(default)]
+    pub update: Vec<UpdateSubprojectInput>,
+    #[serde(default)]
+    pub remove: Vec<RemoveSubprojectInput>,
+}
+
+impl SubprojectsPatch {
+    pub fn is_empty(&self) -> bool {
+        self.add.is_empty() && self.update.is_empty() && self.remove.is_empty()
+    }
+
+    pub fn has_removals(&self) -> bool {
+        !self.remove.is_empty()
+    }
+}
+
+/// Patch input for `Engine::update_project` and the `koma_update_project` MCP tool.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateProjectInput {
+    #[serde(default)]
+    pub subprojects: Option<SubprojectsPatch>,
+}
+
+/// Summary returned by `Engine::update_project`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateProjectResult {
+    pub project_uid: String,
+    pub project_name: String,
+    pub project_prefix: String,
+    pub subprojects: Vec<SubprojectDef>,
+    pub added: Vec<String>,
+    pub updated: Vec<String>,
+    pub removed: Vec<String>,
+    pub tasks_updated: usize,
+    pub templates_updated: usize,
+}
+
 /// Where a project's version lives: a file relative to the project folder and an optional regex
 /// whose first capture group is the version (known files need none).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

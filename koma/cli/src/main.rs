@@ -14,10 +14,11 @@ use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
-    AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
-    MoveTaskInput, MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
-    StatusGroup, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord, TaskSyncResolution,
-    Template, UpdateTaskInput,
+    AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
+    DeferralNoteInput, Effort, MoveTaskInput, MoveTaskResult, ProjectSummary, ProjectSyncDirection,
+    ProjectSyncStatus, RemoveSubprojectInput, StatusGroup, SubprojectTaskHandling,
+    SubprojectsPatch, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
+    TaskSyncResolution, Template, UpdateProjectInput, UpdateSubprojectInput, UpdateTaskInput,
 };
 use koma_core::similar::SimilarTasksQuery;
 use koma_core::skills::{SkillInstallState, SkillTargetId};
@@ -209,6 +210,12 @@ enum Command {
         action: SkillAction,
     },
 
+    /// Manage subprojects for the current or named project.
+    Subproject {
+        #[command(subcommand)]
+        action: SubprojectAction,
+    },
+
     /// Start the stdio JSON-RPC 2.0 MCP server.
     Mcp {
         /// Omit destructive tools (`koma_delete_task`, `koma_move_task`) and reject calls to them.
@@ -249,6 +256,53 @@ enum SkillAction {
         /// Install into `agents` plus all detected client folders.
         #[arg(long)]
         all_detected: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SubprojectAction {
+    /// List configured subprojects for the project.
+    List,
+    /// Add a subproject (ID is slugified uniquely from name when omitted).
+    Add {
+        name: String,
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long)]
+        folder: Option<String>,
+        #[arg(long)]
+        description: Option<String>,
+    },
+    /// Update a subproject's name, folder, or description (ID stays immutable).
+    Update {
+        /// Existing subproject ID or name.
+        target: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        folder: Option<String>,
+        #[arg(long, conflicts_with = "folder")]
+        clear_folder: bool,
+        #[arg(long)]
+        description: Option<String>,
+        #[arg(long, conflicts_with = "description")]
+        clear_description: bool,
+    },
+    /// Remove a subproject (refuses if tasks remain unless --clear-tasks or --move-to is passed).
+    Remove {
+        /// Existing subproject ID or name.
+        target: String,
+        #[arg(long, conflicts_with = "move_to")]
+        clear_tasks: bool,
+        #[arg(long)]
+        move_to: Option<String>,
+    },
+    /// Apply a JSON batch patch (`{ add?, update?, remove? }`) from a file or stdin.
+    Apply {
+        #[arg(long, conflicts_with = "stdin")]
+        file: Option<PathBuf>,
+        #[arg(long)]
+        stdin: bool,
     },
 }
 
@@ -1621,6 +1675,153 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         let human = format!("{}: up to date ({})", status.label, status.path);
                         RenderedOutput::from_data(status, human)
                     }
+                }
+            }
+        }
+        Command::Subproject { action } => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            match action {
+                SubprojectAction::List => {
+                    let subs = project.config.subprojects;
+                    let human = if subs.is_empty() {
+                        "No subprojects configured.".to_string()
+                    } else {
+                        subs.iter()
+                            .map(|sub| {
+                                let folder = sub
+                                    .folder
+                                    .as_deref()
+                                    .map(|f| format!(" ({f})"))
+                                    .unwrap_or_default();
+                                format!("{} — {}{}", sub.id, sub.name, folder)
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    RenderedOutput::from_data(subs, human)
+                }
+                SubprojectAction::Add {
+                    name,
+                    id,
+                    folder,
+                    description,
+                } => {
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(SubprojectsPatch {
+                                add: vec![AddSubprojectInput {
+                                    id,
+                                    name,
+                                    folder,
+                                    description,
+                                }],
+                                ..Default::default()
+                            }),
+                        },
+                    )?;
+                    let human = format!(
+                        "Added subproject {} ({})",
+                        result.added.join(", "),
+                        result.project_prefix
+                    );
+                    RenderedOutput::from_data(result, human)
+                }
+                SubprojectAction::Update {
+                    target,
+                    name,
+                    folder,
+                    clear_folder,
+                    description,
+                    clear_description,
+                } => {
+                    let folder_patch = if clear_folder {
+                        Some(None)
+                    } else {
+                        folder.map(Some)
+                    };
+                    let description_patch = if clear_description {
+                        Some(None)
+                    } else {
+                        description.map(Some)
+                    };
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(SubprojectsPatch {
+                                update: vec![UpdateSubprojectInput {
+                                    id: target,
+                                    name,
+                                    folder: folder_patch,
+                                    description: description_patch,
+                                }],
+                                ..Default::default()
+                            }),
+                        },
+                    )?;
+                    let human = format!(
+                        "Updated subproject {} ({})",
+                        result.updated.join(", "),
+                        result.project_prefix
+                    );
+                    RenderedOutput::from_data(result, human)
+                }
+                SubprojectAction::Remove {
+                    target,
+                    clear_tasks,
+                    move_to,
+                } => {
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(SubprojectsPatch {
+                                remove: vec![RemoveSubprojectInput {
+                                    id: target,
+                                    on_tasks: clear_tasks.then_some(SubprojectTaskHandling::Clear),
+                                    move_to,
+                                }],
+                                ..Default::default()
+                            }),
+                        },
+                    )?;
+                    let human = format!(
+                        "Removed subproject {} ({} task(s) updated, {} template(s) updated)",
+                        result.removed.join(", "),
+                        result.tasks_updated,
+                        result.templates_updated
+                    );
+                    RenderedOutput::from_data(result, human)
+                }
+                SubprojectAction::Apply { file, stdin } => {
+                    let raw = if stdin {
+                        use std::io::Read;
+                        let mut buf = String::new();
+                        std::io::stdin().read_to_string(&mut buf)?;
+                        buf
+                    } else if let Some(path) = file {
+                        std::fs::read_to_string(&path)?
+                    } else {
+                        return Err(KomaError::Validation(
+                            "Pass either --file <path> or --stdin".to_string(),
+                        ));
+                    };
+                    let patch: SubprojectsPatch = serde_json::from_str(&raw)?;
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(patch),
+                        },
+                    )?;
+                    let human = format!(
+                        "Applied subproject batch (+{} / ~{} / -{}; {} task(s), {} template(s) updated)",
+                        result.added.len(),
+                        result.updated.len(),
+                        result.removed.len(),
+                        result.tasks_updated,
+                        result.templates_updated
+                    );
+                    RenderedOutput::from_data(result, human)
                 }
             }
         }

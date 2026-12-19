@@ -5,9 +5,11 @@
   "title": "Manage Subprojects Through the MCP and CLI",
   "description": "## Goal\n\nLet agents create, rename and remove a project's subprojects through Koma itself. Today they can file tasks under a subproject (`subproject` on `koma_create_task` / `koma create --subproject`) but can't manage the subprojects. The only way is to hand-edit `subprojects` in `.tasks/project.json`, which goes against the \"change Koma only through Koma\" rule.\n\nSeen 2026-12-19 when moving Kotodama's TODO.md into Koma: 24 area subprojects had to be written into `.tasks/project.json` by hand before the 210 tasks could be filed.\n\n## Behavior\n\n- An MCP tool (e.g. `koma_manage_subprojects`, or a `subprojects` field on a project-update tool) adds, renames and removes subprojects: `id`, `name`, optional `folder`.\n- A matching CLI command (e.g. `koma subproject add|rename|remove|list`).\n- One call can change several subprojects, so a migration doesn't need one call per area.\n- `koma_prime` / `koma_list_projects` show the change right away.\n\n## Out of Scope\n\n- The app's own UI for subprojects (KOMA-073 covers right-click → Create Subproject).\n\n## Notes\n\nOpen questions:\n\n- Removing a subproject that still has tasks: refuse, clear their `subproject`, or move them to another one?\n- Renaming an `id`: rewrite the tasks that use it, or only allow changing `name`?",
   "type": "feature",
-  "status": "pending",
+  "status": "done",
   "priority": 5,
-  "labels": [],
+  "labels": [
+    "agent-ready"
+  ],
   "order": 1000.0,
   "parent": null,
   "blocked_by": [],
@@ -15,9 +17,36 @@
     "KOMA-003",
     "KOMA-073"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "30abc3e1-218e-4973-9fcb-913c619c2ecf",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-19)\n\n1. **MCP tool shape**: Add a broader `koma_update_project` MCP tool in `koma/core/src/mcp_core.rs` accepting `project` (optional, resolves via active project/cwd) and a patch-style `subprojects` object (`{ add?: [...], update?: [...], remove?: [...] }`) so one call can apply a whole batch of subproject changes (and future project-level fields can slot in cleanly later).\n2. **Removing subprojects with tasks**: Refuse removal by default if any task in the project still references that subproject (preventing accidental mass-unassign). Callers can pass explicit handling per removal entry: `on_tasks: \"clear\"` (clears `task.subproject` to `None`) or `move_to: \"<target_subproject_id_or_name>\"` (reassigns matching tasks to an existing or newly added subproject in the same batch). Also clear/update any matching `template.default_subproject` references in `project.config.templates`.\n3. **Immutable subproject `id`**: Keep `id` immutable after creation (matching `SubprojectDialog.tsx` and avoiding mass-rewriting task JSON files). `update` identifies the target by `id` or `name` (case-insensitive) and edits `name`, `folder` (`null` clears), and/or `description` (`null` clears).\n4. **Safe mode (`--no-destructive`)**: Keep `koma_update_project` registered in `MCP_SAFE_TOOLS` (available under `koma mcp --no-destructive`), allowing `add` and `update` while rejecting any call whose `subprojects.remove` is non-empty when `options.no_destructive` is enabled (document this restriction in the tool description).\n\n**Current state**: `SubprojectDef` in `koma/core/src/model.rs` already carries `id`, `name`, optional `folder`, and optional `description`, validated by `ProjectConfig::validate` (non-empty `id`/`name`, case-insensitive uniqueness, `\"none\"` reserved). `Engine::update_project_config` in `koma/core/src/engine.rs` currently clears `task.subproject` whenever a subproject is removed via desktop UI config saves. `koma/core/src/mcp_core.rs` defines `MCP_TOOL_NAMES` / `MCP_DESTRUCTIVE_TOOL_NAMES` / `McpOptions`, mirrored in `koma/src/agentSetup.ts` (`MCP_SAFE_TOOLS`).\n\n**Assumed, not discussed**:\n- `add` entries require `name` and accept optional `id` (auto-slugified uniquely from `name` when omitted, matching the UI's `subprojectIdFromName`), optional `folder`, and optional `description`.\n- Batch operations validate the entire batch (duplicates, reserved `\"none\"`, missing targets, `move_to` target existence, tasks blocking removal without `on_tasks`/`move_to`) before writing `.tasks/project.json`, task files, and SQLite (atomic all-or-nothing), and return the updated subprojects list so `koma_prime` and `koma_list_projects` reflect changes immediately.\n- CLI exposes `koma subproject list|add|update|remove` (`--json` supported, plus batch input via `--stdin` / `--file` JSON and explicit `--clear-tasks` / `--move-to` flags on `remove`) over the same UI-free `koma-core` engine method.\n- Update `MCP_TOOL_NAMES`, `koma/src/agentSetup.ts` (`MCP_SAFE_TOOLS`), and corresponding tests in lockstep.\n- Title kept as *\"Manage Subprojects Through the MCP and CLI\"*.\n\n**Effort (`m`)**: Spans a new `koma-core` batch subproject engine API (atomic validation, task reassignment/clearing, template reference updates), `koma_update_project` MCP tool + `--no-destructive` guard, `koma subproject` CLI commands, `agentSetup.ts` allowlist sync, unit/integration tests, and docs (`FEATURES.md`, `CHANGELOG.md`).",
+      "created_at": "2026-12-19T21:29:16Z",
+      "updated_at": "2026-12-19T21:29:16Z"
+    },
+    {
+      "id": "bea7ab92-5830-4c4d-bccf-4b47a166340a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-123 (effort m): adding atomic batch subproject management (Engine::update_project), koma_update_project MCP tool with --no-destructive removal guard, koma subproject CLI commands, safe-tools sync, and unit/integration tests.",
+      "created_at": "2026-12-19T21:40:55Z",
+      "updated_at": "2026-12-19T21:40:55Z"
+    },
+    {
+      "id": "8dc7dad9-b195-45ce-81cb-cf5fc7cad84b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-123 (v0.1.113):\n- Added atomic batch subproject management (`Engine::update_project`) with immutable IDs, auto-slugified IDs when omitted, reserved `\"none\"` validation, task-removal safety (`on_tasks: \"clear\"` / `move_to`), and template `default_subproject` updates.\n- Added `koma_update_project` MCP tool (21 total tools, 19 safe tools) with `--no-destructive` rejecting non-empty `subprojects.remove` with `TOOL_DISABLED`, synced `koma/src/agentSetup.ts` and `koma/src/strings.ts`.\n- Added `koma subproject list|add|update|remove|apply` CLI commands with `--file` / `--stdin`, `--clear-tasks` / `--move-to`, and `--clear-folder` / `--clear-description`.\n- Fixed test assertions in `mcp_core.rs` (`serde_json::Value` deserialization, `prime[\"active_project\"][\"subprojects\"]`) and `cli_and_mcp.rs` (21 MCP tools).\n- Verified with `cargo fmt`, `Scripts\\Check.cmd`, and `npm --prefix koma run build` (exit 0: CLI 2 passed, CLI/MCP 5 passed, core 187 passed / 1 ignored, desktop 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 46 files / 210 passed, Vite build 1.58s).\n- Updated `FEATURES.md`, `CHANGELOG.md`, and bumped versions to `0.1.113`.",
+      "created_at": "2026-12-19T21:50:07Z",
+      "updated_at": "2026-12-19T21:50:07Z"
+    }
+  ],
+  "effort": "m",
   "template": "feature",
+  "changelog_entry": "Manage project subprojects (add, update, remove) atomically via the new `koma_update_project` MCP tool and `koma subproject` CLI commands, with `--no-destructive` blocking removals.",
   "created_at": "2026-12-19T18:12:10Z",
-  "updated_at": "2026-12-19T18:12:28Z",
-  "closed_at": null
+  "updated_at": "2026-12-19T21:50:07Z",
+  "closed_at": "2026-12-19T21:50:07Z"
 }

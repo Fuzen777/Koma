@@ -1232,7 +1232,7 @@ export const strings = {
       permissionsShow: "Show Tips",
       permissionsHide: "Hide",
       permissionsSummary:
-        "Read-only Koma tools are already marked safe. Configure auto-approval for routine writes too without hand-typing 18 tool names.",
+        "Read-only Koma tools are already marked safe. Configure auto-approval for routine writes too without hand-typing 19 tool names.",
       permissionSnippetHeadings: {
         claude_code: "Claude Code Allowlist (settings.json)",
         antigravity: "Antigravity and Gemini Safe Config (mcp_config.json)",
@@ -1244,15 +1244,15 @@ export const strings = {
         claude_code:
           "Claude Code supports wildcards in settings.json so non-destructive Koma tools run automatically while delete and move still ask.",
         antigravity:
-          "For Antigravity and Gemini, enable Safe Mode above (--no-destructive) for safe server-wide approval, paste Copy Permission Prompt into chat, or copy the 18 safe tool names below.",
+          "For Antigravity and Gemini, enable Safe Mode above (--no-destructive) for safe server-wide approval, paste Copy Permission Prompt into chat, or copy the 19 safe tool names below.",
         codex:
-          "Use --no-destructive in ~/.codex/config.toml so destructive tools are omitted before trusting the server, or allowlist the 18 non-destructive tools below.",
+          "Use --no-destructive in ~/.codex/config.toml so destructive tools are omitted before trusting the server, or allowlist the 19 non-destructive tools below.",
         cursor:
-          "Turn on Safe Mode above before trusting the koma server in Cursor Settings → MCP, or copy the 18 non-destructive tools below into your allowlist.",
+          "Turn on Safe Mode above before trusting the koma server in Cursor Settings → MCP, or copy the 19 non-destructive tools below into your allowlist.",
         other:
-          "If your client only supports server-wide trust, enable Safe Mode above (--no-destructive). Otherwise copy the 18 non-destructive tool names below into its allowlist.",
+          "If your client only supports server-wide trust, enable Safe Mode above (--no-destructive). Otherwise copy the 19 non-destructive tool names below into its allowlist.",
       },
-      safeToolsHeading: "Non-Destructive Tools (18)",
+      safeToolsHeading: "Non-Destructive Tools (19)",
       safeToolsHint: "Excludes koma_delete_task and koma_move_task so delete and move stay gated.",
     },
 
