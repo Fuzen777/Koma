@@ -174,6 +174,8 @@ function initialSettings(): AppSettings {
     auto_refresh_agents_md: false,
     auto_refresh_skills: false,
     last_run_version: "",
+    whats_new_seen_version: "",
+    whats_new_auto_open: true,
     project_sort: "manual",
     board_type_view_projects: [],
     board_column_widths: {},
@@ -694,6 +696,24 @@ export function standInAppMeta(): AppMeta {
     name: "Koma",
     version: "0.1.4",
   }
+}
+
+export function standInAppChangelog(): string {
+  return `# Changelog
+
+## 0.1.117 - 2026-12-20
+
+### Features
+
+- **What's New Dialog** - Shows what changed when you open Koma after an update, with multi-version accordions and a searchable full changelog browser.
+- **Settings About & Controls** - Added an About card in Settings with a What's New button, an unread indicator dot, a clickable version chip, and a toggle to switch post-update popups to a quiet notification toast.
+
+## 0.1.116 - 2026-12-20
+
+### Features
+
+- Added comment-linked file attachments with inline file rows and clickable comment badges in Files.
+`
 }
 
 export function standInGetSettings(): AppSettings {

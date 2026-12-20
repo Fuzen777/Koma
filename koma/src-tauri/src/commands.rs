@@ -104,9 +104,16 @@ impl AppState {
     }
 }
 
+const APP_CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
+
 #[tauri::command]
 pub fn get_app_meta() -> AppMeta {
     koma_core::app_meta()
+}
+
+#[tauri::command]
+pub fn get_app_changelog() -> String {
+    APP_CHANGELOG.to_string()
 }
 
 #[tauri::command]

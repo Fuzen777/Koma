@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "look-and-feel-what-s-new-dialog-and-changelog-browser",
+  "title": "Look and Feel: What's New Dialog and Changelog Browser",
+  "steps": "0.1.117.\n1. Launch Koma after updating from an earlier version → What's New modal opens showing Previous → Current tiles and user-facing 0.1.117 cards.\n2. Click Full Changelog (or open Settings → About → What's New / header version chip) → History Browser opens with search, Argus Semantic category filters, Expand/Collapse All, and clean unlabeled-bullet fallback on older patches.\n3. Switch between Dark, Light, and Mica/Acrylic backdrops → modal stays solid and legible.\n4. Turn off Show What's New After Updating in Settings → About → preference persists and falls back to a quiet toast on the next upgrade.",
+  "expected": "What's New opens cleanly after upgrading, History Browser filters/searches and collapses smoothly, modal stays solid across Dark/Light/Mica/Acrylic backdrops, and disabling auto-open persists and falls back to a quiet toast.",
+  "tasks": [
+    "KOMA-135"
+  ],
+  "runs": [
+    {
+      "id": "4d4cebe7-67be-4e1a-b39d-c3f0e61c4632",
+      "result": "partial",
+      "evidence": "Automated verification passed: cargo fmt, cargo clippy -D warnings, cargo test (196 core + 7 CLI/MCP + 2 unit), tsc -b, eslint --max-warnings 0, and vitest (47 suites, 220/220 tests, including 7 new whatsNew unit tests). Visual/runtime inspection in Koma.exe remains for the user.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T05:25:47Z"
+    }
+  ],
+  "created_at": "2026-12-20T05:25:47Z",
+  "updated_at": "2026-12-20T05:25:47Z"
+}

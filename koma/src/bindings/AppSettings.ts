@@ -45,6 +45,14 @@ auto_refresh_skills: boolean,
  */
 last_run_version: string, 
 /**
+ * Newest Koma version whose What's New notes were opened or dismissed. Empty before first run.
+ */
+whats_new_seen_version: string, 
+/**
+ * Open What's New automatically after upgrading to a newer Koma version.
+ */
+whats_new_auto_open: boolean, 
+/**
  * Projects kept at the top of the sidebar and the Projects page, whatever the sort.
  */
 top_pinned_projects: Array<string>, 

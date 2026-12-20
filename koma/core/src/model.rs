@@ -1457,6 +1457,12 @@ pub struct AppSettings {
     /// The Koma version that last ran, to notice an update. Empty before the first run.
     #[serde(default)]
     pub last_run_version: String,
+    /// Newest Koma version whose What's New notes were opened or dismissed. Empty before first run.
+    #[serde(default)]
+    pub whats_new_seen_version: String,
+    /// Open What's New automatically after upgrading to a newer Koma version.
+    #[serde(default = "default_true")]
+    pub whats_new_auto_open: bool,
     /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
     #[serde(default)]
     pub top_pinned_projects: Vec<String>,
@@ -1544,6 +1550,10 @@ pub struct AppSettings {
     pub keybinds: BTreeMap<String, String>,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -1563,6 +1573,8 @@ impl Default for AppSettings {
             auto_refresh_agents_md: false,
             auto_refresh_skills: false,
             last_run_version: String::new(),
+            whats_new_seen_version: String::new(),
+            whats_new_auto_open: true,
             project_sort: ProjectSort::default(),
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
@@ -2121,5 +2133,14 @@ mod tests {
 
         task.related = vec!["not an id".to_string()];
         assert!(matches!(task.validate(), Err(KomaError::Validation(_))));
+    }
+
+    #[test]
+    fn whats_new_settings_default_when_missing_from_legacy_json() {
+        let settings: AppSettings =
+            serde_json::from_str(r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#)
+                .expect("deserialize legacy AppSettings without whats_new fields");
+        assert_eq!(settings.whats_new_seen_version, "");
+        assert!(settings.whats_new_auto_open);
     }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.117 - 2026-12-20
+
+### Features
+
+- **What's New Dialog** - Shows what changed when you open Koma after an update, with multi-version accordions and a searchable full changelog browser.
+- **Settings About & Controls** - Added an About card in Settings with a What's New button, an unread indicator dot, a clickable version chip, and a toggle to switch post-update popups to a quiet notification toast.
+
 ## 0.1.116 - 2026-12-20
 
 ### Features

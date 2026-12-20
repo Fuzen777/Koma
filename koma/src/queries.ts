@@ -37,6 +37,7 @@ import {
   deleteProjectTemplate,
   deleteSubproject,
   deleteTask,
+  getAppChangelog,
   getAppMeta,
   getSettings,
   getTaskDetail,
@@ -83,6 +84,7 @@ import { askDoneGate } from "./doneGate"
 
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
+  appChangelog: ["appChangelog"] as const,
   settings: ["settings"] as const,
   projects: ["projects"] as const,
   tasks: (filter?: Partial<TaskFilter>) => ["tasks", filter ?? {}] as const,
@@ -98,6 +100,14 @@ export function useAppMeta() {
   return useQuery({
     queryKey: queryKeys.appMeta,
     queryFn: getAppMeta,
+  })
+}
+
+export function useAppChangelog() {
+  return useQuery({
+    queryKey: queryKeys.appChangelog,
+    queryFn: getAppChangelog,
+    staleTime: Infinity,
   })
 }
 

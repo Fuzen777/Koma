@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { formatApiError, showMainWindow } from "./api"
+import { parseChangelog, releasesUpTo, type ChangelogRelease, type WhatsNewMode } from "@fuzen/ui/core"
+import { WhatsNewModal } from "@fuzen/ui/react"
+import { formatApiError, openExternalUrl, showMainWindow } from "./api"
 import { VIEW_ENTER_MOTION } from "./motion"
 import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
@@ -48,6 +50,8 @@ import {
   type ProjectViewTab,
 } from "./navigation"
 import {
+  useAppChangelog,
+  useAppMeta,
   useKomaEventSync,
   useOutstandingChecks,
   useProjectSyncStatus,
@@ -73,6 +77,12 @@ import {
 import { strings } from "./strings"
 import { activeSubprojectForNewTask, findSubproject, matchesSubprojectFilter } from "./subprojects"
 import { getActiveTaskTarget } from "./taskHover"
+import {
+  evaluateWhatsNewStartup,
+  hasUnseenWhatsNew,
+  KOMA_APP_ICON_SVG,
+  KOMA_REPO_URL,
+} from "./whatsNew"
 import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
 import { TabCountBadge } from "./components/TabCountBadge"
 import { useToast } from "./toast"
@@ -484,6 +494,26 @@ function KomaShell() {
   const visibleProjects = useMemo(() => projects.filter((proj) => !proj.is_archived), [projects])
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(null)
   const onboardingShownRef = useRef(false)
+  const { data: appMeta } = useAppMeta()
+  const changelogQuery = useAppChangelog()
+  const allReleases = useMemo(
+    () => (changelogQuery.data ? parseChangelog(changelogQuery.data) : []),
+    [changelogQuery.data],
+  )
+  const [whatsNewState, setWhatsNewState] = useState<{
+    open: boolean
+    mode: WhatsNewMode
+    previousVersion: string | null
+    releases: ChangelogRelease[]
+  }>({ open: false, mode: "post-update", previousVersion: null, releases: [] })
+  // Capture the on-disk `last_run_version` before `useStartupAgentsMdCheck` overwrites it.
+  const [initialLastRun, setInitialLastRun] = useState<string | null>(null)
+  const [whatsNewEvaluated, setWhatsNewEvaluated] = useState(false)
+  const whatsNewSideEffectRef = useRef(false)
+
+  if (settings && initialLastRun === null) {
+    setInitialLastRun(settings.last_run_version)
+  }
 
   useEffect(() => {
     if (shouldAutoOpenOnboarding(projectsLoaded, projects.length, onboardingShownRef.current)) {
@@ -497,6 +527,111 @@ function KomaShell() {
     projectCount: projects.length,
     onReview: () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
   })
+
+  const markWhatsNewSeen = useCallback(() => {
+    if (!appMeta || !settings || settings.whats_new_seen_version === appMeta.version) {
+      return
+    }
+    patchSettings.mutate({ whats_new_seen_version: appMeta.version })
+  }, [appMeta, patchSettings, settings])
+
+  const openWhatsNewHistory = useCallback(() => {
+    const current = appMeta?.version ?? ""
+    setWhatsNewState({
+      open: true,
+      mode: "history",
+      previousVersion: null,
+      releases: current ? releasesUpTo(allReleases, current) : allReleases,
+    })
+  }, [allReleases, appMeta])
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNewState((prev) => ({ ...prev, open: false }))
+    markWhatsNewSeen()
+  }, [markWhatsNewSeen])
+
+  const previewRequested =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).has("whatsnew")
+
+  const startupDecision = useMemo(() => {
+    if (!projectsLoaded || !settings || !appMeta || !changelogQuery.isSuccess || onboardingStep !== null) {
+      return null
+    }
+    if (previewRequested && allReleases.length > 0) {
+      return {
+        action: "open-modal" as const,
+        previousVersion: allReleases[1]?.version ?? null,
+        releases: allReleases,
+      }
+    }
+    return evaluateWhatsNewStartup({
+      currentVersion: appMeta.version,
+      seenVersion: settings.whats_new_seen_version,
+      lastRunVersion: initialLastRun ?? settings.last_run_version,
+      autoOpen: settings.whats_new_auto_open,
+      releases: allReleases,
+    })
+  }, [
+    allReleases,
+    appMeta,
+    changelogQuery.isSuccess,
+    initialLastRun,
+    onboardingStep,
+    previewRequested,
+    projectsLoaded,
+    settings,
+  ])
+
+  if (!whatsNewEvaluated && startupDecision !== null) {
+    setWhatsNewEvaluated(true)
+    if (startupDecision.action === "open-modal") {
+      setWhatsNewState({
+        open: true,
+        mode: "post-update",
+        previousVersion: startupDecision.previousVersion,
+        releases: startupDecision.releases,
+      })
+    }
+  }
+
+  useEffect(() => {
+    if (!startupDecision || !appMeta || whatsNewSideEffectRef.current) {
+      return
+    }
+    whatsNewSideEffectRef.current = true
+    if (startupDecision.action === "seed-only") {
+      patchSettings.mutate({ whats_new_seen_version: appMeta.version })
+    } else if (startupDecision.action === "show-toast") {
+      const { previousVersion, releases } = startupDecision
+      pushToast({
+        tone: "success",
+        title: strings.whatsNew.updatedToastTitle(appMeta.version),
+        message: strings.whatsNew.updatedToastBody(previousVersion),
+        durationMs: 12000,
+        action: {
+          label: strings.whatsNew.openAction,
+          onClick: () =>
+            setWhatsNewState({
+              open: true,
+              mode: "post-update",
+              previousVersion,
+              releases,
+            }),
+        },
+      })
+    }
+  }, [appMeta, patchSettings, pushToast, startupDecision])
+
+  const hasUnseenChangelog = useMemo(() => {
+    if (!appMeta || !settings) return false
+    return hasUnseenWhatsNew({
+      currentVersion: appMeta.version,
+      seenVersion: settings.whats_new_seen_version,
+      lastRunVersion: initialLastRun ?? settings.last_run_version,
+      releases: allReleases,
+    })
+  }, [allReleases, appMeta, initialLastRun, settings])
   const { data: allTasks = [] } = useTasks({ include_archived: true })
   const scanRoots = useScanWatchedRoots()
 
@@ -1069,7 +1204,11 @@ function KomaShell() {
               ) : route.kind === "templates" ? (
                 <TemplatesView projects={projects} />
               ) : route.kind === "settings" ? (
-                <SettingsView onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")} />
+                <SettingsView
+                  onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")}
+                  onOpenWhatsNew={openWhatsNewHistory}
+                  hasUnseenWhatsNew={hasUnseenChangelog}
+                />
               ) : route.kind === "projects" ? (
                 <ProjectsView
                   projects={arrangedProjects}
@@ -1172,6 +1311,20 @@ function KomaShell() {
             />
           ) : null}
         </AnimatePresence>
+
+        <WhatsNewModal
+          open={whatsNewState.open}
+          mode={whatsNewState.mode}
+          appName={appMeta?.name ?? "Koma"}
+          appIcon={KOMA_APP_ICON_SVG}
+          repoUrl={KOMA_REPO_URL}
+          currentVersion={appMeta?.version ?? ""}
+          previousVersion={whatsNewState.previousVersion}
+          releases={whatsNewState.releases}
+          onClose={closeWhatsNew}
+          onOpenHistory={openWhatsNewHistory}
+          onOpenExternal={(url) => void openExternalUrl(url)}
+        />
 
         <AnimatePresence>
           {deleteSubprojectTarget ? (

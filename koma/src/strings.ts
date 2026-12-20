@@ -376,6 +376,14 @@ export const strings = {
     failedTitle: "Could Not Update Files",
   },
 
+  whatsNew: {
+    aboutHeading: "About",
+    updatedToastTitle: (version: string) => `Updated to v${version}`,
+    updatedToastBody: (previousVersion: string) => `See what changed since v${previousVersion}.`,
+    openAction: "What's New",
+    viewChangelogTooltip: "View Changelog",
+  },
+
   agentsMd: {
     heading: "AGENTS.md",
     hint: "Koma's section in each project's AGENTS.md tells agents how to use Koma. Checked when Koma starts and when Settings opens.",

@@ -70,6 +70,7 @@ import {
   standInRemoveTaskFile,
   standInRelinkTaskFile,
   standInAddWatchedRoot,
+  standInAppChangelog,
   standInAppMeta,
   standInCreateTask,
   standInDeleteSubproject,
@@ -164,6 +165,13 @@ export async function getAppMeta(): Promise<AppMeta> {
     return standInAppMeta()
   }
   return invoke<AppMeta>("get_app_meta")
+}
+
+export async function getAppChangelog(): Promise<string> {
+  if (!isTauri()) {
+    return standInAppChangelog()
+  }
+  return invoke<string>("get_app_changelog")
 }
 
 export async function getEffectiveBackdrop(): Promise<BackdropMode> {

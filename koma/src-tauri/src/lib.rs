@@ -74,6 +74,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_meta,
+            commands::get_app_changelog,
             commands::effective_backdrop,
             commands::get_settings,
             commands::save_settings,

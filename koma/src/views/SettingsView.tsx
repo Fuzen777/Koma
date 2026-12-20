@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Sparkles } from "lucide-react"
+import { WhatsNewAboutRow } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
@@ -11,7 +12,8 @@ import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
 import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { OnboardingStep } from "../onboarding"
-import { useAppMeta, useSaveSettings, useSettings } from "../queries"
+import { useAppMeta, usePatchSettings, useSaveSettings, useSettings } from "../queries"
+import { KOMA_APP_ICON_SVG } from "../whatsNew"
 import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
 import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from "../taskUtils"
@@ -255,12 +257,19 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
 /** App-wide preferences. Everything about individual projects lives on the Projects page. */
 export function SettingsView({
   onOpenOnboarding,
+  onOpenWhatsNew,
+  hasUnseenWhatsNew,
 }: {
   /** Opens the setup wizard, optionally at one step. */
   onOpenOnboarding: (step?: OnboardingStep) => void
+  /** Opens the changelog history browser. */
+  onOpenWhatsNew: () => void
+  /** True when newer release notes have not been opened or dismissed yet. */
+  hasUnseenWhatsNew: boolean
 }) {
   const { data: meta } = useAppMeta()
   const { data: settings } = useSettings()
+  const patchSettings = usePatchSettings()
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
@@ -279,9 +288,20 @@ export function SettingsView({
             <span>{strings.onboarding.runAgain}</span>
           </button>
           {meta ? (
-            <span className="rounded border border-line bg-input px-2.5 py-1 font-mono text-xs text-fg-muted">
+            <button
+              type="button"
+              onClick={onOpenWhatsNew}
+              data-tooltip={strings.whatsNew.viewChangelogTooltip}
+              className="relative cursor-pointer rounded border border-line bg-input px-2.5 py-1 font-mono text-xs text-fg-muted transition-colors hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fill"
+            >
               {meta.name} {meta.version}
-            </span>
+              {hasUnseenWhatsNew ? (
+                <span
+                  aria-label="Unseen updates"
+                  className="pointer-events-none absolute -top-1 -right-1 size-2 rounded-full bg-accent-fill"
+                />
+              ) : null}
+            </button>
           ) : null}
         </div>
       </div>
@@ -316,6 +336,23 @@ export function SettingsView({
         <BundledSkillCard />
         <AgentsMdCard />
       </section>
+
+      {meta && settings ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-fg">{strings.whatsNew.aboutHeading}</h2>
+          <WhatsNewAboutRow
+            appName={meta.name}
+            appIcon={KOMA_APP_ICON_SVG}
+            version={meta.version}
+            hasUnseen={hasUnseenWhatsNew}
+            autoOpen={settings.whats_new_auto_open}
+            onOpenWhatsNew={onOpenWhatsNew}
+            onToggleAutoOpen={(nextValue) =>
+              patchSettings.mutate({ whats_new_auto_open: nextValue })
+            }
+          />
+        </section>
+      ) : null}
     </div>
   )
 }

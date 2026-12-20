@@ -1,4 +1,23 @@
 @import "tailwindcss";
+@import "@fuzen/ui/styles.css";
+
+:root {
+  --fui-sig-fill: var(--color-accent-fill);
+  --fui-sig-fill-hover: var(--color-accent-fill-hover);
+  --fui-sig-text: var(--color-accent);
+  --fui-on-sig: var(--color-on-accent);
+  --fui-surface: light-dark(#ffffff, #171717);
+  --fui-page: light-dark(#f3f3f3, #111111);
+  --fui-control: light-dark(#ebebeb, #262626);
+  --fui-control-hover: light-dark(#e0e0e0, #333333);
+  --fui-active: light-dark(#d4d4d4, #404040);
+  --fui-border: light-dark(#d4d4d4, #404040);
+  --fui-border-soft: light-dark(#e5e5e5, #2e2e2e);
+  --fui-accent: light-dark(#575757, #a1a1a1);
+  --fui-fg: var(--color-fg);
+  --fui-fg-secondary: var(--color-fg-secondary);
+  --fui-fg-muted: var(--color-fg-muted);
+}
 
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
