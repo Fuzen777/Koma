@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.119 - 2026-12-20
+
+### Features
+
+- **Epic & Milestone Labels** - Added built-in Epic and Milestone labels with distinct locked colors, automatically enabled for new and existing workspaces while respecting hidden-label preferences.
+
 ## 0.1.118 - 2026-12-20
 
 ### Features

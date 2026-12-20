@@ -21,6 +21,8 @@ const BUILTIN_LABEL_COLORS: Record<string, string | null> = {
   "breaking-change": "var(--color-hue-red)",
   design: "var(--color-hue-violet)",
   "agent-ready": "var(--color-hue-green)",
+  epic: "var(--color-hue-indigo)",
+  milestone: "var(--color-hue-amber)",
   conditional: null,
   maybe: null,
   later: null,

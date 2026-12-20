@@ -33,6 +33,8 @@ function makeConfig(): ProjectConfig {
     ],
     labels: [
       { id: "agent-ready", label: "Agent Ready", color: "red" },
+      { id: "epic", label: "Epic", color: "pink" },
+      { id: "milestone", label: "Milestone", color: "cyan" },
       { id: "v1", label: "v1", color: "orange" },
       { id: "plain", label: "Plain" },
     ],
@@ -41,10 +43,12 @@ function makeConfig(): ProjectConfig {
 }
 
 describe("taxonomyColors", () => {
-  it("locks all 8 built-in types and 7 built-in labels to their fixed tokens", () => {
+  it("locks all 8 built-in types and 9 built-in labels to their fixed tokens", () => {
     expect(isBuiltinTypeId("bug")).toBe(true)
     expect(isBuiltinTypeId("spike")).toBe(false)
     expect(isBuiltinLabelId("quick-win")).toBe(true)
+    expect(isBuiltinLabelId("epic")).toBe(true)
+    expect(isBuiltinLabelId("milestone")).toBe(true)
     expect(isBuiltinLabelId("v1")).toBe(false)
     expect(isBuiltinStatusId("current")).toBe(true)
     expect(isBuiltinStatusId("qa")).toBe(false)
@@ -63,6 +67,8 @@ describe("taxonomyColors", () => {
     expect(resolveLabelColor("breaking-change", config)).toBe("var(--color-hue-red)")
     expect(resolveLabelColor("design", config)).toBe("var(--color-hue-violet)")
     expect(resolveLabelColor("agent-ready", config)).toBe("var(--color-hue-green)")
+    expect(resolveLabelColor("epic", config)).toBe("var(--color-hue-indigo)")
+    expect(resolveLabelColor("milestone", config)).toBe("var(--color-hue-amber)")
     expect(resolveLabelColor("conditional", config)).toBeNull()
     expect(resolveLabelColor("maybe", config)).toBeNull()
     expect(resolveLabelColor("later", config)).toBeNull()

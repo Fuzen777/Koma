@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-129",
+  "aliases": [],
+  "title": "Add Built-In Epic and Milestone Labels",
+  "description": "## Goal\n\nSimple built-in labels or its own treatment so tasks can be actually grouped under an epic/milestone ? This would require redesigning columns, so they can be incorporated, especially since that would point toward up to a three levels subdivision (Status > Milestone > Epic > Tasks or Type > Mistenoe > Epic > Tasks) while we currently only have one (Status > Task or Type > Task)\n\nAlso, wouldn’t that be overlapping with subprojects ?\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "cda448ed-6ac6-43a7-9c5d-71ac60dc8eff",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Scope (labels only for now)**: Start with two new built-in labels — `epic` (**Epic**) and `milestone` (**Milestone**) — without adding new task fields, board column redesigns, or multi-level grouping hierarchy. Revisit richer Epic/Milestone grouping later only if real usage alongside Archivable Subprojects (`KOMA-131`), Ephemeral Labels (`KOMA-128`), and `parent` links shows built-in labels aren't enough.\n2. **Built-in rollout & upgrade**: Add `LABEL_EPIC = \"epic\"` and `LABEL_MILESTONE = \"milestone\"` to `default_labels()` in `koma/core/src/model.rs`, bump `BUILTIN_DEFAULTS_VERSION` from `4` to `5` in `koma/core/src/builtin_defaults.rs` so existing installations and following projects automatically pick up both built-in labels on upgrade (while respecting user-hidden built-ins), and mirror them in `koma/src/standIns.ts`.\n\n**Current state**: `default_labels()` in `koma/core/src/model.rs` defines 7 built-in labels (`quick-win`, `conditional`, `maybe`, `later`, `design`, `agent-ready`, `breaking-change`), `koma/core/src/builtin_defaults.rs` (`BUILTIN_DEFAULTS_VERSION = 4`) handles non-destructive upgrades for existing settings/projects, and `BUILTIN_LABEL_COLORS` in `koma/src/taxonomyColors.ts` assigns locked hues (`accent`, `red`, `violet`, `green`, or neutral `null`).\n\n**Assumed, not discussed**:\n- Assign distinct unused palette tokens in `BUILTIN_LABEL_COLORS` (`epic`: `var(--color-hue-indigo)`, `milestone`: `var(--color-hue-amber)`) so they don't collide with existing built-in label hues (`accent`, `red`, `violet`, `green`).\n- Both labels follow standard built-in label rules (not ephemeral, locked color, hideable in Global Settings or per-project overrides).\n- Title tightened from *\"Epic/Milestone\"* to *\"Add Built-In Epic and Milestone Labels\"*.\n\n**Effort (`xs`)**: Small targeted addition to `model.rs`, `builtin_defaults.rs` (version bump `4 -> 5` + upgrade test), `taxonomyColors.ts`, `standIns.ts`, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T04:58:45Z",
+      "updated_at": "2026-12-20T04:58:45Z"
+    },
+    {
+      "id": "f4aac02d-1252-47ba-9fe2-0ba27eaf1202",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-129 (effort xs): adding built-in `epic` and `milestone` labels, bumping `BUILTIN_DEFAULTS_VERSION` from 4 to 5, locking colors (`indigo` / `amber`), mirroring stand-ins, and adding tests.",
+      "created_at": "2026-12-20T15:26:29Z",
+      "updated_at": "2026-12-20T15:26:29Z"
+    },
+    {
+      "id": "42f03031-d49b-4821-b22d-403207822e4a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-129 (v0.1.119):\n- Added `LABEL_EPIC = \"epic\"` and `LABEL_MILESTONE = \"milestone\"` to `default_labels()` in `koma/core/src/model.rs`.\n- Bumped `BUILTIN_DEFAULTS_VERSION` from 4 to 5 in `koma/core/src/builtin_defaults.rs` and added `v5_upgrade_adds_epic_and_milestone_while_preserving_hidden_and_custom_labels`.\n- Assigned locked hues in `koma/src/taxonomyColors.ts` (`epic`: `var(--color-hue-indigo)`, `milestone`: `var(--color-hue-amber)`) and mirrored both labels + version `5` in `koma/src/standIns.ts`.\n- Verified with `cargo fmt`, `Scripts\\Check.cmd`, and `npm --prefix koma run build` (exit 0, zero warnings): `koma-cli` 2 passed, `cli_and_mcp` 7 passed, `koma-core` 212 passed / 1 ignored, `koma-desktop` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 48 files / 224 passed, Vite build 1.78s.\n- Updated `FEATURES.md`, `CHANGELOG.md`, and bumped versions to `0.1.119`.",
+      "created_at": "2026-12-20T15:29:55Z",
+      "updated_at": "2026-12-20T15:29:55Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "done_version": "0.1.119",
+  "changelog_entry": "**Epic & Milestone Labels** - Added built-in Epic and Milestone labels with distinct locked colors.",
+  "created_at": "2026-12-20T03:14:45Z",
+  "updated_at": "2026-12-20T15:29:55Z",
+  "closed_at": "2026-12-20T15:29:55Z"
+}

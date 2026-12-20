@@ -48,6 +48,8 @@ pub const LABEL_DESIGN: &str = "design";
 /// Design is settled: an agent can pick the task up without a talk.
 pub const LABEL_AGENT_READY: &str = "agent-ready";
 pub const LABEL_BREAKING_CHANGE: &str = "breaking-change";
+pub const LABEL_EPIC: &str = "epic";
+pub const LABEL_MILESTONE: &str = "milestone";
 /// The one built-in parked status: "not now"; a label says why.
 pub const PARKED_STATUS_ID: &str = "parked";
 
@@ -794,6 +796,8 @@ pub fn default_labels() -> Vec<LabelDef> {
         (LABEL_DESIGN, "Design"),
         (LABEL_AGENT_READY, "Agent Ready"),
         (LABEL_BREAKING_CHANGE, "Breaking Change"),
+        (LABEL_EPIC, "Epic"),
+        (LABEL_MILESTONE, "Milestone"),
     ]
     .into_iter()
     .map(|(id, label)| LabelDef {

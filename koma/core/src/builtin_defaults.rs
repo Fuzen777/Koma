@@ -19,7 +19,8 @@ use crate::model::{
 /// 2: KOMA-091 (one Parked status; Maybe, Conditional and Later labels).
 /// 3: KOMA-092 (types and templates start with Feature, Bug, Improvement).
 /// 4: KOMA-117 (Concern template allows empty headers).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 4;
+/// 5: KOMA-129 (Epic and Milestone built-in labels).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 5;
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
@@ -492,6 +493,8 @@ mod tests {
                 ("later", "Later"),
                 ("agent-ready", "Agent Ready"),
                 ("breaking-change", "Breaking Change"),
+                ("epic", "Epic"),
+                ("milestone", "Milestone"),
             ]
         );
         assert_eq!(global.types.len(), default_types().len());
@@ -552,7 +555,7 @@ mod tests {
         concern.body = "## Observation\n\n## Trigger to Act\n".to_string();
 
         assert!(upgrade_settings(&mut settings));
-        assert_eq!(settings.builtin_defaults_version, 4);
+        assert_eq!(settings.builtin_defaults_version, BUILTIN_DEFAULTS_VERSION);
         let upgraded = settings
             .global_templates
             .iter()
@@ -560,6 +563,45 @@ mod tests {
             .unwrap();
         assert!(upgraded.allow_empty_headers);
         assert_eq!(upgraded.body, "## Observation\n\n## Trigger to Act\n");
+        assert!(!upgrade_settings(&mut settings));
+    }
+
+    #[test]
+    fn v5_upgrade_adds_epic_and_milestone_while_preserving_hidden_and_custom_labels() {
+        let mut settings = AppSettings {
+            builtin_defaults_version: 4,
+            ..AppSettings::default()
+        };
+        settings
+            .global_taxonomy
+            .labels
+            .retain(|l| l.id != "epic" && l.id != "milestone");
+        settings
+            .global_taxonomy
+            .labels
+            .push(label("release-gate", "Release Gate"));
+        settings
+            .global_taxonomy
+            .hidden_builtins
+            .push("label:epic".to_string());
+
+        assert!(upgrade_settings(&mut settings));
+        assert_eq!(settings.builtin_defaults_version, 5);
+        let ids: Vec<&str> = settings
+            .global_taxonomy
+            .labels
+            .iter()
+            .map(|l| l.id.as_str())
+            .collect();
+        assert!(ids.contains(&"epic"));
+        assert!(ids.contains(&"milestone"));
+        assert!(ids.contains(&"release-gate"));
+        assert!(
+            settings
+                .global_taxonomy
+                .hidden_builtins
+                .contains(&"label:epic".to_string())
+        );
         assert!(!upgrade_settings(&mut settings));
     }
 
@@ -587,7 +629,9 @@ mod tests {
                 "later",
                 "design",
                 "agent-ready",
-                "breaking-change"
+                "breaking-change",
+                "epic",
+                "milestone"
             ]
         );
         let statuses: Vec<&str> = config.statuses.iter().map(|s| s.id.as_str()).collect();

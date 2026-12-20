@@ -120,6 +120,8 @@ function defaultLabels(): LabelDef[] {
     { id: "design", label: "Design" },
     { id: "agent-ready", label: "Agent Ready" },
     { id: "breaking-change", label: "Breaking Change" },
+    { id: "epic", label: "Epic" },
+    { id: "milestone", label: "Milestone" },
   ]
 }
 
@@ -137,7 +139,7 @@ function initialSettings(): AppSettings {
     backdrop: "off",
     watched_roots: ["C:\\Users\\Fuzen\\Coding\\Apps"],
     pinned_projects: ["C:\\Users\\Fuzen\\Coding\\Games\\Enshrouded Mods"],
-    builtin_defaults_version: 4,
+    builtin_defaults_version: 5,
     global_templates: [
       {
         id: "bug-repro",
