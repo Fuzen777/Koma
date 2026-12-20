@@ -2,7 +2,7 @@
 import type { ChangelogItem } from "./ChangelogItem";
 
 /**
- * The changelog section a publish would write, with the entries it came from.
+ * The changelog or dev-ledger preview built for a project and range.
  */
 export type ChangelogPreview = { 
 /**

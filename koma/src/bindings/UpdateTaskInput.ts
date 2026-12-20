@@ -24,4 +24,8 @@ subproject?: string | null,
 /**
  * Changelog line; `null` or empty clears it, omitted keeps it.
  */
-changelog_entry?: string | null, };
+changelog_entry?: string | null, 
+/**
+ * Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
+ */
+include_in_changelog?: boolean, };

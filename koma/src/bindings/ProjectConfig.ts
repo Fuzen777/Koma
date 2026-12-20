@@ -52,6 +52,10 @@ version_source?: VersionSource,
  */
 changelog_publishes?: Array<ChangelogPublish>, 
 /**
+ * Relative path to the project's user-facing changelog file; defaults to `CHANGELOG.md` when unset.
+ */
+changelog_path?: string, 
+/**
  * Project-specific instructions for agents, in Markdown, written at the end of Koma's
  * section in the project's `AGENTS.md`; omitted when unset.
  */

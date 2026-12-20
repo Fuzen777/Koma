@@ -155,7 +155,7 @@ enum Command {
         action: CheckAction,
     },
 
-    /// Show the changelog for tasks done since the last publish (or a given version or date).
+    /// Show the user-facing changelog or uncollapsed dev ledger for tasks in range.
     Changelog {
         /// Only tasks done in a later version.
         #[arg(long)]
@@ -163,9 +163,27 @@ enum Command {
         /// Only tasks done on or after this date (YYYY-MM-DD).
         #[arg(long, conflicts_with = "since_version")]
         since_date: Option<String>,
-        /// Insert the section into the project's CHANGELOG.md and record the publish.
+        /// View to display: user-facing changelog (default) or full dev ledger.
+        #[arg(long, value_enum, default_value_t = CliChangelogView::Changelog)]
+        view: CliChangelogView,
+        /// Ignore the last publish timestamp and show all matching history.
+        #[arg(long)]
+        all: bool,
+        /// Filter to one subproject ID (or `none`).
+        #[arg(long)]
+        subproject: Option<String>,
+        /// Include tasks currently in Review (changelog preview only).
+        #[arg(long)]
+        include_review: bool,
+        /// Write the section into the project's changelog file and record the publish.
         #[arg(long)]
         write: bool,
+    },
+
+    /// Manage persistent release drafts, rollups, and published release records (.tasks/releases/).
+    Release {
+        #[command(subcommand)]
+        action: ReleaseAction,
     },
 
     /// Link, create, unlink, or list files attached to a task.
@@ -230,6 +248,89 @@ enum Command {
         /// Omit destructive tools (`koma_delete_task`, `koma_move_task`) and reject calls to them.
         #[arg(long)]
         no_destructive: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliChangelogView {
+    Changelog,
+    Ledger,
+}
+
+impl From<CliChangelogView> for koma_core::changelog::ChangelogViewKind {
+    fn from(value: CliChangelogView) -> Self {
+        match value {
+            CliChangelogView::Changelog => Self::Changelog,
+            CliChangelogView::Ledger => Self::Ledger,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliReleaseKind {
+    Patch,
+    Minor,
+    Major,
+}
+
+impl From<CliReleaseKind> for koma_core::releases::ReleaseKind {
+    fn from(value: CliReleaseKind) -> Self {
+        match value {
+            CliReleaseKind::Patch => Self::Patch,
+            CliReleaseKind::Minor => Self::Minor,
+            CliReleaseKind::Major => Self::Major,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+enum ReleaseAction {
+    /// Inspect unreleased tasks, merge clusters, draft, collapsible patches, and published releases.
+    Status {
+        #[arg(long)]
+        version: Option<String>,
+        #[arg(long, value_enum)]
+        kind: Option<CliReleaseKind>,
+    },
+    /// Save a curated section-body draft to `.tasks/releases/draft.json`.
+    Draft {
+        #[arg(long)]
+        version: String,
+        #[arg(long, value_enum)]
+        kind: Option<CliReleaseKind>,
+        #[arg(long, conflicts_with_all = ["markdown_file", "stdin"])]
+        markdown: Option<String>,
+        #[arg(long, conflicts_with_all = ["markdown", "stdin"])]
+        markdown_file: Option<PathBuf>,
+        #[arg(long, conflicts_with_all = ["markdown", "markdown_file"])]
+        stdin: bool,
+        #[arg(long = "task", value_delimiter = ',')]
+        tasks: Option<Vec<String>>,
+    },
+    /// Discard `.tasks/releases/draft.json`.
+    Discard,
+    /// Publish a Patch, Minor, or Major release record and update the changelog file.
+    Publish {
+        #[arg(long)]
+        version: Option<String>,
+        #[arg(long, value_enum)]
+        kind: Option<CliReleaseKind>,
+        #[arg(long, conflicts_with = "markdown_file")]
+        markdown: Option<String>,
+        #[arg(long, conflicts_with = "markdown")]
+        markdown_file: Option<PathBuf>,
+    },
+    /// Edit an already-published release record and optionally rewrite its section in CHANGELOG.md.
+    Update {
+        version: String,
+        #[arg(long, conflicts_with_all = ["markdown_file", "stdin"])]
+        markdown: Option<String>,
+        #[arg(long, conflicts_with_all = ["markdown", "stdin"])]
+        markdown_file: Option<PathBuf>,
+        #[arg(long, conflicts_with_all = ["markdown", "markdown_file"])]
+        stdin: bool,
+        #[arg(long)]
+        write_changelog: bool,
     },
 }
 
@@ -519,6 +620,14 @@ struct CreateArgs {
     /// One user-facing changelog line.
     #[arg(long)]
     changelog_entry: Option<String>,
+
+    /// Include this task's changelog entry in user-facing CHANGELOG.md (default).
+    #[arg(long, conflicts_with = "exclude_from_changelog")]
+    include_in_changelog: bool,
+
+    /// Exclude this task's changelog entry from user-facing CHANGELOG.md (keeps it in dev ledger).
+    #[arg(long, conflicts_with = "include_in_changelog")]
+    exclude_from_changelog: bool,
 }
 
 #[derive(Debug, Args)]
@@ -567,6 +676,12 @@ struct UpdateArgs {
     /// Remove the changelog line, leaving the task out of the changelog.
     #[arg(long, conflicts_with = "changelog_entry")]
     clear_changelog_entry: bool,
+    /// Include this task's changelog entry in user-facing CHANGELOG.md.
+    #[arg(long, conflicts_with = "exclude_from_changelog")]
+    include_in_changelog: bool,
+    /// Exclude this task's changelog entry from user-facing CHANGELOG.md (keeps it in dev ledger).
+    #[arg(long, conflicts_with = "include_in_changelog")]
+    exclude_from_changelog: bool,
     /// When parking: why the task is deferred (saved as a Deferred comment).
     #[arg(long)]
     why_deferred: Option<String>,
@@ -1188,6 +1303,13 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 effort: args.effort.as_deref().map(Effort::parse).transpose()?,
                 subproject: args.subproject,
                 changelog_entry: args.changelog_entry,
+                include_in_changelog: if args.exclude_from_changelog {
+                    Some(false)
+                } else if args.include_in_changelog {
+                    Some(true)
+                } else {
+                    None
+                },
             })?;
             print_structure_warnings(&engine, &record)?;
             for similar in engine.similar_tasks(SimilarTasksQuery {
@@ -1251,6 +1373,13 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         Some(None)
                     } else {
                         args.changelog_entry.map(Some)
+                    },
+                    include_in_changelog: if args.exclude_from_changelog {
+                        Some(false)
+                    } else if args.include_in_changelog {
+                        Some(true)
+                    } else {
+                        None
                     },
                     ..Default::default()
                 },
@@ -1343,6 +1472,10 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         Command::Changelog {
             since_version,
             since_date,
+            view,
+            all,
+            subproject,
+            include_review,
             write,
         } => {
             let (engine, cwd) = open_engine()?;
@@ -1350,6 +1483,10 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let range = ChangelogRange {
                 since_version,
                 since_date,
+                view: Some(view.into()),
+                all_history: all.then_some(true),
+                subproject,
+                include_review: include_review.then_some(true),
             };
             let preview = if write {
                 engine.publish_changelog(&project.uid, range)?
@@ -1357,12 +1494,10 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 engine.changelog_preview(&project.uid, range)?
             };
             let human = if preview.items.is_empty() {
-                "No completed tasks with a changelog entry in this range.".to_string()
+                "No matching tasks in this range.".to_string()
             } else if write {
                 format!(
-                    "Wrote {} entries to CHANGELOG.md.
-
-{}",
+                    "Wrote {} entries to changelog.\n\n{}",
                     preview.items.len(),
                     preview.markdown
                 )
@@ -1370,6 +1505,141 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 preview.markdown.clone()
             };
             RenderedOutput::from_data(preview, human)
+        }
+        Command::Release { action } => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let read_markdown_arg = |text: Option<String>,
+                                     file: Option<PathBuf>,
+                                     use_stdin: bool|
+             -> koma_core::error::KomaResult<String> {
+                if let Some(inline) = text {
+                    return Ok(inline);
+                }
+                if let Some(path) = file {
+                    return Ok(std::fs::read_to_string(path)?);
+                }
+                if use_stdin {
+                    let mut buf = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
+                    return Ok(buf);
+                }
+                Ok(String::new())
+            };
+            match action {
+                ReleaseAction::Status { version, kind } => {
+                    let ws = engine.release_workspace(
+                        &project.uid,
+                        version.as_deref(),
+                        kind.map(Into::into),
+                    )?;
+                    let human = format!(
+                        "Release {} ({:?}) -> {}\nUnreleased tasks: {}\nClusters: {}\nCollapsible patch sections: {}\nPublished records: {}",
+                        ws.target_version,
+                        ws.kind,
+                        ws.changelog_path,
+                        ws.unreleased_tasks.len(),
+                        ws.clusters.len(),
+                        ws.collapsible_patch_sections.len(),
+                        ws.published.len()
+                    );
+                    RenderedOutput::from_data(ws, human)
+                }
+                ReleaseAction::Draft {
+                    version,
+                    kind,
+                    markdown,
+                    markdown_file,
+                    stdin,
+                    tasks,
+                } => {
+                    let body = read_markdown_arg(markdown, markdown_file, stdin)?;
+                    let record = engine.save_release_draft(
+                        &project.uid,
+                        koma_core::releases::SaveReleaseDraftInput {
+                            version,
+                            kind: kind.map(Into::into),
+                            markdown: body,
+                            source_task_ids: tasks.map(clean_list),
+                        },
+                    )?;
+                    let human = format!(
+                        "Saved draft for {} ({:?}, {} source task(s)).",
+                        record.version,
+                        record.kind,
+                        record.source_task_ids.len()
+                    );
+                    RenderedOutput::from_data(record, human)
+                }
+                ReleaseAction::Discard => {
+                    engine.discard_release_draft(&project.uid)?;
+                    RenderedOutput::from_data(
+                        serde_json::json!({ "discarded": true }),
+                        "Discarded release draft.".to_string(),
+                    )
+                }
+                ReleaseAction::Publish {
+                    version,
+                    kind,
+                    markdown,
+                    markdown_file,
+                } => {
+                    let body = if markdown.is_some() || markdown_file.is_some() {
+                        Some(read_markdown_arg(markdown, markdown_file, false)?)
+                    } else {
+                        None
+                    };
+                    let result = engine.publish_release(
+                        &project.uid,
+                        koma_core::releases::PublishReleaseInput {
+                            version,
+                            kind: kind.map(Into::into),
+                            markdown: body,
+                            source_task_ids: None,
+                        },
+                    )?;
+                    let human = if result.wrote_changelog {
+                        format!(
+                            "Published {} to {} (collapsed: {}).",
+                            result.release.version,
+                            result.changelog_path,
+                            result.collapsed_sections.len()
+                        )
+                    } else {
+                        format!(
+                            "Published internal release {} ({} left unchanged).",
+                            result.release.version, result.changelog_path
+                        )
+                    };
+                    RenderedOutput::from_data(result, human)
+                }
+                ReleaseAction::Update {
+                    version,
+                    markdown,
+                    markdown_file,
+                    stdin,
+                    write_changelog,
+                } => {
+                    let body = read_markdown_arg(markdown, markdown_file, stdin)?;
+                    let result = engine.update_published_release(
+                        &project.uid,
+                        koma_core::releases::UpdatePublishedReleaseInput {
+                            version,
+                            markdown: body,
+                            update_changelog_file: write_changelog,
+                        },
+                    )?;
+                    let human = if result.wrote_changelog {
+                        format!(
+                            "Updated {} and wrote {}.",
+                            result.release.version, result.changelog_path
+                        )
+                    } else {
+                        format!("Updated release record {}.", result.release.version)
+                    };
+                    RenderedOutput::from_data(result, human)
+                }
+            }
         }
         Command::Check { action } => {
             let (engine, cwd) = open_engine()?;

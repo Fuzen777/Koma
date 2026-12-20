@@ -1,4 +1,11 @@
-export type ProjectViewTab = "board" | "list" | "concerns" | "checks" | "parked" | "archive"
+export type ProjectViewTab =
+  | "board"
+  | "list"
+  | "concerns"
+  | "checks"
+  | "changelog"
+  | "parked"
+  | "archive"
 
 /** A section of a project's settings page that a route can scroll to. */
 export type ProjectSettingsSection = "subprojects"
@@ -17,6 +24,7 @@ export const PROJECT_VIEW_TABS: ReadonlyArray<ProjectViewTab> = [
   "list",
   "concerns",
   "checks",
+  "changelog",
   "parked",
   "archive",
 ]

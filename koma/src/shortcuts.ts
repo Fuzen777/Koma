@@ -14,6 +14,7 @@ export type ShortcutActionId =
   | "nav-list"
   | "nav-concerns"
   | "nav-checks"
+  | "nav-changelog"
   | "nav-parked"
   | "nav-archive"
   | "nav-projects"
@@ -104,6 +105,12 @@ export const SHORTCUT_ACTIONS: ReadonlyArray<ShortcutActionDef> = [
     group: "navigation",
     label: strings.shortcuts.actions.navChecks,
     defaultBinding: "f5",
+  },
+  {
+    id: "nav-changelog",
+    group: "navigation",
+    label: strings.shortcuts.actions.navChangelog,
+    defaultBinding: "",
   },
   {
     id: "nav-parked",

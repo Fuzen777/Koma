@@ -144,4 +144,14 @@ describe("navigation history", () => {
     ])
     expect(cleared.history?.forward).toEqual([{ kind: "project", projectUid: "proj-b", tab: "board" }])
   })
+
+  it("supports selecting and remembering the changelog project tab", () => {
+    let nav = createInitialNavigationState()
+    nav = recordNavigation(nav, selectProjectRoute(nav, "proj-a"))
+    nav = recordNavigation(nav, selectProjectView(nav, "changelog"))
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "changelog" })
+    nav = recordNavigation(nav, selectTopLevelRoute(nav, "settings"))
+    nav = recordNavigation(nav, selectProjectRoute(nav, "proj-a"))
+    expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "changelog" })
+  })
 })

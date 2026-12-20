@@ -5,6 +5,14 @@ import type { OutstandingCheck } from "./bindings/OutstandingCheck"
 import type { RecordRunInput } from "./bindings/RecordRunInput"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
+import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
+import type { PublishReleaseResult } from "./bindings/PublishReleaseResult"
+import type { ReleaseCluster } from "./bindings/ReleaseCluster"
+import type { ReleaseKind } from "./bindings/ReleaseKind"
+import type { ReleaseRecord } from "./bindings/ReleaseRecord"
+import type { ReleaseWorkspace } from "./bindings/ReleaseWorkspace"
+import type { SaveReleaseDraftInput } from "./bindings/SaveReleaseDraftInput"
+import type { UpdatePublishedReleaseInput } from "./bindings/UpdatePublishedReleaseInput"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
@@ -1578,6 +1586,8 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
           : undefined,
       comments: [],
       template: fromTemplate.templateId,
+      changelog_entry: input.changelog_entry?.trim() || undefined,
+      include_in_changelog: input.include_in_changelog ?? true,
       created_at: now,
       updated_at: now,
       closed_at: group === "done" ? now : null,
@@ -1682,6 +1692,9 @@ export function standInUpdateTask(
   if (input.changelog_entry !== undefined) {
     row.task.changelog_entry = input.changelog_entry?.trim() || undefined
   }
+  if (input.include_in_changelog !== undefined) {
+    row.task.include_in_changelog = input.include_in_changelog
+  }
   row.task.updated_at = now
   recalculateProjectCounts()
   return structuredClone(row)
@@ -1779,41 +1792,277 @@ export function standInAddDeferralNote(
   })
 }
 
-/** Preview-only changelog: done tasks with an entry, grouped like the core does. */
+const standInReleaseDrafts = new Map<string, ReleaseRecord>()
+const standInPublishedReleases = new Map<string, ReleaseRecord[]>()
+
+function standInCategoryHeading(key: string): string {
+  const lower = key.toLowerCase()
+  if (lower === "feature") return "Features"
+  if (lower === "improvement") return "Improved"
+  if (lower === "bug") return "Fixed"
+  if (lower === "breaking-change") return "Breaking"
+  return key
+}
+
+function standInCategoryKey(taskType: string, labels: readonly string[]): string {
+  return labels.some((l) => l.toLowerCase() === "breaking-change") ? "breaking-change" : taskType
+}
+
+function standInCategoryRank(key: string): number {
+  const lower = key.toLowerCase()
+  if (lower === "feature") return 0
+  if (lower === "improvement") return 1
+  if (lower === "bug") return 2
+  if (lower === "breaking-change") return 3
+  return 4
+}
+
+function standInSectionBody(items: ReadonlyArray<{ task_type: string; entry: string; labels?: readonly string[] }>): string {
+  if (items.length === 0) return ""
+  const grouped = new Map<string, string[]>()
+  for (const item of items) {
+    const key = standInCategoryKey(item.task_type, item.labels ?? [])
+    const list = grouped.get(key) ?? []
+    list.push(item.entry.trim().replace(/\n/g, " "))
+    grouped.set(key, list)
+  }
+  return [...grouped.entries()]
+    .sort(([a], [b]) => standInCategoryRank(a) - standInCategoryRank(b))
+    .map(([key, lines]) => `### ${standInCategoryHeading(key)}\n\n${lines.map((l) => `- ${l}`).join("\n")}`)
+    .join("\n\n")
+}
+
+function standInStripHeading(markdown: string): string {
+  const trimmed = markdown.replace(/\r\n/g, "\n").trim()
+  const lines = trimmed.split("\n")
+  if (lines[0] && /^##\s+v?\d+\.\d+/.test(lines[0].trim())) {
+    return lines.slice(1).join("\n").trim()
+  }
+  return trimmed
+}
+
+function standInInferKind(version: string): ReleaseKind {
+  const parts = version.replace(/^v/i, "").split(".").map((p) => Number.parseInt(p, 10))
+  if (Number.isFinite(parts[2]) && parts[2] > 0) return "patch"
+  if (Number.isFinite(parts[1]) && parts[1] > 0) return "minor"
+  return "major"
+}
+
+/** Preview-only changelog or dev ledger mirroring `koma-core`. */
 export function standInChangelogPreview(projectUid: string, range: ChangelogRange): ChangelogPreview {
-  const items = store.tasks
-    .filter((row) => row.project_uid === projectUid && row.status_group === "done")
-    .filter((row) => (row.task.changelog_entry ?? "").trim().length > 0)
-    .filter((row) => !range.since_date || (row.task.closed_at ?? "") >= range.since_date)
+  const view = range.view ?? "changelog"
+  const subFilter = range.subproject?.trim() || null
+  const matchingRows = store.tasks
+    .filter((row) => row.project_uid === projectUid)
+    .filter((row) =>
+      view === "ledger"
+        ? row.status_group === "done"
+        : row.status_group === "done" || (Boolean(range.include_review) && row.status_group === "review"),
+    )
+    .filter((row) => {
+      if (!subFilter) return true
+      if (subFilter.toLowerCase() === "none") return !row.task.subproject
+      return row.task.subproject?.toLowerCase() === subFilter.toLowerCase()
+    })
+    .filter((row) => view === "ledger" || row.task.include_in_changelog !== false)
+    .filter((row) => {
+      if (row.status_group === "review") return true
+      if (!range.since_date) return true
+      return (row.task.closed_at ?? "").slice(0, 10) >= range.since_date.slice(0, 10)
+    })
+
+  const items = matchingRows
+    .filter((row) => view === "ledger" || (row.task.changelog_entry ?? "").trim().length > 0)
     .map((row) => ({
       id: row.task.id,
       task_type: row.task.type,
-      entry: row.task.changelog_entry ?? "",
+      entry: (row.task.changelog_entry ?? "").trim() || row.task.title,
+      title: row.task.title,
+      status_group: row.status_group,
+      include_in_changelog: row.task.include_in_changelog !== false,
+      subproject: row.task.subproject,
+      labels: row.task.labels,
       done_version: row.task.done_version ?? null,
       closed_at: row.task.closed_at,
     }))
-  const heading: Record<string, string> = { feature: "Features", improvement: "Improvements", bug: "Fixes" }
-  const types = [...new Set(items.map((item) => item.task_type))]
+
   const markdown =
-    items.length === 0
-      ? ""
-      : `## 0.4.2 - ${nowIso().slice(0, 10)}\n\n` +
-        types
-          .map(
-            (type) =>
-              `### ${heading[type] ?? type}\n\n` +
-              items
-                .filter((item) => item.task_type === type)
-                .map((item) => `- ${item.entry}`)
-                .join("\n") +
-              "\n",
-          )
-          .join("\n")
+    view === "ledger"
+      ? [
+          "# Dev Ledger",
+          "",
+          "<!-- Auto-generated by Koma from .tasks/ — do not edit by hand. -->",
+          "",
+          ...items.map((item) => {
+            const internal = !item.include_in_changelog || item.entry === item.title ? " *(internal)*" : ""
+            return `- **${item.id}** - ${item.entry}${internal}`
+          }),
+        ].join("\n") + "\n"
+      : items.length === 0
+        ? ""
+        : `## 0.4.2 - ${nowIso().slice(0, 10)}\n\n${standInSectionBody(items)}\n`
+
   return {
     current_version: "0.4.2",
     since: range.since_version ?? range.since_date ?? null,
     items,
     markdown,
+  }
+}
+
+export function standInReleaseWorkspace(
+  projectUid: string,
+  targetVersion: string | null = null,
+  kind: ReleaseKind | null = null,
+): ReleaseWorkspace {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  const draft = standInReleaseDrafts.get(projectUid) ?? null
+  const published = [...(standInPublishedReleases.get(projectUid) ?? [])]
+  const resolvedVersion = targetVersion?.trim() || draft?.version || "0.4.2"
+  const resolvedKind = kind ?? draft?.kind ?? standInInferKind(resolvedVersion)
+  const unreleased = store.tasks
+    .filter(
+      (row) =>
+        row.project_uid === projectUid &&
+        row.status_group === "done" &&
+        row.task.include_in_changelog !== false &&
+        (row.task.changelog_entry ?? "").trim().length > 0,
+    )
+    .map((row) => ({
+      id: row.task.id,
+      task_type: row.task.type,
+      entry: (row.task.changelog_entry ?? "").trim(),
+      title: row.task.title,
+      status_group: row.status_group,
+      include_in_changelog: true,
+      subproject: row.task.subproject,
+      labels: row.task.labels,
+      done_version: row.task.done_version ?? null,
+      closed_at: row.task.closed_at,
+    }))
+
+  const clusters: ReleaseCluster[] = []
+  const bySub = new Map<string, string[]>()
+  for (const item of unreleased) {
+    if (item.subproject) {
+      const list = bySub.get(item.subproject) ?? []
+      list.push(item.id)
+      bySub.set(item.subproject, list)
+    }
+  }
+  for (const [sub, ids] of bySub) {
+    if (ids.length >= 2) {
+      clusters.push({ id: `sub-${sub}`, label: sub, reason: "Shared Subproject", task_ids: ids })
+    }
+  }
+
+  return {
+    current_version: "0.4.2",
+    target_version: resolvedVersion,
+    kind: resolvedKind,
+    changelog_path: proj?.config.changelog_path?.trim() || "CHANGELOG.md",
+    draft: draft ? structuredClone(draft) : null,
+    seeded_markdown: standInSectionBody(unreleased),
+    unreleased_tasks: unreleased,
+    clusters,
+    collapsible_patch_sections:
+      resolvedKind === "patch"
+        ? []
+        : published.filter((r) => r.kind === "patch" && !r.superseded_by).map((r) => r.version),
+    superseding_release_versions:
+      resolvedKind === "patch"
+        ? []
+        : published.filter((r) => r.kind === "patch" && !r.superseded_by).map((r) => r.version),
+    published: structuredClone(published),
+  }
+}
+
+export function standInSaveReleaseDraft(
+  projectUid: string,
+  input: SaveReleaseDraftInput,
+): ReleaseRecord {
+  const existing = standInReleaseDrafts.get(projectUid)
+  const now = nowIso()
+  const record: ReleaseRecord = {
+    schema_version: 1,
+    version: input.version.trim(),
+    kind: input.kind ?? standInInferKind(input.version),
+    status: "draft",
+    source_task_ids: input.source_task_ids ?? existing?.source_task_ids ?? [],
+    markdown: standInStripHeading(input.markdown),
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+  }
+  standInReleaseDrafts.set(projectUid, record)
+  return structuredClone(record)
+}
+
+export function standInDiscardReleaseDraft(projectUid: string): void {
+  standInReleaseDrafts.delete(projectUid)
+}
+
+export function standInPublishRelease(
+  projectUid: string,
+  input: PublishReleaseInput,
+): PublishReleaseResult {
+  const ws = standInReleaseWorkspace(projectUid, input.version ?? null, input.kind ?? null)
+  const version = input.version?.trim() || ws.target_version
+  const kind = input.kind ?? ws.kind
+  const markdown = standInStripHeading(input.markdown ?? ws.draft?.markdown ?? ws.seeded_markdown)
+  const now = nowIso()
+  const record: ReleaseRecord = {
+    schema_version: 1,
+    version,
+    kind,
+    status: "published",
+    published_at: now,
+    source_task_ids:
+      input.source_task_ids ?? ws.draft?.source_task_ids ?? ws.unreleased_tasks.map((t) => t.id),
+    markdown,
+    created_at: now,
+    updated_at: now,
+  }
+  const existing = (standInPublishedReleases.get(projectUid) ?? []).filter(
+    (r) => r.version !== version,
+  )
+  const superseded: string[] = []
+  const nextList = existing.map((r) => {
+    if (kind !== "patch" && r.kind === "patch" && !r.superseded_by) {
+      superseded.push(r.version)
+      return { ...r, superseded_by: version, updated_at: now }
+    }
+    return r
+  })
+  nextList.unshift(record)
+  standInPublishedReleases.set(projectUid, nextList)
+  standInReleaseDrafts.delete(projectUid)
+  return {
+    release: structuredClone(record),
+    wrote_changelog: markdown.trim().length > 0 || superseded.length > 0,
+    changelog_path: ws.changelog_path,
+    collapsed_sections: superseded,
+    superseded_releases: superseded,
+  }
+}
+
+export function standInUpdatePublishedRelease(
+  projectUid: string,
+  input: UpdatePublishedReleaseInput,
+): PublishReleaseResult {
+  const list = standInPublishedReleases.get(projectUid) ?? []
+  const target = list.find((r) => r.version === input.version)
+  if (!target) {
+    throw new Error(`Release '${input.version}' not found`)
+  }
+  target.markdown = standInStripHeading(input.markdown)
+  target.updated_at = nowIso()
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  return {
+    release: structuredClone(target),
+    wrote_changelog: input.update_changelog_file,
+    changelog_path: proj?.config.changelog_path?.trim() || "CHANGELOG.md",
+    collapsed_sections: [],
+    superseded_releases: [],
   }
 }
 

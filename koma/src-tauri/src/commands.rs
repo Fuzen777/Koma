@@ -23,6 +23,10 @@ use koma_core::model::{
     ReorderTaskInput, SubprojectDeletePreview, SyncResolutionSummary, TaskDetail, TaskFilter,
     TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
+use koma_core::releases::{
+    PublishReleaseInput, PublishReleaseResult, ReleaseKind, ReleaseRecord, ReleaseWorkspace,
+    SaveReleaseDraftInput, UpdatePublishedReleaseInput,
+};
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::watcher::WorkspaceWatcher;
@@ -696,6 +700,66 @@ pub async fn publish_changelog(
     state
         .engine
         .publish_changelog(&project_uid, range)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn release_workspace(
+    state: State<'_, AppState>,
+    project_uid: String,
+    target_version: Option<String>,
+    kind: Option<ReleaseKind>,
+) -> Result<ReleaseWorkspace, CommandError> {
+    state
+        .engine
+        .release_workspace(&project_uid, target_version.as_deref(), kind)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_release_draft(
+    state: State<'_, AppState>,
+    project_uid: String,
+    input: SaveReleaseDraftInput,
+) -> Result<ReleaseRecord, CommandError> {
+    state
+        .engine
+        .save_release_draft(&project_uid, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn discard_release_draft(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .discard_release_draft(&project_uid)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn publish_release(
+    state: State<'_, AppState>,
+    project_uid: String,
+    input: PublishReleaseInput,
+) -> Result<PublishReleaseResult, CommandError> {
+    state
+        .engine
+        .publish_release(&project_uid, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_published_release(
+    state: State<'_, AppState>,
+    project_uid: String,
+    input: UpdatePublishedReleaseInput,
+) -> Result<PublishReleaseResult, CommandError> {
+    state
+        .engine
+        .update_published_release(&project_uid, input)
         .map_err(Into::into)
 }
 

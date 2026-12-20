@@ -22,13 +22,15 @@ function TaskDates({ task }: { task: Task }) {
   )
 }
 
-/** Drawer section: the task's dates and versions, and its Changelog Entry (saved on blur). */
+/** Drawer section: the task's dates and versions, Changelog Entry (saved on blur), and inclusion flag. */
 export function ChangelogEntryField({
   task,
   onSave,
+  onToggleInclude,
 }: {
   task: Task
   onSave: (entry: string | null) => void
+  onToggleInclude?: (include: boolean) => void
 }) {
   const stored = task.changelog_entry ?? ""
   const [draft, setDraft] = useState(stored)
@@ -49,9 +51,22 @@ export function ChangelogEntryField({
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
-        {strings.changelog.entryLabel}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          {strings.changelog.entryLabel}
+        </h2>
+        {onToggleInclude && draft.trim().length > 0 ? (
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={task.include_in_changelog !== false}
+              onChange={(event) => onToggleInclude(event.target.checked)}
+              className="accent-accent"
+            />
+            <span>{strings.changelog.includeInChangelogLabel}</span>
+          </label>
+        ) : null}
+      </div>
       <textarea
         ref={textareaRef}
         aria-label={strings.changelog.entryLabel}

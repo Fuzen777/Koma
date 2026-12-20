@@ -8,7 +8,6 @@ import {
   ChevronDown,
   CircleDot,
   CopyCheck,
-  ScrollText,
   ListFilter,
   Search,
   X,
@@ -34,7 +33,6 @@ import { TypeBadge } from "../components/TypeBadge"
 import { visibleProjectLabels } from "../ephemeralLabels"
 import { resolveTypeColor } from "../taxonomyColors"
 import { useUpdateTask } from "../queries"
-import { ChangelogModal } from "./ChangelogModal"
 import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
@@ -102,7 +100,6 @@ export function ProjectListView({
   const [headerSort, setHeaderSort] = useState<ListSortState | null>(null)
 
   const [auditOpen, setAuditOpen] = useState(false)
-  const [changelogOpen, setChangelogOpen] = useState(false)
   const [githubSyncing, setGithubSyncing] = useState(false)
   const queryClient = useQueryClient()
   const syncGithubNow = async () => {
@@ -417,15 +414,6 @@ export function ProjectListView({
 
         <button
           type="button"
-          onClick={() => setChangelogOpen(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-        >
-          <ScrollText className="size-3.5" aria-hidden="true" />
-          <span>{strings.changelog.open}</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setAuditOpen(true)}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
@@ -635,11 +623,6 @@ export function ProjectListView({
         </div>
       )}
 
-      <AnimatePresence>
-        {changelogOpen ? (
-          <ChangelogModal key="changelog-modal" project={project} onClose={() => setChangelogOpen(false)} />
-        ) : null}
-      </AnimatePresence>
       <AnimatePresence>
         {auditOpen ? (
           <DuplicatesAuditModal

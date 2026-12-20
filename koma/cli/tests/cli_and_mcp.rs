@@ -342,7 +342,7 @@ fn mcp_stdio_round_trip() {
     assert_eq!(responses[1]["id"], 2);
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        21
+        24
     );
 
     let ready_text = responses[3]["result"]["content"][0]["text"]
@@ -485,7 +485,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(|t| t.get("name").and_then(Value::as_str))
         .collect();
-    assert_eq!(tool_names.len(), 19);
+    assert_eq!(tool_names.len(), 22);
     assert!(!tool_names.contains(&"koma_delete_task"));
     assert!(!tool_names.contains(&"koma_move_task"));
 
@@ -501,7 +501,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    assert_eq!(prime_tools.len(), 19);
+    assert_eq!(prime_tools.len(), 22);
     assert!(!prime_tools.contains(&"koma_delete_task"));
     assert!(!prime_tools.contains(&"koma_move_task"));
 

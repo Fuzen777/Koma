@@ -246,6 +246,7 @@ impl Engine {
             }
         }
 
+        self.sync_dev_ledger(project_uid)?;
         self.scan_project_sync(project_uid)
     }
 
@@ -328,6 +329,7 @@ impl Engine {
             }
         }
 
+        self.sync_dev_ledger(project_uid)?;
         let final_status = self.scan_project_sync(project_uid)?;
         Ok(SyncResolutionSummary {
             project_uid: project_uid.to_string(),

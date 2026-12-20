@@ -247,7 +247,7 @@ export function ProjectConfigEditor({
 
       <ChangelogSettings
         project={project}
-        onSave={(versionSource) => patch({ version_source: versionSource })}
+        onSave={(changelogPatch) => patch(changelogPatch)}
       />
 
       <div className="flex flex-col gap-2">

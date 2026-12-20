@@ -7,7 +7,7 @@ export type PaletteItem =
       id: string
       label: string
       hint?: string
-      action: "new-task" | "command-center" | "templates" | "settings" | "rescan"
+      action: "new-task" | "command-center" | "changelog" | "templates" | "settings" | "rescan"
     }
   | {
       kind: "project"
@@ -46,6 +46,7 @@ export function buildPaletteItems(params: {
   commandLabels: {
     newTask: string
     commandCenter: string
+    changelog: string
     templates: string
     settings: string
     rescan: string
@@ -68,6 +69,12 @@ export function buildPaletteItems(params: {
       id: "cmd-command-center",
       label: commandLabels.commandCenter,
       action: "command-center",
+    },
+    {
+      kind: "command",
+      id: "cmd-changelog",
+      label: commandLabels.changelog,
+      action: "changelog",
     },
     {
       kind: "command",

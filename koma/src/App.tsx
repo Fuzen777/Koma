@@ -96,6 +96,7 @@ import { GlobalSettingsView } from "./views/GlobalSettingsView"
 import { DoneGateHost } from "./components/DoneGateHost"
 import { useGithubAutoSync } from "./githubSync"
 import { ChecksView } from "./views/ChecksView"
+import { ChangelogView } from "./views/ChangelogView"
 import { waitingCountsByProject } from "./checkRunActions"
 import { WaitingChecksBadge } from "./components/WaitingChecksBadge"
 import { ConcernsView } from "./views/ConcernsView"
@@ -114,6 +115,8 @@ function projectTabLabel(tab: ProjectViewTab): string {
       return strings.projectTabs.concerns
     case "checks":
       return strings.projectTabs.checks
+    case "changelog":
+      return strings.projectTabs.changelog
     case "parked":
       return strings.projectTabs.parked
     case "archive":
@@ -132,6 +135,7 @@ function ProjectWorkspace({
   onSelectTab,
   onSelectTask,
   onNewTaskInStatus,
+  onOpenProjectSettings,
   subprojectFilter,
   onSubprojectFilterChange,
 }: {
@@ -147,6 +151,7 @@ function ProjectWorkspace({
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
+  onOpenProjectSettings: (projectUid: string) => void
 }) {
   const { data: tasks = [] } = useTasks({
     project_uid: project.uid,
@@ -292,6 +297,15 @@ function ProjectWorkspace({
             tasks={tasks}
             searchFocusTrigger={searchFocusTrigger}
             onSelectTask={onSelectTask}
+          />
+        ) : activeTab === "changelog" ? (
+          <ChangelogView
+            key={project.uid}
+            project={project}
+            tasks={tasks}
+            searchFocusTrigger={searchFocusTrigger}
+            onSelectTask={onSelectTask}
+            onOpenProjectSettings={() => onOpenProjectSettings(project.uid)}
           />
         ) : activeTab === "concerns" ? (
           <ConcernsView
@@ -811,6 +825,7 @@ function KomaShell() {
       "nav-list": () => openProjectTab("list"),
       "nav-concerns": () => openProjectTab("concerns"),
       "nav-checks": () => openProjectTab("checks"),
+      "nav-changelog": () => openProjectTab("changelog"),
       "nav-parked": () => openProjectTab("parked"),
       "nav-archive": () => openProjectTab("archive"),
       "nav-projects": () => setNav((prev) => selectTopLevelRoute(prev, "projects")),
@@ -1196,6 +1211,9 @@ function KomaShell() {
                   onSelectTab={(tab) => setNav((prev) => selectProjectView(prev, tab))}
                   onSelectTask={handleSelectTask}
                   onNewTaskInStatus={openNewTaskWithStatus}
+                  onOpenProjectSettings={(uid) =>
+                    setNav((prev) => selectProjectSettingsRoute(prev, uid))
+                  }
                   subprojectFilter={nav.subprojectByProject?.[selectedProject.uid] ?? null}
                   onSubprojectFilterChange={(subId) =>
                     setNav((prev) => setSubprojectFilter(prev, selectedProject.uid, subId))
@@ -1261,6 +1279,7 @@ function KomaShell() {
               onSelectCommandCenter={() =>
                 setNav((prev) => selectTopLevelRoute(prev, "command-center"))
               }
+              onSelectChangelog={() => openProjectTab("changelog")}
               onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
               onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
               onRescanProjects={handleRescanProjects}

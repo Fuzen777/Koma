@@ -422,6 +422,10 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<ChangelogPublish>>")]
     pub changelog_publishes: Vec<ChangelogPublish>,
+    /// Relative path to the project's user-facing changelog file; defaults to `CHANGELOG.md` when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub changelog_path: Option<String>,
     /// Project-specific instructions for agents, in Markdown, written at the end of Koma's
     /// section in the project's `AGENTS.md`; omitted when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -486,6 +490,7 @@ impl ProjectConfig {
             github: None,
             version_source: None,
             changelog_publishes: Vec::new(),
+            changelog_path: None,
             agent_notes: None,
             skip_global_agent_notes: false,
             overrides: None,
@@ -592,6 +597,30 @@ impl ProjectConfig {
                 return Err(KomaError::Validation(format!(
                     "Duplicate subproject id: {}",
                     sub.id
+                )));
+            }
+        }
+
+        if let Some(path) = self.changelog_path.as_deref() {
+            let trimmed = path.trim();
+            if trimmed.is_empty() {
+                return Err(KomaError::Validation(
+                    "Changelog path cannot be empty".to_string(),
+                ));
+            }
+            let rel = std::path::Path::new(trimmed);
+            if rel.is_absolute()
+                || rel.components().any(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::ParentDir
+                            | std::path::Component::Prefix(_)
+                            | std::path::Component::RootDir
+                    )
+                })
+            {
+                return Err(KomaError::Validation(format!(
+                    "Changelog path must be a relative path inside the project: {trimmed}"
                 )));
             }
         }
@@ -886,7 +915,7 @@ pub struct AddTaskFileInput {
 }
 
 /// Task record serialized to `<project>/.tasks/<ID>.json`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Task {
     pub schema_version: u32,
@@ -945,6 +974,11 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub changelog_entry: Option<String>,
+    /// Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md` output.
+    /// Defaults to `true` and is omitted from JSON when `true` so existing task hashes stay untouched.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    #[ts(optional, as = "Option<bool>")]
+    pub include_in_changelog: bool,
     /// The GitHub issue this task is linked to (published or pulled).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -960,6 +994,42 @@ pub struct Task {
     pub created_at: String,
     pub updated_at: String,
     pub closed_at: Option<String>,
+}
+
+impl Default for Task {
+    fn default() -> Self {
+        Self {
+            schema_version: 0,
+            id: String::new(),
+            aliases: Vec::new(),
+            title: String::new(),
+            description: String::new(),
+            task_type: String::new(),
+            status: String::new(),
+            priority: 0,
+            labels: Vec::new(),
+            order: 0.0,
+            parent: None,
+            blocked_by: Vec::new(),
+            related: Vec::new(),
+            comments: Vec::new(),
+            effort: None,
+            template: None,
+            subproject: None,
+            not_duplicates: Vec::new(),
+            created_version: None,
+            done_version: None,
+            review_since: None,
+            changelog_entry: None,
+            include_in_changelog: true,
+            github: None,
+            github_comments: Vec::new(),
+            files: Vec::new(),
+            created_at: String::new(),
+            updated_at: String::new(),
+            closed_at: None,
+        }
+    }
 }
 
 impl Task {
@@ -1108,6 +1178,9 @@ pub struct CreateTaskInput {
     #[serde(default)]
     #[ts(optional)]
     pub changelog_entry: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub include_in_changelog: Option<bool>,
 }
 
 /// Deserializes `Option<Option<T>>` so omitted fields stay `None` and explicit `null` becomes `Some(None)`.
@@ -1150,6 +1223,9 @@ pub struct UpdateTaskInput {
     /// Changelog line; `null` or empty clears it, omitted keeps it.
     #[ts(optional)]
     pub changelog_entry: Option<Option<String>>,
+    /// Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
+    #[ts(optional)]
+    pub include_in_changelog: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -1176,6 +1252,8 @@ struct RawUpdateTaskInput {
     subproject: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     changelog_entry: Option<Option<String>>,
+    #[serde(default)]
+    include_in_changelog: Option<bool>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -1199,6 +1277,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             effort: raw.effort,
             subproject: raw.subproject,
             changelog_entry: raw.changelog_entry,
+            include_in_changelog: raw.include_in_changelog,
         })
     }
 }
@@ -1550,8 +1629,12 @@ pub struct AppSettings {
     pub keybinds: BTreeMap<String, String>,
 }
 
-fn default_true() -> bool {
+pub(crate) fn default_true() -> bool {
     true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
 }
 
 impl Default for AppSettings {

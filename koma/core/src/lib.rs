@@ -18,6 +18,7 @@ pub mod mcp_core;
 pub mod model;
 pub mod order;
 pub mod prime;
+pub mod releases;
 pub mod similar;
 pub mod skills;
 pub mod sync;

@@ -2,6 +2,15 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.118 - 2026-12-20
+
+### Features
+
+- **Changelog Tab** - Added a dedicated project-wide Changelog tab with Release Notes and Dev Ledger views, replacing the List view popup with inline entry editing, range and subproject filters, Review and missing-entry toggles, and a live What's New preview.
+- **Single Include Toggle & Custom Output File** - Added an Include in Changelog checkbox on each task (and in the Task Drawer) plus an optional Changelog File path in Project Settings for projects that store release notes outside the root folder.
+- **Live Dev Ledger** - Automatically maintains an uncollapsed chronological record of every completed task inside Koma's task folder, including internal items and task IDs.
+- **Persistent Release Rollups** - Save curated Patch, Minor, and Major release drafts and published notes with merge-cluster hints, a Copy Rollup Prompt button, post-publish editing, silent internal-only patches, and automatic patch-section collapsing on Minor and Major releases.
+
 ## 0.1.117 - 2026-12-20
 
 ### Features

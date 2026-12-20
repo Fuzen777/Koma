@@ -2,6 +2,10 @@ import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
+import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
+import type { ReleaseKind } from "./bindings/ReleaseKind"
+import type { SaveReleaseDraftInput } from "./bindings/SaveReleaseDraftInput"
+import type { UpdatePublishedReleaseInput } from "./bindings/UpdatePublishedReleaseInput"
 import type { SimilarTasksQuery } from "./bindings/SimilarTasksQuery"
 import type { ReviewChoice } from "./bindings/ReviewChoice"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
@@ -28,6 +32,11 @@ import {
   dismissDuplicate,
   projectVersion,
   publishChangelog,
+  publishRelease,
+  releaseWorkspace,
+  saveReleaseDraft,
+  discardReleaseDraft,
+  updatePublishedRelease,
   findDuplicates,
   similarTasks,
   addDeferralNote,
@@ -174,6 +183,64 @@ export function usePublishChangelog() {
       publishChangelog(args.projectUid, args.range),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useReleaseWorkspace(
+  projectUid: string,
+  targetVersion: string | null = null,
+  kind: ReleaseKind | null = null,
+) {
+  return useQuery({
+    queryKey: ["releaseWorkspace", projectUid, targetVersion ?? "", kind ?? ""] as const,
+    queryFn: () => releaseWorkspace(projectUid, targetVersion, kind),
+  })
+}
+
+export function useSaveReleaseDraft() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; input: SaveReleaseDraftInput }) =>
+      saveReleaseDraft(args.projectUid, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
+    },
+  })
+}
+
+export function useDiscardReleaseDraft() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (projectUid: string) => discardReleaseDraft(projectUid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
+    },
+  })
+}
+
+export function usePublishRelease() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; input: PublishReleaseInput }) =>
+      publishRelease(args.projectUid, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+    },
+  })
+}
+
+export function useUpdatePublishedRelease() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; input: UpdatePublishedReleaseInput }) =>
+      updatePublishedRelease(args.projectUid, args.input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -204,6 +271,7 @@ export function useCheckMutation() {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -269,6 +337,7 @@ export function useCreateTask() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -384,6 +453,7 @@ export function useUpdateTask() {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -411,6 +481,7 @@ export function useReorderTask() {
       }
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -451,6 +522,7 @@ export function useDeleteTask() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -476,6 +548,7 @@ export function useMoveTask() {
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
@@ -696,6 +769,7 @@ export function useUpdateProjectConfig() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
       // Agent notes are part of the AGENTS.md section.
       void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
@@ -904,6 +978,7 @@ export function useKomaEventSync(onWatchEvent?: (event: WatchEvent) => void): vo
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
       if (event.project_uid) {

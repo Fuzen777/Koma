@@ -48,6 +48,11 @@ review_since?: string,
  */
 changelog_entry?: string, 
 /**
+ * Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md` output.
+ * Defaults to `true` and is omitted from JSON when `true` so existing task hashes stay untouched.
+ */
+include_in_changelog?: boolean, 
+/**
  * The GitHub issue this task is linked to (published or pulled).
  */
 github?: GithubLink, 

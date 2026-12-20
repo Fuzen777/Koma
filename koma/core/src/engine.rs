@@ -1295,6 +1295,7 @@ impl Engine {
         }
 
         let project = self.build_project_summary(&stored)?;
+        self.sync_dev_ledger_for_project(&stored)?;
         Ok(DeleteSubprojectResult {
             project,
             removed_subproject_id,
@@ -1608,6 +1609,7 @@ impl Engine {
                 .changelog_entry
                 .map(|entry| entry.trim().to_string())
                 .filter(|entry| !entry.is_empty()),
+            include_in_changelog: input.include_in_changelog.unwrap_or(true),
             created_at: now.clone(),
             updated_at: now.clone(),
             closed_at,
@@ -1645,6 +1647,9 @@ impl Engine {
             disk_path: Some(&disk_path_str),
             sync_state: SyncState::Synced,
         })?;
+        if status_group == StatusGroup::Done {
+            self.sync_dev_ledger_for_project(&project)?;
+        }
 
         self.get_task(&task.id, Some(&project.uid))
     }
@@ -1895,6 +1900,9 @@ impl Engine {
             task.changelog_entry = entry
                 .map(|e| e.trim().to_string())
                 .filter(|e| !e.is_empty());
+        }
+        if let Some(include_in_changelog) = input.include_in_changelog {
+            task.include_in_changelog = include_in_changelog;
         }
         if let Some(priority) = input.priority {
             validate_priority(priority)?;
@@ -2160,6 +2168,10 @@ impl Engine {
         };
         self.db.delete_task(&row.internal_uid, Some(&tombstone))?;
 
+        if row.status_group == StatusGroup::Done {
+            self.sync_dev_ledger_for_project(project)?;
+        }
+
         let folder = crate::task_files::task_files_dir(Path::new(&project.path), &row.task.id);
         if delete_files && folder.is_dir() {
             fs::remove_dir_all(folder)?;
@@ -2313,6 +2325,11 @@ impl Engine {
             sync_state: SyncState::Synced,
         })?;
 
+        if mapped_group == StatusGroup::Done || row.status_group == StatusGroup::Done {
+            self.sync_dev_ledger_for_project(&source_project)?;
+            self.sync_dev_ledger_for_project(&target_project)?;
+        }
+
         let mut rewritten_task_ids = Vec::new();
         if input.rewrite_mentions {
             rewritten_task_ids = self.rewrite_open_mentions(&old_id, &new_id)?;
@@ -2459,7 +2476,11 @@ impl Engine {
             disk_hash: disk_hash.as_deref(),
             disk_path: Some(&disk_path_str),
             sync_state,
-        })
+        })?;
+        if existing_row.status_group == StatusGroup::Done || status_group == StatusGroup::Done {
+            self.sync_dev_ledger_for_project(project)?;
+        }
+        Ok(())
     }
 
     fn rewrite_open_mentions(&self, old_id: &str, new_id: &str) -> KomaResult<Vec<String>> {

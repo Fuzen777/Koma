@@ -64,6 +64,7 @@ describe("buildPaletteItems", () => {
   const commandLabels = {
     newTask: "New Task",
     commandCenter: "Go to Command Center",
+    changelog: "Open Changelog",
     templates: "Go to Templates",
     settings: "Go to Settings",
     rescan: "Rescan Watched Projects",

@@ -38,6 +38,13 @@ import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
+import type { PublishReleaseResult } from "./bindings/PublishReleaseResult"
+import type { ReleaseKind } from "./bindings/ReleaseKind"
+import type { ReleaseRecord } from "./bindings/ReleaseRecord"
+import type { ReleaseWorkspace } from "./bindings/ReleaseWorkspace"
+import type { SaveReleaseDraftInput } from "./bindings/SaveReleaseDraftInput"
+import type { UpdatePublishedReleaseInput } from "./bindings/UpdatePublishedReleaseInput"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { SubprojectDeletePreview } from "./bindings/SubprojectDeletePreview"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
@@ -56,6 +63,11 @@ import {
   standInAddDeferralNote,
   standInAddTaskFile,
   standInChangelogPreview,
+  standInDiscardReleaseDraft,
+  standInPublishRelease,
+  standInReleaseWorkspace,
+  standInSaveReleaseDraft,
+  standInUpdatePublishedRelease,
   standInCreateCheck,
   standInGithubPostComment,
   standInGithubPublish,
@@ -472,6 +484,7 @@ export async function createTask(
     effort: input.effort,
     subproject: input.subproject,
     changelog_entry: input.changelog_entry,
+    include_in_changelog: input.include_in_changelog,
   }
   if (!isTauri()) {
     return standInCreateTask(payload)
@@ -499,6 +512,7 @@ export async function updateTask(
     effort: partial.effort,
     subproject: partial.subproject,
     changelog_entry: partial.changelog_entry,
+    include_in_changelog: partial.include_in_changelog,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)
@@ -675,7 +689,7 @@ export async function changelogPreview(
   return invoke<ChangelogPreview>("changelog_preview", { projectUid, range })
 }
 
-/** Writes the section into the project's CHANGELOG.md and records the publish. */
+/** Writes the section into the project's configured changelog file and records the publish. */
 export async function publishChangelog(
   projectUid: string,
   range: ChangelogRange,
@@ -684,6 +698,55 @@ export async function publishChangelog(
     return standInChangelogPreview(projectUid, range)
   }
   return invoke<ChangelogPreview>("publish_changelog", { projectUid, range })
+}
+
+export async function releaseWorkspace(
+  projectUid: string,
+  targetVersion: string | null = null,
+  kind: ReleaseKind | null = null,
+): Promise<ReleaseWorkspace> {
+  if (!isTauri()) {
+    return standInReleaseWorkspace(projectUid, targetVersion, kind)
+  }
+  return invoke<ReleaseWorkspace>("release_workspace", { projectUid, targetVersion, kind })
+}
+
+export async function saveReleaseDraft(
+  projectUid: string,
+  input: SaveReleaseDraftInput,
+): Promise<ReleaseRecord> {
+  if (!isTauri()) {
+    return standInSaveReleaseDraft(projectUid, input)
+  }
+  return invoke<ReleaseRecord>("save_release_draft", { projectUid, input })
+}
+
+export async function discardReleaseDraft(projectUid: string): Promise<void> {
+  if (!isTauri()) {
+    standInDiscardReleaseDraft(projectUid)
+    return
+  }
+  return invoke<void>("discard_release_draft", { projectUid })
+}
+
+export async function publishRelease(
+  projectUid: string,
+  input: PublishReleaseInput,
+): Promise<PublishReleaseResult> {
+  if (!isTauri()) {
+    return standInPublishRelease(projectUid, input)
+  }
+  return invoke<PublishReleaseResult>("publish_release", { projectUid, input })
+}
+
+export async function updatePublishedRelease(
+  projectUid: string,
+  input: UpdatePublishedReleaseInput,
+): Promise<PublishReleaseResult> {
+  if (!isTauri()) {
+    return standInUpdatePublishedRelease(projectUid, input)
+  }
+  return invoke<PublishReleaseResult>("update_published_release", { projectUid, input })
 }
 
 export async function similarTasks(query: SimilarTasksQuery): Promise<SimilarTask[]> {

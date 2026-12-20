@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::changelog::ChangelogRange;
+use crate::changelog::{ChangelogRange, ChangelogViewKind};
 use crate::checks::{CheckResult, CreateCheckInput, RecordRunInput};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
@@ -14,6 +14,7 @@ use crate::model::{
     MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
     UpdateTaskInput,
 };
+use crate::releases::{PublishReleaseInput, ReleaseKind, SaveReleaseDraftInput};
 use crate::similar::SimilarTasksQuery;
 use crate::template_structure;
 
@@ -40,6 +41,9 @@ pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_link_check",
     "koma_record_check_run",
     "koma_changelog",
+    "koma_release_workspace",
+    "koma_save_release_draft",
+    "koma_publish_release",
     "koma_find_duplicates",
     "koma_attach_file",
     "koma_detach_file",
@@ -426,6 +430,8 @@ struct CreateTaskArgs {
     subproject: Option<String>,
     #[serde(default)]
     changelog_entry: Option<String>,
+    #[serde(default)]
+    include_in_changelog: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -455,6 +461,8 @@ struct UpdateTaskArgs {
     subproject: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     changelog_entry: Option<Option<String>>,
+    #[serde(default)]
+    include_in_changelog: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
@@ -593,7 +601,51 @@ struct ChangelogArgs {
     #[serde(default)]
     since_date: Option<String>,
     #[serde(default)]
+    view: Option<ChangelogViewKind>,
+    #[serde(default)]
+    all_history: Option<bool>,
+    #[serde(default)]
+    subproject: Option<String>,
+    #[serde(default)]
+    include_review: Option<bool>,
+    #[serde(default)]
     write: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReleaseWorkspaceArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    kind: Option<ReleaseKind>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveReleaseDraftArgs {
+    #[serde(default)]
+    project: Option<String>,
+    version: String,
+    #[serde(default)]
+    kind: Option<ReleaseKind>,
+    markdown: String,
+    #[serde(default)]
+    source_task_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PublishReleaseArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    kind: Option<ReleaseKind>,
+    #[serde(default)]
+    markdown: Option<String>,
+    #[serde(default)]
+    source_task_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -812,6 +864,7 @@ fn dispatch_tool(
                 effort: args.effort,
                 subproject: args.subproject,
                 changelog_entry: args.changelog_entry,
+                include_in_changelog: args.include_in_changelog,
             })?;
             let mut value = with_structure_warnings(engine, &created)?;
             let similar = engine.similar_tasks(SimilarTasksQuery {
@@ -873,6 +926,7 @@ fn dispatch_tool(
                     effort: args.effort,
                     subproject: args.subproject,
                     changelog_entry: args.changelog_entry,
+                    include_in_changelog: args.include_in_changelog,
                 },
             )?;
             let has_deferral = [&args.why_deferred, &args.trigger]
@@ -1043,6 +1097,10 @@ fn dispatch_tool(
             let range = ChangelogRange {
                 since_version: args.since_version,
                 since_date: args.since_date,
+                view: args.view,
+                all_history: args.all_history,
+                subproject: args.subproject,
+                include_review: args.include_review,
             };
             let preview = if args.write {
                 engine.publish_changelog(&project.uid, range)?
@@ -1050,6 +1108,41 @@ fn dispatch_tool(
                 engine.changelog_preview(&project.uid, range)?
             };
             Ok(serde_json::to_value(preview)?)
+        }
+        "koma_release_workspace" => {
+            let args: ReleaseWorkspaceArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            Ok(serde_json::to_value(engine.release_workspace(
+                &project,
+                args.version.as_deref(),
+                args.kind,
+            )?)?)
+        }
+        "koma_save_release_draft" => {
+            let args: SaveReleaseDraftArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            Ok(serde_json::to_value(engine.save_release_draft(
+                &project,
+                SaveReleaseDraftInput {
+                    version: args.version,
+                    kind: args.kind,
+                    markdown: args.markdown,
+                    source_task_ids: args.source_task_ids,
+                },
+            )?)?)
+        }
+        "koma_publish_release" => {
+            let args: PublishReleaseArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            Ok(serde_json::to_value(engine.publish_release(
+                &project,
+                PublishReleaseInput {
+                    version: args.version,
+                    kind: args.kind,
+                    markdown: args.markdown,
+                    source_task_ids: args.source_task_ids,
+                },
+            )?)?)
         }
         "koma_find_duplicates" => {
             let args: OptionalProjectArgs = parse_tool_args(arguments)?;
@@ -1334,7 +1427,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
                     "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
                     "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." },
-                    "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." }
+                    "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." },
+                    "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (default true)." }
                 },
                 "additionalProperties": false
             }
@@ -1363,6 +1457,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
                     "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
+                    "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (false keeps it in the dev ledger only)." },
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
                     "comment": { "type": "string", "description": "Optional Markdown comment to append in the same call instead of calling koma_add_comment separately." },
@@ -1508,7 +1603,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_changelog",
-            "description": "Changelog entries of tasks completed in a range, grouped by version and type, as Markdown ready for CHANGELOG.md. By default the range is everything done since the last publish. Returns {current_version, since, items: [{id, task_type, entry, done_version, closed_at}], markdown}. Tasks without a changelog_entry are left out. write: true also inserts the section into the project's CHANGELOG.md and records the publish; ask the user first.",
+            "description": "User-facing changelog entries (default, view: 'changelog') or the full uncollapsed dev ledger (view: 'ledger') for tasks in a range. By default the changelog view covers Done tasks included in CHANGELOG.md since the last publish (no task IDs, canonical headings: Features, Improved, Fixed, Breaking). write: true writes the section into the project's configured changelog file (CHANGELOG.md by default) and records the publish; ask the user first.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1516,7 +1611,58 @@ pub fn tool_definitions() -> Vec<Value> {
                     "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
                     "since_version": { "type": "string", "description": "Only tasks done in a later version." },
                     "since_date": { "type": "string", "description": "Only tasks done on or after this date (YYYY-MM-DD)." },
-                    "write": { "type": "boolean", "description": "Insert the section into CHANGELOG.md and record the publish." }
+                    "view": { "type": "string", "enum": ["changelog", "ledger"], "description": "View to build: user-facing 'changelog' (default) or uncollapsed dev 'ledger'." },
+                    "all_history": { "type": "boolean", "description": "Ignore the last publish timestamp and include all matching history." },
+                    "subproject": { "type": "string", "description": "Optional subproject ID filter (or 'none')." },
+                    "include_review": { "type": "boolean", "description": "In changelog preview mode, also include tasks currently in Review." },
+                    "write": { "type": "boolean", "description": "Write the section into CHANGELOG.md and record the publish." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_release_workspace",
+            "description": "Inspect the project's persistent release rollup workspace (.tasks/releases/): current/target version, active draft, seeded user-facing Markdown body, unreleased tasks, probable merge clusters (parent follow-ups, related links, shared subprojects), intermediate patch sections that would collapse for Minor/Major releases, and published release records.",
+            "annotations": read_only_annotations(),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
+                    "version": { "type": "string", "description": "Optional target SemVer version override (e.g. 0.2.0)." },
+                    "kind": { "type": "string", "enum": ["patch", "minor", "major"], "description": "Optional release kind override (inferred from version when omitted)." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_save_release_draft",
+            "description": "Save a curated user-facing release rollup draft to .tasks/releases/draft.json for human review in Koma's Changelog tab. Pass section body ONLY (no '## X.Y.Z' heading). Write plain English per /user-docs: '**Label** - Definition' bullets under canonical @fuzen/ui headings (### Features, ### Improved, ### Fixed, ### Breaking, ### Upgrading, ### Known). Omit internal refactors, chores, code symbols, file paths, and task IDs unless a user must act on them. Leave markdown empty for purely internal patches.",
+            "annotations": local_write_annotations(false),
+            "inputSchema": {
+                "type": "object",
+                "required": ["version", "markdown"],
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
+                    "version": { "type": "string", "description": "Target SemVer version (e.g. 0.2.0)." },
+                    "kind": { "type": "string", "enum": ["patch", "minor", "major"] },
+                    "markdown": { "type": "string", "description": "Curated user-facing section body ONLY (no ## version heading)." },
+                    "source_task_ids": { "type": "array", "items": { "type": "string" }, "description": "Optional list of contributing task IDs." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_publish_release",
+            "description": "Publish a release record to .tasks/releases/<version>.json and update the project's changelog file (CHANGELOG.md by default). Empty markdown on a Patch keeps CHANGELOG.md silent; Minor/Major collapses intermediate patch sections and marks superseded patch records while keeping .tasks/ledger.md uncollapsed. Ask the user before calling.",
+            "annotations": local_write_annotations(false),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
+                    "version": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["patch", "minor", "major"] },
+                    "markdown": { "type": "string", "description": "Optional override section body (defaults to draft.json, then seeded body)." },
+                    "source_task_ids": { "type": "array", "items": { "type": "string" } }
                 },
                 "additionalProperties": false
             }
@@ -1662,6 +1808,7 @@ mod tests {
             "koma_ready_tasks",
             "koma_get_task",
             "koma_list_checks",
+            "koma_release_workspace",
             "koma_find_duplicates",
             "koma_sync_status",
             "koma_list_templates",
@@ -2444,5 +2591,90 @@ mod tests {
         ));
         assert_eq!(detached["files"].as_array().unwrap().len(), 2);
         assert!(proj.join("docs/spec.md").is_file());
+    }
+
+    #[test]
+    fn changelog_ledger_and_release_rollup_tools_round_trip() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        let created = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({
+                "title": "Add release notes",
+                "type": "feature",
+                "status": "done",
+                "changelog_entry": "**Release Notes** - Added curated rollups.",
+                "include_in_changelog": true
+            }),
+        ));
+        let task_id = created["task"]["id"].as_str().unwrap().to_string();
+
+        tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({
+                "title": "Internal tweak",
+                "type": "task",
+                "status": "done",
+                "changelog_entry": "Tweaked helper.",
+                "include_in_changelog": false
+            }),
+        ));
+
+        let ledger = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_changelog",
+            json!({ "view": "ledger", "all_history": true }),
+        ));
+        assert_eq!(ledger["items"].as_array().unwrap().len(), 2);
+        assert!(
+            ledger["markdown"]
+                .as_str()
+                .unwrap()
+                .contains("*(internal)*")
+        );
+
+        let ws = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_release_workspace",
+            json!({ "version": "0.2.0", "kind": "minor" }),
+        ));
+        assert_eq!(ws["target_version"], "0.2.0");
+        assert_eq!(ws["unreleased_tasks"].as_array().unwrap().len(), 1);
+
+        let draft = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_save_release_draft",
+            json!({
+                "version": "0.2.0",
+                "kind": "minor",
+                "markdown": "## 0.2.0 - 2026-12-20\n\n### Features\n\n- **Rollups** - Curated notes.",
+                "source_task_ids": [task_id]
+            }),
+        ));
+        assert_eq!(draft["status"], "draft");
+        assert!(!draft["markdown"].as_str().unwrap().starts_with("## "));
+
+        let published = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_publish_release",
+            json!({ "version": "0.2.0", "kind": "minor" }),
+        ));
+        assert_eq!(published["wrote_changelog"], true);
+        let written = std::fs::read_to_string(proj.join("CHANGELOG.md")).unwrap();
+        assert!(written.contains("## 0.2.0"));
+        assert!(written.contains("**Rollups** - Curated notes."));
+        assert!(!written.contains("Tweaked helper."));
     }
 }

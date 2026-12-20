@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { motion } from "motion/react"
-import { FolderGit2, Layers, Plus, RefreshCw, Search, Settings, FileText, X } from "lucide-react"
+import { FolderGit2, Layers, Plus, RefreshCw, ScrollText, Search, Settings, FileText, X } from "lucide-react"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { buildPaletteItems, type PaletteItem } from "../commandPalette"
@@ -19,6 +19,7 @@ interface CommandPaletteProps {
   onClose: () => void
   onNewTask: () => void
   onSelectCommandCenter: () => void
+  onSelectChangelog: () => void
   onSelectTemplates: () => void
   onSelectSettings: () => void
   onRescanProjects: () => void
@@ -36,6 +37,8 @@ function CommandIcon({
       return <Plus className="size-3.5 text-accent" aria-hidden="true" />
     case "command-center":
       return <Layers className="size-3.5 text-fg-muted" aria-hidden="true" />
+    case "changelog":
+      return <ScrollText className="size-3.5 text-fg-muted" aria-hidden="true" />
     case "templates":
       return <FileText className="size-3.5 text-fg-muted" aria-hidden="true" />
     case "settings":
@@ -52,6 +55,7 @@ export function CommandPalette({
   onClose,
   onNewTask,
   onSelectCommandCenter,
+  onSelectChangelog,
   onSelectTemplates,
   onSelectSettings,
   onRescanProjects,
@@ -100,6 +104,7 @@ export function CommandPalette({
         commandLabels: {
           newTask: strings.commandPalette.actionNewTask,
           commandCenter: strings.commandPalette.actionCommandCenter,
+          changelog: strings.commandPalette.actionChangelog,
           templates: strings.commandPalette.actionTemplates,
           settings: strings.commandPalette.actionSettings,
           rescan: strings.commandPalette.actionRescan,
@@ -125,6 +130,9 @@ export function CommandPalette({
           break
         case "command-center":
           onSelectCommandCenter()
+          break
+        case "changelog":
+          onSelectChangelog()
           break
         case "templates":
           onSelectTemplates()
