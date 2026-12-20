@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 import {
   ChevronDown,
   ChevronRight,
@@ -30,9 +31,11 @@ import {
 } from "../checksFilter"
 import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
 import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
-import { CheckResultBadge, CheckRunForm } from "../components/CheckRunForm"
+import { CheckDetailsBody } from "../components/CheckDetailsBody"
+import { CheckResultBadge } from "../components/CheckRunForm"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { MarkdownBody } from "../components/MarkdownBody"
+import { RunCheckModal } from "../components/RunCheckModal"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useCheckMutation, useChecks } from "../queries"
@@ -110,7 +113,8 @@ export function ChecksView({
   const mutation = useCheckMutation()
   const { pushToast } = useToast()
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [running, setRunning] = useState<string | null>(null)
+  const [runningCheckId, setRunningCheckId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
   const [composing, setComposing] = useState(false)
   const [title, setTitle] = useState("")
   const [steps, setSteps] = useState("")
@@ -201,20 +205,15 @@ export function ChecksView({
       </TaskReference>
     )
   }
-  const runForm = (summary: CheckSummary) => (
-    <CheckRunForm
-      projectUid={project.uid}
-      checkId={summary.check.id}
-      gatedTaskIds={summary.outstanding_for}
-      otherOutstanding={otherOutstandingChecksFromSummaries(
-        summary.check.id,
-        summary.outstanding_for,
-        checks,
-        (id) => taskRecord(id)?.task.id ?? id,
-      )}
-      onDone={() => setRunning(null)}
-    />
-  )
+  const openTaskById = (id: string) => {
+    const record = taskRecord(id)
+    if (record) {
+      onSelectTask(record)
+    }
+  }
+  const runningSummary = runningCheckId
+    ? checks.find((item) => item.check.id === runningCheckId)
+    : undefined
 
   const outstanding = (summary: CheckSummary) => summary.outstanding_for.length > 0
   const waiting = useMemo(() => checks.filter(outstanding), [checks])
@@ -234,16 +233,11 @@ export function ChecksView({
             key={check.id}
             summary={summary}
             expanded={expanded === check.id}
-            running={running === check.id}
             onToggleExpand={() => setExpanded(expanded === check.id ? null : check.id)}
-            onToggleRun={() => setRunning(running === check.id ? null : check.id)}
-            onDelete={() =>
-              void mutation
-                .mutateAsync({ run: () => deleteCheck(project.uid, check.id) })
-                .catch(fail)
-            }
+            onRun={() => setRunningCheckId(check.id)}
+            onDelete={() => setDeleteTarget(summary)}
+            onOpenTask={openTaskById}
             taskButton={taskButton}
-            runForm={runForm(summary)}
           />
         )
       })}
@@ -424,13 +418,7 @@ export function ChecksView({
                     summary={summary}
                     taskRecord={taskRecord}
                     taskButton={taskButton}
-                    running={running === `waiting:${summary.check.id}`}
-                    onToggleRun={() =>
-                      setRunning(
-                        running === `waiting:${summary.check.id}` ? null : `waiting:${summary.check.id}`,
-                      )
-                    }
-                    runForm={runForm(summary)}
+                    onRun={() => setRunningCheckId(summary.check.id)}
                   />
                 ))}
               </ul>
@@ -494,29 +482,137 @@ export function ChecksView({
           )}
         </>
       )}
+
+      {runningSummary ? (
+        <RunCheckModal
+          key={runningSummary.check.id}
+          projectUid={project.uid}
+          summary={runningSummary}
+          gatedTaskIds={runningSummary.outstanding_for}
+          gatedTasks={runningSummary.outstanding_for.map((id) => {
+            const record = taskRecord(id)
+            return {
+              id,
+              title: record?.task.title,
+              reviewSince: record?.task.review_since,
+            }
+          })}
+          otherOutstanding={otherOutstandingChecksFromSummaries(
+            runningSummary.check.id,
+            runningSummary.outstanding_for,
+            checks,
+            (id) => taskRecord(id)?.task.id ?? id,
+          )}
+          onOpenTask={openTaskById}
+          onClose={() => setRunningCheckId(null)}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <DeleteCheckDialog
+          summary={deleteTarget}
+          deleting={mutation.isPending}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => {
+            const target = deleteTarget
+            setDeleteTarget(null)
+            void mutation
+              .mutateAsync({ run: () => deleteCheck(project.uid, target.check.id) })
+              .catch(fail)
+          }}
+        />
+      ) : null}
     </div>
   )
 }
 
-/** One expandable row in the checks list with last result, Run form, and history. */
+function DeleteCheckDialog({
+  summary,
+  deleting,
+  onCancel,
+  onConfirm,
+}: {
+  summary: CheckSummary
+  deleting: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        event.stopPropagation()
+        onCancel()
+      }
+    }
+    document.addEventListener("keydown", onKeyDown, true)
+    return () => document.removeEventListener("keydown", onKeyDown, true)
+  }, [onCancel])
+
+  return createPortal(
+    <div
+      role="presentation"
+      onClick={(event) => {
+        event.stopPropagation()
+        onCancel()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={strings.checks.deleteCheckHeading}
+        onClick={(event) => event.stopPropagation()}
+        className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-line-strong bg-bg p-4 shadow-2xl"
+      >
+        <h3 className="text-sm font-semibold text-fg">{strings.checks.deleteCheckHeading}</h3>
+        <p className="text-xs leading-relaxed text-fg-secondary">
+          {strings.checks.confirmDeleteCheckBody(
+            summary.check.title,
+            summary.check.tasks.length,
+            summary.check.runs.length,
+          )}
+        </p>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            {strings.actions.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={onConfirm}
+            className="h-7 rounded-lg border border-danger-border bg-danger-fill px-3 text-xs font-medium text-on-danger transition-colors hover:opacity-90 disabled:opacity-40"
+          >
+            {strings.checks.confirmDeleteCheckAction}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** One expandable row in the checks list with last result, Run modal trigger, and history. */
 function CheckRow({
   summary,
   expanded,
-  running,
   onToggleExpand,
-  onToggleRun,
+  onRun,
   onDelete,
+  onOpenTask,
   taskButton,
-  runForm,
 }: {
   summary: CheckSummary
   expanded: boolean
-  running: boolean
   onToggleExpand: () => void
-  onToggleRun: () => void
+  onRun: () => void
   onDelete: () => void
+  onOpenTask: (id: string) => void
   taskButton: (id: string) => ReactNode
-  runForm: ReactNode
 }) {
   const { check } = summary
   const isOutstanding = summary.outstanding_for.length > 0
@@ -552,7 +648,7 @@ function CheckRow({
         ) : null}
         <button
           type="button"
-          onClick={onToggleRun}
+          onClick={onRun}
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
           <Play className="size-3" aria-hidden="true" />
@@ -560,43 +656,20 @@ function CheckRow({
         </button>
       </div>
 
-      {running ? runForm : null}
-
       {expanded ? (
         <div className="flex flex-col gap-2 pl-5">
-          {check.steps ? (
-            <div className="text-xs text-fg-secondary">
-              <MarkdownBody content={check.steps} />
-            </div>
-          ) : null}
-          {check.expected ? (
-            <p className="text-xs text-fg-secondary">
-              <span className="font-medium text-fg">{strings.checks.expectedLabel}: </span>
-              {check.expected}
-            </p>
-          ) : null}
-          {check.tasks.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
-              <span>{strings.checks.linkedTasks}:</span>
-              {check.tasks.map(taskButton)}
-            </div>
-          ) : null}
-          {check.runs.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {[...check.runs].reverse().map((run) => (
-                <li key={run.id} className="flex flex-wrap items-baseline gap-2 text-xs">
-                  <CheckResultBadge result={run.result} />
-                  <span className="tabular-nums text-fg-muted">
-                    {formatShortDate(run.ran_at)} · {run.author}
-                    {run.author_type === "agent" ? ` (${strings.checks.agentRun})` : ""}
-                  </span>
-                  {run.evidence ? (
-                    <span className="text-fg-secondary select-text">{run.evidence}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <CheckDetailsBody
+            check={check}
+            onOpenTask={onOpenTask}
+            linkedTasksSlot={
+              check.tasks.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+                  <span>{strings.checks.linkedTasks}:</span>
+                  {check.tasks.map(taskButton)}
+                </div>
+              ) : null
+            }
+          />
           <button
             type="button"
             onClick={onDelete}
@@ -616,16 +689,12 @@ function WaitingCheckCard({
   summary,
   taskRecord,
   taskButton,
-  running,
-  onToggleRun,
-  runForm,
+  onRun,
 }: {
   summary: CheckSummary
   taskRecord: (id: string) => TaskRecord | undefined
   taskButton: (id: string) => ReactNode
-  running: boolean
-  onToggleRun: () => void
-  runForm: ReactNode
+  onRun: () => void
 }) {
   const { check } = summary
   const agentRun = [...check.runs].reverse().find((run) => run.author_type === "agent")
@@ -635,8 +704,7 @@ function WaitingCheckCard({
         <span className="min-w-0 flex-1 text-sm font-medium text-fg">{check.title}</span>
         <button
           type="button"
-          aria-expanded={running}
-          onClick={onToggleRun}
+          onClick={onRun}
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
           <Play className="size-3" aria-hidden="true" />
@@ -685,7 +753,6 @@ function WaitingCheckCard({
           ) : null}
         </div>
       ) : null}
-      {running ? runForm : null}
     </li>
   )
 }

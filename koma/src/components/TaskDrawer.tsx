@@ -993,7 +993,11 @@ function DrawerBody({
           onToggleInclude={(include) => void saveField({ include_in_changelog: include })}
         />
 
-        <TaskChecksSection record={record} checks={detail.checks ?? []} />
+        <TaskChecksSection
+          record={record}
+          checks={detail.checks ?? []}
+          onOpenTask={(id) => onOpenTask(id, null)}
+        />
 
         <TaskGithubSection record={record} config={project?.config} />
 

@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { FlaskConical, LoaderCircle } from "lucide-react"
+import { FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
 import { formatApiError, getTaskDetail, recordCheckRun } from "../api"
+import { appendUncheckedToEvidence } from "../checkChecklist"
 import {
   allTaskChecksPassed,
   pendingDoneBadge,
@@ -33,6 +34,9 @@ export function CheckRunForm({
   checkId,
   gatedTaskIds = [],
   otherOutstanding,
+  uncheckedSteps,
+  onBusyChange,
+  variant = "card",
   onDone,
 }: {
   projectUid: string
@@ -41,6 +45,11 @@ export function CheckRunForm({
   gatedTaskIds?: ReadonlyArray<string>
   /** Remaining outstanding checks on gated tasks, for the badge beside Record & Mark Done. */
   otherOutstanding?: OtherOutstandingChecks
+  /** Unchecked checklist step labels from `RunCheckModal`'s scratchpad. */
+  uncheckedSteps?: ReadonlyArray<string>
+  /** Notified when recording starts or finishes so enclosing modals can lock dismissal. */
+  onBusyChange?: (busy: boolean) => void
+  variant?: "card" | "footer"
   onDone: () => void
 }) {
   const [result, setResult] = useState<CheckResult>("passed")
@@ -89,6 +98,7 @@ export function CheckRunForm({
 
   const save = async (move: CheckRunMove) => {
     setInFlight(move)
+    onBusyChange?.(true)
     try {
       await mutation.mutateAsync({
         run: () =>
@@ -113,6 +123,7 @@ export function CheckRunForm({
       fail(error)
     } finally {
       setInFlight(null)
+      onBusyChange?.(false)
     }
   }
 
@@ -146,55 +157,110 @@ export function CheckRunForm({
     </button>
   )
 
+  const canInsertUnchecked =
+    (result === "partial" || result === "failed") && (uncheckedSteps?.length ?? 0) > 0
+
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
-      <SegmentedControl
-        label={strings.checks.resultLabel}
-        hideLabel
-        options={[
-          { value: "passed", label: strings.checks.passed },
-          { value: "partial", label: strings.checks.partial },
-          { value: "failed", label: strings.checks.failed },
-        ]}
-        value={result}
-        onChange={setResult}
-      />
+    <div
+      className={
+        variant === "footer"
+          ? "flex flex-col gap-2.5"
+          : "flex flex-col gap-2 rounded-lg border border-line bg-surface p-3"
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl
+          label={strings.checks.resultLabel}
+          hideLabel
+          options={[
+            {
+              value: "passed",
+              label: strings.checks.passed,
+              activePillClass: "border border-success-border bg-success-soft",
+              activeTextClass: "peer-checked:text-success",
+            },
+            {
+              value: "partial",
+              label: strings.checks.partial,
+              activePillClass: "border border-warning-border bg-warning-soft",
+              activeTextClass: "peer-checked:text-warning",
+            },
+            {
+              value: "failed",
+              label: strings.checks.failed,
+              activePillClass: "border border-danger-border bg-danger-soft",
+              activeTextClass: "peer-checked:text-danger",
+            },
+          ]}
+          value={result}
+          onChange={setResult}
+        />
+        {canInsertUnchecked ? (
+          <button
+            type="button"
+            disabled={inFlight !== null}
+            onClick={() =>
+              setEvidence((prev) =>
+                appendUncheckedToEvidence(
+                  prev,
+                  uncheckedSteps!,
+                  strings.checks.uncheckedStepsHeading,
+                ),
+              )
+            }
+            className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+          >
+            <ListChecks className="size-3.5" aria-hidden="true" />
+            <span>{strings.checks.insertUnchecked}</span>
+          </button>
+        ) : null}
+      </div>
       <AutoGrowTextarea
         rows={2}
         aria-label={strings.checks.evidenceLabel}
         placeholder={strings.checks.evidencePlaceholder}
         value={evidence}
         onChange={(event) => setEvidence(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && inFlight === null) {
+            event.preventDefault()
+            event.stopPropagation()
+            void save(primary ?? "none")
+          }
+        }}
         className="resize-y rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
       />
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled={inFlight !== null}
-          onClick={onDone}
-          className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
-        >
-          {strings.actions.cancel}
-        </button>
-        {gatedTaskIds.length > 0
-          ? [
-              button("none", strings.checks.recordRun),
-              button("back", strings.checks.recordAndSendBack),
-              <span key="done" className="inline-flex items-center gap-1.5">
-                {button("done", strings.checks.recordAndMarkDone)}
-                {doneBadge ? (
-                  <span
-                    title={doneBadge.tooltip}
-                    aria-label={doneBadge.tooltip}
-                    className="tabular-nums inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
-                  >
-                    <FlaskConical className="size-2.5" aria-hidden="true" />
-                    <span>{doneBadge.label}</span>
-                  </span>
-                ) : null}
-              </span>,
-            ]
-          : button("none", strings.checks.recordRun)}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-fg-muted">{strings.checks.evidenceShortcutHint}</span>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            disabled={inFlight !== null}
+            onClick={onDone}
+            className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+          >
+            {strings.actions.cancel}
+          </button>
+          {gatedTaskIds.length > 0
+            ? [
+                button("none", strings.checks.recordRun),
+                button("back", strings.checks.recordAndSendBack),
+                <span key="done" className="inline-flex items-center gap-1.5">
+                  {button("done", strings.checks.recordAndMarkDone)}
+                  {doneBadge ? (
+                    <span
+                      title={doneBadge.tooltip}
+                      aria-label={doneBadge.tooltip}
+                      className="tabular-nums inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
+                    >
+                      <FlaskConical className="size-2.5" aria-hidden="true" />
+                      <span>{doneBadge.label}</span>
+                    </span>
+                  ) : null}
+                </span>,
+              ]
+            : button("none", strings.checks.recordRun)}
+        </div>
       </div>
     </div>
   )

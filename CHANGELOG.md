@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.124 - 2026-12-20
+
+### Improvements
+
+- **Expandable Task Check Details & Run Check Modal** - Expand linked checks directly inside the Task Drawer to view steps, expected results, latest agent runs, and history; run checks in a dedicated modal with a pinned result footer, color-coded Passed/Partial/Failed buttons, Ctrl+Enter recording, ephemeral checklist ticking with progress and one-click insertion of unchecked steps into evidence, Markdown-rendered expected results, and confirmation before deleting checks.
+
 ## 0.1.123 - 2026-12-20
 
 ### Features

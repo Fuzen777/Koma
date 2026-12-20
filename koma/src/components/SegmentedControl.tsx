@@ -7,7 +7,12 @@ interface SegmentedControlProps<Value extends string> {
   label: string
   /** Hides the visible label while keeping it as the group's accessible name. */
   hideLabel?: boolean
-  options: ReadonlyArray<{ value: Value; label: string }>
+  options: ReadonlyArray<{
+    value: Value
+    label: string
+    activePillClass?: string
+    activeTextClass?: string
+  }>
   value: Value
   disabled?: boolean
   onChange: (value: Value) => void
@@ -42,6 +47,8 @@ export function SegmentedControl<Value extends string>({
       >
         {options.map((option) => {
           const selected = value === option.value
+          const activePill = option.activePillClass ?? "bg-active"
+          const activeText = option.activeTextClass ?? "peer-checked:text-fg"
           return (
             <label key={option.value} className="relative cursor-pointer">
               <input
@@ -58,10 +65,12 @@ export function SegmentedControl<Value extends string>({
                   layoutId={groupId}
                   transition={MOTION_SPRING.settle}
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-md bg-active"
+                  className={`absolute inset-0 rounded-md ${activePill}`}
                 />
               ) : null}
-              <span className="relative z-10 block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+              <span
+                className={`relative z-10 block rounded-md px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${activeText}`}
+              >
                 {option.label}
               </span>
             </label>

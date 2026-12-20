@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-138",
+  "aliases": [],
+  "title": "Expandable Task Check Details and Run Check Modal",
+  "description": "## Current\n\n## Proposed\n\n- Display of details on tasks\n- Improve the way the pass/fail/partial field is displayed. Inline can feel awkward to use when the check is a super long list.\n- Suggest more.\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "3cedbfd4-dfef-488d-ad57-50d96d89e48c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Expandable check details inside `TaskDrawer`**:\n   - Turn each linked check row in `koma/src/components/TaskChecksSection.tsx` into an expandable accordion (collapsed by default to keep `TaskDrawer` compact; chevron + clickable title row expands inline).\n   - Display full check details (sourced from `useChecks(record.project_uid)`, already loaded by `TaskChecksSection`): **Steps** (`MarkdownBody`), **Expected** (`MarkdownBody`), **Latest Agent Run** (if present), and **Run History** (newest first). Share a reusable check-details display block with `ChecksView.tsx` to avoid duplicating markup.\n   - Keep **Run** and **Unlink** buttons on the row header (stopping event propagation so clicking them does not toggle expansion).\n2. **Dedicated `RunCheckModal` with sticky footer**:\n   - Replace the awkward inline `CheckRunForm` placement across both `TaskChecksSection.tsx` and `ChecksView.tsx` (`WaitingCheckCard` and `CheckRow`) with one shared `RunCheckModal` (`max-w-2xl`, `max-h-[85vh]`, `Escape` and backdrop dismiss when not in flight, using `BACKDROP_MOTION` / `MODAL_PANEL_MOTION`).\n   - **Scrollable top body**: Check title, gated task IDs/titles (when outstanding), **Steps** (`MarkdownBody`), **Expected** (`MarkdownBody`), **Latest Agent Run**, and collapsible recent run history.\n   - **Sticky pinned footer**: Always-visible `CheckRunForm` controls (`Passed` / `Partial` / `Failed`, Evidence textarea, and `Record Run` / `Record & Send Back` / `Record & Mark Done` with the existing pending-checks badge) so long 20–30 step checks never force scrolling back and forth.\n   - Style the selected `Passed` (green `success`), `Partial` (amber `warning`), and `Failed` (red `danger`) option using semantic tokens in `koma/src/index.css`, and bind `Ctrl+Enter` inside the Evidence textarea to trigger the primary record action.\n3. **Interactive session checklist ticking inside `RunCheckModal`**:\n   - When `check.steps` contains Markdown checklist items (`- [ ]` / `- [x]`), manage ephemeral per-run scratchpad state in `RunCheckModal` (never mutating the saved `Check.steps` on disk; resets cleanly on the next run) wired through `MarkdownBody`'s existing `onToggleChecklist` + `toggleChecklistItemAt`.\n   - Show a live progress pill (e.g. `4 / 7 checked`) above **Steps** whenever checklist items exist.\n   - When `result` is `partial` or `failed` and unchecked items remain, provide a non-destructive **\"Insert Unchecked into Evidence\"** button that appends the unchecked step text into the Evidence field without clobbering existing notes.\n4. **Included polish fixes**:\n   - Render `check.expected` with `MarkdownBody` in `ChecksView.tsx`'s `CheckRow` (currently raw `<p>` text, inconsistent with `WaitingCheckCard` and `DoneGateHost`).\n   - Add a confirmation step before deleting a check in `ChecksView.tsx` (showing linked task and run counts so `.tasks/checks/<id>.json` and its run history are not lost to one click).\n5. **Explicitly out of scope for `KOMA-138`**:\n   - Editing existing checks (`update_check` UI), creating/searching checks from `TaskDrawer`, and adding a direct Run Check trigger to Command Center were intentionally excluded to keep `KOMA-138` focused.\n\n**Current state**: `TaskChecksSection.tsx` already fetches full `CheckSummary` items via `useChecks(record.project_uid)` but only renders `check.title`, status, `Run`, and `Unlink`, opening `CheckRunForm` inline without showing `steps` or `expected`. `ChecksView.tsx` renders `CheckRunForm` inline at the bottom of narrow `22rem` `WaitingCheckCard` tiles and above collapsed `CheckRow` bodies, renders `check.expected` as plain `<p>` in `CheckRow`, and deletes checks immediately without confirmation. `MarkdownBody.tsx` already supports interactive GFM checklists via `onToggleChecklist`.\n\n**Assumed, not discussed**:\n- Plain numbered or bulleted `steps` without `- [ ]` render normally via `MarkdownBody` (interactive scratchpad ticking activates automatically whenever `- [ ]` checklist items are present).\n- All changes are frontend-only (no Rust core, schema, or IPC changes needed).\n- Title tightened from *\"Improve Checks\"* to *\"Expandable Task Check Details and Run Check Modal\"*.\n\n**Effort (`m`)**: Frontend-only refactor spanning a new `RunCheckModal.tsx` with sticky footer and ephemeral checklist scratchpad, shared check-details component, `CheckRunForm.tsx` semantic result styling + `Ctrl+Enter`, `TaskChecksSection.tsx` expandable rows, `ChecksView.tsx` modal integration + `MarkdownBody` `expected` + delete confirmation, `strings.ts`, Vitest unit tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T15:34:07Z",
+      "updated_at": "2026-12-20T15:34:07Z"
+    },
+    {
+      "id": "38a9a481-b360-4b29-b665-7822523aff0e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in `v0.1.124`:\n- Added `koma/src/checkChecklist.ts` + `koma/src/checkChecklist.test.ts` (3 tests) with fence-aware GFM checklist parsing matching `toggleChecklistItemAt` 1-to-1, progress summarization, and non-destructive `appendUncheckedToEvidence`.\n- Added shared `koma/src/components/CheckDetailsBody.tsx` rendering **Steps** (`MarkdownBody`), **Expected** (`MarkdownBody`), optional **Latest Agent Run**, linked tasks slot, and **Run History** (inline or collapsible).\n- Enhanced `SegmentedControl.tsx` with optional per-option semantic active pill/text classes, and updated `CheckRunForm.tsx` with green/amber/red active highlights (`success`/`warning`/`danger` tokens), `footer` variant, `onBusyChange`, `Ctrl+Enter` recording inside **Evidence**, and **Insert Unchecked into Evidence** when Partial/Failed with unchecked checklist steps.\n- Added portal-mounted `koma/src/components/RunCheckModal.tsx` with scrollable body (ephemeral checklist scratchpad + live checked progress pill + collapsible run history), sticky footer, capture-phase `Escape`, and backdrop click stopPropagation so it never dismisses `TaskDrawer` underneath.\n- Updated `TaskChecksSection.tsx` (expandable accordion rows collapsed by default + `RunCheckModal`), `TaskDrawer.tsx` (`onOpenTask` wiring), and `ChecksView.tsx` (`RunCheckModal` on Waiting cards and library rows, `CheckDetailsBody` rendering Expected as Markdown, and delete confirmation dialog displaying linked task and run counts).\n- Verified: `Scripts\\Check.cmd` (`koma-cli` 2, `cli_and_mcp` 8, `koma-core` 214 / 1 ignored, `koma-desktop` 1, clippy clean, `tsc -b` clean, `eslint --max-warnings 0` clean, Vitest 50 files / 239 passed) + `npm --prefix koma run build` (1.38s).\n- Created manual check `expandable-check-details-in-task-drawer-and-run-check-modal` with Passed agent run.",
+      "created_at": "2026-12-20T19:58:38Z",
+      "updated_at": "2026-12-20T19:58:38Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "created_version": "0.1.119",
+  "review_since": "2026-12-20T19:58:38Z",
+  "changelog_entry": "Expand linked checks directly inside the Task Drawer to view steps, expected results, latest agent runs, and history; run checks in a dedicated modal with a pinned result footer, color-coded Passed/Partial/Failed buttons, Ctrl+Enter recording, ephemeral checklist ticking with progress and one-click insertion of unchecked steps into evidence, Markdown-rendered expected results, and confirmation before deleting checks.",
+  "created_at": "2026-12-20T15:28:19Z",
+  "updated_at": "2026-12-20T19:58:38Z",
+  "closed_at": null
+}

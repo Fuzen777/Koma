@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { FlaskConical, Play, X } from "lucide-react"
+import { ChevronDown, ChevronRight, FlaskConical, Play, X } from "lucide-react"
 import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -7,23 +7,40 @@ import { otherOutstandingChecksFromTaskChecks } from "../checkRunActions"
 import { useCheckMutation, useChecks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
-import { CheckResultBadge, CheckRunForm } from "./CheckRunForm"
+import { CheckDetailsBody } from "./CheckDetailsBody"
+import { CheckResultBadge } from "./CheckRunForm"
+import { RunCheckModal } from "./RunCheckModal"
 
-/** Drawer section: the manual checks this task needs before Done, with Run, Link and Unlink. */
+/** Drawer section: expandable manual checks this task needs before Done, with Run, Link, and Unlink. */
 export function TaskChecksSection({
   record,
   checks,
+  onOpenTask,
 }: {
   record: TaskRecord
   checks: ReadonlyArray<TaskCheckStatus>
+  onOpenTask?: (idOrAlias: string) => void
 }) {
   const { data: library = [] } = useChecks(record.project_uid)
   const mutation = useCheckMutation()
   const { pushToast } = useToast()
-  const [running, setRunning] = useState<string | null>(null)
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
+  const [runningCheckId, setRunningCheckId] = useState<string | null>(null)
   const linkable = library.filter(
     (summary) => !checks.some((linked) => linked.check_id === summary.check.id),
   )
+
+  const toggleExpanded = (checkId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(checkId)) {
+        next.delete(checkId)
+      } else {
+        next.add(checkId)
+      }
+      return next
+    })
+  }
 
   const setLinked = (checkId: string, linked: boolean) =>
     void mutation
@@ -39,6 +56,13 @@ export function TaskChecksSection({
   if (checks.length === 0 && linkable.length === 0) {
     return null
   }
+
+  const runningLinked = runningCheckId
+    ? checks.find((item) => item.check_id === runningCheckId)
+    : undefined
+  const runningSummary = runningCheckId
+    ? library.find((summary) => summary.check.id === runningCheckId)
+    : undefined
 
   return (
     <section className="flex flex-col gap-2">
@@ -64,55 +88,104 @@ export function TaskChecksSection({
       </div>
       {checks.length > 0 ? (
         <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-          {checks.map((check) => (
-            <li key={check.check_id} className="flex flex-col gap-2 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <FlaskConical
-                  className={`size-3.5 shrink-0 ${check.outstanding ? "text-warning" : "text-fg-muted"}`}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1 truncate text-xs text-fg">{check.title}</span>
-                {check.outstanding ? (
-                  <span className="shrink-0 text-[11px] font-medium text-warning">
-                    {strings.checks.needsTesting}
-                  </span>
-                ) : (
-                  <CheckResultBadge result={check.last_run?.result} />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setRunning(running === check.check_id ? null : check.check_id)}
-                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                >
-                  <Play className="size-3" aria-hidden="true" />
-                  <span>{strings.checks.run}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={strings.checks.unlink}
-                  title={strings.checks.unlink}
-                  onClick={() => setLinked(check.check_id, false)}
-                  className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-              {running === check.check_id ? (
-                <CheckRunForm
-                  projectUid={record.project_uid}
-                  checkId={check.check_id}
-                  gatedTaskIds={check.outstanding ? [record.task.id] : []}
-                  otherOutstanding={
-                    check.outstanding
-                      ? otherOutstandingChecksFromTaskChecks(check.check_id, record.task.id, checks)
-                      : undefined
-                  }
-                  onDone={() => setRunning(null)}
-                />
-              ) : null}
-            </li>
-          ))}
+          {checks.map((check) => {
+            const isExpanded = expandedIds.has(check.check_id)
+            const summary = library.find((item) => item.check.id === check.check_id)
+            return (
+              <li key={check.check_id} className="flex flex-col gap-2 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(check.check_id)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                    )}
+                    <FlaskConical
+                      className={`size-3.5 shrink-0 ${check.outstanding ? "text-warning" : "text-fg-muted"}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs text-fg">{check.title}</span>
+                  </button>
+                  {check.outstanding ? (
+                    <span className="shrink-0 text-[11px] font-medium text-warning">
+                      {strings.checks.needsTesting}
+                    </span>
+                  ) : (
+                    <CheckResultBadge result={check.last_run?.result} />
+                  )}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setRunningCheckId(check.check_id)
+                    }}
+                    className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  >
+                    <Play className="size-3" aria-hidden="true" />
+                    <span>{strings.checks.run}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={strings.checks.unlink}
+                    title={strings.checks.unlink}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setLinked(check.check_id, false)
+                    }}
+                    className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                {isExpanded && summary ? (
+                  <div className="pt-1 pl-5">
+                    <CheckDetailsBody
+                      check={summary.check}
+                      showLatestAgentRun
+                      onOpenTask={onOpenTask}
+                    />
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
+      ) : null}
+
+      {runningSummary && runningLinked ? (
+        <RunCheckModal
+          key={runningSummary.check.id}
+          projectUid={record.project_uid}
+          summary={runningSummary}
+          gatedTaskIds={runningLinked.outstanding ? [record.task.id] : []}
+          gatedTasks={
+            runningLinked.outstanding
+              ? [
+                  {
+                    id: record.task.id,
+                    title: record.task.title,
+                    reviewSince: record.task.review_since,
+                  },
+                ]
+              : []
+          }
+          otherOutstanding={
+            runningLinked.outstanding
+              ? otherOutstandingChecksFromTaskChecks(
+                  runningLinked.check_id,
+                  record.task.id,
+                  checks,
+                )
+              : undefined
+          }
+          onOpenTask={onOpenTask}
+          onClose={() => setRunningCheckId(null)}
+        />
       ) : null}
     </section>
   )

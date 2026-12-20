@@ -276,6 +276,16 @@ export const strings = {
     showingOf: "of",
     noMatchesTitle: "No Matching Checks",
     noMatchesBody: "No checks match the current filters.",
+    runHistoryHeading: "Run History",
+    waitingTasksHeading: "Waiting Tasks",
+    checkedProgress: (checked: number, total: number) => `${checked} / ${total} Checked`,
+    insertUnchecked: "Insert Unchecked into Evidence",
+    uncheckedStepsHeading: "Unchecked steps:",
+    evidenceShortcutHint: "Press Ctrl+Enter to record.",
+    deleteCheckHeading: "Delete Check",
+    confirmDeleteCheckAction: "Delete Check",
+    confirmDeleteCheckBody: (title: string, taskCount: number, runCount: number) =>
+      `Delete "${title}"? This permanently removes the check along with ${taskCount} linked ${taskCount === 1 ? "task" : "tasks"} and ${runCount} recorded ${runCount === 1 ? "run" : "runs"}.`,
   },
 
   concerns: {

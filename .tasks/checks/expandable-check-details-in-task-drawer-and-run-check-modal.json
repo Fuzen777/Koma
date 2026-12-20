@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "expandable-check-details-in-task-drawer-and-run-check-modal",
+  "title": "Expandable check details in Task Drawer and Run Check modal",
+  "steps": "1. Open a task with linked manual checks in **Task Drawer**: confirm rows start collapsed, clicking the header expands **Steps**, **Expected**, **Latest Agent Run**, and **Run History**, and clicking **Run** / **Unlink** does not toggle expansion.\n2. Click **Run** from **Task Drawer**, from a **Waiting on You** card in the **Checks** tab, and from a library row: confirm the **Run Check** modal opens with a scrollable body and a sticky footer that stays visible while scrolling long steps.\n3. Confirm **Passed** (green), **Partial** (amber), and **Failed** (red) use color-coded active highlights, and pressing **Ctrl+Enter** inside **Evidence** records the run.\n4. For a check whose **Steps** include Markdown checklist items (`- [ ]`), tick some items: confirm the live progress pill updates (e.g. `2 / 5 Checked`), switch to **Partial** or **Failed**, click **Insert Unchecked into Evidence**, confirm existing notes are preserved, and reopen the modal to confirm saved check steps on disk were not mutated.\n5. Press **Escape** or click the backdrop while running a check from **Task Drawer**: confirm only the modal closes, leaving the drawer open.\n6. In the **Checks** tab library, confirm **Expected** renders Markdown formatting and clicking **Delete Check** opens a confirmation dialog showing linked task and run counts.",
+  "expected": "Task Drawer check rows expand inline showing Steps, Expected, Latest Agent Run, and Run History; Run opens the Run Check modal with a pinned result footer, color-coded Passed/Partial/Failed controls, Ctrl+Enter recording, ephemeral checklist ticking with live progress and non-destructive Insert Unchecked into Evidence, and Escape/backdrop closing only the modal; Checks library rows render Expected as Markdown and confirm before deleting with linked task and run counts.",
+  "tasks": [
+    "KOMA-138"
+  ],
+  "runs": [
+    {
+      "id": "1350bedf-04ae-45b2-8ae9-59bc77bf7cb0",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd and npm --prefix koma run build: koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 214 passed / 1 ignored, koma-desktop 1 passed, tsc -b clean, eslint --max-warnings 0 clean, Vitest 50 files / 239 passed (including 3 new checkChecklist tests), Vite build 1.38s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T19:58:24Z"
+    }
+  ],
+  "created_at": "2026-12-20T19:58:24Z",
+  "updated_at": "2026-12-20T19:58:24Z"
+}
