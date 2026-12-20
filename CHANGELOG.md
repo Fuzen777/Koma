@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.125 - 2026-12-20
+
+### Improvements
+
+- **Deeper Version-File Detection** - Project Settings → Changelog → Detect now scans up to two subfolders deep while skipping dependency and build directories, so apps with a nested frontend or backend folder are detected automatically.
+
 ## 0.1.124 - 2026-12-20
 
 ### Improvements

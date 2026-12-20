@@ -25,8 +25,24 @@ use crate::model::{
 pub const CHANGELOG_FILE_NAME: &str = "CHANGELOG.md";
 /// Live read-only dev ledger file maintained automatically inside `.tasks/`.
 pub const LEDGER_FILE_NAME: &str = "ledger.md";
-/// Version files tried, in order, when detecting (the root first, then one folder down).
+/// Version files tried, in order, when detecting (breadth-first from the root up to two folders down).
 const DETECTED_FILES: [&str; 3] = ["package.json", "Cargo.toml", "pyproject.toml"];
+/// Maximum subfolder depth scanned by `detect_version_source`.
+const DETECT_MAX_DEPTH: usize = 2;
+/// Non-source folders skipped while scanning for version files.
+const DETECT_SKIP_DIRS: [&str; 11] = [
+    "node_modules",
+    "target",
+    "dist",
+    "dist-app",
+    "build",
+    "out",
+    "vendor",
+    "venv",
+    "__pycache__",
+    "android",
+    "ios",
+];
 
 /// Which view `changelog_preview` builds: user-facing release notes or the uncollapsed dev ledger.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -196,29 +212,54 @@ pub fn project_version(project_root: &Path, config: &ProjectConfig) -> Option<St
     read_version(project_root, source).ok().flatten()
 }
 
-/// Finds a known version file at the project root or one folder down.
+fn is_skipped_detect_dir(name: &str) -> bool {
+    name.starts_with('.')
+        || DETECT_SKIP_DIRS
+            .iter()
+            .any(|skip| name.eq_ignore_ascii_case(skip))
+}
+
+/// Finds a known version file at the project root or up to two folders down, preferring shallower matches.
 pub fn detect_version_source(project_root: &Path) -> Option<DetectedVersion> {
-    let mut folders = vec![String::new()];
-    if let Ok(entries) = fs::read_dir(project_root) {
-        let mut subfolders: Vec<String> = entries
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .map(|e| e.file_name().to_string_lossy().to_string())
-            .filter(|name| !name.starts_with('.') && name != "node_modules" && name != "target")
-            .collect();
-        subfolders.sort();
-        folders.extend(subfolders.into_iter().map(|name| format!("{name}/")));
-    }
-    for folder in folders {
-        for file in DETECTED_FILES {
-            let source = VersionSource {
-                path: format!("{folder}{file}"),
-                pattern: None,
-            };
-            if let Ok(Some(version)) = read_version(project_root, &source) {
-                return Some(DetectedVersion { source, version });
+    let mut level: Vec<String> = vec![String::new()];
+    for depth in 0..=DETECT_MAX_DEPTH {
+        for folder in &level {
+            for file in DETECTED_FILES {
+                let source = VersionSource {
+                    path: format!("{folder}{file}"),
+                    pattern: None,
+                };
+                if let Ok(Some(version)) = read_version(project_root, &source) {
+                    return Some(DetectedVersion { source, version });
+                }
             }
         }
+        if depth == DETECT_MAX_DEPTH {
+            break;
+        }
+        let mut next_level: Vec<String> = Vec::new();
+        for folder in &level {
+            let dir = if folder.is_empty() {
+                project_root.to_path_buf()
+            } else {
+                project_root.join(folder)
+            };
+            if let Ok(entries) = fs::read_dir(dir) {
+                let mut subfolders: Vec<String> = entries
+                    .flatten()
+                    .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                    .map(|e| e.file_name().to_string_lossy().to_string())
+                    .filter(|name| !is_skipped_detect_dir(name))
+                    .collect();
+                subfolders.sort();
+                next_level.extend(
+                    subfolders
+                        .into_iter()
+                        .map(|name| format!("{folder}{name}/")),
+                );
+            }
+        }
+        level = next_level;
     }
     None
 }
@@ -1138,5 +1179,54 @@ Notes.
             .unwrap();
         assert!(root.join("DOCUMENTATION/User/Changelog.md").is_file());
         assert!(!root.join("CHANGELOG.md").exists());
+    }
+
+    #[test]
+    fn detect_version_source_walks_up_to_two_folders_with_depth_priority_and_skips() {
+        let temp = TempDir::new().unwrap();
+
+        // Skipped folders are ignored even when containing valid manifests.
+        let skipped = temp.path().join("skipped");
+        for rel in [
+            "node_modules/pkg/package.json",
+            "dist/app/package.json",
+            ".venv/pkg/pyproject.toml",
+            "android/app/package.json",
+        ] {
+            let full = skipped.join(rel);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            let content = if rel.ends_with(".toml") {
+                "[project]\nversion = \"9.9.9\"\n"
+            } else {
+                r#"{"version":"9.9.9"}"#
+            };
+            fs::write(full, content).unwrap();
+        }
+        assert!(detect_version_source(&skipped).is_none());
+
+        // Depth-2 detection works (e.g. kotodama/frontend/package.json).
+        let nested = temp.path().join("nested");
+        fs::create_dir_all(nested.join("kotodama/frontend")).unwrap();
+        fs::write(
+            nested.join("kotodama/frontend/package.json"),
+            r#"{"name":"frontend","version":"1.4.1"}"#,
+        )
+        .unwrap();
+        let found = detect_version_source(&nested).unwrap();
+        assert_eq!(found.source.path, "kotodama/frontend/package.json");
+        assert_eq!(found.version, "1.4.1");
+
+        // Depth 1 beats depth 2.
+        fs::create_dir_all(nested.join("app")).unwrap();
+        fs::write(nested.join("app/package.json"), r#"{"version":"0.5.0"}"#).unwrap();
+        let found = detect_version_source(&nested).unwrap();
+        assert_eq!(found.source.path, "app/package.json");
+        assert_eq!(found.version, "0.5.0");
+
+        // Depth 0 beats depth 1.
+        fs::write(nested.join("package.json"), r#"{"version":"1.0.0"}"#).unwrap();
+        let found = detect_version_source(&nested).unwrap();
+        assert_eq!(found.source.path, "package.json");
+        assert_eq!(found.version, "1.0.0");
     }
 }

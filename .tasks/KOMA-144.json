@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-144",
+  "aliases": [],
+  "title": "Detect version files up to two folders deep",
+  "description": "",
+  "type": "improvement",
+  "status": "review",
+  "priority": 6,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "5b5dd7af-5f2c-4aa8-8ddf-b62321593ba0",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Widened `detect_version_source` in `koma/core/src/changelog.rs` to walk breadth-first up to depth 2 (`DETECT_MAX_DEPTH = 2`), preferring shallower matches (depth 0 > 1 > 2) and skipping hidden folders plus `node_modules`, `target`, `dist`, `dist-app`, `build`, `out`, `vendor`, `venv`, `__pycache__`, `android`, and `ios`. Added unit test `detect_version_source_walks_up_to_two_folders_with_depth_priority_and_skips`.\n\nBumped version to `0.1.125` in `koma/package.json` and `koma/Cargo.toml`, and added the `0.1.125` entry to `CHANGELOG.md`.\n\nVerified:\n- `Scripts\\Check.cmd` exited 0 after `cargo fmt --all` (215 core tests passed + 1 ignored, 8 CLI/MCP passed, 2 cli unit passed, 1 lib passed, 239 Vitest passed, clippy `-D warnings`, tsc, eslint `--max-warnings 0`).\n- `Scripts\\Koma - Build-Portable.cmd` built and swapped both `D:\\Apps\\Fuzen\\Koma\\Koma.exe` and `D:\\Apps\\Fuzen\\Koma\\cli\\koma.exe` and relaunched `Koma.exe` (temp folder cleanup hit `Access denied` on the locked `previous\\Koma.exe`, a pre-existing `Publish-Portable.ps1` cleanup warning).",
+      "created_at": "2026-12-20T23:47:26Z",
+      "updated_at": "2026-12-20T23:47:26Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.124",
+  "review_since": "2026-12-20T23:47:26Z",
+  "changelog_entry": "**Deeper Version-File Detection** - Project Settings → Changelog → Detect now scans up to two subfolders deep while skipping dependency and build directories, so apps with a nested frontend or backend folder are detected automatically.",
+  "created_at": "2026-12-20T23:38:04Z",
+  "updated_at": "2026-12-20T23:47:26Z",
+  "closed_at": null
+}
