@@ -12,7 +12,7 @@ use crate::db::{StoredProject, StoredTask};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
-use crate::model::{AddTaskFileInput, ResolvedTaskFile, TaskFile, TaskRecord};
+use crate::model::{AddTaskFileInput, ResolvedTaskFile, Task, TaskFile, TaskRecord};
 
 /// Folder under `.tasks/` holding files created from a task.
 pub const TASK_FILES_DIR_NAME: &str = "files";
@@ -174,6 +174,138 @@ fn relative_to_root(project_root: &Path, absolute: &Path) -> Option<String> {
         .map(|rel| rel.to_string_lossy().replace('\\', "/"))
 }
 
+enum PreparedFileSource {
+    Existing {
+        relative: String,
+    },
+    New {
+        name: String,
+        bytes: Option<Vec<u8>>,
+    },
+}
+
+struct PreparedFileInput {
+    source: PreparedFileSource,
+    title: Option<String>,
+    comment_id: Option<String>,
+}
+
+/// Validates and applies a batch of file inputs to `task`, ensuring every comment ID, path,
+/// file name, and base64 payload is valid before creating any files on disk.
+pub(crate) fn apply_task_file_inputs(
+    project: &StoredProject,
+    task: &mut Task,
+    inputs: Vec<AddTaskFileInput>,
+    forced_comment_id: Option<&str>,
+) -> KomaResult<()> {
+    let root = PathBuf::from(&project.path);
+    let mut prepared = Vec::with_capacity(inputs.len());
+
+    // Pass 1: validate every entry completely before touching disk.
+    for input in inputs {
+        let comment_id = match forced_comment_id {
+            Some(forced) => Some(forced.trim().to_string()).filter(|s| !s.is_empty()),
+            None => input
+                .comment_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+        };
+        if let Some(cid) = comment_id.as_deref()
+            && !task.comments.iter().any(|c| c.id == cid)
+        {
+            return Err(KomaError::NotFound(format!(
+                "Comment '{cid}' not found on {}",
+                task.id
+            )));
+        }
+
+        let source = match (input.path.as_deref(), input.new_file.as_deref()) {
+            (Some(existing), None) => {
+                let relative = normalize_project_path(&root, existing)?;
+                if !root.join(&relative).is_file() {
+                    return Err(KomaError::NotFound(format!(
+                        "File '{relative}' not found in project '{}'",
+                        project.name
+                    )));
+                }
+                PreparedFileSource::Existing { relative }
+            }
+            (None, Some(name)) => {
+                let name = new_file_name(name)?;
+                let bytes = match input.content_base64.as_deref() {
+                    Some(encoded) => Some(BASE64.decode(encoded.trim()).map_err(|error| {
+                        KomaError::Validation(format!(
+                            "File contents are not valid base64: {error}"
+                        ))
+                    })?),
+                    None => None,
+                };
+                PreparedFileSource::New { name, bytes }
+            }
+            _ => {
+                return Err(KomaError::Validation(
+                    "Pass exactly one of path or new_file".to_string(),
+                ));
+            }
+        };
+
+        let title = input
+            .title
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        prepared.push(PreparedFileInput {
+            source,
+            title,
+            comment_id,
+        });
+    }
+
+    // Pass 2: write new files and update task.files, deduplicating by (path, comment_id).
+    for item in prepared {
+        let path = match item.source {
+            PreparedFileSource::Existing { relative } => relative,
+            PreparedFileSource::New { name, bytes } => {
+                let dir = task_files_dir(&root, &task.id);
+                fs::create_dir_all(&dir)?;
+                let final_name = match bytes {
+                    Some(data) => {
+                        let chosen = unused_file_name(&dir, &name);
+                        fs::write(dir.join(&chosen), data)?;
+                        chosen
+                    }
+                    None => {
+                        let file = dir.join(&name);
+                        if !file.exists() {
+                            fs::write(&file, "")?;
+                        }
+                        name
+                    }
+                };
+                format!("{}/{final_name}", task_files_folder(&task.id))
+            }
+        };
+
+        match task
+            .files
+            .iter_mut()
+            .find(|f| same_path(&f.path, &path) && f.comment_id == item.comment_id)
+        {
+            Some(existing) => {
+                if item.title.is_some() {
+                    existing.title = item.title;
+                }
+            }
+            None => task.files.push(TaskFile {
+                path,
+                title: item.title,
+                comment_id: item.comment_id,
+            }),
+        }
+    }
+
+    Ok(())
+}
+
 impl Engine {
     fn load_task_for_files(
         &self,
@@ -211,79 +343,27 @@ impl Engine {
     ) -> KomaResult<TaskRecord> {
         let _guard = self.lock_io()?;
         let (row, project) = self.load_task_for_files(id_or_alias, project_uid)?;
-        let root = PathBuf::from(&project.path);
-
-        let path = match (input.path.as_deref(), input.new_file.as_deref()) {
-            (Some(existing), None) => {
-                let relative = normalize_project_path(&root, existing)?;
-                if !root.join(&relative).is_file() {
-                    return Err(KomaError::NotFound(format!(
-                        "File '{relative}' not found in project '{}'",
-                        project.name
-                    )));
-                }
-                relative
-            }
-            (None, Some(name)) => {
-                let name = new_file_name(name)?;
-                let dir = task_files_dir(&root, &row.task.id);
-                fs::create_dir_all(&dir)?;
-                let name = match input.content_base64.as_deref() {
-                    Some(encoded) => {
-                        let bytes = BASE64.decode(encoded.trim()).map_err(|error| {
-                            KomaError::Validation(format!(
-                                "File contents are not valid base64: {error}"
-                            ))
-                        })?;
-                        let name = unused_file_name(&dir, &name);
-                        fs::write(dir.join(&name), bytes)?;
-                        name
-                    }
-                    None => {
-                        let file = dir.join(&name);
-                        if !file.exists() {
-                            fs::write(&file, "")?;
-                        }
-                        name
-                    }
-                };
-                format!("{}/{name}", task_files_folder(&row.task.id))
-            }
-            _ => {
-                return Err(KomaError::Validation(
-                    "Pass exactly one of path or new_file".to_string(),
-                ));
-            }
-        };
-
-        let title = input
-            .title
-            .map(|t| t.trim().to_string())
-            .filter(|t| !t.is_empty());
-        let mut files = row.task.files.clone();
-        match files.iter_mut().find(|f| same_path(&f.path, &path)) {
-            Some(existing) => {
-                if title.is_some() {
-                    existing.title = title;
-                }
-            }
-            None => files.push(TaskFile { path, title }),
-        }
-        self.save_task_files(&row, &project, files)
+        let mut task = row.task.clone();
+        apply_task_file_inputs(&project, &mut task, vec![input], None)?;
+        self.save_task_files(&row, &project, task.files)
     }
 
-    /// Unlinks a file from a task. The file itself stays on disk.
+    /// Unlinks a file link matching `(path, comment_id)` from a task. The file stays on disk.
     pub fn remove_task_file(
         &self,
         id_or_alias: &str,
         project_uid: Option<&str>,
         path: &str,
+        comment_id: Option<&str>,
     ) -> KomaResult<TaskRecord> {
         let _guard = self.lock_io()?;
         let (row, project) = self.load_task_for_files(id_or_alias, project_uid)?;
+        let target_comment = comment_id.map(str::trim).filter(|s| !s.is_empty());
         let mut files = row.task.files.clone();
         let before = files.len();
-        files.retain(|f| !same_path(&f.path, path.trim()));
+        files.retain(|f| {
+            !(same_path(&f.path, path.trim()) && f.comment_id.as_deref() == target_comment)
+        });
         if files.len() == before {
             return Err(KomaError::NotFound(format!(
                 "File '{}' is not linked to {}",
@@ -294,7 +374,7 @@ impl Engine {
         self.save_task_files(&row, &project, files)
     }
 
-    /// Points a linked file at a new location, keeping its title.
+    /// Points every link matching `old_path` at a new location, keeping titles and comment links.
     pub fn relink_task_file(
         &self,
         id_or_alias: &str,
@@ -313,17 +393,20 @@ impl Engine {
             )));
         }
         let mut files = row.task.files.clone();
-        let entry = files
-            .iter_mut()
-            .find(|f| same_path(&f.path, old_path.trim()))
-            .ok_or_else(|| {
-                KomaError::NotFound(format!(
-                    "File '{}' is not linked to {}",
-                    old_path.trim(),
-                    row.task.id
-                ))
-            })?;
-        entry.path = relative;
+        let mut matched = false;
+        for entry in &mut files {
+            if same_path(&entry.path, old_path.trim()) {
+                entry.path = relative.clone();
+                matched = true;
+            }
+        }
+        if !matched {
+            return Err(KomaError::NotFound(format!(
+                "File '{}' is not linked to {}",
+                old_path.trim(),
+                row.task.id
+            )));
+        }
         self.save_task_files(&row, &project, files)
     }
 
@@ -348,7 +431,9 @@ impl Engine {
                 if let [only] = matches.as_slice()
                     && let Some(relative) = relative_to_root(&root, only)
                 {
-                    relinks.push((path.clone(), relative.clone()));
+                    if !relinks.iter().any(|(old, _)| same_path(old, &path)) {
+                        relinks.push((path.clone(), relative.clone()));
+                    }
                     path = relative;
                     absolute = only.clone();
                 }
@@ -358,6 +443,7 @@ impl Engine {
                 absolute_path: absolute.to_string_lossy().to_string(),
                 path,
                 title: file.title.clone(),
+                comment_id: file.comment_id.clone(),
             });
         }
 
@@ -369,8 +455,10 @@ impl Engine {
             {
                 let mut files = row.task.files.clone();
                 for (old, new) in &relinks {
-                    if let Some(entry) = files.iter_mut().find(|f| same_path(&f.path, old)) {
-                        entry.path = new.clone();
+                    for entry in &mut files {
+                        if same_path(&entry.path, old) {
+                            entry.path = new.clone();
+                        }
                     }
                 }
                 self.save_task_files(&row, &project, files)?;
@@ -586,6 +674,7 @@ mod tests {
                     &task.task.id,
                     None,
                     &format!(".tasks/files/KOTO-001/{name}"),
+                    None,
                 )
                 .unwrap();
         }
@@ -609,7 +698,7 @@ mod tests {
         assert!(!missing.files[0].exists);
 
         let removed = engine
-            .remove_task_file(&task.task.id, None, "notes/spec.md")
+            .remove_task_file(&task.task.id, None, "notes/spec.md", None)
             .unwrap();
         assert_eq!(removed.task.files.len(), 1);
 
@@ -630,5 +719,207 @@ mod tests {
             .delete_task_with_files("TSUN-001", None, true)
             .unwrap();
         assert!(!tsun_root.join(".tasks/files/TSUN-001").exists());
+    }
+
+    #[test]
+    fn comment_files_attach_atomically_dedupe_relink_move_and_detach_selectively() {
+        use crate::model::{AddCommentInput, AuthorType};
+
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let koto_root = temp.path().join("Kotodama");
+        let tsun_root = temp.path().join("Tsundoku");
+        let koto = engine.init_project(&koto_root, "Kotodama", "KOTO").unwrap();
+        let tsun = engine.init_project(&tsun_root, "Tsundoku", "TSUN").unwrap();
+        fs::create_dir_all(koto_root.join("docs")).unwrap();
+        fs::write(koto_root.join("docs/spec.md"), "spec").unwrap();
+
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: koto.uid.clone(),
+                title: "Comment files".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Invalid attachment on add_comment fails atomically without adding the comment or files.
+        assert!(
+            engine
+                .add_comment(
+                    &task.task.id,
+                    Some(&koto.uid),
+                    AddCommentInput {
+                        author: "Gemini".to_string(),
+                        author_type: AuthorType::Agent,
+                        body: "Should not persist".to_string(),
+                        files: vec![
+                            AddTaskFileInput {
+                                new_file: Some("partial.md".to_string()),
+                                ..Default::default()
+                            },
+                            AddTaskFileInput {
+                                path: Some("docs/missing.md".to_string()),
+                                ..Default::default()
+                            },
+                        ],
+                    },
+                )
+                .is_err()
+        );
+        assert!(
+            engine
+                .get_task(&task.task.id, Some(&koto.uid))
+                .unwrap()
+                .task
+                .comments
+                .is_empty()
+        );
+        assert!(!koto_root.join(".tasks/files/KOTO-001/partial.md").exists());
+
+        // Atomic add_comment with existing + new file.
+        let commented = engine
+            .add_comment(
+                &task.task.id,
+                Some(&koto.uid),
+                AddCommentInput {
+                    author: "Gemini".to_string(),
+                    author_type: AuthorType::Agent,
+                    body: "Attached spec and notes.".to_string(),
+                    files: vec![
+                        AddTaskFileInput {
+                            path: Some("docs/spec.md".to_string()),
+                            title: Some("Spec".to_string()),
+                            ..Default::default()
+                        },
+                        AddTaskFileInput {
+                            new_file: Some("analysis".to_string()),
+                            ..Default::default()
+                        },
+                    ],
+                },
+            )
+            .unwrap();
+        let c1 = commented.task.comments[0].id.clone();
+        assert_eq!(commented.task.files.len(), 2);
+        assert_eq!(
+            commented.task.files[0].comment_id.as_deref(),
+            Some(c1.as_str())
+        );
+        assert_eq!(
+            commented.task.files[1].comment_id.as_deref(),
+            Some(c1.as_str())
+        );
+
+        // Invalid comment_id is rejected.
+        assert!(
+            engine
+                .add_task_file(
+                    &task.task.id,
+                    Some(&koto.uid),
+                    AddTaskFileInput {
+                        path: Some("docs/spec.md".to_string()),
+                        comment_id: Some("does-not-exist".to_string()),
+                        ..Default::default()
+                    },
+                )
+                .is_err()
+        );
+
+        // Same file linked to task level AND a second comment deduplicates per (path, comment_id).
+        let commented2 = engine
+            .add_comment(
+                &task.task.id,
+                Some(&koto.uid),
+                AddCommentInput {
+                    author: "Human".to_string(),
+                    author_type: AuthorType::Human,
+                    body: "Second comment".to_string(),
+                    files: Vec::new(),
+                },
+            )
+            .unwrap();
+        let c2 = commented2.task.comments[1].id.clone();
+        engine
+            .add_task_file(
+                &task.task.id,
+                Some(&koto.uid),
+                AddTaskFileInput {
+                    path: Some("docs/spec.md".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let with_c2 = engine
+            .add_task_file(
+                &task.task.id,
+                Some(&koto.uid),
+                AddTaskFileInput {
+                    path: Some("docs/spec.md".to_string()),
+                    comment_id: Some(c2.clone()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(with_c2.task.files.len(), 4);
+
+        // Moving the file auto-relinks ALL matching entries (task + both comments).
+        fs::create_dir_all(koto_root.join("archive")).unwrap();
+        fs::rename(
+            koto_root.join("docs/spec.md"),
+            koto_root.join("archive/spec.md"),
+        )
+        .unwrap();
+        let detail = engine
+            .get_task_detail(&task.task.id, Some(&koto.uid))
+            .unwrap();
+        let spec_entries: Vec<_> = detail
+            .files
+            .iter()
+            .filter(|f| f.path == "archive/spec.md")
+            .collect();
+        assert_eq!(spec_entries.len(), 3);
+        assert!(spec_entries.iter().any(|f| f.comment_id.is_none()));
+        assert!(
+            spec_entries
+                .iter()
+                .any(|f| f.comment_id.as_deref() == Some(c1.as_str()))
+        );
+        assert!(
+            spec_entries
+                .iter()
+                .any(|f| f.comment_id.as_deref() == Some(c2.as_str()))
+        );
+
+        // Selective detach removes only (path, comment_id) and leaves the file on disk.
+        let after_detach = engine
+            .remove_task_file(&task.task.id, Some(&koto.uid), "archive/spec.md", Some(&c1))
+            .unwrap();
+        assert_eq!(after_detach.task.files.len(), 3);
+        assert!(koto_root.join("archive/spec.md").is_file());
+        assert!(
+            after_detach
+                .task
+                .files
+                .iter()
+                .any(|f| f.path == "archive/spec.md" && f.comment_id.is_none())
+        );
+        assert!(
+            after_detach.task.files.iter().any(
+                |f| f.path == "archive/spec.md" && f.comment_id.as_deref() == Some(c2.as_str())
+            )
+        );
+
+        // Moving task preserves comment_id on attached files.
+        let moved = engine
+            .move_task(MoveTaskInput {
+                task_id: task.task.id.clone(),
+                target_project_uid: tsun.uid.clone(),
+                rewrite_mentions: false,
+            })
+            .unwrap();
+        assert!(moved.task.files.iter().any(|f| {
+            f.path == ".tasks/files/TSUN-001/analysis.md"
+                && f.comment_id.as_deref() == Some(c1.as_str())
+        }));
     }
 }

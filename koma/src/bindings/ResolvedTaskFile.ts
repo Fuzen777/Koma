@@ -3,4 +3,4 @@
 /**
  * A task's linked file with its absolute location, for opening it or handing it to an agent.
  */
-export type ResolvedTaskFile = { path: string, title: string | null, absolute_path: string, exists: boolean, };
+export type ResolvedTaskFile = { path: string, title: string | null, comment_id?: string, absolute_path: string, exists: boolean, };

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "link-files-to-comments-in-task-drawer",
+  "title": "Link Files to Comments in Task Drawer",
+  "steps": "1. Open a task drawer, focus the **Comments** composer, and press `Ctrl+V` with a screenshot or copied file (or click **Paste** / **Link File…**). Confirm it stages under the composer and does **not** attach directly to the task's Files section before posting.\n2. Confirm **Add Comment** stays disabled while the comment text is empty, then enter a note and click **Add Comment**. Confirm the file appears both inline inside the posted comment card and in the **Files** section with a comment author badge.\n3. Click the **Link File…** icon button in an already-posted comment's header and link an existing project file (including one already linked at the task level).\n4. Click the comment badge in the **Files** section and confirm the drawer scrolls to and briefly highlights the originating comment.\n5. Unlink the file from the comment card and confirm the file stays on disk and any separate task-level link remains intact.",
+  "expected": "Pasting or linking files in the comment composer stages them without attaching at the task level; posting saves comment and files together (still requiring non-empty comment text); existing comments allow linking a file from their header; comment-linked files appear both inline in their comment card (open, reveal, relink, unlink) and in the Files section with a clickable comment badge that scrolls to and highlights the originating comment; unlinking a comment link leaves the file on disk and any separate task-level link intact.",
+  "tasks": [
+    "KOMA-127"
+  ],
+  "runs": [
+    {
+      "id": "2958227b-c17c-41d9-a4d9-dac2fa54332b",
+      "result": "passed",
+      "evidence": "Automated checks passed (Check.cmd Rust + frontend check + Vite build exit 0): koma-cli 2 passed, cli_and_mcp 7 passed (comment --file/--new-file, file add/new/remove --comment, file list comment_id), koma-core 194 passed / 1 ignored (atomic add_comment with files, dedupe per (path, comment_id), relink all matching entries, move preserving comment_id, selective detach keeping file on disk, MCP round-trip), koma-desktop 1 passed, tsc -b, eslint --max-warnings 0, Vitest 46 files / 213 passed.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T02:42:18Z"
+    }
+  ],
+  "created_at": "2026-12-20T02:42:18Z",
+  "updated_at": "2026-12-20T02:42:18Z"
+}

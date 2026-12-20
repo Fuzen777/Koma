@@ -832,7 +832,8 @@ pub fn parse_effort_filter(values: &[String]) -> KomaResult<Vec<Option<Effort>>>
         .collect()
 }
 
-/// File linked to a task: a path relative to the project folder, with an optional display title.
+/// File linked to a task (optionally scoped to one comment): a path relative to the project
+/// folder, with an optional display title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct TaskFile {
@@ -840,6 +841,9 @@ pub struct TaskFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment_id: Option<String>,
 }
 
 /// A task's linked file with its absolute location, for opening it or handing it to an agent.
@@ -848,6 +852,9 @@ pub struct TaskFile {
 pub struct ResolvedTaskFile {
     pub path: String,
     pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment_id: Option<String>,
     pub absolute_path: String,
     pub exists: bool,
 }
@@ -872,6 +879,10 @@ pub struct AddTaskFileInput {
     #[serde(default)]
     #[ts(optional)]
     pub title: Option<String>,
+    /// Optional comment ID to link this file to for context.
+    #[serde(default)]
+    #[ts(optional)]
+    pub comment_id: Option<String>,
 }
 
 /// Task record serialized to `<project>/.tasks/<ID>.json`.
@@ -1724,6 +1735,9 @@ pub struct AddCommentInput {
     pub author: String,
     pub author_type: AuthorType,
     pub body: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<AddTaskFileInput>>")]
+    pub files: Vec<AddTaskFileInput>,
 }
 
 /// Why a task was parked and what would justify picking it back up, saved as a structured comment.

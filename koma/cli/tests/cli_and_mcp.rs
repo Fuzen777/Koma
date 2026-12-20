@@ -804,3 +804,86 @@ fn cli_skill_status_and_install_respect_skill_home() {
     assert_eq!(after["targets"][0]["state"], "up_to_date");
     assert_eq!(after["targets"][1]["state"], "not_installed");
 }
+
+#[test]
+fn cli_comment_and_file_commands_link_and_detach_comment_files() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Proj");
+    fs::create_dir_all(proj.join("docs")).expect("create docs");
+    fs::write(proj.join("docs/spec.md"), "spec").expect("write spec");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--name", "Proj", "--prefix", "PRJ", "--json"],
+    );
+    let created = run_koma(&data_dir, &proj, &["create", "Comment files", "--json"]);
+    let task_id = created["task"]["id"].as_str().unwrap().to_string();
+
+    let commented = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "comment",
+            &task_id,
+            "See attached files.",
+            "--file",
+            "docs/spec.md",
+            "--new-file",
+            "notes.md",
+            "--json",
+        ],
+    );
+    let comment_id = commented["task"]["comments"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(commented["task"]["files"].as_array().unwrap().len(), 2);
+
+    // Attach same file at task level and via --comment, then list and detach only the comment link.
+    run_koma(
+        &data_dir,
+        &proj,
+        &["file", "add", &task_id, "docs/spec.md", "--json"],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "file",
+            "new",
+            &task_id,
+            "followup.md",
+            "--comment",
+            &comment_id,
+            "--json",
+        ],
+    );
+
+    let listed = run_koma(&data_dir, &proj, &["file", "list", &task_id, "--json"]);
+    let arr = listed.as_array().unwrap();
+    assert_eq!(arr.len(), 4);
+    assert_eq!(
+        arr.iter()
+            .filter(|f| f.get("comment_id").and_then(Value::as_str) == Some(&comment_id))
+            .count(),
+        3
+    );
+
+    let after_rm = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "file",
+            "remove",
+            &task_id,
+            "docs/spec.md",
+            "--comment",
+            &comment_id,
+            "--json",
+        ],
+    );
+    assert_eq!(after_rm.as_array().unwrap().len(), 3);
+    assert!(proj.join("docs/spec.md").is_file());
+}

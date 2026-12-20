@@ -1455,6 +1455,7 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
     files: (record.task.files ?? []).map((file) => ({
       path: file.path,
       title: file.title ?? null,
+      comment_id: file.comment_id,
       absolute_path: `${project?.path ?? ""}\\${file.path.replaceAll("/", "\\")}`,
       // The preview has no disk; a file named "missing" stands in for a moved one.
       exists: !file.path.toLowerCase().includes("missing"),
@@ -1697,16 +1698,43 @@ export function standInAddComment(
   projectUid: string | null,
   input: AddCommentInput,
 ): TaskRecord {
+  const body = input.body.trim()
+  if (!body) {
+    throw new Error("Comment body cannot be empty")
+  }
   const row = findStandInTask(idOrAlias, projectUid)
   const now = nowIso()
+  const commentId = `c-${crypto.randomUUID()}`
+  const files = [...(row.task.files ?? [])]
+  for (const fileInput of input.files ?? []) {
+    let path = fileInput.path?.trim().replaceAll("\\", "/") ?? ""
+    if (fileInput.new_file) {
+      const name = fileInput.new_file.trim()
+      path = `.tasks/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
+    }
+    if (!path) {
+      throw new Error("Pass exactly one of path or new_file")
+    }
+    const existing = files.find(
+      (file) => file.path.toLowerCase() === path.toLowerCase() && file.comment_id === commentId,
+    )
+    if (existing) {
+      if (fileInput.title) {
+        existing.title = fileInput.title
+      }
+    } else {
+      files.push({ path, title: fileInput.title ?? undefined, comment_id: commentId })
+    }
+  }
   row.task.comments.push({
-    id: `c-${crypto.randomUUID()}`,
+    id: commentId,
     author: input.author,
     author_type: input.author_type,
-    body: input.body,
+    body,
     created_at: now,
     updated_at: now,
   })
+  row.task.files = files
   row.task.updated_at = now
   return structuredClone(row)
 }
@@ -1846,6 +1874,10 @@ export function standInAddTaskFile(
   input: AddTaskFileInput,
 ): TaskRecord {
   const row = findStandInTask(idOrAlias, projectUid)
+  const commentId = input.comment_id?.trim() || undefined
+  if (commentId && !row.task.comments.some((comment) => comment.id === commentId)) {
+    throw new Error(`Comment '${commentId}' not found on ${row.task.id}`)
+  }
   const files = [...(row.task.files ?? [])]
   let path = input.path?.trim().replaceAll("\\", "/") ?? ""
   if (input.new_file) {
@@ -1855,8 +1887,16 @@ export function standInAddTaskFile(
   if (!path) {
     throw new Error("Pass exactly one of path or new_file")
   }
-  if (!files.some((file) => file.path.toLowerCase() === path.toLowerCase())) {
-    files.push({ path, title: input.title ?? undefined })
+  const existing = files.find(
+    (file) =>
+      file.path.toLowerCase() === path.toLowerCase() && (file.comment_id ?? undefined) === commentId,
+  )
+  if (existing) {
+    if (input.title) {
+      existing.title = input.title
+    }
+  } else {
+    files.push({ path, title: input.title ?? undefined, comment_id: commentId })
   }
   return standInSaveFiles(row, files)
 }
@@ -1865,11 +1905,19 @@ export function standInRemoveTaskFile(
   idOrAlias: string,
   projectUid: string | null,
   path: string,
+  commentId: string | null = null,
 ): TaskRecord {
   const row = findStandInTask(idOrAlias, projectUid)
+  const targetComment = commentId?.trim() || undefined
   return standInSaveFiles(
     row,
-    (row.task.files ?? []).filter((file) => file.path.toLowerCase() !== path.toLowerCase()),
+    (row.task.files ?? []).filter(
+      (file) =>
+        !(
+          file.path.toLowerCase() === path.toLowerCase() &&
+          (file.comment_id ?? undefined) === targetComment
+        ),
+    ),
   )
 }
 

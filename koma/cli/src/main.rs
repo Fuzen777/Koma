@@ -112,6 +112,14 @@ enum Command {
         /// Author category (`human` or `agent`).
         #[arg(long, value_enum, default_value_t = CliAuthorType::Human)]
         author_type: CliAuthorType,
+
+        /// Existing project file to link to the new comment (repeatable).
+        #[arg(long = "file")]
+        files: Vec<String>,
+
+        /// New file to create in `.tasks/files/<ID>/` and link to the new comment (repeatable).
+        #[arg(long = "new-file")]
+        new_files: Vec<String>,
     },
 
     /// Move a task to another registered project, allocating a fresh ID and preserving `aliases[]`.
@@ -386,6 +394,9 @@ enum FileAction {
         /// Optional display title.
         #[arg(long)]
         title: Option<String>,
+        /// Optional comment ID to link this file to.
+        #[arg(long)]
+        comment: Option<String>,
     },
     /// Create a new file in `.tasks/files/<ID>/` and link it (`.md` is added without an extension).
     New {
@@ -396,13 +407,19 @@ enum FileAction {
         /// Optional display title.
         #[arg(long)]
         title: Option<String>,
+        /// Optional comment ID to link this file to.
+        #[arg(long)]
+        comment: Option<String>,
     },
-    /// Unlink a file from a task (the file stays on disk).
+    /// Unlink a file from a task or comment (the file stays on disk).
     Remove {
         /// Task ID or historical alias.
         id: String,
         /// The linked path as `koma file list` shows it.
         path: String,
+        /// Optional comment ID whose link should be removed.
+        #[arg(long)]
+        comment: Option<String>,
     },
     /// List a task's files with their absolute paths.
     List {
@@ -1264,6 +1281,8 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             body,
             author,
             author_type,
+            files,
+            new_files,
         } => {
             let (engine, cwd) = open_engine()?;
             let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
@@ -1277,6 +1296,17 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         .unwrap_or_else(|_| "human".to_string()),
                     AuthorType::Agent => "agent".to_string(),
                 });
+            let mut comment_files: Vec<AddTaskFileInput> = files
+                .into_iter()
+                .map(|path| AddTaskFileInput {
+                    path: Some(path),
+                    ..Default::default()
+                })
+                .collect();
+            comment_files.extend(new_files.into_iter().map(|name| AddTaskFileInput {
+                new_file: Some(name),
+                ..Default::default()
+            }));
             let updated = engine.add_comment(
                 &existing.task.id,
                 Some(&existing.project_uid),
@@ -1284,6 +1314,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     author: resolved_author,
                     author_type: kind,
                     body,
+                    files: comment_files,
                 },
             )?;
             let human = format!(
@@ -1468,7 +1499,12 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         Command::File { action } => {
             let (engine, cwd) = open_engine()?;
             let record = match action {
-                FileAction::Add { id, path, title } => {
+                FileAction::Add {
+                    id,
+                    path,
+                    title,
+                    comment,
+                } => {
                     let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
                     engine.add_task_file(
                         &existing.task.id,
@@ -1476,11 +1512,17 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         AddTaskFileInput {
                             path: Some(path),
                             title,
+                            comment_id: comment,
                             ..Default::default()
                         },
                     )?
                 }
-                FileAction::New { id, name, title } => {
+                FileAction::New {
+                    id,
+                    name,
+                    title,
+                    comment,
+                } => {
                     let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
                     engine.add_task_file(
                         &existing.task.id,
@@ -1489,16 +1531,18 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                             new_file: Some(name),
                             content_base64: None,
                             title,
+                            comment_id: comment,
                             ..Default::default()
                         },
                     )?
                 }
-                FileAction::Remove { id, path } => {
+                FileAction::Remove { id, path, comment } => {
                     let existing = resolve_task_record(&engine, &cwd, project_flag, &id)?;
                     engine.remove_task_file(
                         &existing.task.id,
                         Some(&existing.project_uid),
                         &path,
+                        comment.as_deref(),
                     )?
                 }
                 FileAction::List { id } => resolve_task_record(&engine, &cwd, project_flag, &id)?,
@@ -1511,16 +1555,20 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     .iter()
                     .map(|f| {
                         let missing = if f.exists { "" } else { " (missing)" };
+                        let comment_note = f
+                            .comment_id
+                            .as_deref()
+                            .map(|cid| format!(" (comment {cid})"))
+                            .unwrap_or_default();
                         match &f.title {
-                            Some(title) => format!("{title}: {}{missing}", f.absolute_path),
-                            None => format!("{}{missing}", f.absolute_path),
+                            Some(title) => {
+                                format!("{title}: {}{comment_note}{missing}", f.absolute_path)
+                            }
+                            None => format!("{}{comment_note}{missing}", f.absolute_path),
                         }
                     })
                     .collect::<Vec<_>>()
-                    .join(
-                        "
-",
-                    )
+                    .join("\n")
             };
             RenderedOutput::from_data(files, human)
         }

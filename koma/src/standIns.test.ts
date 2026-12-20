@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
+  addComment,
+  addTaskFile,
   createCheck,
   createTask,
   deleteSubproject,
   getBundledSkillStatus,
   getTask,
+  getTaskDetail,
   initProject,
   installBundledSkill,
   listProjectsSummary,
@@ -13,6 +16,7 @@ import {
   previewDeleteSubproject,
   readyTasks,
   recordCheckRun,
+  removeTaskFile,
   restoreSkillBackup,
   syncStatusAll,
   updateOutdatedSkills,
@@ -285,5 +289,34 @@ describe("stand-in workspace fixtures", () => {
     })
     expect(cleared.tasks_reassigned).toBe(1)
     expect(cleared.project.config.subprojects).toEqual([])
+  })
+
+  it("links files to comments, preserves comment_id, and detaches selectively", async () => {
+    const project = await initProject("D:/Work/CommentFileTest", "CommentFileTest", "CFT")
+    const task = await createTask({
+      project_uid: project.uid,
+      title: "Comment attachments",
+      status: "pending",
+    })
+
+    const withComment = await addComment(task.task.id, project.uid, {
+      author: "Fuzen",
+      author_type: "human",
+      body: "Attached spec and screenshot.",
+      files: [{ path: "docs/spec.md", title: "Spec" }, { new_file: "notes.md" }],
+    })
+    const commentId = withComment.task.comments[0].id
+    expect(withComment.task.files).toHaveLength(2)
+
+    await addTaskFile(task.task.id, project.uid, { path: "docs/spec.md" })
+    const detail = await getTaskDetail(task.task.id, project.uid)
+    expect(detail.files).toHaveLength(3)
+    expect(detail.files?.filter((file) => file.comment_id === commentId)).toHaveLength(2)
+
+    const afterDetach = await removeTaskFile(task.task.id, project.uid, "docs/spec.md", commentId)
+    expect(afterDetach.task.files).toHaveLength(2)
+    expect(
+      afterDetach.task.files?.some((file) => file.path === "docs/spec.md" && !file.comment_id),
+    ).toBe(true)
   })
 })

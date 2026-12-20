@@ -5,7 +5,7 @@
   "title": "Link Files to Comments",
   "description": "",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -21,11 +21,29 @@
       "body": "## Design Decisions (2026-12-20)\n\n1. **Data model**: Add optional `comment_id: Option<String>` (omitted when `None` for full backward compatibility) to `TaskFile`, `ResolvedTaskFile`, and `AddTaskFileInput` in `koma/core/src/model.rs`, plus optional `files: Vec<AddTaskFileInput>` on `AddCommentInput` so a comment and its attachments can be persisted together atomically. Validate `comment_id` exists in `task.comments`, deduplicate task file entries by `(path, comment_id)` (allowing the same file to be referenced in task + comment or across multiple comments), and target `(path, comment_id)` when unlinking so removing a comment link only detaches that link (never deleting the file on disk).\n2. **Task Drawer display**:\n   - Render each comment's linked files inline inside its comment card (`koma/src/components/TaskDrawer.tsx`) with open, reveal, relink (when missing), and unlink actions.\n   - **Also** list comment-linked files in the task's **Files** section (`koma/src/components/TaskFilesSection.tsx`) with a subtle comment badge/jump link that scrolls to and highlights the originating comment so all task files remain discoverable in one list.\n3. **Attachment flows in UI**:\n   - **New comment composer**: Support **Link File** and **Paste File/Screenshot** (staging pending attachments until **Add Comment** submits). Intercept `Ctrl+V` file paste while the comment composer is focused and mark the event handled so `TaskFilesSection`'s window-level paste listener does not also attach the file at the task level.\n   - **Already-posted comments**: Provide a quick **Link File** button in each comment's header so forgotten files can be linked to an existing comment.\n4. **Comment text required**: Posting a new comment still requires non-empty `body` text (`Engine::add_comment` validation unchanged) so every comment-linked file carries written context.\n5. **Full MCP & CLI parity**:\n   - `koma_get_task` includes `comment_id` on resolved `files` entries so agents see which comment each file belongs to for context.\n   - `koma_attach_file` and `koma_detach_file` accept optional `comment_id`, and `koma_add_comment` (plus `koma comment` / `koma file` CLI commands) accept optional file attachments so agents can attach files to their own comments too.\n\n**Current state**: `Task.files` (`Vec<TaskFile>`) in `koma/core/src/model.rs` and `koma/core/src/task_files.rs` currently stores `{ path, title? }` deduplicated by `path` alone, resolving `absolute_path`, `exists`, and automatic single-match relinking into `TaskDetail.files`. `TaskFilesSection.tsx` installs a window-level `paste` listener that attaches pasted files straight to the task whenever `event.defaultPrevented` is false. `TaskDrawer.tsx` renders append-only `Comment` cards and a comment `MarkdownEditor` without file attachments.\n\n**Assumed, not discussed**:\n- Reusing `Task.files` with `comment_id` preserves `.tasks/files/<ID>/` storage, silent auto-relinking, `move_task_files`, `delete_task_with_files`, and `file_count` automatically.\n- Unlinking a file from a comment never deletes the underlying file on disk.\n- Title tightened from *\"Link file from comments, linked to said comments for context.\"* to *\"Link Files to Comments\"*.\n\n**Effort (`m`)**: Cross-stack feature spanning `koma-core` models (`ts-rs` bindings) + `task_files.rs` + `engine.rs` atomic comment/file creation, MCP tools & CLI parity, Tauri IPC + `api.ts`/`standIns.ts`, `TaskDrawer.tsx` composer/comment cards + scoped paste handling, `TaskFilesSection.tsx` comment jump badge, `strings.ts`, Rust & frontend tests, `FEATURES.md`, and `CHANGELOG.md`.",
       "created_at": "2026-12-20T02:15:25Z",
       "updated_at": "2026-12-20T02:15:25Z"
+    },
+    {
+      "id": "cee72429-e504-444b-af75-287025d44cbf",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-127 (effort m): adding comment-linked file attachments (`comment_id` on `TaskFile` / `ResolvedTaskFile` / `AddTaskFileInput`, atomic `files` on `AddCommentInput`), MCP/CLI/IPC parity, shared `TaskFileRow`, inline comment attachments + composer paste/link scoping, and `TaskFilesSection` comment jump badges.",
+      "created_at": "2026-12-20T02:34:07Z",
+      "updated_at": "2026-12-20T02:34:07Z"
+    },
+    {
+      "id": "6bc15d48-1b34-4157-8919-728fc5c14d08",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-127 (v0.1.116):\n- Rust core: added optional `comment_id` to `TaskFile` / `ResolvedTaskFile` / `AddTaskFileInput` and optional `files` to `AddCommentInput`. Extracted `apply_task_file_inputs` (two-pass validation before writing files) so `Engine::add_comment` attaches files atomically with the new comment; deduplicated by `(path, comment_id)`, updated `relink_task_file` and silent auto-relink to rewrite every matching link, preserved `comment_id` on moves, and made `remove_task_file` target `(path, comment_id)` without deleting files on disk.\n- MCP & CLI & IPC: added `comment_id` on `koma_get_task`, `koma_attach_file`, `koma_detach_file`, and `remove_task_file` IPC; added atomic `files` on `koma_add_comment`; added `koma comment --file/--new-file` and `koma file add|new|remove --comment` (plus human `file list` comment annotations). Regenerated TS bindings cleanly from `koma/` (95/95).\n- UI: extracted shared `TaskFileRow.tsx`; updated `TaskFilesSection.tsx` to show all files with clickable comment badges that scroll to and highlight the originating comment; updated `TaskDrawer.tsx` with inline comment file rows, a **Link File…** button on existing comments, and staged Paste / Link File attachments in the comment composer (using `onPasteCapture` to prevent `TaskFilesSection`'s window paste listener from double-attaching at the task level).\n- Verified with `Scripts\\Check.cmd` (Rust) + `npm --prefix koma run check` + `npm --prefix koma run build` (exit 0, zero warnings): `koma-cli` 2 passed, `cli_and_mcp` 7 passed, `koma-core` 194 passed / 1 ignored, `koma-desktop` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 46 files / 213 passed, Vite build 1.49s.\n- Updated `FEATURES.md`, `CHANGELOG.md`, and bumped versions to `0.1.116`.",
+      "created_at": "2026-12-20T02:42:18Z",
+      "updated_at": "2026-12-20T02:42:18Z"
     }
   ],
   "effort": "m",
   "template": "feature",
+  "review_since": "2026-12-20T02:42:18Z",
+  "changelog_entry": "Link or paste files directly to new or existing comments, shown both inline in comment cards and in the Files section with clickable comment jump badges, with full MCP (`koma_add_comment`, `koma_attach_file`, `koma_detach_file`, `koma_get_task`) and CLI (`koma comment`, `koma file`) parity.",
   "created_at": "2026-12-20T02:08:18Z",
-  "updated_at": "2026-12-20T02:15:25Z",
+  "updated_at": "2026-12-20T02:42:18Z",
   "closed_at": null
 }

@@ -482,6 +482,16 @@ where
 }
 
 #[derive(Debug, Deserialize)]
+struct CommentFileArg {
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    new_file: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct AddCommentArgs {
     id: String,
     body: String,
@@ -491,6 +501,8 @@ struct AddCommentArgs {
     author: Option<String>,
     #[serde(default)]
     author_type: Option<AuthorType>,
+    #[serde(default)]
+    files: Vec<CommentFileArg>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -595,6 +607,8 @@ struct AttachFileArgs {
     new_file: Option<String>,
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    comment_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -603,6 +617,8 @@ struct DetachFileArgs {
     path: String,
     #[serde(default)]
     project: Option<String>,
+    #[serde(default)]
+    comment_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -886,6 +902,7 @@ fn dispatch_tool(
                         author,
                         author_type,
                         body,
+                        files: Vec::new(),
                     },
                 )?
             } else {
@@ -906,6 +923,17 @@ fn dispatch_tool(
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let author_type = args.author_type.unwrap_or(AuthorType::Agent);
             let author = resolve_comment_author(args.author.as_deref(), author_type);
+            let files = args
+                .files
+                .into_iter()
+                .map(|file| AddTaskFileInput {
+                    path: file.path,
+                    new_file: file.new_file,
+                    content_base64: None,
+                    title: file.title,
+                    comment_id: None,
+                })
+                .collect();
             let updated = engine.add_comment(
                 &args.id,
                 project_uid.as_deref(),
@@ -913,6 +941,7 @@ fn dispatch_tool(
                     author,
                     author_type,
                     body: args.body,
+                    files,
                 },
             )?;
             Ok(serde_json::to_value(updated)?)
@@ -1045,6 +1074,7 @@ fn dispatch_tool(
                     new_file: args.new_file,
                     content_base64: None,
                     title: args.title,
+                    comment_id: args.comment_id,
                 },
             )?;
             let files = engine.resolve_task_files(&record)?;
@@ -1054,7 +1084,12 @@ fn dispatch_tool(
             let args: DetachFileArgs = parse_tool_args(arguments)?;
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
-            let record = engine.remove_task_file(&args.id, project_uid.as_deref(), &args.path)?;
+            let record = engine.remove_task_file(
+                &args.id,
+                project_uid.as_deref(),
+                &args.path,
+                args.comment_id.as_deref(),
+            )?;
             let files = engine.resolve_task_files(&record)?;
             Ok(json!({ "id": record.task.id, "files": files }))
         }
@@ -1266,7 +1301,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, files?: [{path, title, absolute_path, exists}]}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, files?: [{path, title, comment_id?, absolute_path, exists}]}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1339,7 +1374,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_add_comment",
-            "description": "Append a chronological Markdown comment to a task without modifying its description. Returns the task record {..., task: {...}}.",
+            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. Returns the task record {..., task: {...}}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1349,7 +1384,20 @@ pub fn tool_definitions() -> Vec<Value> {
                     "body": { "type": "string", "description": "Markdown comment content." },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "author": { "type": "string", "description": "Your own display name, such as Claude, Codex, or Gemini, so comments from different agents stay distinguishable." },
-                    "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." }
+                    "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." },
+                    "files": {
+                        "type": "array",
+                        "description": "Optional files to link/create atomically with this comment.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "path": { "type": "string", "description": "Existing file, relative to the project folder or absolute inside it." },
+                                "new_file": { "type": "string", "description": "Name of a new file to create in .tasks/files/<ID>/." },
+                                "title": { "type": "string", "description": "Optional display title." }
+                            },
+                            "additionalProperties": false
+                        }
+                    }
                 },
                 "additionalProperties": false
             }
@@ -1487,7 +1535,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_attach_file",
-            "description": "Link a file to a task so later sessions find it: pass path for an existing project file, or new_file to create one in .tasks/files/<ID>/ (.md is added without an extension) and then write your analysis into the returned absolute_path. Returns {id, files: [{path, title, absolute_path, exists}]}; koma_get_task lists the same files.",
+            "description": "Link a file to a task (or to a specific comment with comment_id) so later sessions find it: pass path for an existing project file, or new_file to create one in .tasks/files/<ID>/ (.md is added without an extension) and then write your analysis into the returned absolute_path. Returns {id, files: [{path, title, comment_id?, absolute_path, exists}]}; koma_get_task lists the same files.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1497,14 +1545,15 @@ pub fn tool_definitions() -> Vec<Value> {
                     "project": { "type": "string", "description": "Optional project scope." },
                     "path": { "type": "string", "description": "Existing file, relative to the project folder or absolute inside it." },
                     "new_file": { "type": "string", "description": "Name of a new file to create in the task's folder, e.g. analysis.md." },
-                    "title": { "type": "string", "description": "Optional display title." }
+                    "title": { "type": "string", "description": "Optional display title." },
+                    "comment_id": { "type": "string", "description": "Optional comment ID to link this file to for context." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_detach_file",
-            "description": "Unlink a file from a task. The file stays on disk. Returns {id, files}.",
+            "description": "Unlink a file from a task (or from a specific comment when comment_id is passed). The file stays on disk. Returns {id, files}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1512,7 +1561,8 @@ pub fn tool_definitions() -> Vec<Value> {
                 "properties": {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "path": { "type": "string", "description": "The linked path as koma_get_task lists it." },
-                    "project": { "type": "string", "description": "Optional project scope." }
+                    "project": { "type": "string", "description": "Optional project scope." },
+                    "comment_id": { "type": "string", "description": "Optional comment ID whose link should be removed." }
                 },
                 "additionalProperties": false
             }
@@ -2318,5 +2368,81 @@ mod tests {
             McpOptions::default(),
         );
         assert!(rejected.is_err());
+    }
+
+    #[test]
+    fn comment_linked_files_round_trip_through_mcp() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        std::fs::create_dir_all(proj.join("docs")).unwrap();
+        std::fs::write(proj.join("docs/spec.md"), "spec").unwrap();
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Review spec" }),
+        );
+
+        let commented = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_add_comment",
+            json!({
+                "id": "KOTO-001",
+                "body": "Attached spec.",
+                "files": [
+                    { "path": "docs/spec.md", "title": "Spec" },
+                    { "new_file": "notes.md" }
+                ]
+            }),
+        ));
+        let comment_id = commented["task"]["comments"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_eq!(commented["task"]["files"].as_array().unwrap().len(), 2);
+
+        let attached = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_attach_file",
+            json!({
+                "id": "KOTO-001",
+                "path": "docs/spec.md"
+            }),
+        ));
+        assert_eq!(attached["files"].as_array().unwrap().len(), 3);
+
+        let detail = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_get_task",
+            json!({ "id": "KOTO-001" }),
+        ));
+        let detail_files = detail["files"].as_array().unwrap();
+        assert_eq!(
+            detail_files
+                .iter()
+                .filter(|f| f.get("comment_id").and_then(Value::as_str) == Some(&comment_id))
+                .count(),
+            2
+        );
+
+        let detached = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_detach_file",
+            json!({
+                "id": "KOTO-001",
+                "path": "docs/spec.md",
+                "comment_id": comment_id
+            }),
+        ));
+        assert_eq!(detached["files"].as_array().unwrap().len(), 2);
+        assert!(proj.join("docs/spec.md").is_file());
     }
 }

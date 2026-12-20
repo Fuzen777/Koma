@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, ExternalLink, FilePlus, FileText, FolderOpen, Link2, X } from "lucide-react"
+import { FilePlus, Link2 } from "lucide-react"
 import {
   addTaskFile,
   formatApiError,
@@ -16,18 +16,19 @@ import { strings } from "../strings"
 import { useToast } from "../toast"
 import { filesFromPaste, pendingFromFiles } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
+import { TaskFileRow } from "./TaskFileRow"
 
-const fileName = (path: string) => path.split("/").pop() ?? path
-
-/** Drawer section listing a task's linked files: open, reveal, unlink, relink, link or create. */
+/** Drawer section listing a task's linked files (including comment-linked ones with jump badges). */
 export function TaskFilesSection({
   record,
   files,
   projectPath,
+  onJumpToComment,
 }: {
   record: TaskRecord
   files: ReadonlyArray<ResolvedTaskFile>
   projectPath: string | undefined
+  onJumpToComment?: (commentId: string) => void
 }) {
   const [newFileName, setNewFileName] = useState<string | null>(null)
   const mutation = useTaskFileMutation()
@@ -79,7 +80,7 @@ export function TaskFilesSection({
     })
 
   // Ctrl+V anywhere in the open task (a description included) attaches pasted files; text pastes
-  // as usual. A dialog above that handles the paste itself marks it handled first.
+  // as usual. A dialog or comment composer that handles the paste itself marks it handled first.
   const attachPastedRef = useRef(attachPasted)
   useEffect(() => {
     attachPastedRef.current = attachPasted
@@ -103,9 +104,6 @@ export function TaskFilesSection({
       void change(() => addTaskFile(taskId, projectUid, { new_file: name }))
     }
   }
-
-  const iconButton =
-    "flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
 
   return (
     <section className="flex flex-col gap-2">
@@ -163,80 +161,33 @@ export function TaskFilesSection({
         <p className="text-xs text-fg-muted">{strings.taskFiles.empty}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-          {files.map((file) => (
-            <li key={file.path} className="flex items-center gap-2 px-3 py-2">
-              <FileText
-                className={`size-4 shrink-0 ${file.exists ? "text-fg-muted" : "text-warning"}`}
-                aria-hidden="true"
+          {files.map((file) => {
+            const commentId = file.comment_id
+            const comment = commentId
+              ? record.task.comments.find((c) => c.id === commentId)
+              : undefined
+            const commentBadgeLabel = commentId
+              ? (comment?.author || strings.taskFiles.fromComment)
+              : undefined
+            return (
+              <TaskFileRow
+                key={`${file.path}::${commentId ?? ""}`}
+                file={file}
+                commentBadgeLabel={commentBadgeLabel}
+                onJumpToComment={
+                  commentId && onJumpToComment ? () => onJumpToComment(commentId) : undefined
+                }
+                onOpen={() => void run(() => openTaskFile(taskId, projectUid, file.path))}
+                onReveal={() => void run(() => revealTaskFile(taskId, projectUid, file.path))}
+                onRelink={() => void relink(file)}
+                onRemove={() =>
+                  void change(() =>
+                    removeTaskFile(taskId, projectUid, file.path, commentId ?? null),
+                  )
+                }
               />
-              <div className="flex min-w-0 flex-1 flex-col">
-                {file.exists ? (
-                  <button
-                    type="button"
-                    onClick={() => void run(() => openTaskFile(taskId, projectUid, file.path))}
-                    className="truncate text-left text-[13px] font-medium text-fg hover:underline"
-                  >
-                    {file.title ?? fileName(file.path)}
-                  </button>
-                ) : (
-                  <span className="truncate text-[13px] font-medium text-fg-secondary">
-                    {file.title ?? fileName(file.path)}
-                  </span>
-                )}
-                <span
-                  title={file.absolute_path}
-                  className="truncate font-mono text-xs text-fg-muted select-text"
-                >
-                  {file.path}
-                </span>
-              </div>
-              {file.exists ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label={strings.taskFiles.open}
-                    title={strings.taskFiles.open}
-                    onClick={() => void run(() => openTaskFile(taskId, projectUid, file.path))}
-                    className={iconButton}
-                  >
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={strings.taskFiles.reveal}
-                    title={strings.taskFiles.reveal}
-                    onClick={() => void run(() => revealTaskFile(taskId, projectUid, file.path))}
-                    className={iconButton}
-                  >
-                    <FolderOpen className="size-3.5" aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning">
-                    <AlertTriangle className="size-2.5" aria-hidden="true" />
-                    <span>{strings.taskFiles.missing}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void relink(file)}
-                    className="inline-flex h-6 shrink-0 items-center rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                  >
-                    {strings.taskFiles.relink}
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                aria-label={strings.taskFiles.remove}
-                title={strings.taskFiles.remove}
-                onClick={() => void change(() => removeTaskFile(taskId, projectUid, file.path))}
-                className={iconButton}
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

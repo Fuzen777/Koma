@@ -2075,6 +2075,7 @@ impl Engine {
                 author: input.author,
                 author_type: input.author_type,
                 body,
+                files: Vec::new(),
             },
         )
     }
@@ -2109,8 +2110,9 @@ impl Engine {
 
         let now = now_rfc3339();
         let mut task = row.task.clone();
+        let comment_id = Uuid::new_v4().to_string();
         task.comments.push(Comment {
-            id: Uuid::new_v4().to_string(),
+            id: comment_id.clone(),
             author,
             author_type: input.author_type,
             body,
@@ -2118,6 +2120,14 @@ impl Engine {
             updated_at: now.clone(),
             github_comment_id: None,
         });
+        if !input.files.is_empty() {
+            crate::task_files::apply_task_file_inputs(
+                &project,
+                &mut task,
+                input.files,
+                Some(&comment_id),
+            )?;
+        }
         task.updated_at = now;
 
         self.persist_task_mutation(&project, &row, &task, row.status_group)?;
@@ -3473,6 +3483,7 @@ mod tests {
                     author: "Fuzen".to_string(),
                     author_type: AuthorType::Human,
                     body: format!("Follow-up on @{} later.", moved_src.task.id),
+                    files: Vec::new(),
                 },
             )
             .unwrap();

@@ -2,6 +2,14 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.116 - 2026-12-20
+
+### Features
+
+- Added comment-linked file attachments: optional `comment_id` on `TaskFile` / `ResolvedTaskFile` / `AddTaskFileInput` and atomic `files` on `AddCommentInput` (deduplicated per `(path, comment_id)`, validated before writing to disk, preserved across silent/manual relinking and task moves, and selectively unlinked without deleting the file on disk) (`KOMA-127`).
+- Added inline comment file rows (via shared `TaskFileRow`), a **Link File…** button on already-posted comments, staged **Paste** / **Link File…** attachments in the new comment composer (intercepting `Ctrl+V` file paste inside the composer so it does not double-attach to the task), and clickable comment badges in the **Files** section that scroll to and highlight the originating comment (`KOMA-127`).
+- Added full MCP and CLI parity: `comment_id` in `koma_get_task`, `koma_attach_file`, and `koma_detach_file`, atomic `files` on `koma_add_comment`, `koma comment --file/--new-file`, and `koma file add|new|remove --comment` (`KOMA-127`).
+
 ## 0.1.115 - 2026-12-20
 
 ### Features

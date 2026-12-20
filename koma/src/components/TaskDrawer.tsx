@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Ban,
   Bot,
+  FileText,
   Link2,
   Maximize2,
   MessageSquare,
@@ -14,10 +15,19 @@ import {
   X,
   Zap,
 } from "lucide-react"
-import { formatApiError } from "../api"
+import {
+  addTaskFile,
+  formatApiError,
+  openTaskFile,
+  pickFile,
+  relinkTaskFile,
+  removeTaskFile,
+  revealTaskFile,
+} from "../api"
 import type { Effort } from "../bindings/Effort"
 import type { MoveTaskResult } from "../bindings/MoveTaskResult"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { ResolvedTaskFile } from "../bindings/ResolvedTaskFile"
 import type { TaskDetail } from "../bindings/TaskDetail"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
@@ -33,6 +43,7 @@ import {
   useMoveTask,
   useSettings,
   useTaskDetail,
+  useTaskFileMutation,
   useUpdateTask,
 } from "../queries"
 import { strings } from "../strings"
@@ -54,6 +65,9 @@ import { TaskChecksSection } from "./TaskChecksSection"
 import { PostCommentToGithub } from "./PostCommentToGithub"
 import { TaskGithubSection } from "./TaskGithubSection"
 import { TaskFilesSection } from "./TaskFilesSection"
+import { TaskFileRow } from "./TaskFileRow"
+import { PasteFileButton } from "./PasteFileButton"
+import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { TypeBadge } from "./TypeBadge"
@@ -120,6 +134,8 @@ function DrawerBody({
   )
 
   const [commentBody, setCommentBody] = useState("")
+  const [pendingCommentFiles, setPendingCommentFiles] = useState<PendingTaskFile[]>([])
+  const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
   const [targetProjectUid, setTargetProjectUid] = useState("")
   const [rewriteMentions, setRewriteMentions] = useState(true)
@@ -128,6 +144,7 @@ function DrawerBody({
 
   const updateTask = useUpdateTask()
   const addComment = useAddComment()
+  const fileMutation = useTaskFileMutation()
   const { data: settings } = useSettings()
   const moveTask = useMoveTask()
   const deleteTask = useDeleteTask()
@@ -135,6 +152,8 @@ function DrawerBody({
 
   const titleTimerRef = useRef<number | null>(null)
   const descTimerRef = useRef<number | null>(null)
+  const highlightTimerRef = useRef<number | null>(null)
+  const commentRefs = useRef<Map<string, HTMLElement>>(new Map())
 
   if (task.title !== prevRemoteTitle) {
     setPrevRemoteTitle(task.title)
@@ -177,6 +196,9 @@ function DrawerBody({
       }
       if (descTimerRef.current !== null) {
         window.clearTimeout(descTimerRef.current)
+      }
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current)
       }
     }
   }, [])
@@ -450,6 +472,70 @@ function DrawerBody({
     }
   }
 
+  const runFileAction = async (action: () => Promise<unknown>) => {
+    try {
+      await action()
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.taskFiles.failedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const handleJumpToComment = (commentId: string) => {
+    const node = commentRefs.current.get(commentId)
+    if (node) {
+      node.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
+    setHighlightedCommentId(commentId)
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current)
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null
+      setHighlightedCommentId((prev) => (prev === commentId ? null : prev))
+    }, 1800)
+  }
+
+  const addCommentPastedFiles = async (pasted: File[]) => {
+    const pending = await pendingFromFiles(pasted)
+    setPendingCommentFiles((prev) => [...prev, ...pending])
+  }
+
+  const linkPendingCommentFile = () =>
+    void runFileAction(async () => {
+      const picked = await pickFile(strings.taskFiles.linkToCommentDialogTitle, project?.path)
+      if (picked) {
+        const name = picked.split(/[\\/]/).pop() ?? picked
+        setPendingCommentFiles((prev) => [
+          ...prev,
+          { key: `comment-link-${Date.now()}-${picked}`, name, input: { path: picked } },
+        ])
+      }
+    })
+
+  const linkFileToExistingComment = (commentId: string) =>
+    void runFileAction(async () => {
+      const picked = await pickFile(strings.taskFiles.linkToCommentDialogTitle, project?.path)
+      if (picked) {
+        await fileMutation.mutateAsync({
+          run: () => addTaskFile(task.id, record.project_uid, { path: picked, comment_id: commentId }),
+        })
+      }
+    })
+
+  const relinkFile = (file: ResolvedTaskFile) =>
+    void runFileAction(async () => {
+      const picked = await pickFile(strings.taskFiles.relinkDialogTitle, project?.path)
+      if (picked) {
+        await fileMutation.mutateAsync({
+          run: () => relinkTaskFile(task.id, record.project_uid, file.path, picked),
+        })
+      }
+    })
+
   const handleAddComment = async () => {
     const trimmed = commentBody.trim()
     if (!trimmed || addComment.isPending) {
@@ -463,9 +549,11 @@ function DrawerBody({
           author: settings?.comment_author_name.trim() || strings.taskDrawer.authorHuman,
           author_type: "human",
           body: trimmed,
+          files: pendingCommentFiles.map((item) => item.input),
         },
       })
       setCommentBody("")
+      setPendingCommentFiles([])
     } catch (error) {
       pushToast({
         tone: "error",
@@ -961,6 +1049,7 @@ function DrawerBody({
           record={record}
           files={detail.files ?? []}
           projectPath={project?.path}
+          onJumpToComment={handleJumpToComment}
         />
 
         <SimilarTasksSection
@@ -985,10 +1074,25 @@ function DrawerBody({
             <div className="flex flex-col gap-2.5">
               {task.comments.map((comment) => {
                 const isAgent = comment.author_type === "agent"
+                const commentFiles = (detail.files ?? []).filter(
+                  (file) => file.comment_id === comment.id,
+                )
+                const isHighlighted = highlightedCommentId === comment.id
                 return (
                   <article
                     key={comment.id}
-                    className="flex flex-col gap-2 rounded-xl border border-line bg-card p-3"
+                    ref={(node) => {
+                      if (node) {
+                        commentRefs.current.set(comment.id, node)
+                      } else {
+                        commentRefs.current.delete(comment.id)
+                      }
+                    }}
+                    className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors duration-300 ${
+                      isHighlighted
+                        ? "border-accent-border bg-accent-soft"
+                        : "border-line bg-card"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
@@ -1013,7 +1117,16 @@ function DrawerBody({
                         <span className="text-xs font-medium text-fg">{comment.author}</span>
                       </div>
 
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => linkFileToExistingComment(comment.id)}
+                          aria-label={strings.taskDrawer.linkFileToComment}
+                          title={strings.taskDrawer.linkFileToComment}
+                          className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                        >
+                          <Link2 className="size-3.5" aria-hidden="true" />
+                        </button>
                         {task.github ? (
                           <PostCommentToGithub
                             record={record}
@@ -1031,13 +1144,59 @@ function DrawerBody({
                       content={comment.body}
                       onOpenTask={(id) => onOpenTask(id, null)}
                     />
+
+                    {commentFiles.length > 0 ? (
+                      <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg">
+                        {commentFiles.map((file) => (
+                          <TaskFileRow
+                            key={`${file.path}::${comment.id}`}
+                            file={file}
+                            compact
+                            onOpen={() =>
+                              void runFileAction(() =>
+                                openTaskFile(task.id, record.project_uid, file.path),
+                              )
+                            }
+                            onReveal={() =>
+                              void runFileAction(() =>
+                                revealTaskFile(task.id, record.project_uid, file.path),
+                              )
+                            }
+                            onRelink={() => relinkFile(file)}
+                            onRemove={() =>
+                              void runFileAction(() =>
+                                fileMutation.mutateAsync({
+                                  run: () =>
+                                    removeTaskFile(
+                                      task.id,
+                                      record.project_uid,
+                                      file.path,
+                                      comment.id,
+                                    ),
+                                }),
+                              )
+                            }
+                          />
+                        ))}
+                      </ul>
+                    ) : null}
                   </article>
                 )
               })}
             </div>
           )}
 
-          <div className="flex flex-col gap-2 pt-1">
+          <div
+            onPasteCapture={(event) => {
+              const pasted = filesFromPaste(event.clipboardData)
+              if (pasted.length > 0) {
+                event.preventDefault()
+                event.stopPropagation()
+                void addCommentPastedFiles(pasted)
+              }
+            }}
+            className="flex flex-col gap-2 pt-1"
+          >
             <MarkdownEditor
               value={commentBody}
               onChange={setCommentBody}
@@ -1048,10 +1207,47 @@ function DrawerBody({
               placeholder={strings.taskDrawer.commentPlaceholder}
               onSubmitShortcut={() => void handleAddComment()}
             />
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-fg-muted">
-                {strings.taskDrawer.commentShortcutHint}
-              </span>
+            {pendingCommentFiles.length > 0 ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {pendingCommentFiles.map((pending) => (
+                  <li
+                    key={pending.key}
+                    className="inline-flex h-6 max-w-full items-center gap-1.5 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
+                  >
+                    <FileText className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
+                    <span className="max-w-52 truncate">{pending.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`${strings.taskFiles.remove}: ${pending.name}`}
+                      title={strings.taskFiles.remove}
+                      onClick={() =>
+                        setPendingCommentFiles((prev) => prev.filter((p) => p.key !== pending.key))
+                      }
+                      className="shrink-0 text-fg-muted hover:text-fg"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <PasteFileButton onFiles={(pasted) => void addCommentPastedFiles(pasted)} />
+                <button
+                  type="button"
+                  onClick={linkPendingCommentFile}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  <Link2 className="size-3.5" aria-hidden="true" />
+                  <span>{strings.taskDrawer.linkFileToComment}</span>
+                </button>
+                <span className="text-[11px] text-fg-muted">
+                  {pendingCommentFiles.length > 0
+                    ? strings.taskFiles.commentPendingHint
+                    : strings.taskDrawer.commentShortcutHint}
+                </span>
+              </div>
               <button
                 type="button"
                 disabled={!commentBody.trim() || addComment.isPending}

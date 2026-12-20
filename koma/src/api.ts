@@ -718,11 +718,12 @@ export async function removeTaskFile(
   idOrAlias: string,
   projectUid: string | null,
   path: string,
+  commentId: string | null = null,
 ): Promise<TaskRecord> {
   if (!isTauri()) {
-    return standInRemoveTaskFile(idOrAlias, projectUid, path)
+    return standInRemoveTaskFile(idOrAlias, projectUid, path, commentId)
   }
-  return invoke<TaskRecord>("remove_task_file", { idOrAlias, projectUid, path })
+  return invoke<TaskRecord>("remove_task_file", { idOrAlias, projectUid, path, commentId })
 }
 
 export async function relinkTaskFile(

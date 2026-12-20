@@ -598,6 +598,7 @@ impl Engine {
                                 "Both Koma and GitHub changed this task; Koma's newer edit was kept. GitHub had:\n\n**{}**\n\n{}",
                                 issue.title, issue.body
                             ),
+                            files: Vec::new(),
                         },
                     )?;
                 }
@@ -615,6 +616,7 @@ impl Engine {
                                 "Both Koma and GitHub changed this task; GitHub's newer edit was kept. Koma had:\n\n**{}**\n\n{}",
                                 task.title, task.description
                             ),
+                            files: Vec::new(),
                         },
                     )?;
                 }
@@ -916,6 +918,7 @@ mod tests {
                     author: "Fuzen".to_string(),
                     author_type: AuthorType::Human,
                     body: "Shipping soon".to_string(),
+                    files: Vec::new(),
                 },
             )
             .unwrap();
@@ -1060,6 +1063,7 @@ mod tests {
                     author: "Claude".to_string(),
                     author_type: AuthorType::Agent,
                     body: "Comment from Koma".to_string(),
+                    files: Vec::new(),
                 },
             )
             .unwrap();

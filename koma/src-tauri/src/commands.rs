@@ -743,10 +743,16 @@ pub async fn remove_task_file(
     id_or_alias: String,
     project_uid: Option<String>,
     path: String,
+    comment_id: Option<String>,
 ) -> Result<TaskRecord, CommandError> {
     state
         .engine
-        .remove_task_file(&id_or_alias, project_uid.as_deref(), &path)
+        .remove_task_file(
+            &id_or_alias,
+            project_uid.as_deref(),
+            &path,
+            comment_id.as_deref(),
+        )
         .map_err(Into::into)
 }
 
