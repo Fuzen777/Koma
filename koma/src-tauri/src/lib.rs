@@ -100,6 +100,8 @@ pub fn run() {
             commands::link_claude_md,
             commands::scan_watched_roots,
             commands::update_project_config,
+            commands::preview_delete_subproject,
+            commands::delete_subproject,
             commands::list_tasks,
             commands::ready_tasks,
             commands::get_task,

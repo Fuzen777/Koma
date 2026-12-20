@@ -18,9 +18,10 @@ use koma_core::github::{GhStatus, GithubSyncReport, SystemGh};
 use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
 use koma_core::model::{
     AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
-    DeferralNoteInput, MoveTaskInput, MoveTaskResult, ProjectConfig, ProjectSummary,
-    ProjectSyncDirection, ProjectSyncStatus, ReorderTaskInput, SyncResolutionSummary, TaskDetail,
-    TaskFilter, TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
+    DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectResult, MoveTaskInput,
+    MoveTaskResult, ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
+    ReorderTaskInput, SubprojectDeletePreview, SyncResolutionSummary, TaskDetail, TaskFilter,
+    TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
@@ -360,6 +361,30 @@ pub async fn update_project_config(
     state
         .engine
         .update_project_config(&project_uid, config)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn preview_delete_subproject(
+    state: State<'_, AppState>,
+    project_uid: String,
+    subproject_id: String,
+) -> Result<SubprojectDeletePreview, CommandError> {
+    state
+        .engine
+        .preview_delete_subproject(&project_uid, &subproject_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_subproject(
+    state: State<'_, AppState>,
+    project_uid: String,
+    input: DeleteSubprojectInput,
+) -> Result<DeleteSubprojectResult, CommandError> {
+    state
+        .engine
+        .delete_subproject(&project_uid, input)
         .map_err(Into::into)
 }
 

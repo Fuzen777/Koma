@@ -11,6 +11,7 @@ export interface ContextMenuItem {
   icon?: ReactNode
   /** Marks the item matching the current value (the task's status or type). */
   isCurrent?: boolean
+  danger?: boolean
   disabled?: boolean
   onSelect?: () => void
   submenu?: ContextMenuItem[]
@@ -172,10 +173,20 @@ function MenuPanel({
                     onClose()
                   }}
                   className={`flex h-8 w-full items-center gap-2 px-3 text-left text-sm transition-colors focus-visible:outline-none disabled:opacity-50 ${
-                    isOpen ? "bg-input text-fg" : "text-fg hover:bg-input focus:bg-input"
+                    item.danger
+                      ? isOpen
+                        ? "bg-danger-soft text-danger"
+                        : "text-danger hover:bg-danger-soft focus:bg-danger-soft"
+                      : isOpen
+                        ? "bg-input text-fg"
+                        : "text-fg hover:bg-input focus:bg-input"
                   }`}
                 >
-                  <span className="flex size-4 shrink-0 items-center justify-center text-fg-muted">
+                  <span
+                    className={`flex size-4 shrink-0 items-center justify-center ${
+                      item.danger ? "text-danger" : "text-fg-muted"
+                    }`}
+                  >
                     {item.icon}
                   </span>
                   <span className={`flex-1 truncate ${item.isCurrent ? "font-medium" : ""}`}>

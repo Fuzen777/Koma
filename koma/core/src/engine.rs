@@ -29,8 +29,9 @@ use crate::inheritance::{
 };
 use crate::model::{
     AddCommentInput, AppSettings, Comment, CreateTaskInput, DEFAULT_PRIORITY, DeferralNoteInput,
-    MoveTaskInput, MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary,
-    ReorderTaskInput, SUBPROJECT_NONE, StatusGroup, SubprojectCounts, SubprojectDef,
+    DeleteSubprojectInput, DeleteSubprojectResult, DeleteSubprojectTasks, MoveTaskInput,
+    MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary, ReorderTaskInput,
+    SUBPROJECT_NONE, StatusGroup, SubprojectCounts, SubprojectDef, SubprojectDeletePreview,
     SubprojectTaskHandling, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord,
     Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, subproject_id_from_name,
     validate_priority,
@@ -1076,6 +1077,234 @@ impl Engine {
         })
     }
 
+    /// Counts tasks and `.tasks/files/<ID>/` folders affected by deleting a subproject.
+    pub fn preview_delete_subproject(
+        &self,
+        project_uid: &str,
+        subproject_id: &str,
+    ) -> KomaResult<SubprojectDeletePreview> {
+        let stored = self.require_project(project_uid)?;
+        let needle = subproject_id.trim();
+        let sub = stored
+            .config
+            .subprojects
+            .iter()
+            .find(|s| s.id.eq_ignore_ascii_case(needle))
+            .or_else(|| {
+                stored
+                    .config
+                    .subprojects
+                    .iter()
+                    .find(|s| s.name.eq_ignore_ascii_case(needle))
+            })
+            .ok_or_else(|| KomaError::NotFound(format!("Subproject '{needle}' not found")))?;
+
+        let project_root = Path::new(&stored.path);
+        let project_tasks = self.db.list_project_tasks(&stored.uid)?;
+        let mut total_tasks = 0_u32;
+        let mut open_tasks = 0_u32;
+        let mut parked_tasks = 0_u32;
+        let mut done_tasks = 0_u32;
+        let mut non_done_files_count = 0_u32;
+        let mut done_files_count = 0_u32;
+
+        for row in project_tasks {
+            if !row
+                .task
+                .subproject
+                .as_deref()
+                .is_some_and(|s| s.eq_ignore_ascii_case(&sub.id))
+            {
+                continue;
+            }
+            total_tasks += 1;
+            let has_files_dir =
+                crate::task_files::task_files_dir(project_root, &row.task.id).is_dir();
+            match row.status_group {
+                StatusGroup::Done => {
+                    done_tasks += 1;
+                    if has_files_dir {
+                        done_files_count += 1;
+                    }
+                }
+                StatusGroup::Parked => {
+                    parked_tasks += 1;
+                    if has_files_dir {
+                        non_done_files_count += 1;
+                    }
+                }
+                StatusGroup::Triage
+                | StatusGroup::Pending
+                | StatusGroup::Active
+                | StatusGroup::Review => {
+                    open_tasks += 1;
+                    if has_files_dir {
+                        non_done_files_count += 1;
+                    }
+                }
+            }
+        }
+
+        Ok(SubprojectDeletePreview {
+            subproject_id: sub.id.clone(),
+            total_tasks,
+            open_tasks,
+            parked_tasks,
+            done_tasks,
+            non_done_files_count,
+            done_files_count,
+        })
+    }
+
+    /// Deletes a subproject (UI & CLI only), clearing, moving, or deleting its tasks while
+    /// never touching the subproject's source folder on disk.
+    pub fn delete_subproject(
+        &self,
+        project_uid: &str,
+        input: DeleteSubprojectInput,
+    ) -> KomaResult<DeleteSubprojectResult> {
+        let _guard = self.lock_io()?;
+        let mut stored = self.require_project(project_uid)?;
+        let mut next_config = stored.config.clone();
+        let needle = input.subproject_id.trim();
+        let Some(target_idx) = next_config
+            .subprojects
+            .iter()
+            .position(|s| s.id.eq_ignore_ascii_case(needle))
+            .or_else(|| {
+                next_config
+                    .subprojects
+                    .iter()
+                    .position(|s| s.name.eq_ignore_ascii_case(needle))
+            })
+        else {
+            return Err(KomaError::NotFound(format!(
+                "Subproject '{needle}' not found"
+            )));
+        };
+        let removed_subproject_id = next_config.subprojects[target_idx].id.clone();
+
+        let remaining_subs: Vec<SubprojectDef> = next_config
+            .subprojects
+            .iter()
+            .enumerate()
+            .filter(|(idx, _)| *idx != target_idx)
+            .map(|(_, sub)| sub.clone())
+            .collect();
+
+        let template_replacement = match &input.tasks {
+            DeleteSubprojectTasks::Clear => None,
+            DeleteSubprojectTasks::Move { target } => {
+                let dest_trimmed = target.trim();
+                if dest_trimmed.is_empty() {
+                    return Err(KomaError::Validation(format!(
+                        "Destination subproject cannot be empty when deleting '{removed_subproject_id}'"
+                    )));
+                }
+                let Some(dest) = remaining_subs
+                    .iter()
+                    .find(|s| s.id.eq_ignore_ascii_case(dest_trimmed))
+                    .or_else(|| {
+                        remaining_subs
+                            .iter()
+                            .find(|s| s.name.eq_ignore_ascii_case(dest_trimmed))
+                    })
+                else {
+                    return Err(KomaError::Validation(format!(
+                        "Destination subproject '{dest_trimmed}' not found"
+                    )));
+                };
+                Some(dest.id.clone())
+            }
+            DeleteSubprojectTasks::Delete { .. } => None,
+        };
+
+        next_config.subprojects = remaining_subs;
+        let mut templates_updated = 0_u32;
+        for template in &mut next_config.templates {
+            if let Some(default_sub) = template.default_subproject.as_deref()
+                && default_sub.eq_ignore_ascii_case(&removed_subproject_id)
+            {
+                template.default_subproject = template_replacement.clone();
+                templates_updated += 1;
+            }
+        }
+
+        // Validate completely before touching disk or SQLite.
+        regenerate_snapshot(&mut next_config, &self.db.load_settings()?.global_taxonomy);
+        next_config.validate()?;
+
+        let project_tasks = self.db.list_project_tasks(&stored.uid)?;
+        let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
+        self.self_writes
+            .record_write(&project_config_path(&tasks_dir));
+        write_project_config(&tasks_dir, &next_config)?;
+
+        stored.config = next_config;
+        stored.updated_at = now_rfc3339();
+        self.db.upsert_project(&stored)?;
+
+        let mut tasks_reassigned = 0_u32;
+        let mut tasks_deleted = 0_u32;
+        let mut task_files_deleted = 0_u32;
+        let now = now_rfc3339();
+
+        for row in &project_tasks {
+            if !row
+                .task
+                .subproject
+                .as_deref()
+                .is_some_and(|s| s.eq_ignore_ascii_case(&removed_subproject_id))
+            {
+                continue;
+            }
+            match &input.tasks {
+                DeleteSubprojectTasks::Clear => {
+                    let mut task = row.task.clone();
+                    task.subproject = None;
+                    task.updated_at = now.clone();
+                    self.persist_task_mutation(&stored, row, &task, row.status_group)?;
+                    tasks_reassigned += 1;
+                }
+                DeleteSubprojectTasks::Move { .. } => {
+                    let mut task = row.task.clone();
+                    task.subproject = template_replacement.clone();
+                    task.updated_at = now.clone();
+                    self.persist_task_mutation(&stored, row, &task, row.status_group)?;
+                    tasks_reassigned += 1;
+                }
+                DeleteSubprojectTasks::Delete {
+                    include_done,
+                    delete_files,
+                } => {
+                    if row.status_group == StatusGroup::Done && !*include_done {
+                        let mut task = row.task.clone();
+                        task.subproject = None;
+                        task.updated_at = now.clone();
+                        self.persist_task_mutation(&stored, row, &task, row.status_group)?;
+                        tasks_reassigned += 1;
+                    } else {
+                        let removed_dir = self.delete_task_locked(&stored, row, *delete_files)?;
+                        tasks_deleted += 1;
+                        if removed_dir {
+                            task_files_deleted += 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        let project = self.build_project_summary(&stored)?;
+        Ok(DeleteSubprojectResult {
+            project,
+            removed_subproject_id,
+            tasks_reassigned,
+            tasks_deleted,
+            task_files_deleted,
+            templates_updated,
+        })
+    }
+
     /// Resolves a project by explicit selector, upward `.tasks/project.json` scan, or registered path prefix.
     pub fn resolve_project_for_cwd(
         &self,
@@ -1895,14 +2124,14 @@ impl Engine {
         self.get_task(&task.id, Some(&project.uid))
     }
 
-    /// Deletes a task file from `.tasks/` and records a SQLite deletion tombstone.
-    pub fn delete_task(&self, id_or_alias: &str, project_uid: Option<&str>) -> KomaResult<()> {
-        let _guard = self.lock_io()?;
-        let row = self
-            .db
-            .find_task_by_id_or_alias(id_or_alias, project_uid)?
-            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))?;
-        let project = self.require_project(&row.project_uid)?;
+    /// Deletes a task file from `.tasks/`, records a SQLite deletion tombstone, and optionally
+    /// removes `.tasks/files/<ID>/`. Caller must hold `self.lock_io()`.
+    pub(crate) fn delete_task_locked(
+        &self,
+        project: &StoredProject,
+        row: &StoredTask,
+        delete_files: bool,
+    ) -> KomaResult<bool> {
         let disk_path =
             task_file_path(&Path::new(&project.path).join(TASKS_DIR_NAME), &row.task.id);
 
@@ -1920,6 +2149,25 @@ impl Engine {
             deleted_at: now_rfc3339(),
         };
         self.db.delete_task(&row.internal_uid, Some(&tombstone))?;
+
+        let folder = crate::task_files::task_files_dir(Path::new(&project.path), &row.task.id);
+        if delete_files && folder.is_dir() {
+            fs::remove_dir_all(folder)?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    /// Deletes a task file from `.tasks/` and records a SQLite deletion tombstone.
+    pub fn delete_task(&self, id_or_alias: &str, project_uid: Option<&str>) -> KomaResult<()> {
+        let _guard = self.lock_io()?;
+        let row = self
+            .db
+            .find_task_by_id_or_alias(id_or_alias, project_uid)?
+            .ok_or_else(|| KomaError::NotFound(format!("Task '{id_or_alias}' not found")))?;
+        let project = self.require_project(&row.project_uid)?;
+        self.delete_task_locked(&project, &row, false)?;
         Ok(())
     }
 
@@ -3916,5 +4164,260 @@ mod tests {
                 .as_deref(),
             Some("core-audio")
         );
+    }
+
+    #[test]
+    fn preview_and_delete_subproject_supports_clear_move_and_delete_policies() {
+        use crate::model::{AddSubprojectInput, SubprojectsPatch};
+        let sandbox = TempDir::new().expect("tempdir");
+        let proj_dir = sandbox.path().join("DelProj");
+        let engine = Engine::open_in_memory().expect("engine");
+        let proj = engine.init_project(&proj_dir, "DelProj", "DEL").unwrap();
+
+        // Create a real source folder on disk to verify deleting a subproject never removes it.
+        let audio_src = proj_dir.join("apps").join("audio");
+        fs::create_dir_all(&audio_src).unwrap();
+        fs::write(audio_src.join("keep.txt"), "keep").unwrap();
+
+        engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        add: vec![
+                            AddSubprojectInput {
+                                id: Some("empty".to_string()),
+                                name: "Empty".to_string(),
+                                ..Default::default()
+                            },
+                            AddSubprojectInput {
+                                id: Some("audio".to_string()),
+                                name: "Audio".to_string(),
+                                folder: Some("apps/audio".to_string()),
+                                ..Default::default()
+                            },
+                            AddSubprojectInput {
+                                id: Some("ui".to_string()),
+                                name: "UI".to_string(),
+                                ..Default::default()
+                            },
+                        ],
+                        ..Default::default()
+                    }),
+                },
+            )
+            .unwrap();
+
+        let empty_preview = engine
+            .preview_delete_subproject(&proj.uid, "empty")
+            .unwrap();
+        assert_eq!(empty_preview.total_tasks, 0);
+
+        // Attach a template pointing to audio.
+        let mut cfg = engine.require_project(&proj.uid).unwrap().config;
+        cfg.templates.push(Template {
+            id: "audio-tpl".to_string(),
+            name: "Audio".to_string(),
+            title_prefix: None,
+            default_type: Some("feature".to_string()),
+            default_status: Some("pending".to_string()),
+            default_priority: None,
+            default_labels: Vec::new(),
+            body: String::new(),
+            discard_untouched_body: false,
+            enforce_structure: false,
+            allow_empty_headers: false,
+            default_subproject: Some("audio".to_string()),
+        });
+        engine.update_project_config(&proj.uid, cfg).unwrap();
+
+        let open_task = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Open audio".to_string(),
+                subproject: Some("audio".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let concern_task = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Audio concern".to_string(),
+                task_type: Some("concern".to_string()),
+                subproject: Some("audio".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let parked_task = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Parked audio".to_string(),
+                status: Some("parked".to_string()),
+                subproject: Some("audio".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let done_task = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Done audio".to_string(),
+                status: Some("done".to_string()),
+                subproject: Some("audio".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        engine
+            .add_task_file(
+                &open_task.task.id,
+                Some(&proj.uid),
+                crate::model::AddTaskFileInput {
+                    new_file: Some("notes.md".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        engine
+            .add_task_file(
+                &done_task.task.id,
+                Some(&proj.uid),
+                crate::model::AddTaskFileInput {
+                    new_file: Some("done-notes.md".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let preview = engine
+            .preview_delete_subproject(&proj.uid, "audio")
+            .unwrap();
+        assert_eq!(preview.total_tasks, 4);
+        assert_eq!(preview.open_tasks, 2);
+        assert_eq!(preview.parked_tasks, 1);
+        assert_eq!(preview.done_tasks, 1);
+        assert_eq!(preview.non_done_files_count, 1);
+        assert_eq!(preview.done_files_count, 1);
+
+        // Moving to missing or self fails validation without deleting anything.
+        assert!(
+            engine
+                .delete_subproject(
+                    &proj.uid,
+                    DeleteSubprojectInput {
+                        subproject_id: "audio".to_string(),
+                        tasks: DeleteSubprojectTasks::Move {
+                            target: "audio".to_string(),
+                        },
+                    },
+                )
+                .is_err()
+        );
+
+        // Delete keeping Done tasks and leaving files folder on disk.
+        let del_result = engine
+            .delete_subproject(
+                &proj.uid,
+                DeleteSubprojectInput {
+                    subproject_id: "audio".to_string(),
+                    tasks: DeleteSubprojectTasks::Delete {
+                        include_done: false,
+                        delete_files: false,
+                    },
+                },
+            )
+            .unwrap();
+        assert_eq!(del_result.removed_subproject_id, "audio");
+        assert_eq!(del_result.tasks_deleted, 3);
+        assert_eq!(del_result.tasks_reassigned, 1);
+        assert_eq!(del_result.task_files_deleted, 0);
+        assert_eq!(del_result.templates_updated, 1);
+        assert!(audio_src.join("keep.txt").is_file());
+        assert!(crate::task_files::task_files_dir(&proj_dir, &open_task.task.id).is_dir());
+        assert!(
+            engine
+                .get_task(&open_task.task.id, Some(&proj.uid))
+                .is_err()
+        );
+        assert!(
+            engine
+                .get_task(&concern_task.task.id, Some(&proj.uid))
+                .is_err()
+        );
+        assert!(
+            engine
+                .get_task(&parked_task.task.id, Some(&proj.uid))
+                .is_err()
+        );
+        assert_eq!(
+            engine
+                .get_task(&done_task.task.id, Some(&proj.uid))
+                .unwrap()
+                .task
+                .subproject,
+            None
+        );
+        assert_eq!(
+            engine.require_project(&proj.uid).unwrap().config.templates[0].default_subproject,
+            None
+        );
+        assert_eq!(engine.db.list_tombstones(&proj.uid).unwrap().len(), 3);
+
+        // Verify Move and Clear, plus Delete with include_done + delete_files.
+        let ui_done = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Done UI".to_string(),
+                status: Some("done".to_string()),
+                subproject: Some("ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .add_task_file(
+                &ui_done.task.id,
+                Some(&proj.uid),
+                crate::model::AddTaskFileInput {
+                    new_file: Some("ui.md".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let moved = engine
+            .delete_subproject(
+                &proj.uid,
+                DeleteSubprojectInput {
+                    subproject_id: "ui".to_string(),
+                    tasks: DeleteSubprojectTasks::Move {
+                        target: "empty".to_string(),
+                    },
+                },
+            )
+            .unwrap();
+        assert_eq!(moved.tasks_reassigned, 1);
+        assert_eq!(
+            engine
+                .get_task(&ui_done.task.id, Some(&proj.uid))
+                .unwrap()
+                .task
+                .subproject
+                .as_deref(),
+            Some("empty")
+        );
+
+        let wiped = engine
+            .delete_subproject(
+                &proj.uid,
+                DeleteSubprojectInput {
+                    subproject_id: "empty".to_string(),
+                    tasks: DeleteSubprojectTasks::Delete {
+                        include_done: true,
+                        delete_files: true,
+                    },
+                },
+            )
+            .unwrap();
+        assert_eq!(wiped.tasks_deleted, 1);
+        assert_eq!(wiped.task_files_deleted, 1);
+        assert!(!crate::task_files::task_files_dir(&proj_dir, &ui_done.task.id).is_dir());
     }
 }

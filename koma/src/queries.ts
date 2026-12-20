@@ -8,6 +8,7 @@ import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
@@ -34,6 +35,7 @@ import {
   createTask,
   deleteGlobalTemplate,
   deleteProjectTemplate,
+  deleteSubproject,
   deleteTask,
   getAppMeta,
   getSettings,
@@ -44,6 +46,7 @@ import {
   listTemplates,
   moveTask,
   pinProject,
+  previewDeleteSubproject,
   readyTasks,
   removeProject,
   setProjectArchived,
@@ -824,6 +827,37 @@ export function useResolveTaskSync() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
+      })
+    },
+  })
+}
+
+export function useSubprojectDeletePreview(
+  projectUid: string,
+  subprojectId: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["projects", "subprojectDeletePreview", projectUid, subprojectId] as const,
+    queryFn: () => previewDeleteSubproject(projectUid, subprojectId),
+    enabled,
+  })
+}
+
+export function useDeleteSubproject() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { projectUid: string; input: DeleteSubprojectInput }) =>
+      deleteSubproject(args.projectUid, args.input),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
+      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
+      void queryClient.invalidateQueries({ queryKey: ["templates"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projectSyncStatus(vars.projectUid),

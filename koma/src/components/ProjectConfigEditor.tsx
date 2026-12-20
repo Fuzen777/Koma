@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SubprojectDef } from "../bindings/SubprojectDef"
 import type { Template } from "../bindings/Template"
 import { useBuiltinTaxonomy, useSettings, useTasks, useUpdateProjectConfig } from "../queries"
 import { strings } from "../strings"
@@ -15,7 +16,6 @@ import {
 } from "../taxonomyModel"
 import { useToast } from "../toast"
 import { CommitTextInput } from "./CommitTextInput"
-import { DeleteItemButton } from "./DeleteItemButton"
 import { InheritanceReview } from "./InheritanceReview"
 import { ProjectIdentityEditor } from "./ProjectIdentityEditor"
 import { ChangelogSettings } from "./ChangelogSettings"
@@ -34,9 +34,11 @@ import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 export function ProjectConfigEditor({
   project,
   globalTemplates,
+  onDeleteSubproject,
 }: {
   project: ProjectSummary
   globalTemplates: ReadonlyArray<Template>
+  onDeleteSubproject: (subproject: SubprojectDef) => void
 }) {
   const config = project.config
 
@@ -91,8 +93,6 @@ export function ProjectConfigEditor({
     status: (id: string) => tasks.filter((t) => sameId(t.task.status, id)).length,
     type: (id: string) => tasks.filter((t) => sameId(t.task.type, id)).length,
     label: (id: string) => tasks.filter((t) => t.task.labels.some((l) => sameId(l, id))).length,
-    subproject: (id: string) =>
-      tasks.filter((t) => t.task.subproject && sameId(t.task.subproject, id)).length,
   }
 
   const following = Boolean(config.overrides) && project.inheritance === "in_sync"
@@ -275,11 +275,8 @@ export function ProjectConfigEditor({
 
       <SubprojectsEditor
         config={config}
-        usageCount={usage.subproject}
         onSave={(subprojects) => patch({ subprojects })}
-        renderDelete={(sub, usageCount, onDelete) => (
-          <DeleteItemButton itemLabel={sub.name} usageCount={usageCount} onDelete={onDelete} />
-        )}
+        onDeleteSubproject={onDeleteSubproject}
       />
     </div>
   )

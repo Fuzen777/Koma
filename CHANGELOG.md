@@ -2,6 +2,13 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.115 - 2026-12-20
+
+### Features
+
+- Added a shared **Delete Subproject** dialog reachable from both the Sidebar subproject right-click menu and Project Settings, showing open/parked/done task counts when non-empty and defaulting safely to **Move to No Subproject**, alongside **Move to Another Subproject** and **Delete Tasks** (which preserves Done tasks unless **Also delete N Done tasks** is checked, optionally deletes `.tasks/files/<ID>/` folders, records sync tombstones per deleted task, never deletes the subproject's source folder on disk, updates template `default_subproject` references, and resets active subproject routes/filters/history) (`KOMA-125`).
+- Added `koma subproject remove --delete-tasks [--include-done] [--delete-files]` CLI flags and `preview_delete_subproject` / `delete_subproject` Tauri IPC commands while keeping MCP `koma_update_project` strictly limited to `clear` and `move_to` (`KOMA-125`).
+
 ## 0.1.114 - 2026-12-20
 
 ### Improvements

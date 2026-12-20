@@ -15,10 +15,11 @@ use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::model::{
     AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
-    DeferralNoteInput, Effort, MoveTaskInput, MoveTaskResult, ProjectSummary, ProjectSyncDirection,
-    ProjectSyncStatus, RemoveSubprojectInput, StatusGroup, SubprojectTaskHandling,
-    SubprojectsPatch, SyncResolutionSummary, TaskDetail, TaskFilter, TaskRecord,
-    TaskSyncResolution, Template, UpdateProjectInput, UpdateSubprojectInput, UpdateTaskInput,
+    DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectTasks, Effort, MoveTaskInput,
+    MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, RemoveSubprojectInput,
+    StatusGroup, SubprojectTaskHandling, SubprojectsPatch, SyncResolutionSummary, TaskDetail,
+    TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateProjectInput,
+    UpdateSubprojectInput, UpdateTaskInput,
 };
 use koma_core::similar::SimilarTasksQuery;
 use koma_core::skills::{SkillInstallState, SkillTargetId};
@@ -288,14 +289,23 @@ enum SubprojectAction {
         #[arg(long, conflicts_with = "description")]
         clear_description: bool,
     },
-    /// Remove a subproject (refuses if tasks remain unless --clear-tasks or --move-to is passed).
+    /// Remove a subproject (refuses if tasks remain unless --clear-tasks, --move-to, or --delete-tasks is passed).
     Remove {
         /// Existing subproject ID or name.
         target: String,
-        #[arg(long, conflicts_with = "move_to")]
+        #[arg(long, conflicts_with_all = ["move_to", "delete_tasks"])]
         clear_tasks: bool,
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["clear_tasks", "delete_tasks"])]
         move_to: Option<String>,
+        /// Delete open and parked tasks in the subproject (Done tasks move to no subproject unless --include-done is passed).
+        #[arg(long, conflicts_with_all = ["clear_tasks", "move_to"])]
+        delete_tasks: bool,
+        /// Also delete Done tasks when --delete-tasks is passed.
+        #[arg(long, requires = "delete_tasks")]
+        include_done: bool,
+        /// Also delete `.tasks/files/<ID>/` folders for deleted tasks when --delete-tasks is passed.
+        #[arg(long, requires = "delete_tasks")]
+        delete_files: bool,
     },
     /// Apply a JSON batch patch (`{ add?, update?, remove? }`) from a file or stdin.
     Apply {
@@ -1771,27 +1781,53 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     target,
                     clear_tasks,
                     move_to,
+                    delete_tasks,
+                    include_done,
+                    delete_files,
                 } => {
-                    let result = engine.update_project(
-                        &project.uid,
-                        UpdateProjectInput {
-                            subprojects: Some(SubprojectsPatch {
-                                remove: vec![RemoveSubprojectInput {
-                                    id: target,
-                                    on_tasks: clear_tasks.then_some(SubprojectTaskHandling::Clear),
-                                    move_to,
-                                }],
-                                ..Default::default()
-                            }),
-                        },
-                    )?;
-                    let human = format!(
-                        "Removed subproject {} ({} task(s) updated, {} template(s) updated)",
-                        result.removed.join(", "),
-                        result.tasks_updated,
-                        result.templates_updated
-                    );
-                    RenderedOutput::from_data(result, human)
+                    if delete_tasks {
+                        let result = engine.delete_subproject(
+                            &project.uid,
+                            DeleteSubprojectInput {
+                                subproject_id: target,
+                                tasks: DeleteSubprojectTasks::Delete {
+                                    include_done,
+                                    delete_files,
+                                },
+                            },
+                        )?;
+                        let human = format!(
+                            "Removed subproject {} ({} deleted, {} reassigned, {} files folder(s) deleted, {} template(s) updated)",
+                            result.removed_subproject_id,
+                            result.tasks_deleted,
+                            result.tasks_reassigned,
+                            result.task_files_deleted,
+                            result.templates_updated
+                        );
+                        RenderedOutput::from_data(result, human)
+                    } else {
+                        let result = engine.update_project(
+                            &project.uid,
+                            UpdateProjectInput {
+                                subprojects: Some(SubprojectsPatch {
+                                    remove: vec![RemoveSubprojectInput {
+                                        id: target,
+                                        on_tasks: clear_tasks
+                                            .then_some(SubprojectTaskHandling::Clear),
+                                        move_to,
+                                    }],
+                                    ..Default::default()
+                                }),
+                            },
+                        )?;
+                        let human = format!(
+                            "Removed subproject {} ({} task(s) updated, {} template(s) updated)",
+                            result.removed.join(", "),
+                            result.tasks_updated,
+                            result.templates_updated
+                        );
+                        RenderedOutput::from_data(result, human)
+                    }
                 }
                 SubprojectAction::Apply { file, stdin } => {
                     let raw = if stdin {

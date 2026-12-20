@@ -33,10 +33,13 @@ import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { BackdropMode } from "./bindings/BackdropMode"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
+import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { SubprojectDeletePreview } from "./bindings/SubprojectDeletePreview"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
@@ -69,6 +72,7 @@ import {
   standInAddWatchedRoot,
   standInAppMeta,
   standInCreateTask,
+  standInDeleteSubproject,
   standInDeleteTask,
   standInGetSettings,
   standInGetTask,
@@ -79,6 +83,7 @@ import {
   standInListTemplates,
   standInMoveTask,
   standInPinProject,
+  standInPreviewDeleteSubproject,
   standInReadyTasks,
   standInRemoveProject,
   standInSetProjectArchived,
@@ -378,6 +383,29 @@ export async function updateProjectConfig(
     return standInUpdateProjectConfig(projectUid, config)
   }
   return invoke<ProjectSummary>("update_project_config", { projectUid, config })
+}
+
+export async function previewDeleteSubproject(
+  projectUid: string,
+  subprojectId: string,
+): Promise<SubprojectDeletePreview> {
+  if (!isTauri()) {
+    return standInPreviewDeleteSubproject(projectUid, subprojectId)
+  }
+  return invoke<SubprojectDeletePreview>("preview_delete_subproject", {
+    projectUid,
+    subprojectId,
+  })
+}
+
+export async function deleteSubproject(
+  projectUid: string,
+  input: DeleteSubprojectInput,
+): Promise<DeleteSubprojectResult> {
+  if (!isTauri()) {
+    return standInDeleteSubproject(projectUid, input)
+  }
+  return invoke<DeleteSubprojectResult>("delete_subproject", { projectUid, input })
 }
 
 export async function listTasks(filter?: Partial<TaskFilter>): Promise<TaskRecord[]> {

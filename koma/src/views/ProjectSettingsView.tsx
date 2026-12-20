@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react"
 import { formatApiError } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SubprojectDef } from "../bindings/SubprojectDef"
 import type { ProjectSettingsSection } from "../navigation"
 import { customLayoutOptions } from "../boardMath"
 import { withBoardViewPrefs } from "../boardViewPrefs"
@@ -19,6 +20,7 @@ interface ProjectSettingsViewProps {
   /** Section to scroll to when the page opens. */
   section?: ProjectSettingsSection
   onBack: () => void
+  onDeleteSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
 }
 
 const SECTION_IDS: Record<ProjectSettingsSection, string> = {
@@ -26,7 +28,12 @@ const SECTION_IDS: Record<ProjectSettingsSection, string> = {
 }
 
 /** One project's configuration page, reached from the Projects page. */
-export function ProjectSettingsView({ project, section, onBack }: ProjectSettingsViewProps) {
+export function ProjectSettingsView({
+  project,
+  section,
+  onBack,
+  onDeleteSubproject,
+}: ProjectSettingsViewProps) {
   const { data: settings } = useSettings()
   const removeProject = useRemoveProject()
   const patchSettings = usePatchSettings()
@@ -115,6 +122,7 @@ export function ProjectSettingsView({ project, section, onBack }: ProjectSetting
           key={project.uid}
           project={project}
           globalTemplates={settings?.global_templates ?? []}
+          onDeleteSubproject={(sub) => onDeleteSubproject(project, sub)}
         />
       </section>
 

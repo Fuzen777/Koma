@@ -214,3 +214,64 @@ export function activeSubprojectOf(route: Route, projectUid: string): string | n
     ? (route.subproject ?? null)
     : null
 }
+
+function scrubDeletedSubprojectRoute(route: Route, projectUid: string, targetLower: string): Route {
+  if (
+    route.kind === "project" &&
+    route.projectUid === projectUid &&
+    route.subproject?.toLowerCase() === targetLower
+  ) {
+    return { kind: "project", projectUid: route.projectUid, tab: route.tab }
+  }
+  return route
+}
+
+/**
+ * Strips a deleted subproject from the current route, remembered per-project filter, and
+ * Back/Forward history. Returns the same state object when nothing matched.
+ */
+export function clearDeletedSubproject(
+  state: NavigationState,
+  projectUid: string,
+  subprojectId: string,
+): NavigationState {
+  const targetLower = subprojectId.toLowerCase()
+  const nextRoute = scrubDeletedSubprojectRoute(state.route, projectUid, targetLower)
+  const currentFilter = state.subprojectByProject?.[projectUid]
+  const clearFilter = currentFilter?.toLowerCase() === targetLower
+
+  let historyChanged = false
+  let nextHistory = state.history
+  if (state.history) {
+    const nextBack = state.history.back.map((entry) => {
+      const scrubbed = scrubDeletedSubprojectRoute(entry, projectUid, targetLower)
+      if (scrubbed !== entry) {
+        historyChanged = true
+      }
+      return scrubbed
+    })
+    const nextForward = state.history.forward.map((entry) => {
+      const scrubbed = scrubDeletedSubprojectRoute(entry, projectUid, targetLower)
+      if (scrubbed !== entry) {
+        historyChanged = true
+      }
+      return scrubbed
+    })
+    if (historyChanged) {
+      nextHistory = { back: nextBack, forward: nextForward }
+    }
+  }
+
+  if (nextRoute === state.route && !clearFilter && !historyChanged) {
+    return state
+  }
+
+  return {
+    ...state,
+    route: nextRoute,
+    subprojectByProject: clearFilter
+      ? { ...state.subprojectByProject, [projectUid]: null }
+      : state.subprojectByProject,
+    history: nextHistory,
+  }
+}

@@ -2304,5 +2304,19 @@ mod tests {
         )
         .expect("koma_list_projects");
         assert_eq!(listed[0]["subproject_counts"].as_array().unwrap().len(), 2);
+
+        // MCP koma_update_project strictly forbids mass-deleting tasks on subproject removal.
+        let rejected = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_update_project",
+            json!({
+                "subprojects": {
+                    "remove": [{ "id": "cli", "on_tasks": "delete" }]
+                }
+            }),
+            McpOptions::default(),
+        );
+        assert!(rejected.is_err());
     }
 }

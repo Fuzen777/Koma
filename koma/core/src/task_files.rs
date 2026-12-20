@@ -415,13 +415,9 @@ impl Engine {
         project_uid: Option<&str>,
         delete_files: bool,
     ) -> KomaResult<()> {
-        let record = self.get_task(id_or_alias, project_uid)?;
-        let project = self.require_project(&record.project_uid)?;
-        self.delete_task(&record.task.id, Some(&record.project_uid))?;
-        let folder = task_files_dir(Path::new(&project.path), &record.task.id);
-        if delete_files && folder.is_dir() {
-            fs::remove_dir_all(folder)?;
-        }
+        let _guard = self.lock_io()?;
+        let (row, project) = self.load_task_for_files(id_or_alias, project_uid)?;
+        self.delete_task_locked(&project, &row, delete_files)?;
         Ok(())
     }
 }

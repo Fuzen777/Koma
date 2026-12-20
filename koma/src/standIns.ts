@@ -32,10 +32,13 @@ import { buildDeferralComment } from "./deferral"
 import { isConcern } from "./concerns"
 import { sentBackComment } from "./checkRunActions"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
+import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
+import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { SubprojectDeletePreview } from "./bindings/SubprojectDeletePreview"
 import {
   dropEmptySections,
   findTemplate,
@@ -1030,6 +1033,162 @@ export function standInUpdateProjectConfig(
   proj.prefix = config.prefix
   recalculateProjectCounts()
   return structuredClone(proj)
+}
+
+export function standInPreviewDeleteSubproject(
+  projectUid: string,
+  subprojectId: string,
+): SubprojectDeletePreview {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  const needle = subprojectId.trim().toLowerCase()
+  const sub = (proj.config.subprojects ?? []).find(
+    (s) => s.id.toLowerCase() === needle || s.name.toLowerCase() === needle,
+  )
+  if (!sub) {
+    throw new Error(`Subproject '${subprojectId}' not found`)
+  }
+  const subId = sub.id.toLowerCase()
+  let total_tasks = 0
+  let open_tasks = 0
+  let parked_tasks = 0
+  let done_tasks = 0
+  let non_done_files_count = 0
+  let done_files_count = 0
+
+  for (const row of store.tasks) {
+    if (row.project_uid !== projectUid || row.task.subproject?.toLowerCase() !== subId) {
+      continue
+    }
+    total_tasks += 1
+    const ownPrefix = `.tasks/files/${row.task.id.toLowerCase()}/`
+    const hasOwnFiles = (row.task.files ?? []).some((f) =>
+      f.path.replaceAll("\\", "/").toLowerCase().startsWith(ownPrefix),
+    )
+    if (row.status_group === "done") {
+      done_tasks += 1
+      if (hasOwnFiles) {
+        done_files_count += 1
+      }
+    } else if (row.status_group === "parked") {
+      parked_tasks += 1
+      if (hasOwnFiles) {
+        non_done_files_count += 1
+      }
+    } else {
+      open_tasks += 1
+      if (hasOwnFiles) {
+        non_done_files_count += 1
+      }
+    }
+  }
+
+  return {
+    subproject_id: sub.id,
+    total_tasks,
+    open_tasks,
+    parked_tasks,
+    done_tasks,
+    non_done_files_count,
+    done_files_count,
+  }
+}
+
+export function standInDeleteSubproject(
+  projectUid: string,
+  input: DeleteSubprojectInput,
+): DeleteSubprojectResult {
+  const proj = store.projects.find((p) => p.uid === projectUid)
+  if (!proj) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  const subs = proj.config.subprojects ?? []
+  const needle = input.subproject_id.trim().toLowerCase()
+  const targetIdx = subs.findIndex(
+    (s) => s.id.toLowerCase() === needle || s.name.toLowerCase() === needle,
+  )
+  if (targetIdx < 0) {
+    throw new Error(`Subproject '${input.subproject_id}' not found`)
+  }
+  const removedId = subs[targetIdx].id
+  const removedLower = removedId.toLowerCase()
+  const remaining = subs.filter((_, idx) => idx !== targetIdx)
+
+  let templateReplacement: string | undefined
+  if (input.tasks.kind === "move") {
+    const destNeedle = input.tasks.target.trim().toLowerCase()
+    const dest = remaining.find(
+      (s) => s.id.toLowerCase() === destNeedle || s.name.toLowerCase() === destNeedle,
+    )
+    if (!dest) {
+      throw new Error(`Destination subproject '${input.tasks.target}' not found`)
+    }
+    templateReplacement = dest.id
+  }
+
+  proj.config.subprojects = remaining
+  let templates_updated = 0
+  proj.config.templates = proj.config.templates.map((tpl) => {
+    if (tpl.default_subproject?.toLowerCase() === removedLower) {
+      templates_updated += 1
+      return { ...tpl, default_subproject: templateReplacement }
+    }
+    return tpl
+  })
+
+  let tasks_reassigned = 0
+  let tasks_deleted = 0
+  let task_files_deleted = 0
+  const nextTasks: TaskRecord[] = []
+  const now = new Date().toISOString()
+
+  for (const row of store.tasks) {
+    if (row.project_uid !== projectUid || row.task.subproject?.toLowerCase() !== removedLower) {
+      nextTasks.push(row)
+      continue
+    }
+    if (input.tasks.kind === "clear") {
+      nextTasks.push({
+        ...row,
+        task: { ...row.task, subproject: undefined, updated_at: now },
+      })
+      tasks_reassigned += 1
+    } else if (input.tasks.kind === "move") {
+      nextTasks.push({
+        ...row,
+        task: { ...row.task, subproject: templateReplacement, updated_at: now },
+      })
+      tasks_reassigned += 1
+    } else if (row.status_group === "done" && !input.tasks.include_done) {
+      nextTasks.push({
+        ...row,
+        task: { ...row.task, subproject: undefined, updated_at: now },
+      })
+      tasks_reassigned += 1
+    } else {
+      tasks_deleted += 1
+      const ownPrefix = `.tasks/files/${row.task.id.toLowerCase()}/`
+      const hasOwnFiles = (row.task.files ?? []).some((f) =>
+        f.path.replaceAll("\\", "/").toLowerCase().startsWith(ownPrefix),
+      )
+      if (input.tasks.delete_files && hasOwnFiles) {
+        task_files_deleted += 1
+      }
+    }
+  }
+
+  store.tasks = nextTasks
+  recalculateProjectCounts()
+  return {
+    project: structuredClone(proj),
+    removed_subproject_id: removedId,
+    tasks_reassigned,
+    tasks_deleted,
+    task_files_deleted,
+    templates_updated,
+  }
 }
 
 /** Browser-preview stand-in for the core's resolution (koma-core `inheritance.rs`). */

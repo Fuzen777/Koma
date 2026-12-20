@@ -63,6 +63,7 @@ export const strings = {
     copyFailedTitle: "Could Not Copy",
     revealFailedTitle: "Could Not Open the Project Folder",
     renameSubproject: "Rename…",
+    deleteSubproject: "Delete Subproject…",
     subprojectSettings: "Subproject Settings",
     pinToTop: "Pin to Top",
     unpin: "Unpin",
@@ -84,6 +85,39 @@ export const strings = {
     create: "Create",
     save: "Save",
     saveFailedTitle: "Could Not Save the Subproject",
+  },
+
+  deleteSubprojectDialog: {
+    title: "Delete Subproject",
+    loading: "Checking tasks in this subproject…",
+    loadFailed: "Could not load task counts for this subproject.",
+    emptyConfirm: (name: string) =>
+      `Remove "${name}" from this project? No tasks are assigned to it.`,
+    tasksCountSummary: (open: number, parked: number, done: number) => {
+      const parts: string[] = []
+      if (open > 0) parts.push(`${open} open`)
+      if (parked > 0) parts.push(`${parked} parked`)
+      if (done > 0) parts.push(`${done} done`)
+      return parts.join(", ")
+    },
+    tasksHandlingLegend: "Tasks in This Subproject",
+    optionClear: "Move to No Subproject",
+    optionClearHint: "Keep all tasks and clear their subproject.",
+    optionMove: "Move to Another Subproject",
+    optionMoveTargetLabel: "Destination Subproject",
+    optionDelete: "Delete Tasks",
+    optionDeleteKeepDoneHint:
+      "Open and parked tasks (and concerns) will be deleted. Done tasks will move to No Subproject to keep changelog history.",
+    optionDeleteAllHint: "All tasks in this subproject will be permanently deleted.",
+    includeDoneLabel: (count: number) =>
+      `Also delete ${count} Done ${count === 1 ? "task" : "tasks"}`,
+    deleteFilesLabel: (count: number) =>
+      `Also delete files in .tasks/files/ for ${count} ${count === 1 ? "task" : "tasks"}`,
+    folderSafeNote: (folder: string) => `The folder ${folder} on disk will not be deleted.`,
+    confirmDelete: "Delete Subproject",
+    confirmDeleteWithTasks: "Delete Subproject & Tasks",
+    deletedToastTitle: "Subproject Deleted",
+    deleteFailedTitle: "Could Not Delete Subproject",
   },
 
   actions: {
@@ -428,6 +462,7 @@ export const strings = {
     hideList: "Hide Subprojects",
     breadcrumbLabel: "Project Folder",
     backToProject: "Back to Full Project",
+    delete: "Delete Subproject",
   },
 
   effort: {

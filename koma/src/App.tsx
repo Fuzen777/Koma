@@ -19,6 +19,7 @@ import {
 } from "./components/CardQuickActionHost"
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
+import { DeleteSubprojectDialog } from "./components/DeleteSubprojectDialog"
 import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { OnboardingWizard } from "./components/OnboardingWizard"
@@ -31,6 +32,7 @@ import { WindowTitleBar } from "./components/WindowTitleBar"
 import {
   canGoBack,
   canGoForward,
+  clearDeletedSubproject,
   createInitialNavigationState,
   goBack,
   goForward,
@@ -328,7 +330,7 @@ function ProjectWorkspace({
 
 function KomaShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [nav, setNavState] = useState(createInitialNavigationState)
+  const [rawNav, setNavState] = useState(createInitialNavigationState)
   // Every navigation goes through here so Back and Forward can retrace it.
   const setNav = useCallback(
     (update: (prev: NavigationState) => NavigationState) =>
@@ -384,6 +386,10 @@ function KomaShell() {
     projectUid: string | null
   } | null>(null)
   const [cardPopover, setCardPopover] = useState<CardQuickActionPopover | null>(null)
+  const [deleteSubprojectTarget, setDeleteSubprojectTarget] = useState<{
+    project: ProjectSummary
+    subproject: SubprojectDef
+  } | null>(null)
   const lastProjectUidRef = useRef<string | null>(null)
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
@@ -409,6 +415,36 @@ function KomaShell() {
     () => orderProjects(unorderedProjects, settings?.project_order),
     [unorderedProjects, settings?.project_order],
   )
+  // Reconcile routes/filters pointing to subprojects deleted outside the dialog (e.g. CLI/MCP).
+  const nav = useMemo(() => {
+    if (!projectsLoaded) {
+      return rawNav
+    }
+    let next = rawNav
+    if (next.route.kind === "project" && next.route.subproject) {
+      const currentRoute = next.route
+      const proj = projects.find((p) => p.uid === currentRoute.projectUid)
+      if (
+        proj &&
+        currentRoute.subproject &&
+        !findSubproject(proj.config, currentRoute.subproject)
+      ) {
+        next = clearDeletedSubproject(next, proj.uid, currentRoute.subproject)
+      }
+    }
+    if (next.subprojectByProject) {
+      for (const [uid, subId] of Object.entries(next.subprojectByProject)) {
+        if (!subId || subId.toLowerCase() === "none") {
+          continue
+        }
+        const proj = projects.find((p) => p.uid === uid)
+        if (proj && !findSubproject(proj.config, subId)) {
+          next = clearDeletedSubproject(next, proj.uid, subId)
+        }
+      }
+    }
+    return next
+  }, [rawNav, projectsLoaded, projects])
   const reorderProjects = useReorderProjects()
   // The sidebar and the Projects page follow the chosen sort, with pinned projects on top;
   // pickers and search keep the manual order.
@@ -1004,6 +1040,9 @@ function KomaShell() {
             onOpenProjectSettings={(uid, section) =>
               setNav((prev) => selectProjectSettingsRoute(prev, uid, section))
             }
+            onDeleteSubproject={(project, subproject) =>
+              setDeleteSubprojectTarget({ project, subproject })
+            }
           />
 
           <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
@@ -1054,6 +1093,9 @@ function KomaShell() {
                   project={settingsProject}
                   section={route.section}
                   onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                  onDeleteSubproject={(project, subproject) =>
+                    setDeleteSubprojectTarget({ project, subproject })
+                  }
                 />
               ) : (
                 <CommandCenterView
@@ -1127,6 +1169,34 @@ function KomaShell() {
               projects={visibleProjects}
               initialStep={onboardingStep}
               onClose={() => setOnboardingStep(null)}
+            />
+          ) : null}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {deleteSubprojectTarget ? (
+            <DeleteSubprojectDialog
+              key={`delete-sub:${deleteSubprojectTarget.project.uid}:${deleteSubprojectTarget.subproject.id}`}
+              project={deleteSubprojectTarget.project}
+              subproject={deleteSubprojectTarget.subproject}
+              onClose={() => setDeleteSubprojectTarget(null)}
+              onDeleted={(result) => {
+                const { project, subproject } = deleteSubprojectTarget
+                setNavState((prev) => clearDeletedSubproject(prev, project.uid, subproject.id))
+                if (result.tasks_deleted > 0 && drawerTarget) {
+                  const openTask = allTasks.find(
+                    (row) =>
+                      row.project_uid === project.uid &&
+                      row.task.id.toLowerCase() === drawerTarget.idOrAlias.toLowerCase(),
+                  )
+                  if (
+                    openTask?.task.subproject?.toLowerCase() === subproject.id.toLowerCase() &&
+                    (openTask.status_group !== "done" || result.tasks_reassigned === 0)
+                  ) {
+                    setDrawerTarget(null)
+                  }
+                }
+              }}
             />
           ) : null}
         </AnimatePresence>

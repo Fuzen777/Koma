@@ -3,6 +3,7 @@ import {
   activeSubprojectOf,
   canGoBack,
   canGoForward,
+  clearDeletedSubproject,
   createInitialNavigationState,
   goBack,
   goForward,
@@ -15,6 +16,7 @@ import {
   selectProjectView,
   selectSubprojectRoute,
   selectTopLevelRoute,
+  setSubprojectFilter,
 } from "./navigation"
 
 describe("navigation state", () => {
@@ -120,5 +122,26 @@ describe("navigation history", () => {
     expect(activeSubprojectOf(nav.route, "proj-a")).toBe("android")
     nav = goForward(nav)
     expect(activeSubprojectOf(nav.route, "proj-a")).toBe("desktop")
+  })
+
+  it("clears a deleted subproject from active route, filter, and history", () => {
+    let nav = createInitialNavigationState()
+    nav = recordNavigation(nav, selectSubprojectRoute(nav, "proj-a", "android"))
+    nav = setSubprojectFilter(nav, "proj-a", "Android")
+    nav = recordNavigation(nav, selectProjectView(nav, "list"))
+    nav = recordNavigation(nav, selectProjectRoute(nav, "proj-b"))
+    nav = goBack(nav)
+
+    const unchanged = clearDeletedSubproject(nav, "proj-a", "other")
+    expect(unchanged).toBe(nav)
+
+    const cleared = clearDeletedSubproject(nav, "proj-a", "ANDROID")
+    expect(cleared.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "list" })
+    expect(cleared.subprojectByProject?.["proj-a"]).toBeNull()
+    expect(cleared.history?.back).toEqual([
+      { kind: "command-center" },
+      { kind: "project", projectUid: "proj-a", tab: "board" },
+    ])
+    expect(cleared.history?.forward).toEqual([{ kind: "project", projectUid: "proj-b", tab: "board" }])
   })
 })

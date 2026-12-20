@@ -270,6 +270,56 @@ pub struct UpdateProjectResult {
     pub templates_updated: usize,
 }
 
+/// Task and file-folder counts for a subproject about to be deleted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SubprojectDeletePreview {
+    pub subproject_id: String,
+    pub total_tasks: u32,
+    pub open_tasks: u32,
+    pub parked_tasks: u32,
+    pub done_tasks: u32,
+    pub non_done_files_count: u32,
+    pub done_files_count: u32,
+}
+
+/// How tasks assigned to a deleted subproject should be handled (UI & CLI only).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum DeleteSubprojectTasks {
+    Clear,
+    Move {
+        target: String,
+    },
+    Delete {
+        #[serde(default)]
+        include_done: bool,
+        #[serde(default)]
+        delete_files: bool,
+    },
+}
+
+/// Input for deleting a subproject through the desktop app or CLI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeleteSubprojectInput {
+    pub subproject_id: String,
+    pub tasks: DeleteSubprojectTasks,
+}
+
+/// Summary returned by `Engine::delete_subproject`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DeleteSubprojectResult {
+    pub project: ProjectSummary,
+    pub removed_subproject_id: String,
+    pub tasks_reassigned: u32,
+    pub tasks_deleted: u32,
+    pub task_files_deleted: u32,
+    pub templates_updated: u32,
+}
+
 /// Where a project's version lives: a file relative to the project folder and an optional regex
 /// whose first capture group is the version (known files need none).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

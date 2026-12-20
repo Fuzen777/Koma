@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "delete-subprojects-dialog-and-route-cleanup",
+  "title": "Delete Subprojects Dialog and Route Cleanup",
+  "steps": "1. Right-click an empty subproject in the Sidebar and choose **Delete Subproject…** — confirm the simple dialog appears without radio choices and removes it.\n2. Open Project Settings → Subprojects and click the trash icon on a subproject with open, parked, and Done tasks (plus at least one file in `.tasks/files/<ID>/`) — confirm the count summary and default **Move to No Subproject** option appear, plus the source-folder-safe notice when a folder is configured.\n3. Test **Move to Another Subproject**, then test **Delete Tasks** on another subproject (once keeping Done tasks and files, once checking **Also delete N Done tasks** and the `.tasks/files/` checkbox).\n4. Delete the currently open subproject folder view and verify Koma returns to the parent project view with the subproject filter cleared and the source folder on disk untouched.",
+  "expected": "Empty subprojects ask a simple confirm; non-empty subprojects show open/parked/done counts and default to Move to No Subproject; Move reassigns tasks and templates; Delete removes open/parked tasks (and concerns) while moving Done tasks to No Subproject unless Also delete N Done tasks is checked; files in .tasks/files/ are deleted only when checked; the source folder on disk is untouched; deleting an active subproject view/filter returns cleanly to the parent project.",
+  "tasks": [
+    "KOMA-125"
+  ],
+  "runs": [
+    {
+      "id": "e4cca54f-739b-4923-8644-6b230c48ecde",
+      "result": "passed",
+      "evidence": "Automated checks passed (Check.cmd + Vite build exit 0): koma-cli 2 passed, cli_and_mcp 6 passed (including --delete-tasks/--include-done/--delete-files), koma-core 192 passed / 1 ignored (preview/clear/move/delete/tombstones/source folder safe/MCP delete rejected), koma-desktop 1 passed, tsc -b, eslint --max-warnings 0, Vitest 46 files / 212 passed (clearDeletedSubproject + standInDeleteSubproject).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T02:33:27Z"
+    }
+  ],
+  "created_at": "2026-12-20T02:33:27Z",
+  "updated_at": "2026-12-20T02:33:27Z"
+}

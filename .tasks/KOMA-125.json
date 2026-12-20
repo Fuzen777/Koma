@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-125",
+  "aliases": [],
+  "title": "Delete Subprojects",
+  "description": "## Goal\n\n## Behavior\n\nAsk what to do with the remaining tasks (if any) : move to no subproject, to a different subproject, delete…\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "e5550c01-9569-491b-b3be-40595e973a4e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Entry points**: Expose **Delete Subproject** in both the Sidebar subproject right-click menu (`koma/src/components/Sidebar.tsx`) and Project Settings (`koma/src/components/SubprojectsEditor.tsx` / `ProjectConfigEditor.tsx`), opening one shared `DeleteSubprojectDialog` component (replacing `SubprojectsEditor`'s silent clear-on-delete).\n2. **Task handling dialog**:\n   - **0 tasks**: Simple confirmation step (no task-handling radio choices).\n   - **1+ tasks**: Show clear open vs Done/Parked task counts and default safely to **Move to No Subproject**, alongside **Move to Another Subproject** (dropdown of remaining subprojects, disabled/hidden when none exist) and **Delete Tasks** (styled as destructive).\n   - **Delete Tasks behavior**: Deletes open & parked tasks (and concerns) by default while moving **Done** tasks to no subproject to preserve changelog/history. When Done tasks exist in the subproject, show an unchecked checkbox **\"Also delete N Done tasks\"**. When any task slated for deletion has files in `.tasks/files/<ID>/`, show an optional checkbox to also delete those task-folder files (matching single-task delete in `TaskDrawer`).\n   - Deleting a subproject **never deletes its source code folder on disk** (`subproject.folder`).\n3. **UI + CLI parity only (not MCP)**: Add task-deletion support for subproject removal in `koma-core` (recording sync tombstones per deleted task via existing `delete_task` / `delete_task_with_files` logic and clearing matching `template.default_subproject` references), expose it to the desktop app via Tauri IPC (`api.ts` / `standIns.ts`) and to the CLI (`koma subproject remove --delete-tasks` with `--include-done` and `--delete-files`), while keeping MCP `koma_update_project` strictly limited to `clear` and `move_to` so agents cannot mass-delete tasks in a single project-update call.\n4. **Navigation & filter cleanup**: Deleting the currently active subproject folder view navigates cleanly back to the parent project view and resets any active subproject filter referencing the deleted subproject.\n\n**Current state**: `Engine::update_project` in `koma/core/src/engine.rs` already implements atomic subproject removal with `on_tasks: Clear` and `move_to` (plus template `default_subproject` updates), and `Engine::delete_task_with_files` in `koma/core/src/task_files.rs` deletes `.tasks/<ID>.json`, inserts sync tombstones, and optionally removes `.tasks/files/<ID>/`. Neither `update_project` nor subproject deletion is exposed via Tauri IPC yet; `SubprojectsEditor.tsx` currently saves `subprojects.filter(...)` through `update_project_config` (silently clearing `task.subproject`), and `Sidebar.tsx`'s subproject context menu has no delete action.\n\n**Assumed, not discussed**:\n- Template `default_subproject` references pointing to the deleted subproject are cleared on Clear/Delete and rewritten to the destination subproject on Move.\n- Title stays *\"Delete Subprojects\"*.\n\n**Effort (`m`)**: Spans `koma-core` subproject deletion with `include_done`/`delete_files` + tombstones, Tauri IPC + `api.ts`/`standIns.ts`, CLI `--delete-tasks` flags, shared `DeleteSubprojectDialog`, Sidebar RMB + `SubprojectsEditor` integration, route/filter cleanup, `strings.ts`, tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T02:15:24Z",
+      "updated_at": "2026-12-20T02:15:24Z"
+    },
+    {
+      "id": "74f6bd2b-8f1e-4511-a4cf-32ee1eae9b6b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-125 (effort m): adding subproject deletion preview and execution with Clear / Move / Delete (+ optional include_done and delete_files) in koma-core, CLI --delete-tasks flags, Tauri IPC + stand-ins, shared DeleteSubprojectDialog, Sidebar RMB and Project Settings entry points, and route/filter cleanup.",
+      "created_at": "2026-12-20T02:23:39Z",
+      "updated_at": "2026-12-20T02:23:39Z"
+    },
+    {
+      "id": "99df26da-d07d-45d1-b4b7-dfd4f84c81da",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-125 (v0.1.115; note KOMA-126 had already shipped as v0.1.114):\n- Rust core: added `SubprojectDeletePreview`, `DeleteSubprojectTasks`, `DeleteSubprojectInput`, `DeleteSubprojectResult`; extracted `Engine::delete_task_locked`; added `Engine::preview_delete_subproject` and `Engine::delete_subproject` (recording sync tombstones, updating template `default_subproject`, never touching `subproject.folder`); confirmed MCP `koma_update_project` rejects `on_tasks=\"delete\"`.\n- CLI: added `--delete-tasks`, `--include-done`, and `--delete-files` on `koma subproject remove` with integration tests.\n- Tauri IPC + TS bindings: added `preview_delete_subproject` and `delete_subproject`, regenerated bindings from `koma/`, mirrored stand-ins and React Query hooks.\n- UI: added shared `DeleteSubprojectDialog`, danger `ContextMenu` items, Sidebar RMB + Project Settings trash button entry points, and derived `nav` reconciliation via `clearDeletedSubproject` (no `useEffect` `setState`).\n- Verified with `Scripts\\Check.cmd` + `npm --prefix koma run build` (exit 0, zero warnings): `koma-cli` 2 passed, `cli_and_mcp` 6 passed, `koma-core` 192 passed / 1 ignored, `koma-desktop` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 46 files / 212 passed, Vite build 1.78s.\n- Updated `FEATURES.md`, `CHANGELOG.md`, and bumped versions to `0.1.115`.",
+      "created_at": "2026-12-20T02:33:28Z",
+      "updated_at": "2026-12-20T02:33:28Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-20T02:33:28Z",
+  "changelog_entry": "Delete subprojects from the Sidebar or Project Settings with a shared confirmation dialog supporting Move to No Subproject, Move to Another Subproject, or Delete Tasks (keeping Done tasks by default, optional Done and `.tasks/files/` deletion, source folder untouched), plus `koma subproject remove --delete-tasks` CLI flags.",
+  "created_at": "2026-12-20T01:31:01Z",
+  "updated_at": "2026-12-20T02:33:28Z",
+  "closed_at": null
+}

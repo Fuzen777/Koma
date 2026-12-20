@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Trash2,
 } from "lucide-react"
 import { formatApiError, openProjectFolder } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
@@ -70,6 +71,7 @@ interface SidebarProps {
   onArchiveProject: (project: ProjectSummary) => void
   onNewTaskInProject: (projectUid: string, subprojectId?: string) => void
   onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
+  onDeleteSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
 }
 
 type MenuPoint = { x: number; y: number }
@@ -313,6 +315,7 @@ export function Sidebar({
   onArchiveProject,
   onNewTaskInProject,
   onOpenProjectSettings,
+  onDeleteSubproject,
 }: SidebarProps) {
   const [projectMenu, setProjectMenu] = useState<{
     project: ProjectSummary
@@ -481,6 +484,18 @@ export function Sidebar({
           label: strings.projectMenu.subprojectSettings,
           icon: <Settings className="size-3.5" aria-hidden="true" />,
           onSelect: () => onOpenProjectSettings(project.uid, "subprojects"),
+        },
+      ],
+    },
+    {
+      id: "delete",
+      items: [
+        {
+          id: "delete-subproject",
+          label: strings.projectMenu.deleteSubproject,
+          icon: <Trash2 className="size-3.5" aria-hidden="true" />,
+          danger: true,
+          onSelect: () => onDeleteSubproject(project, subproject),
         },
       ],
     },

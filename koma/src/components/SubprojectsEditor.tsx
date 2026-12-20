@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Trash2 } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { strings } from "../strings"
@@ -9,14 +10,12 @@ import { ExpandingIconButton } from "./ExpandingIconButton"
 /** Project settings section listing subprojects: name, folder and agent description, all autosaved. */
 export function SubprojectsEditor({
   config,
-  usageCount,
   onSave,
-  renderDelete,
+  onDeleteSubproject,
 }: {
   config: ProjectConfig
-  usageCount: (subprojectId: string) => number
   onSave: (subprojects: SubprojectDef[]) => void
-  renderDelete: (subproject: SubprojectDef, usage: number, onDelete: () => void) => React.ReactNode
+  onDeleteSubproject: (subproject: SubprojectDef) => void
 }) {
   const [newName, setNewName] = useState("")
   const subprojects = projectSubprojects(config)
@@ -65,9 +64,15 @@ export function SubprojectsEditor({
                 onCommit={(description) => patchAt(idx, { description: description || undefined })}
                 className="h-7 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
               />
-              {renderDelete(sub, usageCount(sub.id), () =>
-                onSave(subprojects.filter((_, i) => i !== idx)),
-              )}
+              <button
+                type="button"
+                aria-label={`${strings.subprojects.delete} ${sub.name}`}
+                title={strings.subprojects.delete}
+                onClick={() => onDeleteSubproject(sub)}
+                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+              >
+                <Trash2 className="size-3" aria-hidden="true" />
+              </button>
             </div>
           ))}
         </div>

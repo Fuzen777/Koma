@@ -2,17 +2,21 @@ import { describe, expect, it } from "vitest"
 import {
   createCheck,
   createTask,
+  deleteSubproject,
   getBundledSkillStatus,
   getTask,
+  initProject,
   installBundledSkill,
   listProjectsSummary,
   listTasks,
   listTemplates,
+  previewDeleteSubproject,
   readyTasks,
   recordCheckRun,
   restoreSkillBackup,
   syncStatusAll,
   updateOutdatedSkills,
+  updateProjectConfig,
   upsertProjectTemplate,
 } from "./api"
 
@@ -187,5 +191,99 @@ describe("stand-in workspace fixtures", () => {
     expect(Date.parse(after.last_activity ?? "")).toBeGreaterThanOrEqual(
       Date.parse(created.task.updated_at),
     )
+  })
+
+  it("previews and deletes subprojects across clear, move, and delete modes", async () => {
+    const project = await initProject("D:/Work/SubDelTest", "SubDelTest", "SDT")
+    const updated = await updateProjectConfig(project.uid, {
+      ...project.config,
+      subprojects: [
+        { id: "alpha", name: "Alpha", folder: "apps/alpha" },
+        { id: "beta", name: "Beta" },
+        { id: "gamma", name: "Gamma" },
+      ],
+      templates: [
+        ...project.config.templates,
+        {
+          id: "alpha-tpl",
+          name: "Alpha Template",
+          title_prefix: null,
+          default_type: "feature",
+          default_status: "pending",
+          default_priority: null,
+          default_labels: [],
+          body: "",
+          discard_untouched_body: false,
+          enforce_structure: false,
+          allow_empty_headers: false,
+          default_subproject: "alpha",
+        },
+      ],
+    })
+    expect(updated.config.subprojects).toHaveLength(3)
+
+    const openTask = await createTask({
+      project_uid: project.uid,
+      title: "Open alpha",
+      status: "pending",
+      subproject: "alpha",
+    })
+    const parkedTask = await createTask({
+      project_uid: project.uid,
+      title: "Parked alpha",
+      status: "parked",
+      subproject: "alpha",
+    })
+    const doneTask = await createTask({
+      project_uid: project.uid,
+      title: "Done alpha",
+      status: "done",
+      subproject: "alpha",
+    })
+
+    const preview = await previewDeleteSubproject(project.uid, "alpha")
+    expect(preview).toEqual({
+      subproject_id: "alpha",
+      total_tasks: 3,
+      open_tasks: 1,
+      parked_tasks: 1,
+      done_tasks: 1,
+      non_done_files_count: 0,
+      done_files_count: 0,
+    })
+
+    const deleted = await deleteSubproject(project.uid, {
+      subproject_id: "alpha",
+      tasks: { kind: "delete", include_done: false, delete_files: false },
+    })
+    expect(deleted.tasks_deleted).toBe(2)
+    expect(deleted.tasks_reassigned).toBe(1)
+    expect(deleted.templates_updated).toBe(1)
+    expect(
+      deleted.project.config.templates.find((t) => t.id === "alpha-tpl")?.default_subproject,
+    ).toBeUndefined()
+
+    const remaining = await listTasks({ project_uid: project.uid, include_archived: true })
+    expect(remaining.some((t) => t.task.id === openTask.task.id)).toBe(false)
+    expect(remaining.some((t) => t.task.id === parkedTask.task.id)).toBe(false)
+    expect(remaining.find((t) => t.task.id === doneTask.task.id)?.task.subproject).toBeUndefined()
+
+    await createTask({
+      project_uid: project.uid,
+      title: "Gamma task",
+      status: "pending",
+      subproject: "gamma",
+    })
+    const moved = await deleteSubproject(project.uid, {
+      subproject_id: "gamma",
+      tasks: { kind: "move", target: "beta" },
+    })
+    expect(moved.tasks_reassigned).toBe(1)
+    const cleared = await deleteSubproject(project.uid, {
+      subproject_id: "beta",
+      tasks: { kind: "clear" },
+    })
+    expect(cleared.tasks_reassigned).toBe(1)
+    expect(cleared.project.config.subprojects).toEqual([])
   })
 })

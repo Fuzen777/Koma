@@ -607,6 +607,159 @@ fn cli_subproject_crud_and_stdin_batch() {
 }
 
 #[test]
+fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Proj");
+    fs::create_dir_all(&proj).expect("create proj");
+    let source_dir = proj.join("apps").join("media");
+    fs::create_dir_all(&source_dir).expect("create source folder");
+    fs::write(source_dir.join("keep.txt"), "safe").expect("write keep.txt");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--name", "Proj", "--prefix", "PRJ", "--json"],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "add",
+            "Media",
+            "--id",
+            "media",
+            "--folder",
+            "apps/media",
+            "--json",
+        ],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "add", "Docs", "--id", "docs", "--json"],
+    );
+
+    let open = run_koma(
+        &data_dir,
+        &proj,
+        &["create", "Open media", "--subproject", "media", "--json"],
+    );
+    let open_id = open["task"]["id"].as_str().unwrap().to_string();
+    let parked = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "create",
+            "Parked media",
+            "--status",
+            "parked",
+            "--subproject",
+            "media",
+            "--json",
+        ],
+    );
+    let parked_id = parked["task"]["id"].as_str().unwrap().to_string();
+    let done = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "create",
+            "Done media",
+            "--status",
+            "done",
+            "--subproject",
+            "media",
+            "--json",
+        ],
+    );
+    let done_id = done["task"]["id"].as_str().unwrap().to_string();
+    run_koma(
+        &data_dir,
+        &proj,
+        &["file", "new", &open_id, "notes.md", "--json"],
+    );
+
+    // --include-done without --delete-tasks must fail.
+    let bad = Command::new(KOMA_BIN)
+        .current_dir(&proj)
+        .env("KOMA_DATA_DIR", &data_dir)
+        .args(["subproject", "remove", "media", "--include-done", "--json"])
+        .output()
+        .expect("run bad remove");
+    assert!(!bad.status.success());
+
+    let removed = run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "remove", "media", "--delete-tasks", "--json"],
+    );
+    assert_eq!(removed["removed_subproject_id"], "media");
+    assert_eq!(removed["tasks_deleted"], 2);
+    assert_eq!(removed["tasks_reassigned"], 1);
+    assert_eq!(removed["task_files_deleted"], 0);
+    assert!(source_dir.join("keep.txt").is_file());
+    assert!(proj.join(".tasks").join("files").join(&open_id).is_dir());
+
+    let remaining = run_koma(&data_dir, &proj, &["list", "--include-archived", "--json"]);
+    let ids: Vec<&str> = remaining
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["task"]["id"].as_str().unwrap())
+        .collect();
+    assert!(!ids.contains(&open_id.as_str()));
+    assert!(!ids.contains(&parked_id.as_str()));
+    assert!(ids.contains(&done_id.as_str()));
+    let done_detail = run_koma(&data_dir, &proj, &["show", &done_id, "--json"]);
+    assert!(done_detail["record"]["task"].get("subproject").is_none());
+
+    // Delete docs with --delete-tasks --include-done --delete-files.
+    let docs_done = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "create",
+            "Done docs",
+            "--status",
+            "done",
+            "--subproject",
+            "docs",
+            "--json",
+        ],
+    );
+    let docs_done_id = docs_done["task"]["id"].as_str().unwrap().to_string();
+    run_koma(
+        &data_dir,
+        &proj,
+        &["file", "new", &docs_done_id, "guide.md", "--json"],
+    );
+    let wiped = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "remove",
+            "docs",
+            "--delete-tasks",
+            "--include-done",
+            "--delete-files",
+            "--json",
+        ],
+    );
+    assert_eq!(wiped["tasks_deleted"], 1);
+    assert_eq!(wiped["task_files_deleted"], 1);
+    assert!(
+        !proj
+            .join(".tasks")
+            .join("files")
+            .join(&docs_done_id)
+            .is_dir()
+    );
+}
+
+#[test]
 fn cli_skill_status_and_install_respect_skill_home() {
     let sandbox = TempDir::new().expect("tempdir");
     let data_dir = sandbox.path().join("data");
