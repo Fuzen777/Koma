@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "right-click-label-quick-edit-menu-in-task-drawer-and-new-tas",
+  "title": "Right-click label quick-edit menu in Task Drawer and New Task",
+  "steps": "1. Open a task in the **Task Drawer** and open the **New Task** dialog in a project following Global Configuration.\n2. Right-click a **project-owned** custom label: open the **Color** submenu and pick a palette hue, then **Default (No Color)**; toggle **Make Ephemeral** / **Make Permanent** and test **Undo**; click **Rename…** and verify empty-name validation, **Enter** to save, and **Escape** closes only the rename dialog; click **Delete** on an unused label (immediate + Undo) and on a used label (confirmation showing task count).\n3. Right-click an **inherited global** custom label: confirm **Color (Global)**, **Make Ephemeral (Global)** / **Make Permanent (Global)**, **Rename (Global)…**, and **Hide in This Project** appear and update Global Configuration or hide in this project.\n4. Right-click a non-Quick-Win **built-in** label (e.g. **Agent Ready**, **Epic**, **Milestone**): confirm only **Hide in This Project** appears.\n5. Right-click **Quick Win**: confirm no custom label edit menu appears.\n6. Confirm **Delete** or **Hide** inside **New Task** removes that label from the unsaved draft cleanly.",
+  "expected": "Project-owned labels support Color, Ephemeral toggle (with Undo toast), Rename, and Delete (confirming with task count when used); inherited global custom labels show (Global) labels plus Hide in This Project; non-Quick-Win built-ins (including Epic and Milestone) show Hide in This Project only; Quick Win shows no menu; Escape and Enter inside Rename/Delete dialogs never close or submit the underlying drawer or New Task dialog.",
+  "tasks": [
+    "KOMA-128"
+  ],
+  "runs": [
+    {
+      "id": "fbc6d3ca-091e-48ce-84ad-aa8f597bb99f",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd and npm --prefix koma run build: koma-cli 2 passed, cli_and_mcp 7 passed, koma-core 212 passed / 1 ignored, koma-desktop 1 passed, tsc -b clean, eslint --max-warnings 0 clean, Vitest 49 files / 233 passed (including 8 new labelQuickEdit tests), Vite build 1.59s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T15:56:00Z"
+    }
+  ],
+  "created_at": "2026-12-20T15:56:00Z",
+  "updated_at": "2026-12-20T15:56:00Z"
+}

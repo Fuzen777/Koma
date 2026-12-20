@@ -13,7 +13,6 @@ import {
   Trash2,
   User,
   X,
-  Zap,
 } from "lucide-react"
 import {
   addTaskFile,
@@ -49,10 +48,8 @@ import {
 import { strings } from "../strings"
 import { projectSubprojects } from "../subprojects"
 import {
-  QUICK_WIN_LABEL,
   collectRelatedLinks,
   formatShortDate,
-  hasActiveQuickWin,
   type RelatedLink,
 } from "../taskUtils"
 import { useToast } from "../toast"
@@ -72,9 +69,7 @@ import { SubprojectSelect } from "./SubprojectControls"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { TypeBadge } from "./TypeBadge"
 import { ExpandingIconButton } from "./ExpandingIconButton"
-import { QuickLabelButton } from "./QuickLabelButton"
-import { visibleProjectLabels } from "../ephemeralLabels"
-import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
+import { TaskLabelsRow } from "./TaskLabelsRow"
 import {
   isOffTemplate,
   isStructuredTemplate,
@@ -564,13 +559,9 @@ function DrawerBody({
     }
   }
 
-  const isQuickWin = hasActiveQuickWin(task.labels)
   const projectTasks = useMemo(
     () => allTasks.filter((item) => item.project_uid === record.project_uid),
     [allTasks, record.project_uid],
-  )
-  const extraLabels = visibleProjectLabels(project?.config, projectTasks, task.labels).filter(
-    (label) => label.id.toLowerCase() !== QUICK_WIN_LABEL,
   )
 
   return (
@@ -795,55 +786,13 @@ function DrawerBody({
             <span className="text-[11px] font-medium text-fg-muted">
               {strings.list.columns.labels}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                aria-pressed={isQuickWin}
-                onClick={() => toggleLabel(QUICK_WIN_LABEL)}
-                className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[11px] font-medium transition-colors ${
-                  isQuickWin
-                    ? "border-accent-border bg-accent-soft text-accent"
-                    : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                }`}
-              >
-                <Zap className="size-3" aria-hidden="true" />
-                <span>{strings.task.quickWin}</span>
-              </button>
-
-              {extraLabels.map((label) => {
-                const active = task.labels.some(
-                  (existing) => existing.toLowerCase() === label.id.toLowerCase(),
-                )
-                const cssColor = active ? resolveLabelColor(label.id, project?.config, label.color) : null
-                return (
-                  <button
-                    key={label.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleLabel(label.id)}
-                    style={tintedBadgeStyle(cssColor)}
-                    className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
-                      active
-                        ? cssColor
-                          ? "koma-tinted-badge"
-                          : "border-line-strong bg-active text-fg"
-                        : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                    }`}
-                  >
-                    {label.label}
-                  </button>
-                )
-              })}
-              <QuickLabelButton
-                project={project}
-                size="sm"
-                onCreated={(id) => {
-                  if (!task.labels.some((existing) => existing.toLowerCase() === id.toLowerCase())) {
-                    toggleLabel(id)
-                  }
-                }}
-              />
-            </div>
+            <TaskLabelsRow
+              project={project}
+              projectTasks={projectTasks}
+              selectedLabels={task.labels}
+              onToggle={toggleLabel}
+              size="sm"
+            />
           </div>
 
           <label className="flex flex-col gap-1">

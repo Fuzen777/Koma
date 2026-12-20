@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { motion } from "motion/react"
-import { AlertTriangle, FileText, Link2, Plus, X, Zap } from "lucide-react"
+import { AlertTriangle, FileText, Link2, Plus, X } from "lucide-react"
 import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -18,7 +18,6 @@ import { findSubproject, projectSubprojects } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
-import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useToast } from "../toast"
 import { MarkdownEditor } from "./MarkdownEditor"
@@ -30,9 +29,7 @@ import { TaskId, TaskReference } from "./TaskReference"
 import { useAutoGrow } from "../useAutoGrow"
 import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
-import { QuickLabelButton } from "./QuickLabelButton"
-import { visibleProjectLabels } from "../ephemeralLabels"
-import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
+import { TaskLabelsRow } from "./TaskLabelsRow"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -329,7 +326,6 @@ export function NewTaskModal({
     }
   }
 
-  const isQuickWin = hasActiveQuickWin(draft.labels)
   const selectedProjectTasks = useMemo(
     () =>
       selectedProject
@@ -337,11 +333,6 @@ export function NewTaskModal({
         : [],
     [allTasks, selectedProject],
   )
-  const extraLabels = visibleProjectLabels(
-    selectedProject?.config,
-    selectedProjectTasks,
-    draft.labels,
-  ).filter((label) => label.id.toLowerCase() !== QUICK_WIN_LABEL)
 
   return (
     <motion.div
@@ -569,59 +560,21 @@ export function NewTaskModal({
                 <span className="text-xs font-medium text-fg-secondary">
                   {strings.newTaskModal.labelsLabel}
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={isQuickWin}
-                    onClick={() => toggleLabel(QUICK_WIN_LABEL)}
-                    className={`inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                      isQuickWin
-                        ? "border-accent-border bg-accent-soft text-accent"
-                        : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                    }`}
-                  >
-                    <Zap className="size-3" aria-hidden="true" />
-                    <span>{strings.task.quickWin}</span>
-                  </button>
-
-                  {extraLabels.map((label) => {
-                    const active = draft.labels.some(
-                      (existing) => existing.toLowerCase() === label.id.toLowerCase(),
-                    )
-                    const cssColor = active
-                      ? resolveLabelColor(label.id, selectedProject?.config, label.color)
-                      : null
-                    return (
-                      <button
-                        key={label.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleLabel(label.id)}
-                        style={tintedBadgeStyle(cssColor)}
-                        className={`h-7 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                          active
-                            ? cssColor
-                              ? "koma-tinted-badge"
-                              : "border-line-strong bg-active text-fg"
-                            : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                        }`}
-                      >
-                        {label.label}
-                      </button>
-                    )
-                  })}
-                  <QuickLabelButton
-                    project={selectedProject}
-                    size="md"
-                    onCreated={(id) =>
-                      setDraft((prev) =>
-                        prev.labels.some((existing) => existing.toLowerCase() === id.toLowerCase())
-                          ? prev
-                          : { ...prev, labels: [...prev.labels, id] },
-                      )
-                    }
-                  />
-                </div>
+                <TaskLabelsRow
+                  project={selectedProject}
+                  projectTasks={selectedProjectTasks}
+                  selectedLabels={draft.labels}
+                  onToggle={toggleLabel}
+                  onLabelRemoved={(id) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      labels: prev.labels.filter(
+                        (existing) => existing.toLowerCase() !== id.toLowerCase(),
+                      ),
+                    }))
+                  }
+                  size="md"
+                />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

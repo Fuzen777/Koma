@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-128",
+  "aliases": [],
+  "title": "Right-Click Menu for Quick Label Editing",
+  "description": "## Goal\n\nAdd a quick way to remove or turn a label ephemeral, or add a color to it. (i.e. quick edit of labels)\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "cbfa6f02-5b19-46f0-a068-cb4ba16f06ea",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Target views**: Add the label right-click menu on label toggle pills inside both **Task Drawer** (`koma/src/components/TaskDrawer.tsx`) and **New Task Modal** (`koma/src/components/NewTaskModal.tsx`), extracting a shared label-pills component so both views stay in sync while keeping Board card right-click dedicated to `TaskContextMenu`.\n2. **Global vs project-owned label editing**:\n   - **Project-owned labels** (`overrides.added_labels` on following projects, or all custom labels on legacy detached projects): edit project taxonomy directly (`followingEdits` / `legacyEdits`).\n   - **Inherited global custom labels** (on projects following Global Settings): allow direct editing from the menu with explicit **\"(Global)\"** labels (e.g. `Color (Global)`, `Make Ephemeral (Global)` / `Make Permanent (Global)`, `Rename (Global)`) mutating `AppSettings.global_taxonomy` via `globalEdits`, alongside **Hide in This Project** (`followingEdits.setHidden`).\n   - **Built-in labels** (`quick-win`, `agent-ready`, `design`, `breaking-change`, `conditional`, `maybe`, `later`): respect Koma's locks (omit color/ephemeral/rename actions; omit delete; offer **Hide in This Project** on following projects for non-`quick-win` built-ins).\n3. **Menu actions**: Include:\n   - **Color** submenu (Koma's 12 shared palette hues from `koma/src/projectColor.ts` with swatch dots + **Default (No Color)**, marking the active color).\n   - **Make Ephemeral** / **Make Permanent** toggle.\n   - **Rename** (lightweight inline/modal prompt validating non-empty label text).\n   - **Delete** (for project-owned labels, confirming with usage count when tasks currently carry it) or **Hide in This Project** (for inherited global and non-`quick-win` built-in labels on following projects).\n\n**Current state**: `TaskDrawer.tsx` (lines 799–845) and `NewTaskModal.tsx` (lines 575–624) duplicate the label pill row alongside `QuickLabelButton.tsx`. `koma/src/taxonomyModel.ts` already implements `followingRows`, `legacyRows`, `followingEdits`, `legacyEdits`, and `globalEdits`; `koma/src/taxonomyColors.ts` enforces `BUILTIN_LABEL_COLORS` locks; `koma/core/src/inheritance.rs` rejects marking built-in labels ephemeral.\n\n**Assumed, not discussed**:\n- Use `ContextMenu.tsx` submenus for the 12-hue Color palette + Default.\n- Deleting a label currently used by tasks prompts a quick confirmation showing the task count (matching Project Settings).\n- Title tightened from *\"RMB menu on labels in the task views\"* to *\"Right-Click Menu for Quick Label Editing\"*.\n\n**Effort (`m`)**: Shared label-pills extraction across `TaskDrawer` and `NewTaskModal`, right-click `ContextMenu` with 3-tier inheritance logic (`globalEdits` + `followingEdits` + `legacyEdits`), 12-hue Color submenu, rename prompt, delete usage-count confirmation, `strings.ts`, unit tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T04:58:42Z",
+      "updated_at": "2026-12-20T04:58:42Z"
+    },
+    {
+      "id": "0241907b-a2aa-415b-8691-730fe51d1149",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in `v0.1.121`:\n- Added pure inheritance-aware helpers in `koma/src/labelQuickEdit.ts` (`resolveLabelQuickEdit`, `countLabelUsage`, `applyProjectLabelChange`, `applyProjectLabelDelete`, `applyProjectLabelHide`, `applyGlobalLabelChange`) with 8 unit tests in `koma/src/labelQuickEdit.test.ts`.\n- Extracted shared `koma/src/components/TaskLabelsRow.tsx` and wired it into both `TaskDrawer.tsx` (`size=\"sm\"`) and `NewTaskModal.tsx` (`size=\"md\"`, passing `onLabelRemoved` to drop deleted/hidden labels from unsaved drafts).\n- Supports 12-hue **Color** submenu + **Default (No Color)**, **Make Ephemeral** / **Make Permanent** toggle with Undo toast, **Rename…** dialog (non-empty validation, Enter submits, capture-phase Escape closes only the dialog), **Delete** (immediate + Undo when unused, task-count confirmation dialog when used), and **Hide in This Project** for inherited global and non-Quick-Win built-in labels (including Epic and Milestone). Global custom labels display explicit `(Global)` action labels and update `global_taxonomy`.\n- Portal-mounted Rename/Delete dialogs avoid `<form>` tags and stop propagation on backdrop clicks and Escape/Enter keys so they never submit or close `TaskDrawer` / `NewTaskModal`.\n- Verified: `Scripts\\Check.cmd` (Rust: `koma-cli` 2, `cli_and_mcp` 7, `koma-core` 212 / 1 ignored, `koma-desktop` 1, clippy clean) + `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, Vitest 49 files / 233 passed) + `npm --prefix koma run build` (1.59s).\n- Created manual check `right-click-label-quick-edit-menu-in-task-drawer-and-new-tas` with Passed agent run.",
+      "created_at": "2026-12-20T15:56:25Z",
+      "updated_at": "2026-12-20T15:56:25Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-20T15:56:25Z",
+  "changelog_entry": "Right-click any label in the Task Drawer or New Task dialog to change its color, toggle ephemeral or permanent behavior, rename it, hide it in the current project, or delete it with usage confirmation.",
+  "created_at": "2026-12-20T02:46:58Z",
+  "updated_at": "2026-12-20T15:56:25Z",
+  "closed_at": null
+}

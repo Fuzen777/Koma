@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.121 - 2026-12-20
+
+### Features
+
+- **Quick Label Editing** - Right-click any label in the Task Drawer or New Task dialog to change its color, toggle ephemeral or permanent behavior, rename it, hide it in the current project, or delete it with usage confirmation.
+
 ## 0.1.120 - 2026-12-20
 
 ### Improvements
