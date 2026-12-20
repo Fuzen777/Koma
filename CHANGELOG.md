@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.114 - 2026-12-20
+
+### Improvements
+
+- Streamlined the bundled `/koma-grill` skill (`koma/core/skills/koma-grill/SKILL.md`) to remove the upfront queue-order confirmation pause: the agent silently classifies and orders candidates (priority descending, blockers before blocked tasks, shared-decision clusters, same-priority area grouping, and externally blocked/duplicate/park candidates last), immediately opens Turn 1 with a `1 of N` header and Task #1's questions, and piggybacks any *Already Clear* tasks onto Turn 1 as default-accept saves (falling back to a single-nod check when every candidate is already clear) (`KOMA-126`).
+
 ## 0.1.113 - 2026-12-19
 
 ### Features

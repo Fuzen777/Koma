@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-126",
+  "aliases": [],
+  "title": "Streamline koma-grill to Auto-Order and Start Immediately",
+  "description": "Remove the Step 2 queue-order confirmation pause from the bundled `/koma-grill` skill (`koma/core/skills/koma-grill/SKILL.md`) so the agent selects the grilling order itself and starts Turn 1 immediately.",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "7f21abb6-d90c-42a3-aae2-5c8b76c6e137",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Silent Queue + Immediate Start**: Remove the upfront triage overview and confirmation pause. Open Turn 1 directly with Task #1's grill questions under a one-line `1 of N — ID: Title` header (respecting mid-session steering such as `skip`, `jump to ID-###`, `show remaining queue`, and `stop`).\n2. **Ordering Heuristic**: Priority descending → blockers ahead of blocked tasks → pull shared-decision tasks into tight clusters when the highest-priority member comes up → group same-priority items by `subproject`/code area (`Triage` before `Pending`, then board `order`) → externally blocked, suspected duplicates, and park candidates last (batching obvious tail recommendations). Passed task IDs keep their passed order unless clustered.\n3. **Already Clear Tasks**: Piggyback onto Turn 1 as default-accept (*\"Unless you object, I'll mark these `agent-ready` when I save this task\"*), with no Koma mutations before the user's first reply. If every candidate is *Already Clear*, show the concise list and ask for a single nod.\n4. **Rollout**: Update bundled skill in Koma (`v0.1.114`), run `Scripts\\Check.cmd` and `Scripts\\Koma - Build-Portable.cmd`, and sync `~/.agents/skills/koma-grill/SKILL.md` (`.claude` and `.codex` symlink to it).\n\n**Effort (`s`)**: Single Markdown skill update plus version bump, changelog entry, checks, portable publish, and local global skill sync.",
+      "created_at": "2026-12-20T01:59:34Z",
+      "updated_at": "2026-12-20T01:59:34Z"
+    },
+    {
+      "id": "c85b0598-d7b5-44d2-92e9-a97991273a4b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed in `v0.1.114`.\n\n- Updated `koma/core/skills/koma-grill/SKILL.md` to silently classify and auto-order candidates, open Turn 1 immediately under a `1 of N` header, piggyback *Already Clear* tasks as default-accept (with no Koma mutations before the user's first reply), honor mid-session steering, and forbid upfront queue-order confirmation pauses.\n- Verified with `Scripts\\Check.cmd` (exit 0: `cargo fmt`, `clippy`, 187 core + 2 cli + 5 cli/mcp + 1 lib Rust tests, 46 files / 210 frontend tests, `tsc`, `eslint`).\n- Built and published `v0.1.114` binaries to `D:\\Apps\\Fuzen\\Koma\\Koma.exe` and `D:\\Apps\\Fuzen\\Koma\\cli\\koma.exe` (both verified matching release builds and containing the updated skill). Note: `Publish-Portable.ps1` exited 1 during cleanup because an existing `Koma.exe` process (PID 51180) still held `previous\\Koma.exe` open; restart Koma to load `0.1.114`.\n- Synced `~/.agents/skills/koma-grill/SKILL.md` (with `.claude` and `.codex` symlinks) and verified all copies match byte-for-byte (LF).",
+      "created_at": "2026-12-20T02:06:32Z",
+      "updated_at": "2026-12-20T02:06:32Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_at": "2026-12-20T01:59:25Z",
+  "updated_at": "2026-12-20T02:06:32Z",
+  "closed_at": "2026-12-20T02:06:32Z"
+}

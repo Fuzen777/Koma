@@ -27,7 +27,7 @@ Refine unready Koma backlog tasks (`Triage` and `Pending` without `agent-ready`)
 Optional arguments may name a project or prefix, a subproject, or one or more task IDs (e.g., `/koma-grill`, `/koma-grill Tsundoku`, `/koma-grill KOMA-042 KOMA-045`).
 
 1. Call `koma_prime` first to load valid status IDs/groups, labels, subprojects, and `agent_notes`.
-2. If specific task ID(s) were passed, fetch them via `koma_get_task(ids: [...])` and work directly on those. If any already carries `agent-ready`, confirm whether the user wants to re-grill it.
+2. If specific task ID(s) were passed, fetch them via `koma_get_task(ids: [...])` and work directly on those (keeping the passed order unless tasks share design decisions and belong in a tight cluster). If any already carries `agent-ready`, confirm whether the user wants to re-grill it.
 3. Otherwise use the named project or `koma_prime`'s `active_project`. If `active_project` is `null` (for example, when invoked from a parent workspace root) and no project or task ID was passed, call `koma_list_projects`, show non-archived projects with open counts, and ask which project to grill before fetching tasks.
 
 ## Step 1: Gather Non-Agent-Ready Candidates
@@ -37,16 +37,27 @@ Optional arguments may name a project or prefix, a subproject, or one or more ta
 3. If no candidates remain, report that all open `Triage` and `Pending` tasks in the project are already `agent-ready` and stop.
 4. Batch-fetch full details with `koma_get_task(ids: [...])` for every candidate that has `comment_count > 0`, `file_count > 0`, a `subproject`, or `@ID-###` mentions (or all candidates at once when there are 15 or fewer) so existing comments, attached files, blockers, and mentions are read before triaging.
 
-## Step 2: Ground & Present the Triage Overview
+## Step 2: Ground & Order the Queue
 
 1. Read the project's core docs (`AGENTS.md` / `CLAUDE.md`, `DESIGN.md`, `FEATURES.md`, plus `koma_prime`'s `agent_notes`) and skim relevant code areas when needed so your assessment is grounded in the codebase.
-2. Present a concise, numbered triage overview ordered by priority descending, grouping candidates into:
-   - **Already Clear** — bugs with obvious repro/location or already-specified tasks. State the proposed `effort` and any minor assumed defaults so the user can bulk-approve marking them `agent-ready` in one nod without unnecessary grilling.
-   - **Needs Grilling** — ID, title, status (`Triage` or `Pending`), priority, type, `subproject` and `blocked_by` if any, plus the 1–2 headline ambiguities blocking readiness.
-   - **Cluster / Split / Park Candidates** — tasks sharing design decisions that should be grilled together, oversized epics that may want splitting, suspected duplicates (use `koma_find_duplicates` if helpful), or premature ideas that may belong in `Parked`.
-3. Ask the user (option picker or numbered reply) to confirm the order, bulk-approve any *Already Clear* tasks, skip tasks, or focus on specific IDs. Wait for confirmation before starting interviews.
+2. Silently classify candidates — **do not** print an upfront triage overview or pause to confirm the queue order:
+   - **Already Clear** — bugs with obvious repro/location or already-specified tasks with no open product/UX forks. Prepare a proposed `effort` and any minor assumed defaults for each.
+   - **Needs Grilling** — tasks with open product/UX, scope, split, or trade-off decisions.
+   - **Duplicates / Park Candidates** — suspected duplicates (use `koma_find_duplicates` when helpful) or premature ideas that may belong in `Parked`.
+3. Order the grilling queue yourself:
+   - Priority descending.
+   - Blockers ahead of the tasks they block (when both are in the queue).
+   - Pull tasks sharing design decisions into a tight cluster when the highest-priority member comes up.
+   - Group same-priority items by `subproject` / code area to minimize context switches (tie-breaking by `Triage` before `Pending`, then board `order`).
+   - Push externally blocked tasks, suspected duplicates, and park candidates to the end of the queue (obvious duplicate/park recommendations at the tail may be batched together to save turns).
+4. Start Turn 1 immediately with no confirmation pause:
+   - **Tasks need grilling**: Open Step 3 directly for the first queued task (or tight cluster) under a one-line progress header (e.g., `1 of N — ID: Title`, or `1–2 of N — ID-1 + ID-2` for a cluster).
+   - **Piggyback *Already Clear* tasks on Turn 1**: When *Already Clear* candidates exist alongside tasks needing grilling, include a concise default-accept block in Turn 1 (ID, title, proposed `effort`, and any minor assumed defaults) stating: *"Unless you object, I'll mark these `agent-ready` when I save this task."* Do not write them to Koma before the user's first reply; on that reply, save uncontested ones alongside Task #1 and move any contested one into the grilling queue.
+   - **Only *Already Clear* candidates**: If zero tasks need grilling, show that concise *Already Clear* list and ask for a single nod before marking them `agent-ready`.
 
 ## Step 3: Grill One Task (or Tight Cluster) at a Time
+
+Open each turn with a one-line progress header (`X of N — ID: Title`, noting `subproject` or `blocked_by` when present) and respect mid-session steering at any point (e.g., `skip`, `jump to ID-###`, `show remaining queue`, `stop`) without asking permission to advance.
 
 1. **Ground before asking**: Read the relevant source files/components (including the subproject folder when set), all attached files (`files[].absolute_path`), full comment history, and resolved `@ID-###` mentions/blockers. Build on any prior partial `## Design Decisions` comment instead of re-asking settled choices.
 2. **Bucket every uncertainty**:
@@ -70,7 +81,7 @@ Optional arguments may name a project or prefix, a subproject, or one or more ta
    - **Status promotion**: If the task is in the `triage` status group and passes the Agent-Ready Gate, set `status` to the project's `pending`-group status ID (from `koma_prime`, typically `"pending"`). Leave `Pending` tasks in `Pending`.
    - **Effort**: Set `effort` (`xs` | `s` | `m` | `l` | `xl`) and explain the sizing briefly in the comment.
    - **Links, splits, and parking**: Update `related` or `blocked_by` when dependencies surface. Only create split follow-up tasks (`koma_create_task`) or park a task (`status: "parked"`, `add_labels: ["later"|"maybe"|"conditional"]`, `why_deferred`, `trigger`) after explicit user approval.
-3. Report in 1–2 lines what was saved (including any title rename), then move directly to the next queued task until done or the user stops.
+3. On the first save, also apply any uncontested *Already Clear* tasks piggybacked onto Turn 1 (using the *Already Clear* comment template) and move any contested one into the grilling queue. Report in 1–2 lines what was saved (including any title rename and *Already Clear* saves), then move directly to the next queued task until done or the user stops.
 
 ## Comment Template
 
@@ -90,7 +101,7 @@ Standard ready comment:
 ```
 
 - **Partial / unready**: Title `## Design Decisions (YYYY-MM-DD — Partial)`, record what was decided, list what remains open, and note explicitly that `agent-ready` was intentionally withheld.
-- **Already Clear (approved without grilling)**: Omit the numbered decisions list and record a brief note with `Current state`, any `Assumed, not discussed` defaults, and `Effort`.
+- **Already Clear (accepted without grilling)**: Omit the numbered decisions list and record a brief note with `Current state`, any `Assumed, not discussed` defaults, and `Effort`.
 
 ## Step 5: Session Wrap-Up
 
@@ -108,3 +119,4 @@ When the queue finishes or the user stops early, summarize in numbered bullets:
 - **Never ask what code, docs, attached files, or comments already answer**: Grounding keeps interviews short and prevents question fatigue.
 - **Never add `agent-ready` while product/UX forks remain open**: Premature readiness forces the implementing agent to guess.
 - **Stop after at most two question rounds per task**: Spiraling questions rarely converge; save partial decisions without `agent-ready` or offer to park/spike instead.
+- **Never pause for an upfront queue-order confirmation or mutate Koma before the first user reply**: Pick the queue order yourself, start Turn 1 directly with Task #1's questions (or the single *Already Clear* check when nothing needs grilling), and wait for the user's first reply before saving piggybacked *Already Clear* tasks.
