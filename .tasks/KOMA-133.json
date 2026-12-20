@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-133",
+  "aliases": [],
+  "title": "Align README.md opening with GitHub description",
+  "description": "Update the opening paragraphs of README.md to align with the approved Windows-explicit, repo-native GitHub description while keeping existing prose intact.",
+  "type": "docs",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "94d37d96-3353-4c99-ba5b-8dc2c1731ac4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Updated the opening of README.md to match the approved Windows/repo-native GitHub description and committed the change. Rated XS as a small docs-only edit.",
+      "created_at": "2026-12-20T03:54:05Z",
+      "updated_at": "2026-12-20T03:54:05Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "docs",
+  "created_at": "2026-12-20T03:53:49Z",
+  "updated_at": "2026-12-20T03:54:05Z",
+  "closed_at": "2026-12-20T03:54:05Z"
+}

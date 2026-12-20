@@ -1,6 +1,8 @@
-Koma is a project management app for solo devs, with agentic coding in mind.
+# Koma
 
-Built in Rust, its goal is to be a fast app that you can point at several different projects no matter where they sit in your files, so you can manage all of them from a single place – while still providing you with the tools to compartmentalize them.
+Koma is a local-first Windows project manager for solo devs juggling multiple repos with coding agents. Tasks live right inside each repo (`.tasks/`), pulled into one fast Rust app with a built-in CLI and MCP server for delegating, tracking, and reviewing agent work.
+
+Point it at several different projects no matter where they sit in your files to manage all of them from a single place – while still keeping the tools to compartmentalize them.
 
 While Koma has an opinionated base layer, anything you add on top of it can be fully customized to your needs, either globally or per project.
 
