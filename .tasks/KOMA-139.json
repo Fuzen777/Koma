@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-139",
+  "aliases": [],
+  "title": "Hide Empty Triage Column on Status Board",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f909f177-d40e-4e6a-8ee2-2d327e98cd2f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Setting scope & UI placement (global default + per-project override)**:\n   - **Global default**: Add `hide_empty_triage_column: bool` (default `true` via `serde(default = \"default_true\")`) to `AppSettings` in `koma/core/src/model.rs` (exported via `ts-rs` and mirrored in `standIns.ts`), toggled by a checkbox in **Settings → Preferences** (`koma/src/views/SettingsView.tsx`).\n   - **Per-project override**: Add optional `hide_empty_triage_column: Option<bool>` (`None` = follow global default) to `BoardViewPrefs` in `koma/core/src/model.rs`, edited via a clean 3-option control (*Use Global Default*, *Hide When Empty*, *Always Show*) in **Project Settings** (`koma/src/views/ProjectSettingsView.tsx`, alongside the existing `BoardViewPrefs`-backed Custom Layout card so personal board visibility stays out of `.tasks/project.json`).\n   - Effective value resolves as `viewPrefs.hide_empty_triage_column ?? settings?.hide_empty_triage_column ?? true`.\n2. **Board behavior & drag stability**:\n   - Applies to `statusGroup === \"triage\"` columns on the **Status board** (`grouping === \"status\"`), hiding them whenever `rendered.totalCount === 0` in the current view (including inside subproject folders with 0 Triage tasks).\n   - **Stay hidden during drag**: Unlike Custom board `hide_when_empty` columns, empty Status-board Triage columns do **not** reappear when `isDragging` is true (e.g. via a `revealOnDrag` boolean on `RenderedColumn` — `true` for Custom board, `false` for Status-board Triage) so grabbing a card in `Pending` never shifts all other columns 288+ px to the right under the cursor. Tasks can still be sent to Triage via right-click → *Move To* or `TaskDrawer`.\n   - **Custom board untouched**: Custom board columns keep their own per-column `CustomBoardColumn.hide_when_empty` checkbox.\n   - Creating or moving a task into `Triage` immediately makes the column appear as soon as `totalCount > 0`.\n\n**Current state**: `koma/src/views/ProjectBoardView.tsx` already supports `hideWhenEmpty` on `RenderedColumn` (lines 191, 868, 1191–1192), filtering `shownColumns` with `!rendered.hideWhenEmpty || rendered.totalCount > 0 || isDragging`. `ProjectSettingsView.tsx` already edits per-project `BoardViewPrefs` via `useBoardViewPrefs`. `AppSettings` and `BoardViewPrefs` live in `koma/core/src/model.rs`.\n\n**Assumed, not discussed**:\n- `Type` board already hides empty sub-groups when not dragging and needs no change.\n- Title tightened from *\"Hide Triage column when nothing is there (default on, toggleable)\"* to *\"Hide Empty Triage Column on Status Board\"*.\n\n**Effort (`s`)**: Small targeted change across `model.rs` (2 fields + `ts-rs` bindings), `ProjectBoardView.tsx` (effective setting + `revealOnDrag: false` for Status-board Triage), `SettingsView.tsx`, `ProjectSettingsView.tsx`, `standIns.ts`, `strings.ts`, Rust & Vitest unit tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T15:48:56Z",
+      "updated_at": "2026-12-20T15:48:56Z"
+    },
+    {
+      "id": "1f4aa932-58e8-471f-8bac-3e6548e981e5",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in `v0.1.123`:\n- Rust (`koma/core/src/model.rs`): added `hide_empty_triage_column: bool` (default `true`) on `AppSettings` and `hide_empty_triage_column: Option<bool>` (`skip_serializing_if = \"Option::is_none\"`) on `BoardViewPrefs`; regenerated `koma/src/bindings/AppSettings.ts` and `koma/src/bindings/BoardViewPrefs.ts`; added serde default/round-trip tests.\n- Board logic (`koma/src/boardViewPrefs.ts`, `koma/src/boardMath.ts`, `koma/src/views/ProjectBoardView.tsx`): added `resolveHideEmptyTriageColumn` and `isBoardColumnVisible`; Custom board `hide_when_empty` columns keep `revealOnDrag: true` while auto-hidden Status-board Triage columns use `revealOnDrag: false` so dragging a card in Pending never shifts columns laterally. Added unit tests in `boardViewPrefs.test.ts` and `boardMath.test.ts`.\n- UI (`koma/src/views/SettingsView.tsx`, `koma/src/views/ProjectSettingsView.tsx`, `koma/src/strings.ts`, `koma/src/standIns.ts`): added **Hide Empty Triage Column** checkbox under **Settings → Preferences → Status Board**, and 3-option `SegmentedControl` (**Use Global Default**, **Hide When Empty**, **Always Show**) under **Project Settings → Status Board** with a summary of the current global default.\n- Verified: `Scripts\\Check.cmd` (`koma-cli` 2, `cli_and_mcp` 8, `koma-core` 214 / 1 ignored, `koma-desktop` 1, clippy clean, `tsc -b` clean, `eslint --max-warnings 0` clean, Vitest 49 files / 236 passed) + `npm --prefix koma run build` (1.45s).\n- Created manual check `hide-empty-triage-column-on-status-board-with-global-and-per` with Passed agent run.",
+      "created_at": "2026-12-20T19:54:21Z",
+      "updated_at": "2026-12-20T19:54:21Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.120",
+  "review_since": "2026-12-20T19:54:21Z",
+  "changelog_entry": "Automatically hides the Triage column on the Status board when it has no tasks (without shifting columns during drags), with a global toggle in Settings and a per-project override in Project Settings.",
+  "created_at": "2026-12-20T15:38:25Z",
+  "updated_at": "2026-12-20T19:54:21Z",
+  "closed_at": null
+}

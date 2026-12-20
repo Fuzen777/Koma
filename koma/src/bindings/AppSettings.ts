@@ -53,6 +53,10 @@ whats_new_seen_version: string,
  */
 whats_new_auto_open: boolean, 
 /**
+ * Hide empty Triage columns on the Status board by default (projects can override via `BoardViewPrefs`).
+ */
+hide_empty_triage_column: boolean, 
+/**
  * Projects kept at the top of the sidebar and the Projects page, whatever the sort.
  */
 top_pinned_projects: Array<string>, 

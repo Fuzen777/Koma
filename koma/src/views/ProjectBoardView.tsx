@@ -52,6 +52,7 @@ import {
   computeContainerReorder,
   defaultSubGroups,
   groupOpenTasksByType,
+  isBoardColumnVisible,
   moveSubGroup,
   orderSubGroups,
   otherAxis,
@@ -69,7 +70,7 @@ import {
   type BoardGrouping,
   type SubGroupDef,
 } from "../boardMath"
-import { useBoardViewPrefs } from "../boardViewPrefs"
+import { resolveHideEmptyTriageColumn, useBoardViewPrefs } from "../boardViewPrefs"
 import { canOverrideColumnSort, resolveColumnSort, setColumnSortOverride } from "../columnSort"
 import { AnimatedCount } from "../components/AnimatedCount"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
@@ -187,8 +188,9 @@ interface RenderedColumn {
   columnSort: SortPrefs
   hasSortOverride: boolean
   manualOrder: boolean
-  /** Custom layout columns only: left out while empty, except during a drag. */
+  /** Left out while empty; Custom columns set `revealOnDrag: true`, Triage keeps it `false`. */
   hideWhenEmpty?: boolean
+  revealOnDrag?: boolean
 }
 
 /** A sub-group as shown inside one column. */
@@ -674,6 +676,7 @@ export function ProjectBoardView({
     y: number
   } | null>(null)
   const { settings, prefs: viewPrefs, save: saveViewPrefs } = useBoardViewPrefs(project.uid)
+  const hideEmptyTriage = resolveHideEmptyTriageColumn(viewPrefs, settings)
   const patchSettings = usePatchSettings()
   const updateTask = useUpdateTask()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -866,6 +869,7 @@ export function ProjectBoardView({
           hiddenDoneCount: partition.hiddenCount,
           ...sortState,
           hideWhenEmpty: entry?.hide_when_empty ?? false,
+          revealOnDrag: true,
         }
       })
       return { renderedColumns: columns, hiddenTasks: custom.hiddenTasks }
@@ -905,6 +909,8 @@ export function ProjectBoardView({
         totalCount: columnTasks.length,
         hiddenDoneCount: partition.hiddenCount,
         ...sortState,
+        hideWhenEmpty: grouping === "status" && hideEmptyTriage && column.statusGroup === "triage",
+        revealOnDrag: false,
       }
     })
     return { renderedColumns: columns, hiddenTasks: [] as TaskRecord[] }
@@ -920,6 +926,7 @@ export function ProjectBoardView({
     doneBoardLimit,
     sort,
     viewPrefs.column_sorts,
+    hideEmptyTriage,
     blockerTasks,
   ])
 
@@ -1187,9 +1194,9 @@ export function ProjectBoardView({
         : null
 
   const isDragging = activeTaskId !== null || activeSubGroup !== null
-  // Hide When Empty columns come back during a drag so they can take a card.
-  const shownColumns = renderedColumns.filter(
-    (rendered) => !rendered.hideWhenEmpty || rendered.totalCount > 0 || isDragging,
+  // Custom Hide When Empty columns reappear during a drag; empty Triage stays hidden to avoid shifting columns.
+  const shownColumns = renderedColumns.filter((rendered) =>
+    isBoardColumnVisible(rendered, isDragging),
   )
   const subAxis = boardAxis === null ? null : otherAxis(boardAxis)
 

@@ -591,3 +591,18 @@ export function customLayoutOptions(configs: ReadonlyArray<ProjectConfig>): {
   }
   return { statuses: [...statuses.values()], types: [...types.values()] }
 }
+
+/**
+ * Whether a board column should be rendered. Custom Hide When Empty columns reappear while
+ * dragging (`revealOnDrag: true`); auto-hidden Status-board Triage columns stay hidden during
+ * drags (`revealOnDrag: false`) so cards never shift laterally under the pointer.
+ */
+export function isBoardColumnVisible(
+  column: { hideWhenEmpty?: boolean; revealOnDrag?: boolean; totalCount: number },
+  isDragging: boolean,
+): boolean {
+  if (!column.hideWhenEmpty || column.totalCount > 0) {
+    return true
+  }
+  return Boolean(column.revealOnDrag) && isDragging
+}

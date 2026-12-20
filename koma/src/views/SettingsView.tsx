@@ -210,6 +210,26 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
       </div>
 
       <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          {strings.settings.statusBoardHeading}
+        </h3>
+        <div className="mt-2 flex flex-col gap-0.5">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+            <input
+              type="checkbox"
+              checked={settings.hide_empty_triage_column ?? true}
+              onChange={(event) =>
+                void savePreference({ hide_empty_triage_column: event.target.checked })
+              }
+              className="size-3.5 rounded border-line accent-accent"
+            />
+            <span>{strings.settings.hideEmptyTriageLabel}</span>
+          </label>
+          <p className="text-[11px] text-fg-muted">{strings.settings.hideEmptyTriageHint}</p>
+        </div>
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
         <span className="text-xs font-medium text-fg-secondary">
           {strings.settings.iconButtonsHeading}
         </span>

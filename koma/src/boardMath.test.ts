@@ -10,6 +10,7 @@ import {
   columnWidthKey,
   computeBoardReorderPayload,
   groupOpenTasksByType,
+  isBoardColumnVisible,
   resolveDropStatus,
   buildCustomBoard,
   defaultSubGroups,
@@ -358,5 +359,24 @@ describe("custom board", () => {
     expect(reorderCustomColumnSubGroups(layout, "bug", "current", "current")).toBeNull()
     expect(reorderCustomColumnSubGroups(layout, "missing", "current", "pending")).toBeNull()
     expect(reorderCustomColumnSubGroups(layout, "bug", "done", "pending")).toBeNull()
+  })
+
+  it("controls empty column visibility separately during drag for custom vs status triage", () => {
+    expect(isBoardColumnVisible({ hideWhenEmpty: false, totalCount: 0 }, false)).toBe(true)
+    expect(
+      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: true, totalCount: 0 }, false),
+    ).toBe(false)
+    expect(
+      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: true, totalCount: 0 }, true),
+    ).toBe(true)
+    expect(
+      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 0 }, false),
+    ).toBe(false)
+    expect(
+      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 0 }, true),
+    ).toBe(false)
+    expect(
+      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 1 }, false),
+    ).toBe(true)
   })
 })

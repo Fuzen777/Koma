@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "hide-empty-triage-column-on-status-board-with-global-and-per",
+  "title": "Hide empty Triage column on Status board with global and per-project overrides",
+  "steps": "1. Open a project with zero tasks in **Triage** on the **Status** board: confirm the **Triage** column is hidden by default.\n2. Start dragging a card in **Pending**: confirm the hidden **Triage** column stays hidden and does not shift columns to the right.\n3. Move a task into **Triage** (via right-click → **Move To** or **Task Drawer**) or create a task in **Triage**: confirm the column appears immediately.\n4. Open a subproject folder with zero **Triage** tasks: confirm **Triage** is hidden there too.\n5. Open **Settings → Preferences → Status Board**, uncheck **Hide Empty Triage Column**, and return to a project with zero **Triage** tasks: confirm **Triage** is now shown.\n6. Open **Project Settings → Status Board** and test **Use Global Default**, **Hide When Empty**, and **Always Show** overrides.",
+  "expected": "Empty Triage columns on the Status board are hidden by default (including inside subproject folders with 0 Triage tasks) and do not reappear while dragging cards; creating or moving a task into Triage shows the column immediately; global toggle in Settings → Preferences and 3-option override in Project Settings work as expected.",
+  "tasks": [
+    "KOMA-139"
+  ],
+  "runs": [
+    {
+      "id": "7ef5b061-02bd-4685-b859-b361e76526b4",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd and npm --prefix koma run build: koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 214 passed / 1 ignored (including legacy AppSettings default and BoardViewPrefs round-trip tests), koma-desktop 1 passed, tsc -b clean, eslint --max-warnings 0 clean, Vitest 49 files / 236 passed (including isBoardColumnVisible and resolveHideEmptyTriageColumn tests), Vite build 1.45s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T19:54:04Z"
+    }
+  ],
+  "created_at": "2026-12-20T19:54:04Z",
+  "updated_at": "2026-12-20T19:54:04Z"
+}

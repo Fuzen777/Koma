@@ -36,4 +36,8 @@ sort: SortPrefs,
  * Per-column Sort By overrides, keyed by `"<grouping>:<column id>"` (lowercase).
  * Columns absent from this map follow the board-wide `sort`.
  */
-column_sorts?: { [key in string]: SortPrefs }, };
+column_sorts?: { [key in string]: SortPrefs }, 
+/**
+ * Per-project override for hiding empty Triage columns on the Status board; `None` follows the global setting.
+ */
+hide_empty_triage_column?: boolean, };

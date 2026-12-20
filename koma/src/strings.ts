@@ -1325,6 +1325,19 @@ export const strings = {
     preferencesSaveFailedTitle: "Could Not Save Preferences",
     sidebarBadgesHeading: "Sidebar Badges",
     sidebarBadgesHint: "Count badges shown beside every project in the sidebar.",
+    statusBoardHeading: "Status Board",
+    hideEmptyTriageLabel: "Hide Empty Triage Column",
+    hideEmptyTriageHint:
+      "Hide the Triage column on the Status board when it has no tasks. Projects can override this in their settings.",
+    projectHideEmptyTriageHint:
+      "Hide the Triage column on this project's Status board when it has no tasks.",
+    triageColumnModes: {
+      global: "Use Global Default",
+      hide: "Hide When Empty",
+      show: "Always Show",
+    },
+    triageGlobalDefaultSummary: (hide: boolean) =>
+      `Global default is currently ${hide ? "Hide When Empty" : "Always Show"}.`,
     iconButtonsHeading: "Icon Buttons",
     alwaysShowButtonLabels: "Always Show Button Labels",
     alwaysShowButtonLabelsHint:

@@ -63,6 +63,14 @@ export function withBoardViewPrefs(
   }
 }
 
+/** Effective setting for hiding empty Triage columns on the Status board. */
+export function resolveHideEmptyTriageColumn(
+  prefs: BoardViewPrefs | undefined,
+  settings: AppSettings | undefined,
+): boolean {
+  return prefs?.hide_empty_triage_column ?? settings?.hide_empty_triage_column ?? true
+}
+
 /** A project's view choices (Group By, sub-groups, Sort By) and a saver that reports failures. */
 export function useBoardViewPrefs(projectUid: string) {
   const { data: settings } = useSettings()

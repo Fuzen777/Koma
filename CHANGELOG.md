@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.123 - 2026-12-20
+
+### Features
+
+- **Auto-Hide Empty Triage Column** - Automatically hides the Triage column on the Status board when it has no tasks (without shifting columns during drags), with a global toggle in Settings and a per-project override in Project Settings.
+
 ## 0.1.122 - 2026-12-20
 
 ### Improvements

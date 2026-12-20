@@ -1454,6 +1454,10 @@ pub struct BoardViewPrefs {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(optional, as = "Option<BTreeMap<String, SortPrefs>>")]
     pub column_sorts: BTreeMap<String, SortPrefs>,
+    /// Per-project override for hiding empty Triage columns on the Status board; `None` follows the global setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hide_empty_triage_column: Option<bool>,
 }
 
 /// Kind of dashboard section shown in the Command Center (KOMA-022).
@@ -1551,6 +1555,9 @@ pub struct AppSettings {
     /// Open What's New automatically after upgrading to a newer Koma version.
     #[serde(default = "default_true")]
     pub whats_new_auto_open: bool,
+    /// Hide empty Triage columns on the Status board by default (projects can override via `BoardViewPrefs`).
+    #[serde(default = "default_true")]
+    pub hide_empty_triage_column: bool,
     /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
     #[serde(default)]
     pub top_pinned_projects: Vec<String>,
@@ -1667,6 +1674,7 @@ impl Default for AppSettings {
             last_run_version: String::new(),
             whats_new_seen_version: String::new(),
             whats_new_auto_open: true,
+            hide_empty_triage_column: true,
             project_sort: ProjectSort::default(),
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
@@ -2257,5 +2265,26 @@ mod tests {
                 .expect("deserialize legacy AppSettings without whats_new fields");
         assert_eq!(settings.whats_new_seen_version, "");
         assert!(settings.whats_new_auto_open);
+        assert!(settings.hide_empty_triage_column);
+    }
+
+    #[test]
+    fn hide_empty_triage_column_prefs_omit_none_and_round_trip() {
+        let empty_prefs = BoardViewPrefs::default();
+        assert!(
+            !serde_json::to_string(&empty_prefs)
+                .unwrap()
+                .contains("hide_empty_triage_column")
+        );
+        for value in [true, false] {
+            let prefs = BoardViewPrefs {
+                hide_empty_triage_column: Some(value),
+                ..Default::default()
+            };
+            let json = serde_json::to_string(&prefs).unwrap();
+            assert!(json.contains("hide_empty_triage_column"));
+            let roundtrip: BoardViewPrefs = serde_json::from_str(&json).unwrap();
+            assert_eq!(roundtrip.hide_empty_triage_column, Some(value));
+        }
     }
 }

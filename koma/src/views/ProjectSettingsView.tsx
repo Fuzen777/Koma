@@ -6,10 +6,11 @@ import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import type { ProjectSettingsSection } from "../navigation"
 import { customLayoutOptions } from "../boardMath"
-import { withBoardViewPrefs } from "../boardViewPrefs"
+import { boardViewPrefsOf, withBoardViewPrefs } from "../boardViewPrefs"
 import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
 import { ProjectConfigEditor } from "../components/ProjectConfigEditor"
 import { ProjectIcon } from "../components/ProjectIcon"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { usePatchSettings, useRemoveProject, useSettings } from "../queries"
 import { strings } from "../strings"
 import { SUBPROJECTS_SECTION_ID } from "../subprojects"
@@ -73,8 +74,34 @@ export function ProjectSettingsView({
     )
   }
 
+  const projectPrefs = boardViewPrefsOf(settings, project.uid)
   const ownLayout = settings?.board_views?.[project.uid]?.custom_layout ?? null
+  const triageMode: "global" | "hide" | "show" =
+    projectPrefs.hide_empty_triage_column === undefined
+      ? "global"
+      : projectPrefs.hide_empty_triage_column
+        ? "hide"
+        : "show"
   const layoutOptions = customLayoutOptions([project.config])
+
+  const saveTriageMode = (mode: "global" | "hide" | "show") => {
+    const nextValue = mode === "global" ? undefined : mode === "hide"
+    patchSettings.mutate(
+      {
+        board_views: withBoardViewPrefs(settings, project.uid, {
+          hide_empty_triage_column: nextValue,
+        }),
+      },
+      {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.board.groupBySaveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
 
   /** `null` drops the project's own layout so it follows the global one again. */
   const saveOwnLayout = (layout: CustomBoardColumn[] | null) =>
@@ -133,6 +160,29 @@ export function ProjectSettingsView({
           }
           onDeleteSubproject={(sub) => onDeleteSubproject(project, sub)}
         />
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+        <h2 className="text-sm font-semibold text-fg">{strings.settings.statusBoardHeading}</h2>
+        <div className="flex flex-col gap-1.5">
+          <SegmentedControl<"global" | "hide" | "show">
+            label={strings.settings.hideEmptyTriageLabel}
+            hideLabel
+            options={[
+              { value: "global", label: strings.settings.triageColumnModes.global },
+              { value: "hide", label: strings.settings.triageColumnModes.hide },
+              { value: "show", label: strings.settings.triageColumnModes.show },
+            ]}
+            value={triageMode}
+            onChange={saveTriageMode}
+          />
+          <p className="text-xs text-fg-muted">
+            {strings.settings.projectHideEmptyTriageHint}{" "}
+            {strings.settings.triageGlobalDefaultSummary(
+              settings?.hide_empty_triage_column ?? true,
+            )}
+          </p>
+        </div>
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">

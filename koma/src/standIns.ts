@@ -186,6 +186,7 @@ function initialSettings(): AppSettings {
     last_run_version: "",
     whats_new_seen_version: "",
     whats_new_auto_open: true,
+    hide_empty_triage_column: true,
     project_sort: "manual",
     board_type_view_projects: [],
     board_column_widths: {},

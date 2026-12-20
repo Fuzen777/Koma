@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { AppSettings } from "./bindings/AppSettings"
 import type { SortPrefs } from "./bindings/SortPrefs"
-import { boardViewPrefsOf, withBoardViewPrefs } from "./boardViewPrefs"
+import {
+  boardViewPrefsOf,
+  resolveHideEmptyTriageColumn,
+  withBoardViewPrefs,
+} from "./boardViewPrefs"
 
 const sort: SortPrefs = { key: "priority", descending: true, ready_first: false, custom_rules: [] }
 
@@ -47,5 +51,45 @@ describe("global default board view", () => {
     })
     const updated = { ...settings, board_views: withOverride } as AppSettings
     expect(boardViewPrefsOf(updated, "fresh").column_sorts).toEqual({ "status:pending": sort })
+  })
+
+  it("resolves hide_empty_triage_column from project override, global setting, or true default", () => {
+    expect(resolveHideEmptyTriageColumn(undefined, undefined)).toBe(true)
+    expect(
+      resolveHideEmptyTriageColumn(
+        undefined,
+        { hide_empty_triage_column: false } as unknown as AppSettings,
+      ),
+    ).toBe(false)
+    expect(
+      resolveHideEmptyTriageColumn(
+        { ...boardViewPrefsOf(settings, "fresh"), hide_empty_triage_column: true },
+        { hide_empty_triage_column: false } as unknown as AppSettings,
+      ),
+    ).toBe(true)
+    expect(
+      resolveHideEmptyTriageColumn(
+        { ...boardViewPrefsOf(settings, "fresh"), hide_empty_triage_column: false },
+        { hide_empty_triage_column: true } as unknown as AppSettings,
+      ),
+    ).toBe(false)
+
+    const cleared = withBoardViewPrefs(
+      {
+        ...settings,
+        hide_empty_triage_column: false,
+        board_views: {
+          fresh: { ...boardViewPrefsOf(settings, "fresh"), hide_empty_triage_column: true },
+        },
+      } as AppSettings,
+      "fresh",
+      { hide_empty_triage_column: undefined },
+    )
+    expect(
+      resolveHideEmptyTriageColumn(
+        cleared.fresh,
+        { hide_empty_triage_column: false } as unknown as AppSettings,
+      ),
+    ).toBe(false)
   })
 })
