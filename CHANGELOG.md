@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.122 - 2026-12-20
+
+### Improvements
+
+- **Archive Subprojects** - Archive subprojects from the sidebar menu or Project Settings to hide them from navigation and new-task pickers while keeping existing tasks visible and their tags intact, with an Archived Subprojects section to unarchive or delete them later.
+
 ## 0.1.121 - 2026-12-20
 
 ### Features

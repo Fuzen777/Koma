@@ -5,9 +5,10 @@ import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { strings } from "../strings"
 import {
   SUBPROJECT_NONE,
+  activeSubprojects,
   filterSubprojects,
+  findActiveSubproject,
   findSubproject,
-  projectSubprojects,
   type SubprojectFilterValue,
 } from "../subprojects"
 
@@ -24,9 +25,10 @@ export function SubprojectBadge({
     return null
   }
   const name = subproject?.name ?? subprojectId
+  const titleSuffix = subproject?.archived ? ` (${strings.subprojects.archivedSuffix})` : ""
   return (
     <span
-      title={`${strings.subprojects.label}: ${name}`}
+      title={`${strings.subprojects.label}: ${name}${titleSuffix}`}
       className="inline-flex h-5 max-w-40 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] font-medium text-fg-secondary"
     >
       <Boxes className="size-2.5 shrink-0" aria-hidden="true" />
@@ -316,7 +318,7 @@ export function SubprojectFilterSelect({
   value: SubprojectFilterValue
   onChange: (value: SubprojectFilterValue) => void
 }) {
-  const subprojects = projectSubprojects(config)
+  const subprojects = activeSubprojects(config)
   if (subprojects.length === 0) {
     return null
   }
@@ -345,15 +347,30 @@ export function SubprojectSelect({
   onChange,
   ariaLabel,
   className,
+  preserveArchivedCurrent = false,
 }: {
   config: ProjectConfig | undefined
   value: string | null | undefined
   onChange: (value: string | null) => void
   ariaLabel: string
   className?: string
+  preserveArchivedCurrent?: boolean
 }) {
-  const subprojects = projectSubprojects(config)
-  const current = findSubproject(config, value)?.id ?? null
+  const active = activeSubprojects(config)
+  const matchedArchived = preserveArchivedCurrent ? findSubproject(config, value) : undefined
+  const showArchivedCurrent = Boolean(matchedArchived?.archived)
+  const subprojects = showArchivedCurrent && matchedArchived
+    ? [
+        ...active,
+        {
+          ...matchedArchived,
+          name: `${matchedArchived.name} (${strings.subprojects.archivedSuffix})`,
+        },
+      ]
+    : active
+  const current = showArchivedCurrent && matchedArchived
+    ? matchedArchived.id
+    : (findActiveSubproject(config, value)?.id ?? null)
   return (
     <SubprojectCombobox
       subprojects={subprojects}

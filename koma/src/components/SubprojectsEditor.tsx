@@ -1,34 +1,48 @@
 import { useState } from "react"
-import { Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Trash2 } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { strings } from "../strings"
-import { projectSubprojects, SUBPROJECTS_SECTION_ID, subprojectIdFromName } from "../subprojects"
+import {
+  activeSubprojects,
+  archivedSubprojects,
+  projectSubprojects,
+  SUBPROJECTS_SECTION_ID,
+  subprojectIdFromName,
+} from "../subprojects"
 import { CommitTextInput } from "./CommitTextInput"
 import { ExpandingIconButton } from "./ExpandingIconButton"
 
-/** Project settings section listing subprojects: name, folder and agent description, all autosaved. */
+/** Project settings section listing active and archived subprojects: name, folder, and agent description, all autosaved. */
 export function SubprojectsEditor({
   config,
   onSave,
+  onSetSubprojectArchived,
   onDeleteSubproject,
 }: {
   config: ProjectConfig
   onSave: (subprojects: SubprojectDef[]) => void
+  onSetSubprojectArchived: (subproject: SubprojectDef, archived: boolean) => void
   onDeleteSubproject: (subproject: SubprojectDef) => void
 }) {
   const [newName, setNewName] = useState("")
-  const subprojects = projectSubprojects(config)
+  const allSubprojects = projectSubprojects(config)
+  const active = activeSubprojects(config)
+  const archived = archivedSubprojects(config)
 
-  const patchAt = (index: number, changes: Partial<SubprojectDef>) =>
-    onSave(subprojects.map((sub, i) => (i === index ? { ...sub, ...changes } : sub)))
+  const patchById = (id: string, changes: Partial<SubprojectDef>) =>
+    onSave(
+      allSubprojects.map((sub) =>
+        sub.id.toLowerCase() === id.toLowerCase() ? { ...sub, ...changes } : sub,
+      ),
+    )
 
   const handleAdd = () => {
     const name = newName.trim()
     if (!name) {
       return
     }
-    onSave([...subprojects, { id: subprojectIdFromName(name, subprojects), name }])
+    onSave([...allSubprojects, { id: subprojectIdFromName(name, allSubprojects), name }])
     setNewName("")
   }
 
@@ -39,31 +53,45 @@ export function SubprojectsEditor({
       </h3>
       <p className="text-xs text-fg-muted">{strings.subprojects.hint}</p>
 
-      {subprojects.length > 0 ? (
+      {active.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          {subprojects.map((sub, idx) => (
-            <div key={sub.id} className="grid grid-cols-[10rem_10rem_1fr_auto] items-center gap-1.5">
+          {active.map((sub) => (
+            <div
+              key={sub.id}
+              className="grid grid-cols-[10rem_10rem_1fr_auto_auto] items-center gap-1.5"
+            >
               <CommitTextInput
                 aria-label={strings.subprojects.nameLabel}
                 value={sub.name}
                 allowEmpty={false}
-                onCommit={(name) => patchAt(idx, { name })}
+                onCommit={(name) => patchById(sub.id, { name })}
                 className="h-7 rounded border border-line bg-input px-2.5 text-xs text-fg"
               />
               <CommitTextInput
                 aria-label={strings.subprojects.folderPlaceholder}
                 placeholder={strings.subprojects.folderPlaceholder}
                 value={sub.folder ?? ""}
-                onCommit={(folder) => patchAt(idx, { folder: folder || undefined })}
+                onCommit={(folder) => patchById(sub.id, { folder: folder || undefined })}
                 className="h-7 rounded border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted"
               />
               <CommitTextInput
                 aria-label={strings.subprojects.descriptionPlaceholder}
                 placeholder={strings.subprojects.descriptionPlaceholder}
                 value={sub.description ?? ""}
-                onCommit={(description) => patchAt(idx, { description: description || undefined })}
+                onCommit={(description) =>
+                  patchById(sub.id, { description: description || undefined })
+                }
                 className="h-7 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
               />
+              <button
+                type="button"
+                aria-label={`${strings.subprojects.archive} ${sub.name}`}
+                title={strings.subprojects.archive}
+                onClick={() => onSetSubprojectArchived(sub, true)}
+                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              >
+                <Archive className="size-3" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 aria-label={`${strings.subprojects.delete} ${sub.name}`}
@@ -95,6 +123,49 @@ export function SubprojectsEditor({
           onClick={handleAdd}
         />
       </div>
+
+      {archived.length > 0 ? (
+        <div className="mt-2 flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex flex-col gap-0.5">
+            <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+              {strings.subprojects.archivedHeading}
+            </h4>
+            <p className="text-xs text-fg-muted">{strings.subprojects.archivedHint}</p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {archived.map((sub) => (
+              <div
+                key={sub.id}
+                className="grid grid-cols-[10rem_10rem_1fr_auto_auto] items-center gap-1.5 rounded-lg border border-dashed border-line bg-card/50 px-2.5 py-1.5"
+              >
+                <span className="truncate text-xs font-medium text-fg-secondary">{sub.name}</span>
+                <span className="truncate font-mono text-[11px] text-fg-muted">
+                  {sub.folder ?? ""}
+                </span>
+                <span className="truncate text-xs text-fg-muted">{sub.description ?? ""}</span>
+                <button
+                  type="button"
+                  aria-label={`${strings.subprojects.unarchive} ${sub.name}`}
+                  onClick={() => onSetSubprojectArchived(sub, false)}
+                  className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  <ArchiveRestore className="size-3" aria-hidden="true" />
+                  <span>{strings.subprojects.unarchive}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`${strings.subprojects.delete} ${sub.name}`}
+                  title={strings.subprojects.delete}
+                  onClick={() => onDeleteSubproject(sub)}
+                  className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+                >
+                  <Trash2 className="size-3" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { findSubproject } from "./subprojects"
+import { findActiveSubproject } from "./subprojects"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { Template } from "./bindings/Template"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -143,7 +143,7 @@ export function buildInitialNewTaskDraft(
     parent: "",
     blockedBy: [],
     related: [],
-    subproject: findSubproject(project.config, defaultTemplate?.default_subproject)?.id ?? null,
+    subproject: findActiveSubproject(project.config, defaultTemplate?.default_subproject)?.id ?? null,
   }
 }
 

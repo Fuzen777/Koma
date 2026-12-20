@@ -1299,7 +1299,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_project",
-            "description": "Apply an atomic batch patch to a project's settings (currently subprojects: add, update, remove). Subproject IDs are immutable after creation (omit id on add to slugify uniquely from name). Removing a subproject that still has tasks refuses by default unless on_tasks='clear' or move_to='<subproject>' is passed; matching template default_subproject values update too. Under --no-destructive, add and update remain available while non-empty subprojects.remove is rejected with TOOL_DISABLED.",
+            "description": "Apply an atomic batch patch to a project's settings (currently subprojects: add, update, remove). Subproject IDs are immutable after creation (omit id on add to slugify uniquely from name). Use update with archived=true/false to archive or unarchive a subproject reversibly while keeping task tags intact. Removing a subproject that still has tasks refuses by default unless on_tasks='clear' or move_to='<subproject>' is passed; matching template default_subproject values update too. Under --no-destructive, add and update (including archive/unarchive) remain available while non-empty subprojects.remove is rejected with TOOL_DISABLED.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1330,7 +1330,8 @@ pub fn tool_definitions() -> Vec<Value> {
                                         "id": { "type": "string", "description": "Existing subproject ID or name (ID stays immutable)." },
                                         "name": { "type": "string" },
                                         "folder": { "type": ["string", "null"], "description": "Pass null to clear." },
-                                        "description": { "type": ["string", "null"], "description": "Pass null to clear." }
+                                        "description": { "type": ["string", "null"], "description": "Pass null to clear." },
+                                        "archived": { "type": "boolean", "description": "Set true to archive or false to unarchive (keeps tasks intact)." }
                                     },
                                     "required": ["id"],
                                     "additionalProperties": false
@@ -2403,7 +2404,7 @@ mod tests {
             assert_eq!(body["code"], json!("TOOL_DISABLED"), "{tool_name}");
         }
 
-        // Safe mode allows koma_update_project add/update but rejects subprojects.remove.
+        // Safe mode allows koma_update_project add/update (including archive/unarchive) but rejects subprojects.remove.
         let allowed_req = json!({
             "jsonrpc": "2.0",
             "id": 98,
@@ -2420,6 +2421,31 @@ mod tests {
                 .expect("response");
         let allowed_resp: Value = serde_json::from_str(&allowed_line).unwrap();
         assert_eq!(allowed_resp["result"]["isError"], json!(false));
+
+        let archive_req = json!({
+            "jsonrpc": "2.0",
+            "id": 981,
+            "method": "tools/call",
+            "params": {
+                "name": "koma_update_project",
+                "arguments": {
+                    "subprojects": { "update": [{ "id": "audio", "archived": true }] }
+                }
+            }
+        });
+        let archive_line =
+            handle_json_line_with_options(&engine, &proj, &archive_req.to_string(), safe_opts)
+                .expect("response");
+        let archive_resp: Value = serde_json::from_str(&archive_line).unwrap();
+        assert_eq!(archive_resp["result"]["isError"], json!(false));
+
+        let prime_after_archive =
+            dispatch_tool(&engine, &proj, "koma_prime", json!({}), safe_opts).expect("prime");
+        assert!(
+            prime_after_archive["active_project"]
+                .get("subprojects")
+                .is_none()
+        );
 
         let blocked_remove_req = json!({
             "jsonrpc": "2.0",

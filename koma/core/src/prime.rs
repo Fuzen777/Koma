@@ -68,7 +68,13 @@ pub fn build_prime(
             triage_count: summary.triage_count,
             divergence_count: summary.divergence_count,
             types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
-            subprojects: summary.config.subprojects.clone(),
+            subprojects: summary
+                .config
+                .subprojects
+                .iter()
+                .filter(|sub| !sub.archived)
+                .cloned()
+                .collect(),
             statuses: statuses
                 .into_iter()
                 .map(|s| PrimeStatusEntry {

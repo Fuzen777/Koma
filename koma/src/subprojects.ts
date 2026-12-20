@@ -14,6 +14,14 @@ export function projectSubprojects(config: ProjectConfig | undefined): Subprojec
   return config?.subprojects ?? []
 }
 
+export function activeSubprojects(config: ProjectConfig | undefined): SubprojectDef[] {
+  return projectSubprojects(config).filter((sub) => !sub.archived)
+}
+
+export function archivedSubprojects(config: ProjectConfig | undefined): SubprojectDef[] {
+  return projectSubprojects(config).filter((sub) => Boolean(sub.archived))
+}
+
 export function findSubproject(
   config: ProjectConfig | undefined,
   id: string | null | undefined,
@@ -23,6 +31,14 @@ export function findSubproject(
   }
   const needle = id.toLowerCase()
   return projectSubprojects(config).find((sub) => sub.id.toLowerCase() === needle)
+}
+
+export function findActiveSubproject(
+  config: ProjectConfig | undefined,
+  id: string | null | undefined,
+): SubprojectDef | undefined {
+  const matched = findSubproject(config, id)
+  return matched && !matched.archived ? matched : undefined
 }
 
 export function matchesSubprojectFilter(

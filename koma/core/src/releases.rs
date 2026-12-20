@@ -846,6 +846,7 @@ mod tests {
             name: "Desktop".to_string(),
             folder: None,
             description: None,
+            archived: false,
         });
         engine.update_project_config(&proj.uid, config).unwrap();
 

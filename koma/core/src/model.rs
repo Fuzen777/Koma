@@ -148,6 +148,9 @@ pub struct SubprojectDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub description: Option<String>,
+    /// Archived subprojects leave the sidebar, new-task pickers, and `koma prime`, while tasks keep their tag.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
 }
 
 /// Generates a unique slugified subproject ID from `name`, avoiding the reserved `"none"` ID
@@ -217,6 +220,8 @@ pub struct UpdateSubprojectInput {
     pub folder: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     pub description: Option<Option<String>>,
+    #[serde(default)]
+    pub archived: Option<bool>,
 }
 
 /// Input entry for removing a subproject, with explicit task reassignment/clearing options.
@@ -2153,6 +2158,29 @@ mod tests {
         config.types.last_mut().unwrap().color = None;
         config.statuses.last_mut().unwrap().color = Some("nope".to_string());
         assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
+
+        let active_sub = SubprojectDef {
+            id: "desktop".to_string(),
+            name: "Desktop".to_string(),
+            folder: None,
+            description: None,
+            archived: false,
+        };
+        let active_sub_json = serde_json::to_string(&active_sub).unwrap();
+        assert!(!active_sub_json.contains("archived"));
+
+        let parsed_sub: SubprojectDef =
+            serde_json::from_str(r#"{"id":"desktop","name":"Desktop"}"#).unwrap();
+        assert!(!parsed_sub.archived);
+
+        let archived_sub = SubprojectDef {
+            archived: true,
+            ..active_sub
+        };
+        let archived_sub_json = serde_json::to_string(&archived_sub).unwrap();
+        assert!(archived_sub_json.contains("\"archived\":true"));
+        let roundtrip_sub: SubprojectDef = serde_json::from_str(&archived_sub_json).unwrap();
+        assert!(roundtrip_sub.archived);
 
         let empty_prefs = BoardViewPrefs::default();
         assert!(

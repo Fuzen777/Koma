@@ -14,7 +14,7 @@ import {
 import { useCreateTask, useSettings, useTaskFileMutation } from "../queries"
 import { functionKeyLabel, isPlainEnterSubmit, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
-import { findSubproject, projectSubprojects } from "../subprojects"
+import { activeSubprojects, findActiveSubproject } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
@@ -103,7 +103,7 @@ export function NewTaskModal({
   }
 
   const resolvedInitialSubproject =
-    findSubproject(initialProject?.config, initialSubproject)?.id ?? null
+    findActiveSubproject(initialProject?.config, initialSubproject)?.id ?? null
   const [typeManuallySet, setTypeManuallySet] = useState(false)
   const [folderSubprojectActive, setFolderSubprojectActive] = useState(
     () => resolvedInitialSubproject !== null,
@@ -538,7 +538,7 @@ export function NewTaskModal({
                 />
               </div>
 
-              {projectSubprojects(selectedProject?.config).length > 0 ? (
+              {activeSubprojects(selectedProject?.config).length > 0 ? (
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.subprojects.label}

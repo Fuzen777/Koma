@@ -62,6 +62,7 @@ import {
   useSettings,
   useTasks,
   usePatchSettings,
+  useUpdateProjectConfig,
   useUpdateTask,
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
@@ -75,7 +76,11 @@ import {
   type ShortcutHandlers,
 } from "./shortcuts"
 import { strings } from "./strings"
-import { activeSubprojectForNewTask, findSubproject, matchesSubprojectFilter } from "./subprojects"
+import {
+  activeSubprojectForNewTask,
+  findActiveSubproject,
+  matchesSubprojectFilter,
+} from "./subprojects"
 import { getActiveTaskTarget } from "./taskHover"
 import {
   evaluateWhatsNewStartup,
@@ -439,7 +444,12 @@ function KomaShell() {
     () => orderProjects(unorderedProjects, settings?.project_order),
     [unorderedProjects, settings?.project_order],
   )
-  // Reconcile routes/filters pointing to subprojects deleted outside the dialog (e.g. CLI/MCP).
+  const projectsRef = useRef(projects)
+  useEffect(() => {
+    projectsRef.current = projects
+  }, [projects])
+  const updateProjectConfig = useUpdateProjectConfig()
+  // Reconcile routes/filters pointing to subprojects deleted or archived outside the dialog (e.g. CLI/MCP).
   const nav = useMemo(() => {
     if (!projectsLoaded) {
       return rawNav
@@ -451,7 +461,7 @@ function KomaShell() {
       if (
         proj &&
         currentRoute.subproject &&
-        !findSubproject(proj.config, currentRoute.subproject)
+        !findActiveSubproject(proj.config, currentRoute.subproject)
       ) {
         next = clearDeletedSubproject(next, proj.uid, currentRoute.subproject)
       }
@@ -462,7 +472,7 @@ function KomaShell() {
           continue
         }
         const proj = projects.find((p) => p.uid === uid)
-        if (proj && !findSubproject(proj.config, subId)) {
+        if (proj && !findActiveSubproject(proj.config, subId)) {
           next = clearDeletedSubproject(next, proj.uid, subId)
         }
       }
@@ -688,7 +698,7 @@ function KomaShell() {
     const { projectUid, subproject } = nav.route
     if (subproject) {
       const proj = projects.find((candidate) => candidate.uid === projectUid)
-      const matched = findSubproject(proj?.config, subproject)
+      const matched = findActiveSubproject(proj?.config, subproject)
       if (matched) {
         return matched.id
       }
@@ -727,7 +737,7 @@ function KomaShell() {
       openFollowUp: (record: TaskRecord) => {
         const project = projects.find((candidate) => candidate.uid === record.project_uid)
         const inheritedSubproject =
-          findSubproject(project?.config, record.task.subproject)?.id ??
+          findActiveSubproject(project?.config, record.task.subproject)?.id ??
           (nav.route.kind === "project" && nav.route.projectUid === record.project_uid
             ? currentRouteSubproject
             : null)
@@ -992,6 +1002,58 @@ function KomaShell() {
     )
   }
 
+  const handleSetSubprojectArchived = (
+    projectUid: string,
+    subprojectId: string,
+    subprojectName: string,
+    archived: boolean,
+  ) => {
+    const latestProject = projectsRef.current.find((candidate) => candidate.uid === projectUid)
+    if (!latestProject) {
+      return
+    }
+    const nextSubprojects = (latestProject.config.subprojects ?? []).map((sub) =>
+      sub.id.toLowerCase() === subprojectId.toLowerCase()
+        ? { ...sub, archived: archived ? true : undefined }
+        : sub,
+    )
+    updateProjectConfig.mutate(
+      {
+        projectUid,
+        config: { ...latestProject.config, subprojects: nextSubprojects },
+      },
+      {
+        onSuccess: () => {
+          if (archived) {
+            setNav((prev) => clearDeletedSubproject(prev, projectUid, subprojectId))
+          }
+          pushToast({
+            tone: archived ? "info" : "success",
+            title: archived
+              ? strings.subprojects.archivedToastTitle
+              : strings.subprojects.unarchivedToastTitle,
+            message: subprojectName,
+            action: archived
+              ? {
+                  label: strings.actions.undo,
+                  onClick: () =>
+                    handleSetSubprojectArchived(projectUid, subprojectId, subprojectName, false),
+                }
+              : undefined,
+          })
+        },
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: archived
+              ? strings.subprojects.archiveFailedTitle
+              : strings.subprojects.unarchiveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
+
   const route = nav.route
   const mainViewKey =
     route.kind === "project"
@@ -1014,7 +1076,7 @@ function KomaShell() {
   const activeSubproject = useMemo(
     () =>
       route.kind === "project" && selectedProject && route.subproject
-        ? (findSubproject(selectedProject.config, route.subproject) ?? null)
+        ? (findActiveSubproject(selectedProject.config, route.subproject) ?? null)
         : null,
     [route, selectedProject],
   )
@@ -1190,6 +1252,9 @@ function KomaShell() {
             onOpenProjectSettings={(uid, section) =>
               setNav((prev) => selectProjectSettingsRoute(prev, uid, section))
             }
+            onArchiveSubproject={(project, subproject) =>
+              handleSetSubprojectArchived(project.uid, subproject.id, subproject.name, true)
+            }
             onDeleteSubproject={(project, subproject) =>
               setDeleteSubprojectTarget({ project, subproject })
             }
@@ -1250,6 +1315,14 @@ function KomaShell() {
                   project={settingsProject}
                   section={route.section}
                   onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                  onSetSubprojectArchived={(project, subproject, archived) =>
+                    handleSetSubprojectArchived(
+                      project.uid,
+                      subproject.id,
+                      subproject.name,
+                      archived,
+                    )
+                  }
                   onDeleteSubproject={(project, subproject) =>
                     setDeleteSubprojectTarget({ project, subproject })
                   }

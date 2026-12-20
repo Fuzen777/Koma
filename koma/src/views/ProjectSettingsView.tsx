@@ -20,6 +20,11 @@ interface ProjectSettingsViewProps {
   /** Section to scroll to when the page opens. */
   section?: ProjectSettingsSection
   onBack: () => void
+  onSetSubprojectArchived: (
+    project: ProjectSummary,
+    subproject: SubprojectDef,
+    archived: boolean,
+  ) => void
   onDeleteSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
 }
 
@@ -32,6 +37,7 @@ export function ProjectSettingsView({
   project,
   section,
   onBack,
+  onSetSubprojectArchived,
   onDeleteSubproject,
 }: ProjectSettingsViewProps) {
   const { data: settings } = useSettings()
@@ -122,6 +128,9 @@ export function ProjectSettingsView({
           key={project.uid}
           project={project}
           globalTemplates={settings?.global_templates ?? []}
+          onSetSubprojectArchived={(sub, archived) =>
+            onSetSubprojectArchived(project, sub, archived)
+          }
           onDeleteSubproject={(sub) => onDeleteSubproject(project, sub)}
         />
       </section>

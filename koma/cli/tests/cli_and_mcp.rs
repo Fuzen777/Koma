@@ -607,6 +607,103 @@ fn cli_subproject_crud_and_stdin_batch() {
 }
 
 #[test]
+fn cli_subproject_archive_and_unarchive_keeps_tasks_visible() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let proj = sandbox.path().join("Proj");
+    fs::create_dir_all(&proj).expect("create proj");
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--name", "Proj", "--prefix", "PRJ", "--json"],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "add", "Legacy", "--id", "legacy", "--json"],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "add", "Active", "--id", "active", "--json"],
+    );
+    run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "create",
+            "Legacy open task",
+            "--subproject",
+            "legacy",
+            "--json",
+        ],
+    );
+
+    let archived = run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "archive", "legacy", "--json"],
+    );
+    assert_eq!(archived["updated"], json!(["legacy"]));
+
+    let active_list = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert_eq!(active_list.as_array().unwrap().len(), 1);
+    assert_eq!(active_list[0]["id"], "active");
+
+    let all_list = run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "list", "--include-archived", "--json"],
+    );
+    assert_eq!(all_list.as_array().unwrap().len(), 2);
+    assert_eq!(all_list[0]["archived"], true);
+
+    let listed_tasks = run_koma(&data_dir, &proj, &["list", "--json"]);
+    assert_eq!(listed_tasks.as_array().unwrap().len(), 1);
+    assert_eq!(listed_tasks[0]["task"]["subproject"], "legacy");
+    let ready = run_koma(&data_dir, &proj, &["ready", "--json"]);
+    assert_eq!(ready.as_array().unwrap().len(), 1);
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &["subproject", "unarchive", "legacy", "--json"],
+    );
+    let restored_list = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert_eq!(restored_list.as_array().unwrap().len(), 2);
+
+    run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "update",
+            "legacy",
+            "--archived",
+            "true",
+            "--json",
+        ],
+    );
+    let rearchived = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert_eq!(rearchived.as_array().unwrap().len(), 1);
+    run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "subproject",
+            "update",
+            "legacy",
+            "--archived",
+            "false",
+            "--json",
+        ],
+    );
+    let final_list = run_koma(&data_dir, &proj, &["subproject", "list", "--json"]);
+    assert_eq!(final_list.as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
     let sandbox = TempDir::new().expect("tempdir");
     let data_dir = sandbox.path().join("data");

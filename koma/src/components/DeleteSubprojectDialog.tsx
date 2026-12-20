@@ -9,7 +9,7 @@ import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useDeleteSubproject, useSubprojectDeletePreview } from "../queries"
 import { strings } from "../strings"
-import { projectSubprojects } from "../subprojects"
+import { activeSubprojects } from "../subprojects"
 import { useToast } from "../toast"
 import { SubprojectCombobox } from "./SubprojectControls"
 
@@ -37,7 +37,7 @@ export function DeleteSubprojectDialog({
   const deleteMutation = useDeleteSubproject()
   const { pushToast } = useToast()
 
-  const otherSubprojects = projectSubprojects(project.config).filter(
+  const otherSubprojects = activeSubprojects(project.config).filter(
     (candidate) => candidate.id.toLowerCase() !== subproject.id.toLowerCase(),
   )
 

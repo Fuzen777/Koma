@@ -27,7 +27,7 @@ import {
 } from "../queries"
 import { SubprojectSelect } from "../components/SubprojectControls"
 import { strings } from "../strings"
-import { projectSubprojects } from "../subprojects"
+import { activeSubprojects } from "../subprojects"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { moveTemplate } from "../templateOrder"
 import { newTaskDefaults } from "../newTaskDefaults"
@@ -439,7 +439,7 @@ function TemplateEditorCard({
             </select>
           </label>
 
-          {selection.scope === "project" && projectSubprojects(project?.config).length > 0 ? (
+          {selection.scope === "project" && activeSubprojects(project?.config).length > 0 ? (
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-fg-secondary">
                 {strings.subprojects.label}

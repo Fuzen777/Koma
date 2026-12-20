@@ -46,7 +46,7 @@ import {
   useUpdateTask,
 } from "../queries"
 import { strings } from "../strings"
-import { projectSubprojects } from "../subprojects"
+import { activeSubprojects, findSubproject } from "../subprojects"
 import {
   collectRelatedLinks,
   formatShortDate,
@@ -768,7 +768,8 @@ function DrawerBody({
             />
           </label>
 
-          {projectSubprojects(project?.config).length > 0 ? (
+          {activeSubprojects(project?.config).length > 0 ||
+          Boolean(findSubproject(project?.config, task.subproject)) ? (
             <label className="flex flex-col gap-1">
               <span className="text-[11px] font-medium text-fg-muted">
                 {strings.subprojects.label}
@@ -777,6 +778,7 @@ function DrawerBody({
                 config={project?.config}
                 ariaLabel={strings.subprojects.label}
                 value={task.subproject}
+                preserveArchivedCurrent
                 onChange={(subproject) => void saveField({ subproject })}
               />
             </label>

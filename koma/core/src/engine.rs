@@ -904,6 +904,7 @@ impl Engine {
                     name,
                     folder: normalize_opt_text(entry.folder),
                     description: normalize_opt_text(entry.description),
+                    archived: false,
                 });
                 added.push(id);
             }
@@ -932,6 +933,9 @@ impl Engine {
                 }
                 if let Some(description) = entry.description {
                     sub.description = normalize_opt_text(description);
+                }
+                if let Some(archived) = entry.archived {
+                    sub.archived = archived;
                 }
                 updated.push(sub.id.clone());
             }
@@ -3555,12 +3559,14 @@ mod tests {
                 name: "Android App".to_string(),
                 folder: Some("android".to_string()),
                 description: Some("Kotlin client".to_string()),
+                archived: false,
             },
             crate::model::SubprojectDef {
                 id: "script".to_string(),
                 name: "Companion Script".to_string(),
                 folder: None,
                 description: None,
+                archived: false,
             },
         ];
         config.templates = vec![Template {
@@ -3936,6 +3942,7 @@ mod tests {
             name: "UI".to_string(),
             folder: None,
             description: None,
+            archived: false,
         });
         engine.update_project_config(&proj.uid, config).unwrap();
 
@@ -4196,6 +4203,128 @@ mod tests {
                 .as_deref(),
             Some("core-audio")
         );
+    }
+
+    #[test]
+    fn archiving_and_unarchiving_subproject_preserves_tasks_and_hides_from_prime() {
+        use crate::model::{AddSubprojectInput, SubprojectsPatch, UpdateSubprojectInput};
+        let sandbox = TempDir::new().expect("tempdir");
+        let proj_dir = sandbox.path().join("ArchProj");
+        let engine = Engine::open_in_memory().expect("engine");
+        let proj = engine.init_project(&proj_dir, "ArchProj", "ARCH").unwrap();
+
+        engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        add: vec![
+                            AddSubprojectInput {
+                                id: Some("legacy-ui".to_string()),
+                                name: "Legacy UI".to_string(),
+                                ..Default::default()
+                            },
+                            AddSubprojectInput {
+                                id: Some("core".to_string()),
+                                name: "Core".to_string(),
+                                ..Default::default()
+                            },
+                        ],
+                        ..Default::default()
+                    }),
+                },
+            )
+            .unwrap();
+
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: proj.uid.clone(),
+                title: "Open legacy task".to_string(),
+                status: Some("pending".to_string()),
+                subproject: Some("legacy-ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Archive legacy-ui.
+        engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        update: vec![UpdateSubprojectInput {
+                            id: "legacy-ui".to_string(),
+                            archived: Some(true),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    }),
+                },
+            )
+            .unwrap();
+
+        // project.json persists archived: true.
+        let on_disk = fs::read_to_string(proj_dir.join(".tasks").join("project.json")).unwrap();
+        assert!(on_disk.contains("\"archived\": true") || on_disk.contains("\"archived\":true"));
+
+        // Task keeps its subproject tag and remains visible in parent list, open_count, and ready queue.
+        let detail = engine.get_task(&task.task.id, Some(&proj.uid)).unwrap();
+        assert_eq!(detail.task.subproject.as_deref(), Some("legacy-ui"));
+        let all_open = engine
+            .list_tasks(crate::model::TaskFilter {
+                project_uid: Some(proj.uid.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(all_open.len(), 1);
+        let ready = engine.ready_tasks(Some(&proj.uid), None).unwrap();
+        assert_eq!(ready.len(), 1);
+
+        let summary = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == proj.uid)
+            .unwrap();
+        assert_eq!(summary.open_count, 1);
+        assert!(
+            summary
+                .config
+                .subprojects
+                .iter()
+                .any(|s| s.id == "legacy-ui" && s.archived)
+        );
+
+        // build_prime omits archived subprojects from payload and markdown.
+        let (prime, prime_md) = crate::prime::build_prime(&engine, &proj_dir, None).unwrap();
+        let prime_subs = &prime.active_project.unwrap().subprojects;
+        assert_eq!(prime_subs.len(), 1);
+        assert_eq!(prime_subs[0].id, "core");
+        assert!(!prime_md.contains("legacy-ui"));
+        assert!(prime_md.contains("core"));
+
+        // Unarchive legacy-ui; archived field is omitted on disk and returns in prime.
+        engine
+            .update_project(
+                &proj.uid,
+                UpdateProjectInput {
+                    subprojects: Some(SubprojectsPatch {
+                        update: vec![UpdateSubprojectInput {
+                            id: "legacy-ui".to_string(),
+                            archived: Some(false),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    }),
+                },
+            )
+            .unwrap();
+
+        let on_disk_after =
+            fs::read_to_string(proj_dir.join(".tasks").join("project.json")).unwrap();
+        assert!(!on_disk_after.contains("archived"));
+        let (prime_after, _) = crate::prime::build_prime(&engine, &proj_dir, None).unwrap();
+        assert_eq!(prime_after.active_project.unwrap().subprojects.len(), 2);
     }
 
     #[test]

@@ -34,10 +34,12 @@ import { TaxonomyEditor, type TaxonomyEditorActions } from "./TaxonomyEditor"
 export function ProjectConfigEditor({
   project,
   globalTemplates,
+  onSetSubprojectArchived,
   onDeleteSubproject,
 }: {
   project: ProjectSummary
   globalTemplates: ReadonlyArray<Template>
+  onSetSubprojectArchived: (subproject: SubprojectDef, archived: boolean) => void
   onDeleteSubproject: (subproject: SubprojectDef) => void
 }) {
   const config = project.config
@@ -276,6 +278,7 @@ export function ProjectConfigEditor({
       <SubprojectsEditor
         config={config}
         onSave={(subprojects) => patch({ subprojects })}
+        onSetSubprojectArchived={onSetSubprojectArchived}
         onDeleteSubproject={onDeleteSubproject}
       />
     </div>

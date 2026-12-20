@@ -11,4 +11,8 @@ folder?: string,
 /**
  * Short description given to agents as context.
  */
-description?: string, };
+description?: string, 
+/**
+ * Archived subprojects leave the sidebar, new-task pickers, and `koma prime`, while tasks keep their tag.
+ */
+archived?: boolean, };

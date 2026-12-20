@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "archive-and-unarchive-subprojects-across-sidebar-settings-an",
+  "title": "Archive and unarchive subprojects across Sidebar, Settings, and Task Drawer",
+  "steps": "1. Open a project with at least two subprojects and at least one open task assigned to one of them.\n2. Navigate into that subproject folder in the **Sidebar**, right-click it, and click **Archive Subproject**. Confirm it leaves the **Sidebar**, navigates back to the parent project view, resets any active subproject filter, and offers **Undo** in the toast.\n3. Click **Undo** to verify it restores, then archive it again from **Project Settings → Subprojects** using the **Archive Subproject** button.\n4. Confirm existing open tasks in the archived subproject still appear on the parent project **Board**, **List**, and count badges with their subproject badge (tooltip notes **(Archived)**).\n5. Open one of those tasks in the **Task Drawer**: confirm its subproject picker still shows `<Name> (Archived)` instead of clearing it silently.\n6. Confirm the archived subproject is absent from **New Task**, **Templates**, **Board/List/Changelog** filters, and the **Delete Subproject** move target dropdown.\n7. In **Project Settings → Subprojects**, confirm the **Archived Subprojects** section appears with **Unarchive** (restores it to Sidebar and pickers) and **Delete** actions.",
+  "expected": "Archiving hides the subproject from the Sidebar, New Task/Template pickers, and filters while keeping existing tasks visible on the parent Board/List/counts and retaining their subproject tag; opening the archived subproject's route or filter returns cleanly to the parent project; Task Drawer displays '<Name> (Archived)' for already-assigned tasks; Project Settings shows Archived Subprojects with working Unarchive and Delete actions.",
+  "tasks": [
+    "KOMA-131"
+  ],
+  "runs": [
+    {
+      "id": "a6c056bd-784b-495e-a17f-0fdd355b7b15",
+      "result": "passed",
+      "evidence": "Verified via Scripts\\Check.cmd and npm --prefix koma run build: koma-cli 2 passed, cli_and_mcp 8 passed (including cli_subproject_archive_and_unarchive_keeps_tasks_visible), koma-core 213 passed / 1 ignored (including archiving_and_unarchiving_subproject_preserves_tasks_and_hides_from_prime and MCP safe-mode test), koma-desktop 1 passed, tsc -b clean, eslint --max-warnings 0 clean, Vitest 49 files / 234 passed (including active/archived subproject helper tests), Vite build 1.37s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T16:07:15Z"
+    }
+  ],
+  "created_at": "2026-12-20T16:07:15Z",
+  "updated_at": "2026-12-20T16:07:15Z"
+}

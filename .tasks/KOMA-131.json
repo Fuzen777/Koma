@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-131",
+  "aliases": [],
+  "title": "Archive Subproject",
+  "description": "## Current\n\nFollowup to @KOMA-125, add the ability to archive subprojects instead of deleting them. This way they can be brought back and is not as destructive as a straight up deletion. \n\nSo generally,\n- Archive = this subproject served its purpose for now. \n- Delete = this subproject is not relevant anymore.\n\n## Proposed\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "78b060f5-817e-4441-91e1-f84702fb1946",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Storage & scope**: Add project-only `#[serde(default, skip_serializing_if = \"std::ops::Not::not\")] pub archived: bool` on `SubprojectDef` in `.tasks/project.json` (`koma/core/src/model.rs`, exported via `ts-rs`) so archived state travels with the project in git across machines and agents.\n2. **Task visibility & behavior**: Archiving a subproject keeps its tasks' `subproject` tag intact and keeps any remaining open tasks visible on the parent project's Board, List, counts, and ready queue (so open work never disappears silently, while Done/historical tasks retain their subproject badge). Archiving hides the subproject from the Sidebar, New Task / Template pickers, and `koma_prime`'s active subproject list.\n3. **Viewing & unarchiving**: Show archived subprojects in a dedicated **Archived Subprojects** section inside **Project Settings → Subprojects** (`koma/src/components/SubprojectsEditor.tsx`) with **Unarchive** and **Delete** actions, keeping the Sidebar uncluttered. Expose **Archive Subproject** in both the Sidebar subproject right-click menu (`Sidebar.tsx`) and `SubprojectsEditor.tsx`.\n4. **MCP & CLI parity**: Add optional `archived: Option<bool>` on `UpdateSubprojectInput` in `koma-core`, expose it on `koma_update_project` (allowed under `--no-destructive` since archiving is reversible), and add `koma subproject archive <ID>` / `koma subproject unarchive <ID>` (plus `--archived` on `update` / `--include-archived` on `list`) in `koma-cli`.\n\n**Current state**: `SubprojectDef` in `koma/core/src/model.rs` holds `{ id, name, folder?, description? }`. `Engine::update_project` (`koma/core/src/engine.rs`), `koma_update_project` (`koma/core/src/mcp_core.rs`), and `koma subproject` (`koma/cli/src/main.rs`) handle subproject mutations. `Sidebar.tsx`, `SubprojectsEditor.tsx`, `DeleteSubprojectDialog.tsx`, and `SubprojectControls.tsx` consume `projectSubprojects(config)` directly. Whole-project archiving in `ProjectsView.tsx` establishes Koma's visual pattern for a dedicated **Archived** section with **Unarchive**.\n\n**Assumed, not discussed**:\n- Archiving the currently viewed subproject folder navigates back to the parent project view and resets any active subproject filter pointing to it (mirroring `KOMA-125`).\n- In `TaskDrawer`, if an existing task is already assigned to an archived subproject, `SubprojectSelect` keeps that currently assigned entry visible (e.g. `<Name> (Archived)`) so editing the task never clears it silently; new task / template pickers omit archived subprojects.\n- `koma_prime` omits archived subprojects from active context; `koma_list_projects` / `project.config.subprojects` retains the `archived` flag so tools and UI can inspect it.\n- Title kept as *\"Archive Subproject\"*.\n\n**Effort (`m`)**: Spans `SubprojectDef.archived` + `ts-rs` bindings, `engine.rs` / `mcp_core.rs` / `prime.rs` / `koma-cli` archive & unarchive support, `Sidebar.tsx` hiding + Archive RMB + route reset, `SubprojectControls.tsx` filtering, `SubprojectsEditor.tsx` Archive button + **Archived Subprojects** section, `strings.ts`, Rust & frontend tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T04:58:43Z",
+      "updated_at": "2026-12-20T04:58:43Z"
+    },
+    {
+      "id": "41e2771e-7fa0-41ff-b6cc-af487e6fec0b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in `v0.1.122`:\n- Core (`koma/core/src/model.rs`, `engine.rs`, `prime.rs`, `mcp_core.rs`, `releases.rs`): added `archived: bool` (`skip_serializing_if = \"std::ops::Not::not\"`) on `SubprojectDef` and `archived: Option<bool>` on `UpdateSubprojectInput`; regenerated `koma/src/bindings/SubprojectDef.ts` via `cargo test --workspace`. `Engine::update_project` toggles `archived` reversibly while preserving task tags, open tasks, counts, and ready queue. `build_prime` omits archived subprojects. `koma_update_project` exposes `archived` (allowed under `--no-destructive`).\n- CLI (`koma/cli/src/main.rs`): added `koma subproject archive <target>`, `koma subproject unarchive <target>`, `--archived <true|false>` on `update`, and `--include-archived` on `list`.\n- UI (`App.tsx`, `Sidebar.tsx`, `ProjectSettingsView.tsx`, `ProjectConfigEditor.tsx`, `SubprojectsEditor.tsx`, `SubprojectControls.tsx`, `TaskDrawer.tsx`, `NewTaskModal.tsx`, `TemplatesView.tsx`, `DeleteSubprojectDialog.tsx`, `draftState.ts`, `subprojects.ts`, `strings.ts`): added `activeSubprojects`, `archivedSubprojects`, `findActiveSubproject`; hid archived subprojects from Sidebar, filters, New Task, Templates, and Delete Subproject reassignment; kept `<Name> (Archived)` preserved in Task Drawer and `(Archived)` in badge tooltip; added Sidebar RMB **Archive Subproject** (with Undo + route/filter/history cleanup via `clearDeletedSubproject`) and **Project Settings → Subprojects** Archive button + **Archived Subprojects** section (**Unarchive** and **Delete**); patched active rows by ID so edits never drop archived entries; prevented ID collisions with archived subprojects.\n- Verified: `Scripts\\Check.cmd` (`koma-cli` 2, `cli_and_mcp` 8, `koma-core` 213 / 1 ignored, `koma-desktop` 1, clippy clean, `tsc -b` clean, `eslint --max-warnings 0` clean, Vitest 49 files / 234 passed) + `npm --prefix koma run build` (1.37s).\n- Created manual check `archive-and-unarchive-subprojects-across-sidebar-settings-an` with Passed agent run.",
+      "created_at": "2026-12-20T16:07:33Z",
+      "updated_at": "2026-12-20T16:07:33Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "review_since": "2026-12-20T16:07:33Z",
+  "changelog_entry": "Archive subprojects from the sidebar menu or Project Settings to hide them from navigation and new-task pickers while keeping existing tasks visible and their tags intact, with an Archived Subprojects section to unarchive or delete them later.",
+  "created_at": "2026-12-20T03:20:54Z",
+  "updated_at": "2026-12-20T16:07:33Z",
+  "closed_at": null
+}

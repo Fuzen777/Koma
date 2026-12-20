@@ -35,6 +35,7 @@ import {
   type Route,
 } from "../navigation"
 import { strings } from "../strings"
+import { activeSubprojects } from "../subprojects"
 import { formatGrillProjectCommand, formatGrillSubprojectCommand } from "../taskUtils"
 import { useOutstandingChecks, useSettings } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
@@ -71,6 +72,7 @@ interface SidebarProps {
   onArchiveProject: (project: ProjectSummary) => void
   onNewTaskInProject: (projectUid: string, subprojectId?: string) => void
   onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
+  onArchiveSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
   onDeleteSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
 }
 
@@ -165,7 +167,7 @@ function SidebarProjectButton({
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const [subprojectsOpen, setSubprojectsOpen] = useState(true)
-  const subprojects = collapsed ? [] : (project.config.subprojects ?? [])
+  const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   return (
     <div {...rowProps} className="flex flex-col">
@@ -315,6 +317,7 @@ export function Sidebar({
   onArchiveProject,
   onNewTaskInProject,
   onOpenProjectSettings,
+  onArchiveSubproject,
   onDeleteSubproject,
 }: SidebarProps) {
   const [projectMenu, setProjectMenu] = useState<{
@@ -490,6 +493,12 @@ export function Sidebar({
     {
       id: "delete",
       items: [
+        {
+          id: "archive-subproject",
+          label: strings.projectMenu.archiveSubproject,
+          icon: <Archive className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onArchiveSubproject(project, subproject),
+        },
         {
           id: "delete-subproject",
           label: strings.projectMenu.deleteSubproject,

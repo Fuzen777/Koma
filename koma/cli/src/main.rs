@@ -371,8 +371,12 @@ enum SkillAction {
 
 #[derive(Debug, Subcommand)]
 enum SubprojectAction {
-    /// List configured subprojects for the project.
-    List,
+    /// List configured subprojects for the project (active only unless --include-archived is passed).
+    List {
+        /// Include archived subprojects.
+        #[arg(long)]
+        include_archived: bool,
+    },
     /// Add a subproject (ID is slugified uniquely from name when omitted).
     Add {
         name: String,
@@ -397,6 +401,19 @@ enum SubprojectAction {
         description: Option<String>,
         #[arg(long, conflicts_with = "description")]
         clear_description: bool,
+        /// Archive (true) or unarchive (false) the subproject.
+        #[arg(long)]
+        archived: Option<bool>,
+    },
+    /// Archive a subproject (hides it from sidebar, pickers, and prime while keeping task tags).
+    Archive {
+        /// Existing subproject ID or name.
+        target: String,
+    },
+    /// Unarchive an archived subproject.
+    Unarchive {
+        /// Existing subproject ID or name.
+        target: String,
     },
     /// Remove a subproject (refuses if tasks remain unless --clear-tasks, --move-to, or --delete-tasks is passed).
     Remove {
@@ -2010,10 +2027,20 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let (engine, cwd) = open_engine()?;
             let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
             match action {
-                SubprojectAction::List => {
-                    let subs = project.config.subprojects;
+                SubprojectAction::List { include_archived } => {
+                    let all_subs = project.config.subprojects;
+                    let has_archived = all_subs.iter().any(|sub| sub.archived);
+                    let subs: Vec<_> = if include_archived {
+                        all_subs
+                    } else {
+                        all_subs.into_iter().filter(|sub| !sub.archived).collect()
+                    };
                     let human = if subs.is_empty() {
-                        "No subprojects configured.".to_string()
+                        if has_archived {
+                            "No active subprojects configured.".to_string()
+                        } else {
+                            "No subprojects configured.".to_string()
+                        }
                     } else {
                         subs.iter()
                             .map(|sub| {
@@ -2022,7 +2049,8 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                                     .as_deref()
                                     .map(|f| format!(" ({f})"))
                                     .unwrap_or_default();
-                                format!("{} — {}{}", sub.id, sub.name, folder)
+                                let archived_tag = if sub.archived { " [archived]" } else { "" };
+                                format!("{} — {}{}{}", sub.id, sub.name, folder, archived_tag)
                             })
                             .collect::<Vec<_>>()
                             .join("\n")
@@ -2063,6 +2091,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     clear_folder,
                     description,
                     clear_description,
+                    archived,
                 } => {
                     let folder_patch = if clear_folder {
                         Some(None)
@@ -2083,6 +2112,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                                     name,
                                     folder: folder_patch,
                                     description: description_patch,
+                                    archived,
                                 }],
                                 ..Default::default()
                             }),
@@ -2090,6 +2120,48 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     )?;
                     let human = format!(
                         "Updated subproject {} ({})",
+                        result.updated.join(", "),
+                        result.project_prefix
+                    );
+                    RenderedOutput::from_data(result, human)
+                }
+                SubprojectAction::Archive { target } => {
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(SubprojectsPatch {
+                                update: vec![UpdateSubprojectInput {
+                                    id: target,
+                                    archived: Some(true),
+                                    ..Default::default()
+                                }],
+                                ..Default::default()
+                            }),
+                        },
+                    )?;
+                    let human = format!(
+                        "Archived subproject {} ({})",
+                        result.updated.join(", "),
+                        result.project_prefix
+                    );
+                    RenderedOutput::from_data(result, human)
+                }
+                SubprojectAction::Unarchive { target } => {
+                    let result = engine.update_project(
+                        &project.uid,
+                        UpdateProjectInput {
+                            subprojects: Some(SubprojectsPatch {
+                                update: vec![UpdateSubprojectInput {
+                                    id: target,
+                                    archived: Some(false),
+                                    ..Default::default()
+                                }],
+                                ..Default::default()
+                            }),
+                        },
+                    )?;
+                    let human = format!(
+                        "Unarchived subproject {} ({})",
                         result.updated.join(", "),
                         result.project_prefix
                     );

@@ -11,10 +11,15 @@ import {
 import {
   SUBPROJECT_NONE,
   activeSubprojectForNewTask,
+  activeSubprojects,
+  archivedSubprojects,
   filterSubprojects,
+  findActiveSubproject,
+  findSubproject,
   matchesSubprojectFilter,
   subprojectIdFromName,
 } from "./subprojects"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
 
 describe("subprojects", () => {
   it("matches a subproject, tasks without one, or everything", () => {
@@ -86,5 +91,30 @@ describe("subprojects", () => {
     expect(filterSubprojects(items, "crates").map((s) => s.id)).toEqual(["audio-core"])
     expect(filterSubprojects(items, "android-app").map((s) => s.id)).toEqual(["android-app"])
     expect(filterSubprojects(items, "nomatch")).toEqual([])
+  })
+
+  it("separates active and archived subprojects while preventing ID collisions", () => {
+    const config: ProjectConfig = {
+      schema_version: 1,
+      name: "Demo",
+      prefix: "DEMO",
+      next_id: 1,
+      default_template: null,
+      types: [],
+      statuses: [],
+      labels: [],
+      templates: [],
+      subprojects: [
+        { id: "core", name: "Core" },
+        { id: "legacy", name: "Legacy", archived: true },
+      ],
+    }
+
+    expect(activeSubprojects(config).map((s) => s.id)).toEqual(["core"])
+    expect(archivedSubprojects(config).map((s) => s.id)).toEqual(["legacy"])
+    expect(findSubproject(config, "legacy")?.id).toBe("legacy")
+    expect(findActiveSubproject(config, "legacy")).toBeUndefined()
+    expect(findActiveSubproject(config, "core")?.id).toBe("core")
+    expect(subprojectIdFromName("Legacy", config.subprojects ?? [])).toBe("legacy-2")
   })
 })
