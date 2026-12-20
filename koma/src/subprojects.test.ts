@@ -11,6 +11,7 @@ import {
 import {
   SUBPROJECT_NONE,
   activeSubprojectForNewTask,
+  filterSubprojects,
   matchesSubprojectFilter,
   subprojectIdFromName,
 } from "./subprojects"
@@ -66,5 +67,24 @@ describe("subprojects", () => {
     expect(activeSubprojectForNewTask(null)).toBeNull()
     expect(activeSubprojectForNewTask(undefined)).toBeNull()
     expect(activeSubprojectForNewTask("")).toBeNull()
+  })
+
+  it("searches subprojects by name, id, and folder with prefix-before-substring ranking", () => {
+    const items = [
+      { id: "misc-mixer", name: "Mixer Tools", folder: "tools/myaudio-mix" },
+      { id: "android-app", name: "Android App", folder: "apps/mobile" },
+      { id: "audio-core", name: "Audio Core", folder: "crates/dsp" },
+      { id: "sync-ui", name: "Cloud Sync", folder: "audio/sync" },
+    ]
+
+    expect(filterSubprojects(items, "").map((s) => s.id)).toEqual(items.map((s) => s.id))
+    expect(filterSubprojects(items, "  AUDIO ").map((s) => s.id)).toEqual([
+      "audio-core",
+      "sync-ui",
+      "misc-mixer",
+    ])
+    expect(filterSubprojects(items, "crates").map((s) => s.id)).toEqual(["audio-core"])
+    expect(filterSubprojects(items, "android-app").map((s) => s.id)).toEqual(["android-app"])
+    expect(filterSubprojects(items, "nomatch")).toEqual([])
   })
 })

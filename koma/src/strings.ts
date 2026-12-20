@@ -531,6 +531,9 @@ export const strings = {
     breadcrumbLabel: "Project Folder",
     backToProject: "Back to Full Project",
     delete: "Delete Subproject",
+    searchPlaceholder: "Search Subprojects…",
+    noMatches: "No matching subprojects.",
+    clearSelection: "Clear Subproject",
   },
 
   effort: {

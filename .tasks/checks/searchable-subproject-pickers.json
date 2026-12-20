@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "searchable-subproject-pickers",
+  "title": "Searchable Subproject Pickers",
+  "steps": "1. On a project with several subprojects (including folders), open the **Subproject** filter on Board, List, and Changelog — type a mid-word fragment and a folder segment, confirm prefix matches appear before substring matches, and select **All Subprojects** / **No Subproject**.\n2. Open the Task Drawer, New Task dialog, and Templates view — focus the **Subproject** picker, navigate with `ArrowDown`/`ArrowUp` and pick with `Enter`.\n3. Press `Escape` while the dropdown is open inside New Task, Task Drawer, and Delete Subproject dialog — confirm only the dropdown closes (the parent dialog/drawer stays open).\n4. Verify `Tab` skips the clear (`X`) button while clicking it clears back to the default option.",
+  "expected": "Subproject pickers in Board, List, Changelog, Task Drawer, New Task, Templates, and Delete Subproject dialog match mid-word substrings, IDs, and folder paths case-insensitively with prefix matches ranked first; ArrowUp/ArrowDown/Enter select; Escape closes only the dropdown (never the parent dialog/drawer); Tab skips the clear button; All Subprojects and No Subproject remain selectable and clearable.",
+  "tasks": [
+    "KOMA-130"
+  ],
+  "runs": [
+    {
+      "id": "add2b6cd-c41b-4536-a482-338963fe7f5e",
+      "result": "passed",
+      "evidence": "Automated checks passed (Check.cmd Rust + frontend check + Vite build exit 0): koma-cli 2 passed, cli_and_mcp 7 passed, koma-core 212 passed / 1 ignored, koma-desktop 1 passed, tsc -b, eslint --max-warnings 0, Vitest 48 files / 225 passed (including filterSubprojects ranking and folder/id matching).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T15:36:17Z"
+    }
+  ],
+  "created_at": "2026-12-20T15:36:17Z",
+  "updated_at": "2026-12-20T15:36:17Z"
+}

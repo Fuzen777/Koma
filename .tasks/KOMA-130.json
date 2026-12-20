@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-130",
+  "aliases": [],
+  "title": "Add Type-to-Search to Subproject Pickers",
+  "description": "## Current\n\nOnly search for ones starting with the typed letter, this would allow actually searching for a subproject.\n\n## Proposed\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "4e1daa7d-9a94-4285-9ebc-aa5b989ea847",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n**Current state**: `koma/src/components/SubprojectControls.tsx` uses native HTML `<select>` elements for `SubprojectSelect` (used in `TaskDrawer.tsx`, `NewTaskModal.tsx`, and `TemplatesView.tsx`) and `SubprojectFilterSelect` (used in `ProjectBoardView.tsx` and `ProjectListView.tsx`), and `koma/src/components/DeleteSubprojectDialog.tsx` renders a native `<select>` for the move-target subproject. Native `<select>` only jumps by leading character. `koma/src/components/TaskPicker.tsx` already establishes Koma's searchable combobox pattern (`role=\"combobox\"`, `ArrowUp`/`ArrowDown`/`Enter`/`Escape`, `tabIndex={-1}` clear button).\n\n**Assumed, not discussed**:\n- Replace the native `<select>` controls in `SubprojectControls.tsx` (`SubprojectSelect` and `SubprojectFilterSelect`) and `DeleteSubprojectDialog.tsx` with a shared searchable subproject combobox following `TaskPicker.tsx`'s interaction and styling conventions.\n- Match case-insensitively across subproject `name`, `id`, and optional `folder`, ranking prefix matches ahead of substring matches, while keeping *No Subproject* (and *All Subprojects* in `SubprojectFilterSelect`) cleanly selectable and clearable.\n- Keep clear/reset controls excluded from Tab order (`tabIndex={-1}`, matching `KOMA-111`).\n- Title tightened from *\"Subprojects ⇒ Type to search\"* to *\"Add Type-to-Search to Subproject Pickers\"*.\n\n**Effort (`s`)**: Self-contained frontend combobox refactor in `SubprojectControls.tsx` + `DeleteSubprojectDialog.tsx` (reusing `TaskPicker`'s combobox/keyboard pattern), with Vitest filter/ranking tests, `strings.ts`, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T04:58:43Z",
+      "updated_at": "2026-12-20T04:58:43Z"
+    },
+    {
+      "id": "8755e78c-3b95-4d55-ac1f-ea311eb5e818",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Starting KOMA-130 (effort s): adding a shared searchable `SubprojectCombobox` (matching name, id, and folder with ranked prefix-before-substring matching and keyboard navigation) across `SubprojectSelect`, `SubprojectFilterSelect`, and `DeleteSubprojectDialog`.",
+      "created_at": "2026-12-20T15:30:55Z",
+      "updated_at": "2026-12-20T15:30:55Z"
+    },
+    {
+      "id": "85ee2645-eaf6-482a-80fe-9e04411c5e3e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Completed KOMA-130 (v0.1.120):\n- Added `filterSubprojects` in `koma/src/subprojects.ts` (case-insensitive matching across `name`, `id`, and optional `folder`, ranked prefix-before-substring preserving configured order on ties) plus unit tests.\n- Added shared `SubprojectCombobox` in `koma/src/components/SubprojectControls.tsx` matching `TaskPicker`'s combobox/keyboard pattern (`role=\"combobox\"`, `ArrowUp`/`ArrowDown`/`Enter`/`Escape`, `tabIndex={-1}` clear button).\n- Replaced native `<select>` elements in `SubprojectSelect` (Task Drawer, New Task, Templates), `SubprojectFilterSelect` (Board, List, Changelog), and `DeleteSubprojectDialog`.\n- Guarded `Escape` handlers in `DeleteSubprojectDialog`, `NewTaskModal`, and `TaskDrawer` with `!event.defaultPrevented` so closing the dropdown never closes the parent dialog/drawer.\n- Fixed `react-hooks/refs` in `SubprojectControls.tsx` and verified with `cargo fmt`, `Scripts\\Check.cmd` (Rust), `npm --prefix koma run check`, and `npm --prefix koma run build` (exit 0, zero warnings): `koma-cli` 2 passed, `cli_and_mcp` 7 passed, `koma-core` 212 passed / 1 ignored, `koma-desktop` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 48 files / 225 passed, Vite build 1.75s.\n- Updated `FEATURES.md`, `CHANGELOG.md`, and bumped versions to `0.1.120`.",
+      "created_at": "2026-12-20T15:36:17Z",
+      "updated_at": "2026-12-20T15:36:17Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "review_since": "2026-12-20T15:36:17Z",
+  "changelog_entry": "**Searchable Subproject Pickers** - Added type-to-search across subproject selectors in the Task Drawer, New Task dialog, Templates, Board, List, Changelog, and Delete Subproject dialog, matching by name, ID, or folder with keyboard navigation and one-click clear.",
+  "created_at": "2026-12-20T03:18:52Z",
+  "updated_at": "2026-12-20T15:36:17Z",
+  "closed_at": null
+}

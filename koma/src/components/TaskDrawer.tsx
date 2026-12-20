@@ -303,7 +303,7 @@ function DrawerBody({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         if (titleTimerRef.current !== null) {
           window.clearTimeout(titleTimerRef.current)
           titleTimerRef.current = null
@@ -787,7 +787,6 @@ function DrawerBody({
                 ariaLabel={strings.subprojects.label}
                 value={task.subproject}
                 onChange={(subproject) => void saveField({ subproject })}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
               />
             </label>
           ) : null}

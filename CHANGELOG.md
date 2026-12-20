@@ -2,6 +2,12 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.1.120 - 2026-12-20
+
+### Improvements
+
+- **Searchable Subproject Pickers** - Added type-to-search across subproject selectors in the Task Drawer, New Task dialog, Templates, Board, List, Changelog, and Delete Subproject dialog, matching by name, ID, or folder with keyboard navigation and one-click clear.
+
 ## 0.1.119 - 2026-12-20
 
 ### Features

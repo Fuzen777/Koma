@@ -250,7 +250,7 @@ export function NewTaskModal({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         onClose()
         return
       }
@@ -561,7 +561,6 @@ export function NewTaskModal({
                       setFolderSubprojectActive(false)
                       setDraft((prev) => ({ ...prev, subproject }))
                     }}
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                   />
                 </label>
               ) : null}

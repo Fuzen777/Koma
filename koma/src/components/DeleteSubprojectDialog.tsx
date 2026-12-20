@@ -11,6 +11,7 @@ import { useDeleteSubproject, useSubprojectDeletePreview } from "../queries"
 import { strings } from "../strings"
 import { projectSubprojects } from "../subprojects"
 import { useToast } from "../toast"
+import { SubprojectCombobox } from "./SubprojectControls"
 
 type TaskHandlingChoice = "clear" | "move" | "delete"
 
@@ -63,7 +64,7 @@ export function DeleteSubprojectDialog({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault()
         onClose()
       }
@@ -208,18 +209,19 @@ export function DeleteSubprojectDialog({
                       {strings.deleteSubprojectDialog.optionMove}
                     </span>
                     {choice === "move" ? (
-                      <select
-                        aria-label={strings.deleteSubprojectDialog.optionMoveTargetLabel}
-                        value={effectiveTarget}
-                        onChange={(event) => setMoveTarget(event.target.value)}
-                        className="h-7 w-full rounded border border-line bg-bg px-2 text-xs text-fg"
-                      >
-                        {otherSubprojects.map((candidate) => (
-                          <option key={candidate.id} value={candidate.id}>
-                            {candidate.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SubprojectCombobox
+                        subprojects={otherSubprojects}
+                        value={effectiveTarget || null}
+                        onChange={(next) => {
+                          if (next) {
+                            setMoveTarget(next)
+                          }
+                        }}
+                        ariaLabel={strings.deleteSubprojectDialog.optionMoveTargetLabel}
+                        placeholder={strings.subprojects.searchPlaceholder}
+                        clearable={false}
+                        inputClassName="h-7 rounded border border-line bg-bg text-xs text-fg"
+                      />
                     ) : null}
                   </span>
                 </label>

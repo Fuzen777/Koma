@@ -68,3 +68,50 @@ export function subprojectIdFromName(
   }
   return candidate
 }
+
+/**
+ * Case-insensitive search across subproject `name`, `id`, and optional `folder`.
+ * Ranks leading name matches first, then id/folder/word prefixes, then name substrings,
+ * then id/folder substrings, preserving configured order on ties.
+ */
+export function filterSubprojects(
+  subprojects: ReadonlyArray<SubprojectDef>,
+  query: string,
+): SubprojectDef[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) {
+    return [...subprojects]
+  }
+  const tokenStartsWith = (text: string) =>
+    text.split(/[\s\-_/]+/).some((token) => token.startsWith(needle))
+
+  const ranked: Array<{ sub: SubprojectDef; rank: number; index: number }> = []
+  subprojects.forEach((sub, index) => {
+    const name = sub.name.toLowerCase()
+    const id = sub.id.toLowerCase()
+    const folder = (sub.folder ?? "").toLowerCase()
+
+    let rank = -1
+    if (name.startsWith(needle)) {
+      rank = 0
+    } else if (
+      id.startsWith(needle) ||
+      folder.startsWith(needle) ||
+      tokenStartsWith(name) ||
+      tokenStartsWith(folder)
+    ) {
+      rank = 1
+    } else if (name.includes(needle)) {
+      rank = 2
+    } else if (id.includes(needle) || folder.includes(needle)) {
+      rank = 3
+    }
+
+    if (rank >= 0) {
+      ranked.push({ sub, rank, index })
+    }
+  })
+
+  ranked.sort((a, b) => a.rank - b.rank || a.index - b.index)
+  return ranked.map((entry) => entry.sub)
+}
