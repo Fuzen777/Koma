@@ -57,7 +57,7 @@ title: AGENTS
 - On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` and sets `KOMA_DATA_DIR = D:\Dev\koma\data` so build artifacts stay out of Google Drive.
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
 - Run `Scripts\Koma - Build-Portable.cmd` to publish both `Koma.exe` and `cli\koma.exe` to `D:\Apps\Fuzen\Koma` (or run `cargo build --release -p koma-cli` inside `koma/` for a standalone CLI-only build in Cargo's target directory).
-- Bump the version together in `koma/package.json` and `[workspace.package]` of `koma/Cargo.toml`.
+- Bump the patch version together in `koma/package.json` (plus `koma/package-lock.json` root fields) and `[workspace.package]` of `koma/Cargo.toml` on dev commits without editing `CHANGELOG.md` or tagging. Use the shared `/release` skill (configured via `.release.json`) to curate `CHANGELOG.md`, tag `vX.Y.Z`, and run releases.
 
 ### Build Folders and Worktrees
 

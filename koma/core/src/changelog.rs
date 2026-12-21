@@ -26,7 +26,12 @@ pub const CHANGELOG_FILE_NAME: &str = "CHANGELOG.md";
 /// Live read-only dev ledger file maintained automatically inside `.tasks/`.
 pub const LEDGER_FILE_NAME: &str = "ledger.md";
 /// Version files tried, in order, when detecting (breadth-first from the root up to two folders down).
-const DETECTED_FILES: [&str; 3] = ["package.json", "Cargo.toml", "pyproject.toml"];
+const DETECTED_FILES: [&str; 4] = [
+    "package.json",
+    "Cargo.toml",
+    "pyproject.toml",
+    "Directory.Build.props",
+];
 /// Maximum subfolder depth scanned by `detect_version_source`.
 const DETECT_MAX_DEPTH: usize = 2;
 /// Non-source folders skipped while scanning for version files.
@@ -137,6 +142,10 @@ fn toml_version_regex() -> Regex {
     Regex::new(r#"(?m)^\s*version\s*=\s*"([^"]+)""#).expect("valid regex")
 }
 
+fn msbuild_version_regex() -> Regex {
+    Regex::new(r"(?i)<Version>\s*([^<\s]+)\s*</Version>").expect("valid regex")
+}
+
 fn h2_version_regex() -> Regex {
     Regex::new(
         r"^##\s+(?:\[v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\]\([^)]*\)|v?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?))(?:\s*[·\-–]\s*\d{4}-\d{2}-\d{2})?\s*$",
@@ -200,6 +209,8 @@ pub fn read_version(project_root: &Path, source: &VersionSource) -> KomaResult<O
             .and_then(|json| json.get("version")?.as_str().map(str::to_string))
     } else if lower.ends_with(".toml") {
         capture(&toml_version_regex())
+    } else if lower.ends_with(".props") || lower.ends_with(".csproj") {
+        capture(&msbuild_version_regex())
     } else {
         capture(&Regex::new(r"\d+\.\d+\.\d+[0-9A-Za-z.+-]*").expect("valid regex"))
     };
@@ -1228,5 +1239,25 @@ Notes.
         let found = detect_version_source(&nested).unwrap();
         assert_eq!(found.source.path, "package.json");
         assert_eq!(found.version, "1.0.0");
+    }
+
+    #[test]
+    fn detect_and_read_msbuild_directory_build_props_version() {
+        let temp = TempDir::new().unwrap();
+        let props = r#"<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <Version>0.4.0</Version>
+  </PropertyGroup>
+</Project>
+"#;
+        fs::write(temp.path().join("Directory.Build.props"), props).unwrap();
+        let found = detect_version_source(temp.path()).unwrap();
+        assert_eq!(found.source.path, "Directory.Build.props");
+        assert_eq!(found.version, "0.4.0");
+        assert_eq!(
+            read_version(temp.path(), &found.source).unwrap().as_deref(),
+            Some("0.4.0")
+        );
     }
 }

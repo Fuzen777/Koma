@@ -1,0 +1,11 @@
+{
+  "name": "Koma",
+  "versionFiles": [
+    { "path": "koma/package.json", "kind": "package-json" },
+    { "path": "koma/package-lock.json", "kind": "package-lock" },
+    { "path": "koma/Cargo.toml", "kind": "cargo-toml", "workspace": true }
+  ],
+  "cargoLock": "koma/Cargo.toml",
+  "build": { "command": "Scripts\\Koma - Build-Portable.cmd", "shell": "cmd" },
+  "publish": { "kind": "none" }
+}
