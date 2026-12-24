@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-148",
+  "aliases": [],
+  "title": "Title Bar: Adopt Shared @fuzen/ui Bar and Add Snap Layouts",
+  "description": "## Current\n\nKoma draws its whole title bar in `WindowTitleBar.tsx`, with its own window buttons and theme button. Hovering Maximize doesn't show Windows' Snap Layouts, and the buttons use native `title=` tooltips.\n\n## Proposed\n\nUse the shared title bar from @APPS-013, which adds Snap Layouts.\n\n- Pin the `@fuzen/ui` version and the Fuzen-UI Tauri plugin that @APPS-013 ships.\n- `WindowTitleBar.tsx` keeps its content (sidebar toggle, Back and Forward, app name and project, project tabs, search, New Task) and its 44 px height, placed in the shared bar's slots. The search box stays centered.\n- The window buttons and the theme button come from the package. Remove Koma's own versions and the `api.ts` functions only they used.\n- The window buttons and theme button lose their native `title=` tooltips.\n- Verify in a test copy: dragging, double-click, Maximize and Restore, Snap Layouts, inactive window look, 150% scaling, both themes.\n- Update `DESIGN.md` and `FEATURES.md` where they describe the title bar.\n\n## Notes\n\nOut of scope: changes to the bar's content or height, and native tooltips elsewhere in the app.\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [
+    "APPS-013"
+  ],
+  "comments": [
+    {
+      "id": "9252e434-3d18-4b58-b26f-74fa0a563bba",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implemented (0.1.127, commit dd2db26)\n\n- The title bar, window buttons and theme button come from `@fuzen/ui` 0.3.1, and Snap Layouts from `tauri-plugin-fuzen-title-bar` 0.3.1. `WindowTitleBar.tsx` keeps only its content; the search box stays centered.\n- The task drawer now opens below the bar (Fuzen's choice): it used to cover the window buttons, which Snap Layouts needs reachable.\n- The window buttons and theme button use the shared tooltip instead of `title=`. The theme button's wording is the shared one (\"Switch to Light Theme\", \"Right-Click to Follow Windows\").\n- **Height**: the task says 44 px, but Koma's root font is 14 px, so its 2.75rem bar was 38.5 px on screen. It keeps that height.\n- `DESIGN.md` and `FEATURES.md` are updated.\n\n**Checks**: `cargo fmt`, Clippy, TypeScript and ESLint clean; all Rust tests and 239 UI tests pass. In a test copy at 150% scaling, 27 of 27 window checks pass: dragging, double-click, Maximize and Restore, the Snap Layouts hit area, inactive look, theme button, both themes, drawer below the bar, search centered.",
+      "created_at": "2026-12-24T14:48:17Z",
+      "updated_at": "2026-12-24T14:48:17Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.126",
+  "done_version": "0.1.127",
+  "changelog_entry": "**Snap Layouts** - Hovering Maximize now shows Windows 11's Snap Layouts, and an open task starts below the title bar, so the window buttons stay within reach.",
+  "created_at": "2026-12-24T05:12:36Z",
+  "updated_at": "2026-12-24T14:48:17Z",
+  "closed_at": "2026-12-24T14:48:17Z"
+}

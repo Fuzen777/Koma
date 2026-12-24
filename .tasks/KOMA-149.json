@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-149",
+  "aliases": [],
+  "title": "MCP: Tell Agents Which Template Headings to Use Before Creating a Task",
+  "description": "## Current\n\nAgents can create a task with the wrong headings for its type and only find out from `structure_warnings`, after the task is saved. The text then shows under Notes in the app.\n\n- `koma_create_task` and `koma_update_task` never mention template headings. Only `koma_list_templates` does.\n- `koma_prime`, which agents call first, lists the task types but not their headings.\n- The `koma-grill` skill creates split tasks without mentioning templates.\n\nSeen on 2026-12-24: four Improvement tasks (@TSUN-180, @TCC-018, @KOMA-148, @MDBB-046) were created with the Feature headings, then corrected.\n\n## Proposed\n\n- **`koma_prime`**: for the active or named project, list the headings of each template that enforces its structure (for example, Improvement: Current, Proposed). Keep it short, since this answer is already long.\n- **`koma_create_task` and `koma_update_task`**: say in the `description` field that these headings are expected, that anything else goes under Notes, and where to find them.\n- **`koma-grill` skill**: add the same reminder to the step that creates split tasks.\n\n## Notes\n\n- The tool descriptions, `koma_prime` and the warnings are in `koma/core/src/mcp_core.rs`, `prime.rs` and `template_structure.rs`. The skill's source is `koma/core/skills/koma-grill/SKILL.md`; the installed copy in `~/.claude/skills` differs slightly.\n- Out of scope: refusing to save a task whose headings don't match.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 9000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-052"
+  ],
+  "comments": [
+    {
+      "id": "9f79957a-6cb5-4d0d-95d2-8ba2452d0e49",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-24)\n\nFuzen approved this as ready to build, with the scope in the description.\n\n**Current state**: `koma_list_templates` already returns each template's `sections` and `enforce_structure`, so `koma_prime` can reuse them. `structure_warnings` stays as the check after saving.\n\n**Assumed, not discussed**:\n- `koma_prime` lists headings only for templates that enforce their structure (today Feature, Bug, Improvement, Concern and Idea), and only for the active or named project, not for every project in its answer.\n- The CLI's `koma prime` gets the same information if it shares the same code.\n- Before changing the `koma-grill` skill, compare the source with the installed copy: their description lines differ.\n\n**Effort (`s`)**: One added field, a few description lines and a skill line, plus a test.",
+      "created_at": "2026-12-24T05:29:19Z",
+      "updated_at": "2026-12-24T05:29:19Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.126",
+  "created_at": "2026-12-24T05:28:44Z",
+  "updated_at": "2026-12-24T05:29:19Z",
+  "closed_at": null
+}
