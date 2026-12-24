@@ -88,7 +88,7 @@ Critically damped spring (`stiffness: 500`, `damping: 38`, `mass: 0.8`) is reser
 
 1. **Overlays**:
    - **Modals** (`CommandPalette`, `NewTaskModal`, `OnboardingWizard`, `DivergenceModal`, `ChangelogModal`, `DuplicatesAuditModal`, `DoneGateHost`, `DeferralPrompt`, `SubprojectDialog`): backdrop fade + panel `opacity` / `scale(0.97 → 1)` / `y: 6px → 0`.
-   - **Task Drawer** (`TaskDrawer`): backdrop fade + slide from right (`x: 28px → 0`).
+   - **Task Drawer** (`TaskDrawer`): backdrop fade + slide from right (`x: 28px → 0`). It and its backdrop start below the title bar (`top-11`, the bar's `--fui-title-bar-height`), never over it.
    - **Menus, Popovers & Hover Preview Card** (`ContextMenu`, `CardQuickActionHost`, `ColorPickerPopover`, `HoverPreviewCard`): `--motion-fast` fade + `scale(0.97 → 1)` + `-4px` vertical shift, clamped using layout dimensions so scale never distorts edge placement.
    - **Toast Stack** (`ToastStack`): slide in from bottom-right with smooth `layout="position"` reflow on dismiss.
 2. **Board**:

@@ -4,13 +4,6 @@ export const strings = {
   loading: "Loading Workspace…",
   versionLabel: "Version",
 
-  windowControls: {
-    minimize: "Minimize",
-    maximize: "Maximize",
-    restoreDown: "Restore Down",
-    close: "Close",
-  },
-
   titleBar: {
     searchLabel: "Search…",
     back: "Back (Alt+Left)",
@@ -18,11 +11,6 @@ export const strings = {
   },
 
   theme: {
-    switchLabels: {
-      auto: "Auto Theme (Click for Dark or Light)",
-      dark: "Dark Theme (Right-Click for Auto)",
-      light: "Light Theme (Right-Click for Auto)",
-    },
     settingLabel: "Theme",
     modes: { auto: "Auto", dark: "Dark", light: "Light" },
   },

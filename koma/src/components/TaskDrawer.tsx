@@ -1241,7 +1241,7 @@ export function TaskDrawer({
       aria-modal="true"
       aria-label={taskId}
       onClick={onClose}
-      className="fixed inset-0 z-30 flex justify-end bg-backdrop"
+      className="fixed inset-x-0 top-11 bottom-0 z-30 flex justify-end bg-backdrop"
     >
       {detail ? (
         <DrawerBody

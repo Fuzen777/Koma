@@ -1055,6 +1055,7 @@ export function ChangelogView({
         currentVersion={previewState?.version ?? ""}
         previousVersion={null}
         releases={previewState?.releases ?? []}
+        manageTooltips={false}
         onClose={() => setPreviewState(null)}
       />
     </div>

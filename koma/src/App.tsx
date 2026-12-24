@@ -1413,6 +1413,7 @@ function KomaShell() {
           currentVersion={appMeta?.version ?? ""}
           previousVersion={whatsNewState.previousVersion}
           releases={whatsNewState.releases}
+          manageTooltips={false}
           onClose={closeWhatsNew}
           onOpenHistory={openWhatsNewHistory}
           onOpenExternal={(url) => void openExternalUrl(url)}

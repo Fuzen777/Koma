@@ -51,8 +51,3 @@ export function switchThemeMode(mode: ThemeMode): void {
   }
   document.startViewTransition(() => setThemeMode(mode))
 }
-
-/** Left click alternates Dark and Light, starting from what is on screen. */
-export function nextAlternateTheme(mode: ThemeMode): ThemeMode {
-  return effectiveTheme(mode) === "dark" ? "light" : "dark"
-}

@@ -48,6 +48,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
+        .plugin(tauri_plugin_fuzen_title_bar::init())
         .setup(|app| {
             let data_dir = resolve_data_dir(BuildKind::current())?;
             let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);

@@ -19,10 +19,28 @@
   --fui-fg-muted: var(--color-fg-muted);
 }
 
+/* The title bar's buttons sit on the window's backdrop, so they lighten it as the app's own controls do instead of
+   covering it. Its height is Tailwind's `11`, which the task drawer starts under (`top-11`). */
+.fui-title-bar {
+  --fui-title-bar-height: 2.75rem;
+  --fui-control: var(--color-input);
+  --fui-caption-hover: var(--color-input);
+  --fui-caption-pressed: var(--color-input-hover);
+}
+.fui-theme-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: 0.25rem;
+  border-radius: var(--radius-md);
+}
+.fui-theme-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
-  --font-caption: "Segoe Fluent Icons", "Segoe MDL2 Assets";
 
   /* Neutral ladder (zero chroma; aligned with workspace DESIGN.md and Mica Variant). */
   --color-bg: light-dark(#f3f3f3, #202020);
@@ -84,9 +102,6 @@
   --color-group-review-soft: light-dark(rgb(15 118 110 / 0.12), rgb(45 212 191 / 0.15));
   --color-group-review-border: light-dark(rgb(15 118 110 / 0.3), rgb(45 212 191 / 0.3));
 
-  --color-close: #c42b1c;
-  --color-close-pressed: #b22417;
-  --color-on-close: #ffffff;
   --color-backdrop: rgb(0 0 0 / 0.6);
 }
 
@@ -695,7 +710,7 @@ select optgroup {
   }
 }
 
-.koma-theme-icon {
+.fui-theme-button svg {
   animation: koma-theme-icon-in var(--motion-theme-icon) var(--ease-out);
 }
 
@@ -761,7 +776,7 @@ input[type="checkbox"]:active:not(:disabled) {
     animation: none !important;
   }
 
-  .koma-theme-icon {
+  .fui-theme-button svg {
     animation: none;
   }
 
