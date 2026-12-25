@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "sidebar-project-row-alignment-without-subprojects",
+  "title": "Sidebar Project Row Alignment Without Subprojects",
+  "sections": {
+    "main": [
+      {
+        "items": [
+          {
+            "id": "mixed-sidebar",
+            "text": "Expanded sidebar with a mix of projects (with and without active subprojects) aligns all project icons and names on the same vertical axis."
+          },
+          {
+            "id": "no-subprojects",
+            "text": "Expanded sidebar when zero visible projects have active subprojects uses compact left padding without an unused chevron gutter."
+          },
+          {
+            "id": "collapsed-rail",
+            "text": "Collapsed icon-rail mode keeps all project icons centered cleanly."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-168"
+  ],
+  "runs": [
+    {
+      "id": "b53e947f-531f-41df-ae97-038dc0996db6",
+      "result": "passed",
+      "evidence": "Verified with cargo fmt, clippy, cargo test --workspace (254 koma-core, 9 cli_and_mcp, 2 koma-cli, 6 koma-lib passed), tsc -b, eslint --max-warnings 0, vitest (55 files, 282 passed including sidebarProjectAlignment.test.ts), and vite build. Visual sidebar alignment awaits human check in app.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T23:27:38Z"
+    }
+  ],
+  "created_at": "2026-12-25T23:26:49Z",
+  "updated_at": "2026-12-25T23:27:38Z"
+}

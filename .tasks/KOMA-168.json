@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-168",
+  "aliases": [],
+  "title": "Align Sidebar Project Rows Without Subprojects",
+  "description": "## Goal\n\n(i.e. reserve room for the expand/collapse icon)\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 11000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "7761346c-5907-4738-8fcd-6716939ca170",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n**Current state**: `koma/src/components/Sidebar.tsx` (`SidebarProjectButton`, line 245) uses `pl-6` when `subprojects.length > 0` and `pl-2.5` otherwise, shifting projects without subprojects `14px` left relative to projects with subprojects.\n\n**Assumed, not discussed**: Reserve the expand/collapse chevron slot (`pl-6`) on all expanded sidebar project rows whenever at least one visible project in the sidebar has active subprojects (keeping `pl-2.5` only when zero visible projects have subprojects); collapsed icon-rail mode stays centered (`px-0`).\n\n**Effort (`xs`)**: Localized alignment tweak in `Sidebar.tsx` with a small unit test.",
+      "created_at": "2026-12-25T22:41:10Z",
+      "updated_at": "2026-12-25T22:41:10Z"
+    },
+    {
+      "id": "e34d262f-ee13-4a05-94d8-3f5a7d5b134f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Added \\sidebarProjectAlignment.ts\\ helpers and updated \\Sidebar.tsx\\ so expanded project rows reserve the expand-chevron gutter (\\pl-6\\) whenever at least one visible sidebar project has active subprojects, revert to compact padding (\\pl-2.5\\) when none do, and keep collapsed icon-rail rows centered (\\px-0\\). Updated \\FEATURES.md\\ and bumped version to \\\u000b0.1.153\\.\n- **Verification**: \\cargo fmt --all --check\\, \\cargo clippy --workspace --all-targets -- -D warnings\\, \\cargo test --workspace\\ (254 passed / 1 ignored in \\koma-core\\, 9 in \\cli_and_mcp\\, 2 in \\koma-cli\\, 6 in \\koma-lib\\), \\\npm --prefix koma run check\\ (55 files / 282 passed), and \\\npm --prefix koma run build\\ all passed with zero warnings. Created manual check \\sidebar-project-row-alignment-without-subprojects\\ and recorded initial agent evidence run.\n- **Decided autonomously**: Extracted \\hasVisibleSidebarSubprojects\\ and \\sidebarProjectRowPaddingClass\\ into a dedicated pure module for unit testability.",
+      "created_at": "2026-12-25T23:27:38Z",
+      "updated_at": "2026-12-25T23:27:38Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "created_version": "0.1.152",
+  "review_since": "2026-12-25T23:27:38Z",
+  "changelog_entry": "**Sidebar Project Alignment** - Projects without subprojects now reserve the expand chevron slot so project icons and names line up cleanly whenever any visible project has subprojects.",
+  "changelog_icon": "align-left",
+  "created_at": "2026-12-25T21:18:46Z",
+  "updated_at": "2026-12-25T23:27:38Z",
+  "closed_at": null
+}

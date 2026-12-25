@@ -43,6 +43,10 @@ import {
 } from "../navigation"
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
+import {
+  hasVisibleSidebarSubprojects,
+  sidebarProjectRowPaddingClass,
+} from "../sidebarProjectAlignment"
 import { formatSkillProjectCommand, formatSkillSubprojectCommand } from "../taskUtils"
 import { useOutstandingChecks, useSettings, useUpdateProjectConfig } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
@@ -193,6 +197,7 @@ function SidebarProjectButton({
   active,
   activeSubproject,
   collapsed,
+  reserveSubprojectSlot,
   draggable,
   subprojectsOpen,
   onToggleSubprojects,
@@ -205,6 +210,7 @@ function SidebarProjectButton({
   active: boolean
   activeSubproject: string | null
   collapsed: boolean
+  reserveSubprojectSlot: boolean
   draggable: boolean
   subprojectsOpen: boolean
   onToggleSubprojects: () => void
@@ -237,11 +243,10 @@ function SidebarProjectButton({
           aria-current={parentHighlighted ? "page" : undefined}
           title={`${project.name} (${project.prefix}) — ${project.path}`}
           style={parentHighlighted ? projectColorStyle(projectColor) : undefined}
-          className={`relative flex h-9 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
-            collapsed
-              ? "justify-center px-0"
-              : `justify-between gap-2 pr-2.5 ${subprojects.length > 0 ? "pl-6" : "pl-2.5"}`
-          } ${
+          className={`relative flex h-9 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${sidebarProjectRowPaddingClass(
+            collapsed,
+            reserveSubprojectSlot || subprojects.length > 0,
+          )} ${
             parentHighlighted
               ? projectColor
                 ? "koma-project-sidebar-active font-medium text-fg"
@@ -850,6 +855,7 @@ export function Sidebar({
             ) : null}
 
             {(() => {
+              const reserveSubprojectSlot = !collapsed && hasVisibleSidebarSubprojects(projects)
               const draggableProjectIds = projects
                 .filter((project) =>
                   canDragReorderProject(project.uid, {
@@ -880,6 +886,7 @@ export function Sidebar({
                         active={isProjectActive(route, project.uid)}
                         activeSubproject={activeSubprojectOf(route, project.uid)}
                         collapsed={collapsed}
+                        reserveSubprojectSlot={reserveSubprojectSlot}
                         draggable={canDragReorderProject(project.uid, {
                           sort: projectSort,
                           scope: activityScope,
