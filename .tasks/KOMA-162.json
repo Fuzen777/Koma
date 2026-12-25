@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-162",
+  "aliases": [],
+  "title": "Bigger Project Icons on All Projects Tiles",
+  "description": "",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-158"
+  ],
+  "comments": [
+    {
+      "id": "ad70b244-77ad-4a22-b83b-cab1a1a7d76c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **36 px Left Avatar Spanning Title + Path (Option B)**: Update `ProjectTileCard` in `koma/src/views/ProjectsView.tsx` (both Active and Archive tiles) so the project icon sits on the left (`36 × 36 px`) aligned beside the stacked `Title + PREFIX` and monospace `path` block (`flex items-center gap-2.5` or `gap-3`), maximizing app icon legibility without increasing tile height.\n2. **Custom File Icons vs Lucide Icons + Shared Rounded-Corners Toggle**: Custom `file:` icons render at `36 × 36 px` and share the global rounded-corners preference from `KOMA-158` (`rounded-[4px]` when enabled, unclipped when disabled; update the Settings → Appearance label/hint to reflect that it applies to both Sidebar and All Projects custom icons). Lucide icons stay crisp at `18 px` centered inside a matching `36 × 36 px` rounded neutral well (`rounded-lg border border-line bg-input`) tinted with the project color.\n\n**Current state**: `koma/src/views/ProjectsView.tsx` (`ProjectTileCard`, lines 151–165) currently renders `<ProjectIcon />` at `16 px` (`size-4`) inline beside the project name.\n\n**Assumed, not discussed**: Drag handle (`GripVertical`) stays aligned cleanly at the left of the header row when draggable; Archive tiles reuse `ProjectTileCard` and automatically adopt the same 36 px avatar layout.\n\n**Effort (`s`)**: Small focused UI update across `ProjectsView.tsx`, `ProjectIcon.tsx` (optional well/rounding props), and `strings.ts` (broadening the rounded-corners setting label alongside `KOMA-158`), plus tests.",
+      "created_at": "2026-12-25T19:24:30Z",
+      "updated_at": "2026-12-25T19:24:30Z"
+    },
+    {
+      "id": "c7bef18f-001f-44d5-bfb2-9876b10ce75d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added optional `lucideSlotClassName` prop to `ProjectIcon`, updated `ProjectTileCard` in `ProjectsView.tsx` (both Active and Archive tabs) to render `36 × 36 px` left-aligned avatars spanning title/prefix and path (with `18 px` Lucide icons centered inside rounded neutral wells tinted by project color), shared the global `sidebar_round_file_icons` toggle from `KOMA-158`, broadened Settings labels under **Project Icons**, updated `FEATURES.md`, and bumped patch version `0.1.146` → `0.1.147`.\n- **Verification**: `Scripts\\Check.cmd` passed with zero warnings/errors (all Rust/CLI tests, `tsc`, `eslint`, and 52 Vitest files / 265 tests). Created manual visual check `all-projects-tile-icon-sizing-and-rounded-corners` with agent evidence; moved to `review`.",
+      "created_at": "2026-12-25T19:33:24Z",
+      "updated_at": "2026-12-25T19:33:24Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.145",
+  "review_since": "2026-12-25T19:33:24Z",
+  "changelog_entry": "**Bigger All Projects Tile Icons** - Display custom project icons as 36 px avatars spanning title and path on All Projects tiles, with Lucide icons in matching wells and shared rounded-corner controls.",
+  "changelog_icon": "layout-grid",
+  "created_at": "2026-12-25T19:09:13Z",
+  "updated_at": "2026-12-25T19:33:24Z",
+  "closed_at": null
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "all-projects-tile-icon-sizing-and-rounded-corners",
+  "title": "All Projects Tile Icon Sizing and Rounded Corners",
+  "steps": "1. Open All Projects and inspect both Active and Archive tabs with custom file-icon projects and Lucide-icon projects.\n2. Confirm custom file icons render as 36 × 36 px left avatars spanning the title/prefix line and folder path line.\n3. Confirm Lucide icons render centered at 18 px inside a matching 36 × 36 px rounded neutral well with project-color tinting.\n4. Confirm drag grip handles align vertically with the avatar block when in Manual sort.\n5. Toggle Settings → Preferences → Project Icons → Round Custom File Icons off and on and confirm sharp square icons update on both Sidebar and All Projects tiles.",
+  "expected": "Custom app icons render as crisp 36 px left avatars spanning title and path without increasing tile height, Lucide icons sit centered at 18 px inside matching 36 px rounded neutral wells tinted by project color, drag handles align vertically, and toggling Round Custom File Icons updates both Sidebar and All Projects tiles immediately.",
+  "tasks": [
+    "KOMA-162"
+  ],
+  "runs": [
+    {
+      "id": "4eb925b5-f913-4c01-9582-fb3e41ba0eec",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed with zero warnings/errors.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T19:33:24Z"
+    }
+  ],
+  "created_at": "2026-12-25T19:33:24Z",
+  "updated_at": "2026-12-25T19:33:24Z"
+}

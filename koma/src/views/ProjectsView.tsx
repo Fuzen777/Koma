@@ -137,6 +137,7 @@ interface TileAction {
 function ProjectTileCard({
   project,
   lastActivity,
+  roundFileIcons,
   dragHandle,
   onOpenBoard,
   actions,
@@ -144,41 +145,51 @@ function ProjectTileCard({
 }: {
   project: ProjectSummary
   lastActivity: string | undefined
+  roundFileIcons: boolean
   dragHandle?: ReactNode
   onOpenBoard?: () => void
   actions: TileAction[]
   footerEnd?: ReactNode
 }) {
   const heading = (
-    <>
-      <span className="flex max-w-full items-center gap-2">
-        <ProjectIcon config={project.config} projectUid={project.uid} />
-        <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
-        <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
-          {project.prefix}
+    <span className="flex w-full min-w-0 items-center gap-3">
+      <ProjectIcon
+        config={project.config}
+        projectUid={project.uid}
+        className="size-[18px]"
+        slotClassName="size-9"
+        lucideSlotClassName="rounded-lg border border-line bg-input"
+        roundedFileIcon={roundFileIcons}
+      />
+      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+        <span className="flex max-w-full items-center gap-2">
+          <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
+          <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
+            {project.prefix}
+          </span>
+        </span>
+        <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
+          {project.path}
         </span>
       </span>
-      <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
-        {project.path}
-      </span>
-    </>
+    </span>
   )
 
   return (
     <>
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-2">
         {dragHandle}
         {onOpenBoard ? (
           <button
             type="button"
             onClick={onOpenBoard}
             title={project.path}
-            className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left"
+            className="flex min-w-0 flex-1 items-center text-left"
           >
             {heading}
           </button>
         ) : (
-          <div title={project.path} className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <div title={project.path} className="flex min-w-0 flex-1 items-center">
             {heading}
           </div>
         )}
@@ -224,6 +235,7 @@ const tileClass =
 function ActiveProjectTile({
   project,
   lastActivity,
+  roundFileIcons,
   onOpenBoard,
   onNewTask,
   onConfigure,
@@ -234,6 +246,7 @@ function ActiveProjectTile({
 }: {
   project: ProjectSummary
   lastActivity: string | undefined
+  roundFileIcons: boolean
   onOpenBoard: () => void
   onNewTask: () => void
   onConfigure: () => void
@@ -253,6 +266,7 @@ function ActiveProjectTile({
       <ProjectTileCard
         project={project}
         lastActivity={lastActivity}
+        roundFileIcons={roundFileIcons}
         onOpenBoard={onOpenBoard}
         dragHandle={
           draggable ? (
@@ -311,10 +325,12 @@ function ActiveProjectTile({
 function ArchivedProjectTile({
   project,
   lastActivity,
+  roundFileIcons,
   onRestore,
 }: {
   project: ProjectSummary
   lastActivity: string | undefined
+  roundFileIcons: boolean
   onRestore: () => void
 }) {
   const removeProject = useRemoveProject()
@@ -340,6 +356,7 @@ function ArchivedProjectTile({
       <ProjectTileCard
         project={project}
         lastActivity={lastActivity}
+        roundFileIcons={roundFileIcons}
         actions={[
           {
             id: "restore",
@@ -408,6 +425,7 @@ export function ProjectsView({
     }
   }
   const watchedRoots = settings?.watched_roots ?? []
+  const roundFileIcons = settings?.sidebar_round_file_icons ?? true
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
@@ -497,6 +515,7 @@ export function ProjectsView({
                   key={proj.uid}
                   project={proj}
                   lastActivity={proj.last_activity ?? undefined}
+                  roundFileIcons={roundFileIcons}
                   onOpenBoard={() => onOpenBoard(proj.uid)}
                   onNewTask={() => onNewTask(proj.uid)}
                   onConfigure={() => onConfigure(proj.uid)}
@@ -522,6 +541,7 @@ export function ProjectsView({
               key={proj.uid}
               project={proj}
               lastActivity={proj.last_activity ?? undefined}
+              roundFileIcons={roundFileIcons}
               onRestore={() => onSetArchived(proj, false)}
             />
           ))}

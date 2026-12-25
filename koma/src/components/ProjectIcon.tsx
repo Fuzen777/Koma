@@ -14,6 +14,7 @@ export function ProjectIcon({
   projectUid,
   className = "size-4",
   slotClassName,
+  lucideSlotClassName,
   roundedFileIcon = false,
   muted = false,
 }: {
@@ -22,6 +23,8 @@ export function ProjectIcon({
   className?: string
   /** Centers Lucide icons inside a fixed slot while letting custom file icons fill it. */
   slotClassName?: string
+  /** Optional styling applied to the slot wrapper only when rendering a Lucide/fallback icon. */
+  lucideSlotClassName?: string
   /** Applies soft 4 px rounded corners to custom file icons. */
   roundedFileIcon?: boolean
   /** Leaves an uncolored Lucide icon in Text Muted (sidebar rows that are not selected). */
@@ -63,7 +66,9 @@ export function ProjectIcon({
   )
   if (slotClassName) {
     return (
-      <span className={`inline-flex shrink-0 items-center justify-center ${slotClassName}`}>
+      <span
+        className={`inline-flex shrink-0 items-center justify-center ${slotClassName} ${lucideSlotClassName ?? ""}`}
+      >
         {glyph}
       </span>
     )

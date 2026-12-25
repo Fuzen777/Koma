@@ -1502,10 +1502,10 @@ export const strings = {
     sidebarBadgesHeading: "Sidebar Badges",
     sidebarAgentReadyBadgeLabel: "Agent Ready",
     sidebarBadgesHint: "Count badges shown beside every project in the sidebar.",
-    sidebarIconsHeading: "Sidebar Icons",
+    sidebarIconsHeading: "Project Icons",
     sidebarRoundFileIconsLabel: "Round Custom File Icons",
     sidebarRoundFileIconsHint:
-      "Apply soft 4 px rounded corners to custom project and subproject file icons in the sidebar.",
+      "Apply soft 4 px rounded corners to custom project and subproject file icons in the sidebar and on All Projects tiles.",
     statusBoardHeading: "Status Board",
     hideEmptyTriageLabel: "Hide Empty Triage Column",
     hideEmptyTriageHint:
