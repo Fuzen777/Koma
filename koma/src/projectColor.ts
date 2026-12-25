@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 
 /** Named hues of the shared palette, in picker order. Each maps to a `--color-hue-*` token. */
@@ -40,6 +41,11 @@ export function resolveProjectColor(color: string | null | undefined): string | 
 
 export function getProjectColor(config: Pick<ProjectConfig, "color"> | undefined): string | null {
   return resolveProjectColor(config?.color)
+}
+
+/** Exposes a resolved project color as `--project-color` for elevated project-surface CSS classes. */
+export function projectColorStyle(cssColor: string | null): CSSProperties | undefined {
+  return cssColor ? ({ "--project-color": cssColor } as CSSProperties) : undefined
 }
 
 /** Splits a task ID into its project prefix (with the dash) and number, for prefix tinting. */

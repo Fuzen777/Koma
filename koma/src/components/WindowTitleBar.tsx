@@ -4,10 +4,12 @@ import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
 import { MOTION_SPRING } from "../motion"
+import { projectColorStyle } from "../projectColor"
 import { strings } from "../strings"
 
 export interface TitleBarViewSwitcher<TabId extends string> {
   label: string
+  accentColor?: string | null
   tabs: ReadonlyArray<{ id: TabId; label: string; badge?: ReactNode }>
   active: TabId
   onSelect: (tab: TabId) => void
@@ -119,7 +121,10 @@ export function WindowTitleBar<TabId extends string>({
                           layoutId="titlebar-project-tab"
                           transition={MOTION_SPRING.settle}
                           aria-hidden="true"
-                          className="absolute inset-0 rounded-md bg-active"
+                          style={projectColorStyle(viewSwitcher.accentColor ?? null)}
+                          className={`absolute inset-0 rounded-md ${
+                            viewSwitcher.accentColor ? "koma-project-tab-active" : "bg-active"
+                          }`}
                         />
                       ) : null}
                       <span className="relative z-10 inline-flex items-center gap-1.5">

@@ -67,7 +67,8 @@ import {
 } from "./queries"
 import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
 import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
-import { getProjectColor } from "./projectColor"
+import { getProjectColor, projectColorStyle } from "./projectColor"
+import { tintedBadgeStyle } from "./taxonomyColors"
 import { arrangeProjects, moveProjectUid, orderProjects } from "./projectOrder"
 import {
   formatNewTaskShortcutLabel,
@@ -187,15 +188,15 @@ function ProjectWorkspace({
       ? listOnly.uids
       : null
 
+  const projectColor = getProjectColor(project.config)
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
-        style={
-          getProjectColor(project.config)
-            ? { boxShadow: `inset 0 2px 0 ${getProjectColor(project.config)}` }
-            : undefined
-        }
-        className="flex shrink-0 flex-col gap-3 border-b border-line px-6 pt-5 pb-4"
+        style={projectColorStyle(projectColor)}
+        className={`flex shrink-0 flex-col gap-3 border-b border-line px-6 pt-5 pb-4 ${
+          projectColor ? "koma-project-header" : ""
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -220,7 +221,14 @@ function ProjectWorkspace({
               ) : (
                 <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
               )}
-              <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
+              <span
+                style={tintedBadgeStyle(projectColor)}
+                className={
+                  projectColor
+                    ? "koma-tinted-badge rounded border px-1.5 py-0.5 font-mono text-xs font-medium"
+                    : "rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary"
+                }
+              >
                 {project.prefix}
               </span>
               {project.last_branch ? (
@@ -1215,6 +1223,7 @@ function KomaShell() {
             route.kind === "project" && selectedProject
               ? {
                   label: projectHeaderLabel ?? selectedProject.name,
+                  accentColor: getProjectColor(selectedProject.config),
                   tabs: PROJECT_VIEW_TABS.map((tab) => ({
                     id: tab,
                     label: projectTabLabel(tab),

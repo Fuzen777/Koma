@@ -57,6 +57,9 @@ export const strings = {
     subprojectSettings: "Subproject Settings",
     pinToTop: "Pin to Top",
     unpin: "Unpin",
+    color: "Color",
+    defaultColor: "Default (No Color)",
+    colorSaveFailedTitle: "Could Not Update Project Color",
   },
   projectSort: {
     label: "Sort Projects",

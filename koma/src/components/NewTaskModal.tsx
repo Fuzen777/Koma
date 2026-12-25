@@ -24,6 +24,9 @@ import { MarkdownEditor } from "./MarkdownEditor"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { isStructuredTemplate } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
+import { ProjectIcon } from "./ProjectIcon"
+import { getProjectColor, projectColorStyle } from "../projectColor"
+import { tintedBadgeStyle } from "../taxonomyColors"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
 import { useAutoGrow } from "../useAutoGrow"
@@ -333,6 +336,7 @@ export function NewTaskModal({
         : [],
     [allTasks, selectedProject],
   )
+  const selectedProjectColor = getProjectColor(selectedProject?.config)
 
   return (
     <motion.div
@@ -344,10 +348,31 @@ export function NewTaskModal({
         role="dialog"
         aria-modal="true"
         aria-label={strings.newTaskModal.title}
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
+        style={projectColorStyle(selectedProjectColor)}
+        className={`flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl ${
+          selectedProjectColor ? "koma-project-accent-top" : ""
+        }`}
       >
         <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-base font-semibold text-fg">{strings.newTaskModal.title}</h2>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h2 className="shrink-0 text-base font-semibold text-fg">{strings.newTaskModal.title}</h2>
+            {selectedProject ? (
+              <span
+                style={tintedBadgeStyle(selectedProjectColor)}
+                className={`inline-flex min-w-0 items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
+                  selectedProjectColor
+                    ? "koma-tinted-badge"
+                    : "border-line bg-input text-fg-secondary"
+                }`}
+              >
+                <ProjectIcon config={selectedProject.config} className="size-3.5" />
+                <span className="truncate">{selectedProject.name}</span>
+                <span className="shrink-0 font-mono text-[11px] opacity-85">
+                  {selectedProject.prefix}
+                </span>
+              </span>
+            ) : null}
+          </div>
           <button
             type="button"
             aria-label={strings.actions.cancel}

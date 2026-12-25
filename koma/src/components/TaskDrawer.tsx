@@ -76,6 +76,9 @@ import {
   resolveTaskTemplate,
 } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
+import { ProjectIcon } from "./ProjectIcon"
+import { getProjectColor, projectColorStyle } from "../projectColor"
+import { tintedBadgeStyle } from "../taxonomyColors"
 import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
@@ -563,14 +566,16 @@ function DrawerBody({
     () => allTasks.filter((item) => item.project_uid === record.project_uid),
     [allTasks, record.project_uid],
   )
+  const projectColor = getProjectColor(project?.config)
 
   return (
     <motion.aside
       {...DRAWER_PANEL_MOTION}
       onClick={(event) => event.stopPropagation()}
+      style={projectColorStyle(projectColor)}
       className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
         expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
-      }`}
+      } ${projectColor ? "koma-project-accent-top" : ""}`}
     >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -580,8 +585,16 @@ function DrawerBody({
             showPreview={false}
             className="font-mono text-sm font-semibold text-fg"
           />
-          <span className="rounded border border-line bg-input px-2 py-0.5 text-xs text-fg-secondary">
-            {record.project_name}
+          <span
+            style={tintedBadgeStyle(projectColor)}
+            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
+              projectColor
+                ? "koma-tinted-badge"
+                : "border-line bg-input text-fg-secondary"
+            }`}
+          >
+            <ProjectIcon config={project?.config} className="size-3.5" />
+            <span>{record.project_name}</span>
           </span>
           <TypeBadge typeId={task.type} projectConfig={project?.config} />
           {task.aliases.length > 0 ? (

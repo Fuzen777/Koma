@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "project-colors-across-views-and-sidebar-menu",
+  "title": "Project Colors Across Views and Sidebar Menu",
+  "steps": "1. Right-click a project in the Sidebar, open the Color submenu, and pick a hue (confirm the current hue is marked and persists after restart; later test Default (No Color)).\n2. Select that project (and one of its subprojects) and verify the active sidebar row wash and left indicator bar use the project's color.\n3. Verify the Project Header shows the subtle translucent color wash, top accent stripe, tinted prefix pill, and tinted active title-bar project tab while the Board/List canvas stays neutral.\n4. Open New Task and switch the Project selector to confirm the top accent bar and header project/prefix chip update live.\n5. Open a task in the Task Drawer and verify the top accent bar and tinted project chip with icon.\n6. Repeat checks in both Dark and Light themes and verify an uncolored project remains neutral everywhere.",
+  "expected": "Colored projects tint the active sidebar row/indicator (project and subproject), project header wash/prefix pill, active title-bar project tab, New Task dialog top accent + live-updating project chip, and Task Drawer top accent + project chip cleanly in both Light and Dark themes; the Sidebar right-click Color submenu persists changes immediately; uncolored projects and Board/List canvases remain neutral.",
+  "tasks": [
+    "KOMA-143"
+  ],
+  "runs": [
+    {
+      "id": "a86abf0a-d42b-4c87-9eb4-40c0dd349bb1",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo fmt --check, clippy -D warnings, koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 220 passed / 1 ignored, koma-lib 1 passed, tsc -b, eslint --max-warnings 0, Vitest 51 files / 248 passed including projectColorStyle tests) and npm --prefix koma run build succeeded in 1.49s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T01:55:37Z"
+    }
+  ],
+  "created_at": "2026-12-25T01:55:37Z",
+  "updated_at": "2026-12-25T01:55:37Z"
+}

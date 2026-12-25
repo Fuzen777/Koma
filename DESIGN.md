@@ -33,8 +33,8 @@ type: Agent Instructions
 ## Project Identity
 
 - Each project may pick a Lucide icon and a color: a named hue from the shared palette (`--color-hue-*` in `koma/src/index.css`, tuned per theme) or a custom `#rrggbb`, used as given. Both live in `.tasks/project.json`.
-- The color tints only the project's own marks: its icon (sidebar, tile, page headers), a thin top accent on its tile and board header, and its ID prefix where tasks from several projects mix (Command Center, command palette, cross-project Related links).
-- A project color never replaces the signature color, status colors or selection states. Without a color, the icon follows the neutral chrome.
+- The color tints only the project's own marks and elevated headers: its icon (sidebar, tile, page headers, New Task, Task Drawer), the active sidebar row wash and left indicator bar (for both the project and its active subproject), a subtle header wash with tinted top accent and prefix pill in the project header, the active title-bar project tab indicator, a thin top accent on its tile, New Task dialog, and Task Drawer, and its ID prefix where tasks from several projects mix (Command Center, command palette, cross-project Related links).
+- The main Board/List/content canvas always stays neutral (no ambient full-page wash), and a project color never replaces status colors or selection semantics on task cards. Without a color, every surface follows the neutral chrome.
 
 ---
 

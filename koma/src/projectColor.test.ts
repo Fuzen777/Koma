@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { isCustomProjectColor, resolveProjectColor, splitTaskId } from "./projectColor"
+import {
+  isCustomProjectColor,
+  projectColorStyle,
+  resolveProjectColor,
+  splitTaskId,
+} from "./projectColor"
 
 describe("project colors", () => {
   it("maps palette names to tokens and keeps valid hex values", () => {
@@ -19,5 +24,15 @@ describe("project colors", () => {
     expect(splitTaskId("KOMA-056")).toEqual({ prefix: "KOMA-", rest: "056" })
     expect(splitTaskId("MY-APP-7")).toEqual({ prefix: "MY-APP-", rest: "7" })
     expect(splitTaskId("odd")).toEqual({ prefix: "", rest: "odd" })
+  })
+
+  it("exposes resolved colors as --project-color CSS custom property", () => {
+    expect(projectColorStyle("var(--color-hue-blue)")).toEqual({
+      "--project-color": "var(--color-hue-blue)",
+    })
+    expect(projectColorStyle("#1A2b3c")).toEqual({
+      "--project-color": "#1A2b3c",
+    })
+    expect(projectColorStyle(null)).toBeUndefined()
   })
 })

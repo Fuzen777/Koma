@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   PackagePlus,
+  Palette,
   Pin,
   PinOff,
   Pencil,
@@ -37,7 +38,7 @@ import {
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
 import { formatGrillProjectCommand, formatGrillSubprojectCommand } from "../taskUtils"
-import { useOutstandingChecks, useSettings } from "../queries"
+import { useOutstandingChecks, useSettings, useUpdateProjectConfig } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
 import { AnimatedCount } from "./AnimatedCount"
 import { WaitingChecksBadge } from "./WaitingChecksBadge"
@@ -53,6 +54,12 @@ import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon } from "./ProjectIcon"
+import {
+  PROJECT_COLORS,
+  getProjectColor,
+  projectColorStyle,
+  resolveProjectColor,
+} from "../projectColor"
 import { SortableList } from "./SortableList"
 import { SubprojectDialog } from "./SubprojectDialog"
 
@@ -183,6 +190,7 @@ function SidebarProjectButton({
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
   const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
+  const projectColor = getProjectColor(project.config)
   return (
     <div {...rowProps} className="flex flex-col">
       <div className="group/project relative flex items-center">
@@ -196,13 +204,16 @@ function SidebarProjectButton({
           }}
           aria-current={parentHighlighted ? "page" : undefined}
           title={`${project.name} (${project.prefix}) — ${project.path}`}
+          style={parentHighlighted ? projectColorStyle(projectColor) : undefined}
           className={`relative flex h-8 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
             collapsed
               ? "justify-center px-0"
               : `justify-between gap-2 pr-2.5 ${subprojects.length > 0 ? "pl-6" : "pl-2.5"}`
           } ${
             parentHighlighted
-              ? "bg-active font-medium text-fg"
+              ? projectColor
+                ? "koma-project-sidebar-active font-medium text-fg"
+                : "bg-active font-medium text-fg"
               : "text-fg-secondary hover:bg-input hover:text-fg"
           } ${isDragging ? "bg-input shadow-lg" : ""}`}
         >
@@ -211,7 +222,10 @@ function SidebarProjectButton({
               layoutId="sidebar-active-indicator"
               transition={MOTION_SPRING.settle}
               aria-hidden="true"
-              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+              style={projectColor ? { backgroundColor: projectColor } : undefined}
+              className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
+                projectColor ? "" : "bg-accent"
+              }`}
             />
           ) : null}
           <span className="flex min-w-0 items-center gap-2">
@@ -274,9 +288,12 @@ function SidebarProjectButton({
                     }}
                     aria-current={isCurrent ? "page" : undefined}
                     title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
+                    style={isCurrent ? projectColorStyle(projectColor) : undefined}
                     className={`relative flex h-7 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
                       isCurrent
-                        ? "bg-active font-medium text-fg"
+                        ? projectColor
+                          ? "koma-project-sidebar-active font-medium text-fg"
+                          : "bg-active font-medium text-fg"
                         : "text-fg-secondary hover:bg-input hover:text-fg"
                     }`}
                   >
@@ -285,7 +302,10 @@ function SidebarProjectButton({
                         layoutId="sidebar-active-indicator"
                         transition={MOTION_SPRING.settle}
                         aria-hidden="true"
-                        className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
+                        style={projectColor ? { backgroundColor: projectColor } : undefined}
+                        className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
+                          projectColor ? "" : "bg-accent"
+                        }`}
                       />
                     ) : null}
                     <span className="flex min-w-0 items-center gap-2">
@@ -357,7 +377,23 @@ export function Sidebar({
   const dragRef = useRef<{ startX: number; startWidth: number; lastWidth: number | null } | null>(
     null,
   )
+  const updateProjectConfig = useUpdateProjectConfig()
   const { pushToast } = useToast()
+
+  const setProjectColor = (project: ProjectSummary, nextColor: string | null) => {
+    void updateProjectConfig
+      .mutateAsync({
+        projectUid: project.uid,
+        config: { ...project.config, color: nextColor ?? undefined },
+      })
+      .catch((error: unknown) =>
+        pushToast({
+          tone: "error",
+          title: strings.projectMenu.colorSaveFailedTitle,
+          message: formatApiError(error),
+        }),
+      )
+  }
 
   useEffect(() => {
     const handleResize = () => setViewportWidth(window.innerWidth)
@@ -423,6 +459,43 @@ export function Sidebar({
             <Pin className="size-3.5" aria-hidden="true" />
           ),
           onSelect: () => onTogglePinned(project.uid),
+        },
+        {
+          id: "color",
+          label: strings.projectMenu.color,
+          icon: <Palette className="size-3.5" aria-hidden="true" />,
+          submenu: [
+            {
+              id: "color-default",
+              label: strings.projectMenu.defaultColor,
+              icon: (
+                <span
+                  aria-hidden="true"
+                  className="size-3 rounded-full border border-line-strong bg-surface"
+                />
+              ),
+              isCurrent: !project.config.color,
+              disabled: !project.config.color,
+              onSelect: () => setProjectColor(project, null),
+            },
+            ...PROJECT_COLORS.map((hue) => {
+              const isCurrent = project.config.color?.toLowerCase() === hue
+              return {
+                id: `color-${hue}`,
+                label: strings.projectIdentity.colors[hue],
+                icon: (
+                  <span
+                    aria-hidden="true"
+                    className="size-3 rounded-full"
+                    style={{ backgroundColor: resolveProjectColor(hue) ?? undefined }}
+                  />
+                ),
+                isCurrent,
+                disabled: isCurrent,
+                onSelect: () => setProjectColor(project, hue),
+              }
+            }),
+          ],
         },
         {
           id: "settings",

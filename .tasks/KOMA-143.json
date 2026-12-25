@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-143",
+  "aliases": [],
+  "title": "Surface Project Colors Across Views and Sidebar Menu",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "6539a121-646d-4c03-a846-410fd3552b12",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Elevated project-color surfaces** (using existing `project.config.color` via `getProjectColor` and soft light/dark-safe `color-mix()` tokens in `koma/src/index.css` per `DESIGN.md`):\n   - **Project Header & Active Tab** (`koma/src/App.tsx`): Add a subtle translucent color wash on the project header background (complementing the existing top accent stripe), tint the project prefix pill (e.g. `KOMA`), and tint the active project-tab indicator in the project's color.\n   - **New Task Modal & Task Drawer** (`koma/src/components/NewTaskModal.tsx`, `koma/src/components/TaskDrawer.tsx`): Add a colored top accent bar and a tinted `ProjectIcon` + project/prefix badge in both headers (updating live in `NewTaskModal` whenever the Project selector changes) so the target project is unmistakable at a glance.\n   - **Sidebar Active Row** (`koma/src/components/Sidebar.tsx`): Tint the active left indicator bar (`sidebar-active-indicator`) AND apply a subtle tinted background wash on the active project row (and its active subproject row when inside a subproject folder) in the project's color.\n   - **Explicitly excluded**: Do NOT add a full-page ambient canvas wash; keep the Board/List/main content canvas neutral.\n2. **Unset projects stay neutral**:\n   - Projects with no explicit `project.config.color` (`null`/`undefined`) remain neutral/gray (no automatic color fallback and no auto-assignment on project creation).\n3. **Sidebar right-click Color submenu**:\n   - Add a **Color** submenu to the Sidebar project right-click menu (`koma/src/components/Sidebar.tsx`, `projectMenuGroups`) listing Koma's 12 shared palette hues (`PROJECT_COLORS` with swatch dots) plus **Default (No Color)**, marking the current color (mirroring `TaskLabelsRow.tsx` from `KOMA-128`), and persisting via `useUpdateProjectConfig` (`{ ...project.config, color: next ?? undefined }`).\n\n**Current state**: `project.config.color` already exists in `koma/core/src/model.rs` and `koma/src/projectColor.ts` (12 hues + custom hex, editable in `ProjectIdentityEditor.tsx`), currently shown only on `ProjectIcon.tsx`, a `2px` header hairline (`App.tsx` line 195), a `3px` All Projects card top stripe (`ProjectsView.tsx` line 218), and `TaskId` prefix tinting in mixed-project views. `NewTaskModal.tsx`, `TaskDrawer.tsx`, Sidebar active rows/indicators, and the Sidebar project context menu do not yet use `project.config.color`.\n\n**Assumed, not discussed**:\n- Preserve existing `ProjectIcon`, All Projects top stripe, Command Center `TaskId` prefix tinting, and custom hex support in `ProjectIdentityEditor.tsx`.\n- Pure frontend change (no Rust, schema, or IPC changes needed).\n- Title tightened from *\"Add color to projects to help identify them at a glance\"* to *\"Surface Project Colors Across Views and Sidebar Menu\"*.\n\n**Effort (`s`)**: Pure frontend work across `index.css` (`color-mix()` project tint tokens), `App.tsx`, `Sidebar.tsx` (active row tint + RMB Color submenu), `NewTaskModal.tsx`, `TaskDrawer.tsx`, `strings.ts`, unit tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T22:06:31Z",
+      "updated_at": "2026-12-20T22:06:31Z"
+    },
+    {
+      "id": "b9ec8abd-ae95-42de-8a38-64f62c8ef0bd",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `--project-color` surface utility classes in `koma/src/index.css` (header wash/accent, top accent, active sidebar row, active title-bar project tab — no full-page canvas wash), exported `projectColorStyle` from `projectColor.ts` with unit tests in `projectColor.test.ts`, added `strings.projectMenu` Color labels, surfaced project colors across `App.tsx` (Project Header wash + tinted prefix pill + `viewSwitcher.accentColor`), `WindowTitleBar.tsx` (tinted active project tab), `NewTaskModal.tsx` (top accent + live-updating project/prefix chip), `TaskDrawer.tsx` (top accent + tinted project chip with icon), and `Sidebar.tsx` (tinted active project/subproject row & indicator + right-click Color submenu listing 12 shared hues and Default). Updated `DESIGN.md`, `FEATURES.md`, and bumped version to `0.1.134`.\n- **Verification**: `Scripts\\Check.cmd` (cargo fmt, clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 220 passed / 1 ignored, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 248 passed) and `npm --prefix koma run build` (`1.49s`). Manual check created for Dark/Light visual verification.\n- **Decided autonomously**: Reused `tintedBadgeStyle` / `.koma-tinted-badge` for the project prefix pill and header project chips, and kept `projectColorStyle` returning `undefined` for uncolored projects so unset projects stay strictly neutral.",
+      "created_at": "2026-12-25T01:55:38Z",
+      "updated_at": "2026-12-25T01:55:38Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.124",
+  "review_since": "2026-12-25T01:55:38Z",
+  "changelog_entry": "**Project Colors Everywhere** - Surfaces project colors across the active sidebar row, project header, active tab, New Task dialog, and Task Drawer, with a quick Color submenu in the sidebar right-click menu.",
+  "created_at": "2026-12-20T21:55:04Z",
+  "updated_at": "2026-12-25T01:55:38Z",
+  "closed_at": null
+}

@@ -757,6 +757,25 @@ input[type="checkbox"]:active:not(:disabled) {
   background-color: color-mix(in srgb, var(--column-color) 9%, transparent);
 }
 
+/* Elevated project-color surfaces driven by --project-color (KOMA-143). */
+.koma-project-header {
+  box-shadow: inset 0 2px 0 var(--project-color);
+  background-color: color-mix(in srgb, var(--project-color) 7%, transparent);
+}
+
+.koma-project-accent-top {
+  box-shadow: inset 0 3px 0 var(--project-color);
+}
+
+.koma-project-sidebar-active {
+  background-color: color-mix(in srgb, var(--project-color) 15%, var(--color-active));
+}
+
+.koma-project-tab-active {
+  background-color: color-mix(in srgb, var(--project-color) 20%, var(--color-active));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 32%, transparent);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--motion-panel);
