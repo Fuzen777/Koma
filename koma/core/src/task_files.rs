@@ -2,11 +2,14 @@
 //! `.tasks/files/<ID>/`. A missing file is relinked silently when exactly one file with the same
 //! name exists elsewhere in the project.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::db::{StoredProject, StoredTask};
 use crate::engine::Engine;
@@ -16,6 +19,44 @@ use crate::model::{AddTaskFileInput, ResolvedTaskFile, Task, TaskFile, TaskRecor
 
 /// Folder under `.tasks/` holding files created from a task.
 pub const TASK_FILES_DIR_NAME: &str = "files";
+
+/// Maximum byte length returned for text, Markdown, and HTML previews.
+const MAX_TEXT_PREVIEW_BYTES: usize = 1024 * 1024;
+/// Maximum file size allowed for base64 image and PDF previews.
+const MAX_BINARY_PREVIEW_BYTES: u64 = 10 * 1024 * 1024;
+/// Number of leading bytes sniffed for NUL bytes when detecting binary content.
+const BINARY_SNIFF_BYTES: usize = 8 * 1024;
+
+/// Rendering category for an in-app task file preview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum TaskFilePreviewKind {
+    Image,
+    Markdown,
+    Text,
+    Pdf,
+    Html,
+    Unsupported,
+    Oversized,
+}
+
+/// Read-only preview payload for a file linked to a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskFilePreview {
+    pub path: String,
+    pub file_name: String,
+    pub kind: TaskFilePreviewKind,
+    pub mime_type: String,
+    #[ts(type = "number")]
+    pub size_bytes: u64,
+    pub truncated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_base64: Option<String>,
+}
 
 /// Folders never searched when relinking a moved file.
 const RELINK_SKIPPED_DIRS: [&str; 4] = [".git", "node_modules", "target", "dist"];
@@ -485,6 +526,34 @@ impl Engine {
         Ok(PathBuf::from(&project.path).join(path))
     }
 
+    /// Reads a bounded, read-only preview for a file linked to a task. Only files linked to that
+    /// task can be read.
+    pub fn read_task_file_preview(
+        &self,
+        id_or_alias: &str,
+        project_uid: Option<&str>,
+        path: &str,
+    ) -> KomaResult<TaskFilePreview> {
+        let absolute = self.task_file_absolute_path(id_or_alias, project_uid, path)?;
+        let metadata = fs::metadata(&absolute)
+            .map_err(|_| KomaError::NotFound(format!("File '{path}' does not exist on disk")))?;
+        if !metadata.is_file() {
+            return Err(KomaError::NotFound(format!(
+                "File '{path}' does not exist on disk"
+            )));
+        }
+
+        let size_bytes = metadata.len();
+        let file_name = absolute
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(path)
+            .to_string();
+        let normalized_path = path.replace('\\', "/");
+
+        read_preview_from_file(&absolute, normalized_path, file_name, size_bytes)
+    }
+
     /// Whether the task has its own files folder (created files), so deleting it can ask first.
     pub fn task_has_files_folder(
         &self,
@@ -558,6 +627,291 @@ fn copy_dir(from: &Path, to: &Path) -> KomaResult<()> {
         }
     }
     Ok(())
+}
+
+enum ClassifiedExtension {
+    Image(&'static str),
+    Pdf,
+    Html,
+    Markdown,
+    KnownText,
+    KnownBinary,
+    Unknown,
+}
+
+fn classify_file_name(file_name: &str) -> ClassifiedExtension {
+    let lower = file_name.to_ascii_lowercase();
+    let ext = Path::new(&lower)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+    match ext {
+        "png" => ClassifiedExtension::Image("image/png"),
+        "jpg" | "jpeg" => ClassifiedExtension::Image("image/jpeg"),
+        "webp" => ClassifiedExtension::Image("image/webp"),
+        "gif" => ClassifiedExtension::Image("image/gif"),
+        "bmp" => ClassifiedExtension::Image("image/bmp"),
+        "ico" => ClassifiedExtension::Image("image/x-icon"),
+        "svg" => ClassifiedExtension::Image("image/svg+xml"),
+        "pdf" => ClassifiedExtension::Pdf,
+        "html" | "htm" => ClassifiedExtension::Html,
+        "md" | "markdown" => ClassifiedExtension::Markdown,
+        "txt" | "log" | "json" | "jsonc" | "toml" | "yaml" | "yml" | "xml" | "csv" | "tsv"
+        | "ini" | "cfg" | "conf" | "env" | "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs"
+        | "css" | "scss" | "sass" | "less" | "py" | "sh" | "bash" | "zsh" | "ps1" | "psm1"
+        | "cmd" | "bat" | "sql" | "diff" | "patch" | "c" | "h" | "cpp" | "hpp" | "cc" | "cs"
+        | "java" | "kt" | "kts" | "go" | "rb" | "php" | "swift" | "lua" | "r" | "vue"
+        | "svelte" | "graphql" | "gql" | "dockerfile" | "gitignore" | "editorconfig" | "lock" => {
+            ClassifiedExtension::KnownText
+        }
+        "exe" | "dll" | "so" | "dylib" | "bin" | "zip" | "7z" | "rar" | "tar" | "gz" | "bz2"
+        | "xz" | "zst" | "msi" | "msix" | "dmg" | "iso" | "mp3" | "wav" | "flac" | "ogg"
+        | "m4a" | "mp4" | "mkv" | "webm" | "avi" | "mov" | "wmv" | "ttf" | "otf" | "woff"
+        | "woff2" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "odp"
+        | "db" | "sqlite" | "sqlite3" | "class" | "jar" | "pyc" | "wasm" | "psd" | "ai"
+        | "blend" | "fbx" | "obj" | "pdb" => ClassifiedExtension::KnownBinary,
+        _ => match lower.as_str() {
+            "dockerfile" | "makefile" | "license" | "readme" | "changelog" | "notice"
+            | "gitignore" | "gitattributes" | "editorconfig" | ".env" | ".gitignore"
+            | ".gitattributes" | ".editorconfig" => ClassifiedExtension::KnownText,
+            _ => ClassifiedExtension::Unknown,
+        },
+    }
+}
+
+fn contains_nul_byte(bytes: &[u8]) -> bool {
+    let limit = bytes.len().min(BINARY_SNIFF_BYTES);
+    bytes[..limit].contains(&0)
+}
+
+fn strip_utf8_bom(text: String) -> String {
+    text.strip_prefix('\u{FEFF}')
+        .map(str::to_string)
+        .unwrap_or(text)
+}
+
+/// Trims up to 3 trailing bytes if a truncation cut landed inside a multi-byte UTF-8 sequence.
+fn trim_incomplete_utf8_tail(bytes: &[u8]) -> &[u8] {
+    match std::str::from_utf8(bytes) {
+        Ok(_) => bytes,
+        Err(err) => {
+            if err.error_len().is_none() && err.valid_up_to() + 4 > bytes.len() {
+                &bytes[..err.valid_up_to()]
+            } else {
+                bytes
+            }
+        }
+    }
+}
+
+fn read_bounded_prefix(path: &Path, max_bytes: usize) -> KomaResult<Vec<u8>> {
+    let mut file = File::open(path)?;
+    let mut buf = Vec::new();
+    file.by_ref().take(max_bytes as u64).read_to_end(&mut buf)?;
+    Ok(buf)
+}
+
+fn make_fallback_preview(
+    path: String,
+    file_name: String,
+    kind: TaskFilePreviewKind,
+    mime_type: &str,
+    size_bytes: u64,
+) -> TaskFilePreview {
+    TaskFilePreview {
+        path,
+        file_name,
+        kind,
+        mime_type: mime_type.to_string(),
+        size_bytes,
+        truncated: false,
+        text: None,
+        data_base64: None,
+    }
+}
+
+fn read_text_preview(
+    absolute: &Path,
+    path: String,
+    file_name: String,
+    size_bytes: u64,
+    kind: TaskFilePreviewKind,
+    mime_type: &str,
+    allow_lossy: bool,
+) -> KomaResult<TaskFilePreview> {
+    let raw = read_bounded_prefix(absolute, MAX_TEXT_PREVIEW_BYTES + 4)?;
+    if contains_nul_byte(&raw) {
+        return Ok(make_fallback_preview(
+            path,
+            file_name,
+            TaskFilePreviewKind::Unsupported,
+            "application/octet-stream",
+            size_bytes,
+        ));
+    }
+
+    let truncated = size_bytes > MAX_TEXT_PREVIEW_BYTES as u64;
+    let slice = if truncated && raw.len() > MAX_TEXT_PREVIEW_BYTES {
+        trim_incomplete_utf8_tail(&raw[..MAX_TEXT_PREVIEW_BYTES])
+    } else if truncated {
+        trim_incomplete_utf8_tail(&raw)
+    } else {
+        &raw[..]
+    };
+
+    let decoded = match std::str::from_utf8(slice) {
+        Ok(valid) => valid.to_string(),
+        Err(_) if allow_lossy => String::from_utf8_lossy(slice).into_owned(),
+        Err(_) => {
+            return Ok(make_fallback_preview(
+                path,
+                file_name,
+                TaskFilePreviewKind::Unsupported,
+                "application/octet-stream",
+                size_bytes,
+            ));
+        }
+    };
+
+    Ok(TaskFilePreview {
+        path,
+        file_name,
+        kind,
+        mime_type: mime_type.to_string(),
+        size_bytes,
+        truncated,
+        text: Some(strip_utf8_bom(decoded)),
+        data_base64: None,
+    })
+}
+
+fn read_preview_from_file(
+    absolute: &Path,
+    path: String,
+    file_name: String,
+    size_bytes: u64,
+) -> KomaResult<TaskFilePreview> {
+    match classify_file_name(&file_name) {
+        ClassifiedExtension::Image(mime) => {
+            if size_bytes > MAX_BINARY_PREVIEW_BYTES {
+                return Ok(make_fallback_preview(
+                    path,
+                    file_name,
+                    TaskFilePreviewKind::Oversized,
+                    mime,
+                    size_bytes,
+                ));
+            }
+            let bytes = fs::read(absolute)?;
+            Ok(TaskFilePreview {
+                path,
+                file_name,
+                kind: TaskFilePreviewKind::Image,
+                mime_type: mime.to_string(),
+                size_bytes,
+                truncated: false,
+                text: None,
+                data_base64: Some(BASE64.encode(&bytes)),
+            })
+        }
+        ClassifiedExtension::Pdf => {
+            if size_bytes > MAX_BINARY_PREVIEW_BYTES {
+                return Ok(make_fallback_preview(
+                    path,
+                    file_name,
+                    TaskFilePreviewKind::Oversized,
+                    "application/pdf",
+                    size_bytes,
+                ));
+            }
+            let bytes = fs::read(absolute)?;
+            Ok(TaskFilePreview {
+                path,
+                file_name,
+                kind: TaskFilePreviewKind::Pdf,
+                mime_type: "application/pdf".to_string(),
+                size_bytes,
+                truncated: false,
+                text: None,
+                data_base64: Some(BASE64.encode(&bytes)),
+            })
+        }
+        ClassifiedExtension::Html => {
+            // Never truncate HTML mockups so broken partial markup is never executed.
+            if size_bytes > MAX_TEXT_PREVIEW_BYTES as u64 {
+                return Ok(make_fallback_preview(
+                    path,
+                    file_name,
+                    TaskFilePreviewKind::Oversized,
+                    "text/html",
+                    size_bytes,
+                ));
+            }
+            let bytes = fs::read(absolute)?;
+            if contains_nul_byte(&bytes) {
+                return Ok(make_fallback_preview(
+                    path,
+                    file_name,
+                    TaskFilePreviewKind::Unsupported,
+                    "application/octet-stream",
+                    size_bytes,
+                ));
+            }
+            let Ok(text) = String::from_utf8(bytes) else {
+                return Ok(make_fallback_preview(
+                    path,
+                    file_name,
+                    TaskFilePreviewKind::Unsupported,
+                    "application/octet-stream",
+                    size_bytes,
+                ));
+            };
+            Ok(TaskFilePreview {
+                path,
+                file_name,
+                kind: TaskFilePreviewKind::Html,
+                mime_type: "text/html".to_string(),
+                size_bytes,
+                truncated: false,
+                text: Some(strip_utf8_bom(text)),
+                data_base64: None,
+            })
+        }
+        ClassifiedExtension::Markdown => read_text_preview(
+            absolute,
+            path,
+            file_name,
+            size_bytes,
+            TaskFilePreviewKind::Markdown,
+            "text/markdown",
+            true,
+        ),
+        ClassifiedExtension::KnownText => read_text_preview(
+            absolute,
+            path,
+            file_name,
+            size_bytes,
+            TaskFilePreviewKind::Text,
+            "text/plain",
+            true,
+        ),
+        ClassifiedExtension::KnownBinary => Ok(make_fallback_preview(
+            path,
+            file_name,
+            TaskFilePreviewKind::Unsupported,
+            "application/octet-stream",
+            size_bytes,
+        )),
+        ClassifiedExtension::Unknown => read_text_preview(
+            absolute,
+            path,
+            file_name,
+            size_bytes,
+            TaskFilePreviewKind::Text,
+            "text/plain",
+            false,
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -921,5 +1275,160 @@ mod tests {
             f.path == ".tasks/files/TSUN-001/analysis.md"
                 && f.comment_id.as_deref() == Some(c1.as_str())
         }));
+    }
+
+    #[test]
+    fn read_task_file_preview_handles_kinds_truncation_binary_and_security() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let root = temp.path().join("Koma");
+        let project = engine.init_project(&root, "Koma", "KOMA").unwrap();
+        let files_dir = root.join("files");
+        fs::create_dir_all(&files_dir).unwrap();
+
+        let png_bytes = vec![137u8, 80, 78, 71, 13, 10, 26, 10];
+        let svg_bytes = br#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>"#;
+        let pdf_bytes = b"%PDF-1.4\n%%EOF\n";
+        let html_bytes = b"<!doctype html><html><body><p>Hi</p></body></html>";
+        let mut utf8_long = String::from("a");
+        utf8_long.push_str(&"é".repeat(550_000)); // > 1 MB, odd byte offset forces mid-char cut.
+
+        fs::write(files_dir.join("shot.png"), &png_bytes).unwrap();
+        fs::write(files_dir.join("icon.svg"), svg_bytes).unwrap();
+        fs::write(files_dir.join("notes.md"), "\u{FEFF}# Hello\n").unwrap();
+        fs::write(files_dir.join("main.rs"), "fn main() {}\n").unwrap();
+        fs::write(files_dir.join("Makefile"), "all:\n\t@echo ok\n").unwrap();
+        fs::write(files_dir.join("doc.pdf"), pdf_bytes).unwrap();
+        fs::write(files_dir.join("mock.html"), html_bytes).unwrap();
+        fs::write(files_dir.join("long.txt"), utf8_long.as_bytes()).unwrap();
+        fs::write(files_dir.join("binary.dat"), [1u8, 2, 0, 3, 4]).unwrap();
+        fs::write(files_dir.join("archive.zip"), b"PK\x03\x04").unwrap();
+        fs::write(files_dir.join("unlinked.txt"), "secret").unwrap();
+        fs::write(files_dir.join("missing.txt"), "temp").unwrap();
+
+        File::create(files_dir.join("huge.html"))
+            .unwrap()
+            .set_len(MAX_TEXT_PREVIEW_BYTES as u64 + 1)
+            .unwrap();
+        File::create(files_dir.join("huge.png"))
+            .unwrap()
+            .set_len(MAX_BINARY_PREVIEW_BYTES + 1)
+            .unwrap();
+
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: project.uid.clone(),
+                title: "Preview tests".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+
+        for name in [
+            "shot.png",
+            "icon.svg",
+            "notes.md",
+            "main.rs",
+            "Makefile",
+            "doc.pdf",
+            "mock.html",
+            "long.txt",
+            "binary.dat",
+            "archive.zip",
+            "missing.txt",
+            "huge.html",
+            "huge.png",
+        ] {
+            engine
+                .add_task_file(
+                    &task.task.id,
+                    Some(&project.uid),
+                    AddTaskFileInput {
+                        path: Some(format!("files/{name}")),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        fs::remove_file(files_dir.join("missing.txt")).unwrap();
+
+        let preview = |name: &str| {
+            engine
+                .read_task_file_preview(&task.task.id, Some(&project.uid), &format!("files/{name}"))
+                .unwrap()
+        };
+
+        let png = preview("shot.png");
+        assert_eq!(png.kind, TaskFilePreviewKind::Image);
+        assert_eq!(png.mime_type, "image/png");
+        assert_eq!(
+            png.data_base64.as_deref(),
+            Some(BASE64.encode(&png_bytes).as_str())
+        );
+
+        let svg = preview("icon.svg");
+        assert_eq!(svg.kind, TaskFilePreviewKind::Image);
+        assert_eq!(svg.mime_type, "image/svg+xml");
+        assert!(svg.data_base64.is_some());
+
+        let md = preview("notes.md");
+        assert_eq!(md.kind, TaskFilePreviewKind::Markdown);
+        assert_eq!(md.text.as_deref(), Some("# Hello\n"));
+        assert!(!md.truncated);
+
+        let rs = preview("main.rs");
+        assert_eq!(rs.kind, TaskFilePreviewKind::Text);
+        assert_eq!(rs.text.as_deref(), Some("fn main() {}\n"));
+
+        let makefile = preview("Makefile");
+        assert_eq!(makefile.kind, TaskFilePreviewKind::Text);
+        assert_eq!(makefile.text.as_deref(), Some("all:\n\t@echo ok\n"));
+
+        let pdf = preview("doc.pdf");
+        assert_eq!(pdf.kind, TaskFilePreviewKind::Pdf);
+        assert_eq!(pdf.mime_type, "application/pdf");
+        assert_eq!(
+            pdf.data_base64.as_deref(),
+            Some(BASE64.encode(pdf_bytes).as_str())
+        );
+
+        let html = preview("mock.html");
+        assert_eq!(html.kind, TaskFilePreviewKind::Html);
+        assert_eq!(html.mime_type, "text/html");
+        assert_eq!(
+            html.text.as_deref(),
+            Some("<!doctype html><html><body><p>Hi</p></body></html>")
+        );
+
+        let huge_html = preview("huge.html");
+        assert_eq!(huge_html.kind, TaskFilePreviewKind::Oversized);
+        assert!(huge_html.text.is_none());
+
+        let huge_png = preview("huge.png");
+        assert_eq!(huge_png.kind, TaskFilePreviewKind::Oversized);
+        assert!(huge_png.data_base64.is_none());
+
+        let long = preview("long.txt");
+        assert_eq!(long.kind, TaskFilePreviewKind::Text);
+        assert!(long.truncated);
+        let long_text = long.text.unwrap();
+        assert!(long_text.len() <= MAX_TEXT_PREVIEW_BYTES);
+        assert!(long_text.starts_with("aé"));
+
+        let bin = preview("binary.dat");
+        assert_eq!(bin.kind, TaskFilePreviewKind::Unsupported);
+        assert!(bin.text.is_none());
+
+        let zip = preview("archive.zip");
+        assert_eq!(zip.kind, TaskFilePreviewKind::Unsupported);
+
+        // Unlinked and missing files are rejected.
+        assert!(matches!(
+            engine.read_task_file_preview(&task.task.id, Some(&project.uid), "files/unlinked.txt"),
+            Err(KomaError::NotFound(_))
+        ));
+        assert!(matches!(
+            engine.read_task_file_preview(&task.task.id, Some(&project.uid), "files/missing.txt"),
+            Err(KomaError::NotFound(_))
+        ));
     }
 }

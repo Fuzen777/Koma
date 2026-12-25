@@ -13,6 +13,7 @@ export function TaskFileRow({
   compact = false,
   commentBadgeLabel,
   onJumpToComment,
+  onPreview,
   onOpen,
   onReveal,
   onRelink,
@@ -22,6 +23,7 @@ export function TaskFileRow({
   compact?: boolean
   commentBadgeLabel?: string
   onJumpToComment?: () => void
+  onPreview?: () => void
   onOpen: () => void
   onReveal: () => void
   onRelink: () => void
@@ -43,7 +45,8 @@ export function TaskFileRow({
           {file.exists ? (
             <button
               type="button"
-              onClick={onOpen}
+              onClick={onPreview ?? onOpen}
+              title={onPreview ? strings.filePreview.previewFile : strings.filePreview.openInDefaultApp}
               className={`truncate text-left font-medium text-fg hover:underline ${
                 compact ? "text-xs" : "text-[13px]"
               }`}
@@ -84,8 +87,8 @@ export function TaskFileRow({
         <>
           <button
             type="button"
-            aria-label={strings.taskFiles.open}
-            title={strings.taskFiles.open}
+            aria-label={strings.filePreview.openInDefaultApp}
+            title={strings.filePreview.openInDefaultApp}
             onClick={onOpen}
             className={iconButton}
           >

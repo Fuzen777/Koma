@@ -26,6 +26,7 @@ import type { InheritanceDifference } from "./bindings/InheritanceDifference"
 import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
 import type { AddTaskFileInput } from "./bindings/AddTaskFileInput"
 import type { TaskFile } from "./bindings/TaskFile"
+import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
 import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
@@ -2298,6 +2299,93 @@ export function standInRemoveTaskFile(
         ),
     ),
   )
+}
+
+export function standInReadTaskFilePreview(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): TaskFilePreview {
+  const row = findStandInTask(idOrAlias, projectUid)
+  const normalized = path.replaceAll("\\", "/")
+  const linked = (row.task.files ?? []).some(
+    (file) => file.path.replaceAll("\\", "/").toLowerCase() === normalized.toLowerCase(),
+  )
+  if (!linked) {
+    throw new Error(`File '${path}' is not linked to ${row.task.id}`)
+  }
+  const fileName = normalized.split("/").pop() ?? normalized
+  const lower = fileName.toLowerCase()
+  const ext = lower.includes(".") ? lower.slice(lower.lastIndexOf(".") + 1) : ""
+
+  if (["png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "svg"].includes(ext)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" rx="16" fill="#1e293b"/><rect x="40" y="40" width="560" height="280" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><text x="320" y="176" text-anchor="middle" font-family="sans-serif" font-size="24" fill="#e2e8f0">${fileName}</text><text x="320" y="210" text-anchor="middle" font-family="monospace" font-size="13" fill="#94a3b8">Browser Preview Mock Image</text></svg>`
+    return {
+      path: normalized,
+      file_name: fileName,
+      kind: "image",
+      mime_type: "image/svg+xml",
+      size_bytes: svg.length,
+      truncated: false,
+      data_base64: btoa(svg),
+    }
+  }
+  if (ext === "md" || ext === "markdown") {
+    const markdown = `# ${fileName}\n\n> [!note]\n> Read-only preview mock rendered via \`MarkdownBody\`.\n\n| Feature | Status |\n| --- | --- |\n| Tables | Ready |\n| Mentions | @KOTO-001 |\n`
+    return {
+      path: normalized,
+      file_name: fileName,
+      kind: "markdown",
+      mime_type: "text/markdown",
+      size_bytes: markdown.length,
+      truncated: false,
+      text: markdown,
+    }
+  }
+  if (ext === "html" || ext === "htm") {
+    const html = `<!doctype html><html><body style="font-family:system-ui;padding:24px;background:#f8fafc;color:#0f172a"><h2>${fileName}</h2><p>Interactive sandboxed mockup.</p><button onclick="document.getElementById('c').textContent=Number(document.getElementById('c').textContent)+1">Clicks: <span id="c">0</span></button></body></html>`
+    return {
+      path: normalized,
+      file_name: fileName,
+      kind: "html",
+      mime_type: "text/html",
+      size_bytes: html.length,
+      truncated: false,
+      text: html,
+    }
+  }
+  if (ext === "pdf") {
+    const pdf = `%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`
+    return {
+      path: normalized,
+      file_name: fileName,
+      kind: "pdf",
+      mime_type: "application/pdf",
+      size_bytes: pdf.length,
+      truncated: false,
+      data_base64: btoa(pdf),
+    }
+  }
+  if (["exe", "dll", "zip", "7z", "bin", "mp4", "mp3", "docx", "xlsx"].includes(ext)) {
+    return {
+      path: normalized,
+      file_name: fileName,
+      kind: "unsupported",
+      mime_type: "application/octet-stream",
+      size_bytes: 2048,
+      truncated: false,
+    }
+  }
+  const text = `// Preview mock for ${normalized}\nexport function hello(): string {\n  return "Read-only preview ready"\n}\n`
+  return {
+    path: normalized,
+    file_name: fileName,
+    kind: "text",
+    mime_type: "text/plain",
+    size_bytes: text.length,
+    truncated: false,
+    text,
+  }
 }
 
 export function standInRelinkTaskFile(

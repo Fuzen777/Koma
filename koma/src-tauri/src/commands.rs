@@ -29,6 +29,7 @@ use koma_core::releases::{
 };
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
+use koma_core::task_files::TaskFilePreview;
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
 use tauri::State;
@@ -948,6 +949,27 @@ pub async fn reveal_task_file(
             .engine
             .task_file_absolute_path(&id_or_alias, project_uid.as_deref(), &path)?;
     tauri_plugin_opener::reveal_item_in_dir(absolute).map_err(opener_error)
+}
+
+/// Reads a bounded, read-only preview for one of a task's linked files.
+#[tauri::command]
+pub async fn read_task_file_preview(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+    path: String,
+) -> Result<TaskFilePreview, CommandError> {
+    let engine = Arc::clone(&state.engine);
+    tauri::async_runtime::spawn_blocking(move || {
+        engine
+            .read_task_file_preview(&id_or_alias, project_uid.as_deref(), &path)
+            .map_err(Into::into)
+    })
+    .await
+    .map_err(|error| CommandError {
+        code: "PREVIEW_FAILED".to_string(),
+        message: error.to_string(),
+    })?
 }
 
 fn cli_path_error(message: String) -> CommandError {

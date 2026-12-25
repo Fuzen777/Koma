@@ -187,6 +187,7 @@ pub fn run() {
             commands::task_has_files_folder,
             commands::open_task_file,
             commands::reveal_task_file,
+            commands::read_task_file_preview,
             commands::open_project_folder,
             commands::cli_path_status,
             commands::add_cli_to_path,

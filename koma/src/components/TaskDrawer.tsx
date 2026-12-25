@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { motion } from "motion/react"
+import { AnimatePresence, motion } from "motion/react"
 import {
   AlertTriangle,
   Ban,
@@ -63,6 +63,8 @@ import { PostCommentToGithub } from "./PostCommentToGithub"
 import { TaskGithubSection } from "./TaskGithubSection"
 import { TaskFilesSection } from "./TaskFilesSection"
 import { TaskFileRow } from "./TaskFileRow"
+import { FilePreviewModal } from "./FilePreviewModal"
+import { getPreviewableFiles, isPreviewableFilePath } from "../filePreview"
 import { PasteFileButton } from "./PasteFileButton"
 import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { SubprojectSelect } from "./SubprojectControls"
@@ -134,6 +136,7 @@ function DrawerBody({
   const [commentBody, setCommentBody] = useState("")
   const [pendingCommentFiles, setPendingCommentFiles] = useState<PendingTaskFile[]>([])
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null)
+  const [previewFilePath, setPreviewFilePath] = useState<string | null>(null)
   const [moveOpen, setMoveOpen] = useState(false)
   const [targetProjectUid, setTargetProjectUid] = useState("")
   const [rewriteMentions, setRewriteMentions] = useState(true)
@@ -185,6 +188,10 @@ function DrawerBody({
   const parentCandidates = useMemo(
     () => allTasks.filter((candidate) => candidate.task.id !== task.id),
     [allTasks, task.id],
+  )
+  const previewableFiles = useMemo(
+    () => getPreviewableFiles(detail.files ?? []),
+    [detail.files],
   )
 
   useEffect(() => {
@@ -302,7 +309,7 @@ function DrawerBody({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (event.key === "Escape" && !event.defaultPrevented && previewFilePath === null) {
         if (titleTimerRef.current !== null) {
           window.clearTimeout(titleTimerRef.current)
           titleTimerRef.current = null
@@ -316,7 +323,7 @@ function DrawerBody({
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
+  }, [onClose, previewFilePath])
 
   const handleTitleChange = (nextTitle: string) => {
     setTitleDraft(nextTitle)
@@ -1023,6 +1030,7 @@ function DrawerBody({
           files={detail.files ?? []}
           projectPath={project?.path}
           onJumpToComment={handleJumpToComment}
+          onPreviewFile={(file) => setPreviewFilePath(file.path)}
         />
 
         <SimilarTasksSection
@@ -1125,6 +1133,11 @@ function DrawerBody({
                             key={`${file.path}::${comment.id}`}
                             file={file}
                             compact
+                            onPreview={
+                              file.exists && isPreviewableFilePath(file.path)
+                                ? () => setPreviewFilePath(file.path)
+                                : undefined
+                            }
                             onOpen={() =>
                               void runFileAction(() =>
                                 openTaskFile(task.id, record.project_uid, file.path),
@@ -1235,6 +1248,28 @@ function DrawerBody({
           </div>
         </section>
       </div>
+      <AnimatePresence>
+        {previewFilePath !== null ? (
+          <FilePreviewModal
+            taskId={task.id}
+            projectUid={record.project_uid}
+            files={previewableFiles}
+            activePath={previewFilePath}
+            onSelectPath={setPreviewFilePath}
+            onClose={() => setPreviewFilePath(null)}
+            onOpen={(path) =>
+              void runFileAction(() => openTaskFile(task.id, record.project_uid, path))
+            }
+            onReveal={(path) =>
+              void runFileAction(() => revealTaskFile(task.id, record.project_uid, path))
+            }
+            onOpenTask={(id) => {
+              setPreviewFilePath(null)
+              onOpenTask(id, null)
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </motion.aside>
   )
 }

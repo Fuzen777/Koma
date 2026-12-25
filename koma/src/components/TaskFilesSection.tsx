@@ -14,6 +14,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { useTaskFileMutation } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { isPreviewableFilePath } from "../filePreview"
 import { filesFromPaste, pendingFromFiles } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
 import { TaskFileRow } from "./TaskFileRow"
@@ -24,11 +25,13 @@ export function TaskFilesSection({
   files,
   projectPath,
   onJumpToComment,
+  onPreviewFile,
 }: {
   record: TaskRecord
   files: ReadonlyArray<ResolvedTaskFile>
   projectPath: string | undefined
   onJumpToComment?: (commentId: string) => void
+  onPreviewFile?: (file: ResolvedTaskFile) => void
 }) {
   const [newFileName, setNewFileName] = useState<string | null>(null)
   const mutation = useTaskFileMutation()
@@ -176,6 +179,11 @@ export function TaskFilesSection({
                 commentBadgeLabel={commentBadgeLabel}
                 onJumpToComment={
                   commentId && onJumpToComment ? () => onJumpToComment(commentId) : undefined
+                }
+                onPreview={
+                  onPreviewFile && file.exists && isPreviewableFilePath(file.path)
+                    ? () => onPreviewFile(file)
+                    : undefined
                 }
                 onOpen={() => void run(() => openTaskFile(taskId, projectUid, file.path))}
                 onReveal={() => void run(() => revealTaskFile(taskId, projectUid, file.path))}

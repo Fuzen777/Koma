@@ -463,6 +463,36 @@ export const strings = {
     failedTitle: "Could Not Update Files",
   },
 
+  filePreview: {
+    dialogLabel: "File Preview",
+    previewFile: "Preview File",
+    previousFile: "Previous File",
+    nextFile: "Next File",
+    fitToView: "Fit to View",
+    actualSize: "Actual Size",
+    rendered: "Rendered",
+    source: "Source",
+    wordWrap: "Word Wrap",
+    copyContent: "Copy Content",
+    copiedContent: "Copied",
+    copyFailedTitle: "Could Not Copy Content",
+    openInDefaultApp: "Open in Default App",
+    revealInExplorer: "Reveal in Explorer",
+    closePreview: "Close Preview",
+    loading: "Loading file preview…",
+    loadFailed: "Could not load file preview.",
+    truncatedNotice: "Showing the first 1 MB of this file.",
+    unsupportedTitle: "Preview Not Available",
+    unsupportedBody:
+      "This file format cannot be previewed in Koma. Open it in its default app or reveal it in Explorer.",
+    oversizedTitle: "File Too Large to Preview",
+    oversizedBody:
+      "This file exceeds Koma's in-app preview limit. Open it in its default app or reveal it in Explorer.",
+    sandboxNotice: "Interactive preview runs in an isolated sandbox.",
+    pdfFrameTitle: "PDF Preview",
+    htmlFrameTitle: "HTML Preview",
+  },
+
   whatsNew: {
     aboutHeading: "About",
     updatedToastTitle: (version: string) => `Updated to v${version}`,

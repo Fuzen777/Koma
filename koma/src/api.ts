@@ -51,6 +51,7 @@ import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { SyncResolutionSummary } from "./bindings/SyncResolutionSummary"
 import type { TaskDetail } from "./bindings/TaskDetail"
+import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
@@ -80,6 +81,7 @@ import {
   standInSimilarTasks,
   standInRemoveTaskFile,
   standInRelinkTaskFile,
+  standInReadTaskFilePreview,
   standInAddWatchedRoot,
   standInAppChangelog,
   standInAppMeta,
@@ -840,6 +842,18 @@ export async function revealTaskFile(
     return
   }
   await invoke<void>("reveal_task_file", { idOrAlias, projectUid, path })
+}
+
+/** Reads a bounded, read-only preview payload for a file linked to a task. */
+export async function readTaskFilePreview(
+  idOrAlias: string,
+  projectUid: string | null,
+  path: string,
+): Promise<TaskFilePreview> {
+  if (!isTauri()) {
+    return standInReadTaskFilePreview(idOrAlias, projectUid, path)
+  }
+  return invoke<TaskFilePreview>("read_task_file_preview", { idOrAlias, projectUid, path })
 }
 
 /** Opens a project's root folder in File Explorer (the browser preview only logs it). */
