@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-161",
+  "aliases": [],
+  "title": "Fix Divergence and Notification Center Click Routing",
+  "description": "## Steps to Reproduce\n\n## Expected\n\n- Move to the relevant tab\n- Show in the notification what project it’s affecting\n\n## Actual\n\n- Clicking does nothing at all\n\n## Notes\n\nAlso check if other notifications properly redirect to where it matters and give the appropriate info.\n",
+  "type": "bug",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "02a6269a-fdb1-40d9-b89d-656dba02132d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Divergence Alert Context & Click Destination**: Include the affected project's name in both in-app (`App.tsx` `handleWatchEvent`) and desktop (`src-tauri/src/events.rs` `emit_desktop_alerts`) divergence notifications, and attach a structured target (`divergence:<projectUid>` with project name label). Clicking a divergence notification in the Notification Center or desktop overlay — or clicking the quick `Review Sync` action on the live in-app toast — switches to that project and opens its `DivergenceModal` directly (if the project no longer has divergences or is already resolved, still switch to the project cleanly).\n2. **Coalescing & Repeat Suppression**: Forward `target`, `detail`, `coalesceKey`, and `coalescedCopy` through `koma/src/toast.ts` to `@fuzen/ui`. Use a per-project `coalesceKey` (`divergence:<projectUid>`) for both desktop and in-app divergence alerts, AND suppress duplicate in-app divergence notifications for a project while it already has active divergence (resetting once the project's `divergence_count` drops back to `0` or sync resolves). Distinct projects still receive separate, clearly named entries.\n3. **Full Entity Notification Click Routing**: Build a small shared notification target helper (`task:<id>` / `task:<projectUid>:<id>`, `project:<projectUid>`, `divergence:<projectUid>`, `whats-new:`) handled identically by both `NotificationHistoryDrawer.onSelect` and `watchOpenedNotifications`:\n   - Task targets (`Ready for Review`, `Task Created`, task moved/parked/restored/updated/check run/GitHub posted/file attached): switch to the task's project view AND open the `TaskDrawer` for that task.\n   - Project / sync targets (sync resolved, project initialized/archived/restored, inheritance applied, subproject saved): switch to that project (or its subproject where applicable) and include the project name if missing.\n   - `Updated to vX.Y.Z` (`What's New`): attach `whats-new:` target so clicking it later in the Notification Center opens the What's New dialog.\n   - Low-context clipboard/preference/refresh toasts (e.g., `Copied ID`, `Projects Refreshed`, `Preferences Saved`) stay non-clickable.\n\n**Current state**: `koma/src/toast.ts` strips `target`, `detail`, `coalesceKey`, and `coalescedCopy` before calling `@fuzen/ui`'s `fuzen.show(...)`. `App.tsx` (`handleWatchEvent`, lines 764–773) and `koma/src-tauri/src/events.rs` (`emit_desktop_alerts`, lines 33–42) omit the project name and `target` on divergence alerts. Both `watchOpenedNotifications` and `NotificationHistoryDrawer.onSelect` in `App.tsx` only handle `task:<id>` (opening `TaskDrawer` without switching projects).\n\n**Assumed, not discussed**: If a notification points to a deleted task or unregistered/archived project, handle gracefully without crashing (e.g., switch to project or no-op safely); keep existing `NotificationHistoryDrawer` UI chrome from `@fuzen/ui` unchanged.\n\n**Effort (`m`)**: Medium cross-stack fix spanning `koma/src-tauri/src/events.rs`, `koma/src/toast.ts`, shared notification target parsing/routing helper + unit tests, `koma/src/App.tsx`, `koma/src/strings.ts`, and entity `pushToast` call sites across task/project views and modals.",
+      "created_at": "2026-12-25T19:12:02Z",
+      "updated_at": "2026-12-25T19:12:02Z"
+    },
+    {
+      "id": "b0c9422a-3e48-455b-bf1c-3eb49aab54b6",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `Engine::project_name` in `koma/core/src/engine.rs` and updated `koma/src-tauri/src/events.rs` so desktop divergence alerts include the project name, target (`divergence:<projectUid>`), and per-project `coalesceKey`, while review-ready desktop alerts include `task:<projectUid>/<id>`. Added shared `notificationTargets.ts` helpers + unit tests, forwarded `detail`, `coalesceKey`, `coalesceScope`, `coalescedCopy`, `target`, and `recordHistory` through `toast.ts`, added per-project repeat divergence suppression (cleared when `divergence_count` drops to 0) and a **Review Sync** action on live in-app divergence toasts, routed both `NotificationHistoryDrawer.onSelect` and `watchOpenedNotifications` through one `handleNotificationTarget` handler (switching projects and opening `DivergenceModal`, `TaskDrawer`, What's New, or Settings), wired entity targets across `App.tsx`, `NewTaskModal.tsx`, `TaskDrawer.tsx`, `CheckRunForm.tsx`, `useSyncLatest.ts`, `ProjectListView.tsx`, `ProjectSourceActions.tsx`, `InheritanceReview.tsx`, and `useStartupAgentsMdCheck.ts`, updated `FEATURES.md`, and bumped patch version `0.1.150` → `0.1.151`.\n- **Verification**: Full Rust checks passed (`cargo fmt`, `clippy -D warnings`, 245 core + 8 CLI/MCP + 6 lib tests) and `npm run check` passed (`tsc`, `eslint --max-warnings 0`, 53 Vitest files / 274 tests including `notificationTargets.test.ts`). Created manual visual check `notification-center-click-routing-and-divergence-alerts` with agent evidence; moved to `review`.\n- **Decided autonomously**: Used derived render state (`dismissedDivergenceNonce`) in `ProjectWorkspace` instead of `setState` inside `useEffect` to satisfy React Compiler ESLint rules without cascading renders.",
+      "created_at": "2026-12-25T19:55:44Z",
+      "updated_at": "2026-12-25T19:55:44Z"
+    }
+  ],
+  "effort": "m",
+  "template": "bug",
+  "created_version": "0.1.145",
+  "review_since": "2026-12-25T19:55:44Z",
+  "changelog_entry": "**Clickable Notifications & Project Context** - Include the affected project name on sync divergence alerts, suppress duplicate divergence spam per project, and route Notification Center and desktop alert clicks directly to the relevant project, Sync modal, task drawer, or What's New dialog.",
+  "changelog_icon": "bell",
+  "files": [
+    {
+      "path": ".tasks/files/KOMA-161/Screenshot 2026-12-25 200156.png"
+    }
+  ],
+  "created_at": "2026-12-25T19:03:05Z",
+  "updated_at": "2026-12-25T19:55:44Z",
+  "closed_at": null
+}

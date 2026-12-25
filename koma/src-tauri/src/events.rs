@@ -31,14 +31,22 @@ fn emit_desktop_alerts(app: &AppHandle, event: &WatchEvent) {
     };
     let settings = state.engine.get_settings().unwrap_or_default();
     if event.has_divergence && settings.notify_sync_divergence {
+        let project_name = state.engine.project_name(&event.project_uid);
+        let message = match project_name.as_deref() {
+            Some(name) => format!("{name}: Task files changed on disk and need sync review."),
+            None => "Task files changed on disk and need sync review.".to_string(),
+        };
+        let target_id = format!("divergence:{}", event.project_uid);
+        let target_label = project_name.as_deref().unwrap_or("Project");
+        let coalesce_key = format!("divergence:{}", event.project_uid);
         crate::notifications::notify_desktop(
             app,
             &settings,
             NotificationTone::Warning,
             "Sync Divergence Detected",
-            "Task files changed on disk and need sync review.",
-            None,
-            Some("divergence"),
+            message,
+            Some((target_id.as_str(), target_label)),
+            Some(coalesce_key.as_str()),
         );
     }
     if settings.notify_review_ready {
@@ -48,7 +56,7 @@ fn emit_desktop_alerts(app: &AppHandle, event: &WatchEvent) {
                 .get_task(task_id, Some(event.project_uid.as_str()))
                 && record.status_group == StatusGroup::Review
             {
-                let target_id = format!("task:{}", record.task.id);
+                let target_id = format!("task:{}/{}", record.project_uid, record.task.id);
                 crate::notifications::notify_desktop(
                     app,
                     &settings,

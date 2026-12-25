@@ -14,6 +14,7 @@ import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../qu
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
+import { projectNotificationTarget, taskNotificationTarget } from "../notificationTargets"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { SegmentedControl } from "./SegmentedControl"
 
@@ -112,10 +113,16 @@ export function CheckRunForm({
       })
       const moved = await moveGatedTasks(move)
       if (moved.length > 0) {
+        const projectName = projects.find((project) => project.uid === projectUid)?.name ?? ""
         pushToast({
           tone: "success",
           title: move === "done" ? strings.checks.movedDoneTitle : strings.checks.sentBackTitle,
           message: moved.join(", "),
+          detail: projectName || undefined,
+          target:
+            moved.length === 1
+              ? taskNotificationTarget(moved[0], projectName, projectUid)
+              : projectNotificationTarget(projectUid, projectName),
         })
       }
       onDone()

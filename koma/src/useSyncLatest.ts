@@ -4,6 +4,10 @@ import { formatApiError } from "./api"
 import { useResolveProjectSync } from "./queries"
 import { strings } from "./strings"
 import { useToast } from "./toast"
+import {
+  divergenceNotificationTarget,
+  projectNotificationTarget,
+} from "./notificationTargets"
 
 /**
  * One-click Sync Latest: each divergent task keeps whichever side changed most recently.
@@ -26,6 +30,10 @@ export function useSyncLatest(project: ProjectSummary) {
         message: `${project.name}: ${summary.pushed_count} ${strings.divergence.pushedCount}, ${summary.pulled_count} ${strings.divergence.pulledCount}.${
           left > 0 ? ` ${left} ${strings.divergence.leftForReview}` : ""
         }`,
+        target:
+          left > 0
+            ? divergenceNotificationTarget(project.uid, project.name)
+            : projectNotificationTarget(project.uid, project.name),
       })
       return summary
     } catch (error) {

@@ -2388,6 +2388,15 @@ impl Engine {
         })
     }
 
+    /// Looks up a registered project's display name by UID, returning `None` if absent.
+    pub fn project_name(&self, project_uid: &str) -> Option<String> {
+        self.db
+            .find_project(project_uid)
+            .ok()
+            .flatten()
+            .map(|project| project.name)
+    }
+
     pub(crate) fn require_project(&self, project_uid: &str) -> KomaResult<StoredProject> {
         self.db.find_project(project_uid)?.ok_or_else(|| {
             KomaError::ProjectNotFound(format!("Project '{project_uid}' is not registered"))

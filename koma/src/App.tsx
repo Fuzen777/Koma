@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { parseChangelog, releasesUpTo, type ChangelogRelease, type WhatsNewMode } from "@fuzen/ui/core"
+import {
+  parseChangelog,
+  releasesUpTo,
+  type ChangelogRelease,
+  type NotificationTarget,
+  type WhatsNewMode,
+} from "@fuzen/ui/core"
 import { WhatsNewModal } from "@fuzen/ui/react"
 import changelogIcons from "virtual:fuzen-changelog-icons"
 import { formatApiError, openExternalUrl, showMainWindow } from "./api"
@@ -101,6 +107,12 @@ import {
 import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
 import { TabCountBadge } from "./components/TabCountBadge"
 import { useToast } from "./toast"
+import {
+  divergenceNotificationTarget,
+  parseNotificationTarget,
+  projectNotificationTarget,
+  whatsNewNotificationTarget,
+} from "./notificationTargets"
 import { ArchiveView } from "./views/ArchiveView"
 import { CommandCenterView } from "./views/CommandCenterView"
 import { DivergenceModal } from "./views/DivergenceModal"
@@ -146,6 +158,7 @@ function ProjectWorkspace({
   doneBoardDays,
   doneBoardLimit,
   searchFocusTrigger,
+  openDivergenceNonce = 0,
   onReturnToParent,
   onSelectTab,
   onSelectTask,
@@ -162,6 +175,7 @@ function ProjectWorkspace({
   doneBoardDays: number
   doneBoardLimit: number
   searchFocusTrigger: number
+  openDivergenceNonce?: number
   onReturnToParent: () => void
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
@@ -185,6 +199,15 @@ function ProjectWorkspace({
     confirmDirection: ProjectSyncDirection | null
     session: number
   }>({ open: false, confirmDirection: null, session: 0 })
+  const [dismissedDivergenceNonce, setDismissedDivergenceNonce] = useState(0)
+  const autoOpenDivergence =
+    openDivergenceNonce > 0 &&
+    openDivergenceNonce !== dismissedDivergenceNonce &&
+    (project.divergence_count > 0 || (syncStatus?.divergences.length ?? 0) > 0)
+  const effectiveSyncOpen = syncModalState.open || autoOpenDivergence
+  const effectiveSyncSession = autoOpenDivergence
+    ? `divergence-${openDivergenceNonce}`
+    : String(syncModalState.session)
   /** Tasks the Custom board leaves out, shown alone in the List until cleared. */
   const [listOnly, setListOnly] = useState<{
     projectUid: string
@@ -360,18 +383,19 @@ function ProjectWorkspace({
       </motion.div>
 
       <AnimatePresence>
-        {syncModalState.open ? (
+        {effectiveSyncOpen ? (
           <DivergenceModal
-            key={`${project.uid}:${syncModalState.session}`}
+            key={`${project.uid}:${effectiveSyncSession}`}
             project={project}
             initialConfirmDirection={syncModalState.confirmDirection}
-            onClose={() =>
+            onClose={() => {
+              setDismissedDivergenceNonce(openDivergenceNonce)
               setSyncModalState((prev) => ({
                 ...prev,
                 open: false,
                 confirmDirection: null,
               }))
-            }
+            }}
           />
         ) : null}
       </AnimatePresence>
@@ -749,6 +773,7 @@ function KomaShell() {
         title: strings.whatsNew.updatedToastTitle(appMeta.version),
         message: strings.whatsNew.updatedToastBody(previousVersion),
         durationMs: 12000,
+        target: whatsNewNotificationTarget(strings.whatsNew.openAction),
         action: {
           label: strings.whatsNew.openAction,
           onClick: () =>
@@ -773,6 +798,43 @@ function KomaShell() {
     })
   }, [allReleases, appMeta, initialLastRun, settings])
   const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const allTasksRef = useRef(allTasks)
+  useEffect(() => {
+    allTasksRef.current = allTasks
+  }, [allTasks])
+  const [divergenceRequest, setDivergenceRequest] = useState<{
+    projectUid: string
+    nonce: number
+  } | null>(null)
+  const notifiedDivergenceProjectsRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const activeSet = notifiedDivergenceProjectsRef.current
+    if (activeSet.size === 0) {
+      return
+    }
+    const byUid = new Map(unorderedProjects.map((project) => [project.uid, project]))
+    for (const uid of [...activeSet]) {
+      const proj = byUid.get(uid)
+      if (!proj || proj.divergence_count === 0) {
+        activeSet.delete(uid)
+      }
+    }
+  }, [unorderedProjects])
+
+  const openProjectDivergence = useCallback(
+    (projectUid: string) => {
+      const targetProject = projectsRef.current.find((proj) => proj.uid === projectUid)
+      if (!targetProject) {
+        return
+      }
+      setNav((prev) => selectProjectRoute(prev, projectUid))
+      if (targetProject.divergence_count > 0) {
+        setDivergenceRequest((prev) => ({ projectUid, nonce: (prev?.nonce ?? 0) + 1 }))
+      }
+    },
+    [setNav],
+  )
+
   const scanRoots = useScanWatchedRoots()
 
   const resolvedKeybinds = useMemo(() => resolveKeybinds(settings), [settings])
@@ -783,15 +845,29 @@ function KomaShell() {
 
   const handleWatchEvent = useCallback(
     (event: WatchEvent) => {
-      if (event.has_divergence) {
-        pushToast({
-          tone: "warning",
-          title: strings.notices.divergenceDetectedTitle,
-          message: strings.notices.divergenceDetectedBody,
-        })
+      if (!event.has_divergence) {
+        return
       }
+      if (notifiedDivergenceProjectsRef.current.has(event.project_uid)) {
+        return
+      }
+      notifiedDivergenceProjectsRef.current.add(event.project_uid)
+      const projectName =
+        projectsRef.current.find((proj) => proj.uid === event.project_uid)?.name ??
+        strings.notices.unknownProjectLabel
+      pushToast({
+        tone: "warning",
+        title: strings.notices.divergenceDetectedTitle,
+        message: `${projectName}: ${strings.notices.divergenceDetectedBody}`,
+        coalesceKey: `divergence:${event.project_uid}`,
+        target: divergenceNotificationTarget(event.project_uid, projectName),
+        action: {
+          label: strings.divergence.reviewAction,
+          onClick: () => openProjectDivergence(event.project_uid),
+        },
+      })
     },
-    [pushToast],
+    [openProjectDivergence, pushToast],
   )
 
   const openNewTaskRef = useRef<() => void>(() => {})
@@ -1104,6 +1180,7 @@ function KomaShell() {
               ? strings.projectsPage.archivedToastTitle
               : strings.projectsPage.restoredToastTitle,
             message: project.name,
+            target: archived ? undefined : projectNotificationTarget(project.uid, project.name),
             action: archived
               ? {
                   label: strings.actions.undo,
@@ -1155,6 +1232,9 @@ function KomaShell() {
               ? strings.subprojects.archivedToastTitle
               : strings.subprojects.unarchivedToastTitle,
             message: subprojectName,
+            target: archived
+              ? undefined
+              : projectNotificationTarget(projectUid, subprojectName, subprojectId),
             action: archived
               ? {
                   label: strings.actions.undo,
@@ -1308,11 +1388,57 @@ function KomaShell() {
 
   const keepHistory = settings?.notification_keep_history ?? true
 
+  const handleNotificationTarget = useCallback(
+    (target: NotificationTarget | undefined | null) => {
+      const parsed = parseNotificationTarget(target)
+      if (!parsed) {
+        return
+      }
+      if (parsed.kind === "divergence") {
+        openProjectDivergence(parsed.projectUid)
+        return
+      }
+      if (parsed.kind === "project") {
+        if (!projectsRef.current.some((proj) => proj.uid === parsed.projectUid)) {
+          return
+        }
+        setNav((prev) =>
+          parsed.subprojectId
+            ? selectSubprojectRoute(prev, parsed.projectUid, parsed.subprojectId)
+            : selectProjectRoute(prev, parsed.projectUid),
+        )
+        return
+      }
+      if (parsed.kind === "task") {
+        const resolvedProjectUid =
+          parsed.projectUid ??
+          allTasksRef.current.find(
+            (rec) => rec.task.id.toLowerCase() === parsed.taskId.toLowerCase(),
+          )?.project_uid ??
+          null
+        if (
+          resolvedProjectUid &&
+          projectsRef.current.some((proj) => proj.uid === resolvedProjectUid)
+        ) {
+          setNav((prev) => selectProjectRoute(prev, resolvedProjectUid))
+        }
+        handleOpenTaskById(parsed.taskId, resolvedProjectUid)
+        return
+      }
+      if (parsed.kind === "whats-new") {
+        openWhatsNewHistory()
+        return
+      }
+      if (parsed.kind === "settings") {
+        setNav((prev) => selectTopLevelRoute(prev, "settings"))
+      }
+    },
+    [handleOpenTaskById, openProjectDivergence, openWhatsNewHistory, setNav],
+  )
+
   useEffect(() => {
     const stopOpened = watchOpenedNotifications((target) => {
-      if (target?.id.startsWith("task:")) {
-        handleOpenTaskById(target.id.slice(5), null)
-      }
+      handleNotificationTarget(target)
     })
     const stopMissed = watchMissedNotifications((notification) => {
       recordMissed({
@@ -1328,7 +1454,7 @@ function KomaShell() {
       stopOpened()
       stopMissed()
     }
-  }, [handleOpenTaskById, recordMissed])
+  }, [handleNotificationTarget, recordMissed])
 
   return (
     <TaskHoverProvider tasks={allTasks} projects={projects}>
@@ -1460,6 +1586,11 @@ function KomaShell() {
                   doneBoardDays={settings?.done_board_days ?? 14}
                   doneBoardLimit={settings?.done_board_limit ?? 15}
                   searchFocusTrigger={searchFocusTrigger}
+                  openDivergenceNonce={
+                    divergenceRequest?.projectUid === selectedProject.uid
+                      ? divergenceRequest.nonce
+                      : 0
+                  }
                   onReturnToParent={() =>
                     setNav((prev) => selectProjectRoute(prev, selectedProject.uid))
                   }
@@ -1666,9 +1797,7 @@ function KomaShell() {
             onClose={() => setNotifDrawerOpen(false)}
             onSelect={(entry) => {
               markNotifRead(entry.id)
-              if (entry.target?.id.startsWith("task:")) {
-                handleOpenTaskById(entry.target.id.slice(5), null)
-              }
+              handleNotificationTarget(entry.target)
               setNotifDrawerOpen(false)
             }}
             onRemove={removeNotifHistory}

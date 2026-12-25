@@ -5,6 +5,7 @@ import { useProjectSources } from "../projectSources"
 import { useInitProject } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { projectNotificationTarget } from "../notificationTargets"
 
 const secondaryButtonClass =
   "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
@@ -62,6 +63,7 @@ export function ProjectSourceActions({
         tone: "success",
         title: strings.settings.initSuccessTitle,
         message: `${created.name} (${created.prefix})`,
+        target: projectNotificationTarget(created.uid, created.name),
       })
     } catch (error) {
       pushToast({

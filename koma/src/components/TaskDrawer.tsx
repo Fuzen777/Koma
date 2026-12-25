@@ -53,6 +53,7 @@ import {
   type RelatedLink,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { projectNotificationTarget, taskNotificationTarget } from "../notificationTargets"
 import { MarkdownBody } from "./MarkdownBody"
 import { MarkdownEditor } from "./MarkdownEditor"
 import { EffortSelect } from "./EffortBadge"
@@ -429,10 +430,14 @@ function DrawerBody({
       setMoveOpen(false)
       const warningText =
         result.warnings.length > 0 ? ` ${result.warnings.join(" ")}` : ""
+      const destination = projects.find((candidate) => candidate.uid === dest)
+      const destinationName = destination?.name ?? strings.notices.unknownProjectLabel
       pushToast({
         tone: "success",
         title: strings.taskDrawer.movedToastTitle,
         message: `${result.old_id} → ${result.new_id}.${warningText}`,
+        detail: destinationName,
+        target: taskNotificationTarget(result.new_id, destinationName, dest),
       })
       onMovedTask(result, dest)
     } catch (error) {
@@ -467,6 +472,8 @@ function DrawerBody({
         tone: "info",
         title: strings.taskDrawer.deletedToastTitle,
         message: `${task.id} — ${task.title}`,
+        detail: project?.name ?? record.project_name,
+        target: projectNotificationTarget(record.project_uid, project?.name ?? record.project_name),
       })
       onDeletedTask()
     } catch (error) {

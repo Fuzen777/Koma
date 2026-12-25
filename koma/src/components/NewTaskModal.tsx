@@ -20,6 +20,7 @@ import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
 import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useToast } from "../toast"
+import { taskNotificationTarget } from "../notificationTargets"
 import { MarkdownEditor } from "./MarkdownEditor"
 import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { isStructuredTemplate } from "../templateStructure"
@@ -313,10 +314,13 @@ export function NewTaskModal({
           })
         }
       }
+      const targetProjectName = selectedProject?.name ?? created.project_name
       pushToast({
         tone: "success",
         title: strings.newTaskModal.createdToastTitle,
         message: `${created.task.id} — ${created.task.title}`,
+        detail: targetProjectName,
+        target: taskNotificationTarget(created.task.id, targetProjectName, created.project_uid),
       })
       onCreated(withFiles)
     } catch (error) {

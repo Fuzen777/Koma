@@ -50,6 +50,7 @@ import {
   type ListSortState,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { projectNotificationTarget } from "../notificationTargets"
 
 /** Headers that sort by a shared Sort By key; Status and Type sort the List alone. */
 const KEY_FOR_HEADER: Partial<Record<ListSortField, SortKey>> = {
@@ -110,7 +111,8 @@ export function ProjectListView({
       pushToast({
         tone: "success",
         title: strings.github.syncedTitle,
-        message: `${report.imported.length} ${strings.github.importedSuffix}, ${report.updated_tasks.length + report.updated_issues.length} ${strings.github.updatedSuffix}`,
+        message: `${project.name}: ${report.imported.length} ${strings.github.importedSuffix}, ${report.updated_tasks.length + report.updated_issues.length} ${strings.github.updatedSuffix}`,
+        target: projectNotificationTarget(project.uid, project.name),
       })
     } catch (error) {
       pushToast({ tone: "error", title: strings.github.failedTitle, message: formatApiError(error) })

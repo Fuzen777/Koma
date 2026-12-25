@@ -1071,6 +1071,7 @@ export const strings = {
     bannerPluralItems: "tasks differ from .tasks/",
     parseWarningsLabel: "Parse Warnings",
     reviewButton: "Review Divergences…",
+    reviewAction: "Review Sync",
     pushAppToRepo: "Push App to Repo",
     pullRepoToApp: "Pull Repo to App",
     syncLatest: "Sync Latest",
@@ -1660,6 +1661,7 @@ export const strings = {
   notices: {
     divergenceDetectedTitle: "Workspace Divergence Detected",
     divergenceDetectedBody: "Files in .tasks/ changed externally. Review before pushing or pulling.",
+    unknownProjectLabel: "Project",
     externalTasksUpdatedTitle: "Tasks Updated Externally",
     externalTasksUpdatedBody: "Background changes in .tasks/ were synced into Koma.",
     projectsRefreshedTitle: "Projects Refreshed",

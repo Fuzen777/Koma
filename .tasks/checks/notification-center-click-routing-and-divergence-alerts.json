@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "notification-center-click-routing-and-divergence-alerts",
+  "title": "Notification Center Click Routing and Divergence Alerts",
+  "steps": "1. Trigger a workspace sync divergence in a tracked project (edit a .tasks/*.json file externally while Koma is open and while unfocused); confirm both the in-app and desktop notifications include the affected project's name and do not spam repeated duplicate rows for the same project while divergence stays active.\n2. Click Review Sync on the live toast, then click the Divergence entry inside the Notification Center (and desktop overlay); confirm Koma switches to that project and opens its Divergence review modal directly (and simply switches to the project once divergence is already resolved).\n3. Create a task, move a task, or open the Notification Center on a Task Created / Ready for Review entry; click it and confirm Koma switches to the task's project and opens the Task Drawer.\n4. Click a project-scoped notification (e.g. GitHub Sync / Sync Resolved), Updated to v..., or AGENTS.md / skills refresh notification in the Notification Center and confirm it navigates to the relevant project, What's New dialog, or Settings.",
+  "expected": "Every entity notification names its affected project where relevant, avoids duplicate divergence spam per project while divergence stays active, and navigates cleanly to the relevant project, Sync Divergence modal, Task Drawer, What's New dialog, or Settings when clicked from the Notification Center or desktop overlay.",
+  "tasks": [
+    "KOMA-161"
+  ],
+  "runs": [
+    {
+      "id": "7e17ddd4-319e-4d25-928d-310eb33b259f",
+      "result": "passed",
+      "evidence": "Rust checks (cargo fmt, clippy -D warnings, 245 core + 8 CLI/MCP + 6 lib tests) and npm run check (tsc, eslint --max-warnings 0, 53 Vitest files / 274 tests including notificationTargets.test.ts) passed with zero warnings/errors.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T19:55:43Z"
+    }
+  ],
+  "created_at": "2026-12-25T19:55:43Z",
+  "updated_at": "2026-12-25T19:55:43Z"
+}

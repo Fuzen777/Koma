@@ -5,6 +5,7 @@ import type { ReviewChoice } from "../bindings/ReviewChoice"
 import { useApplyInheritanceReview, useInheritanceReview } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { projectNotificationTarget } from "../notificationTargets"
 
 /**
  * The review that makes a project follow the global configuration (KOMA-061): every difference
@@ -23,7 +24,12 @@ export function InheritanceReview({ project }: { project: ProjectSummary }) {
     try {
       await applyReview.mutateAsync({ projectUid: project.uid, choices })
       setOpen(false)
-      pushToast({ tone: "success", title: strings.inheritance.appliedTitle, message: project.name })
+      pushToast({
+        tone: "success",
+        title: strings.inheritance.appliedTitle,
+        message: project.name,
+        target: projectNotificationTarget(project.uid, project.name),
+      })
     } catch (error) {
       pushToast({
         tone: "error",
