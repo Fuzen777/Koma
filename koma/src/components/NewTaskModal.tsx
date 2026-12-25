@@ -11,6 +11,7 @@ import {
   evaluateTemplateSwitch,
   type NewTaskDraft,
 } from "../draftState"
+import { normalizeInitialRelated } from "../newTaskLauncher"
 import { useCreateTask, useSettings, useTaskFileMutation } from "../queries"
 import { functionKeyLabel, isPlainEnterSubmit, matchNewTaskModalShortcut } from "../shortcuts"
 import { strings } from "../strings"
@@ -43,8 +44,10 @@ interface NewTaskModalProps {
   statusOverride?: string | null
   /** Type that wins over the template's default, e.g. from a column's New Task With Type menu. */
   typeOverride?: string | null
-  /** Parent Task to start with, e.g. the done task a follow-up continues. */
+  /** Parent Task to start with, e.g. the task a follow-up continues. */
   initialParent?: string | null
+  /** Related task IDs to start with, e.g. when launched via Create Related…. */
+  initialRelated?: ReadonlyArray<string> | null
   /** Template to start from instead of the project default. */
   initialTemplateId?: string | null
   /** Subproject to preselect, when it belongs to the starting project. */
@@ -74,6 +77,7 @@ export function NewTaskModal({
   statusOverride = null,
   typeOverride = null,
   initialParent = null,
+  initialRelated = null,
   initialTemplateId = null,
   initialSubproject = null,
   onClose,
@@ -123,9 +127,11 @@ export function NewTaskModal({
       settings,
       typeOverride,
     )
+    const normalizedRelated = normalizeInitialRelated(initialRelated)
     return keepOverrides({
       ...initialDraft,
       parent: initialParent ?? "",
+      related: normalizedRelated.length > 0 ? normalizedRelated : initialDraft.related,
       subproject: resolvedInitialSubproject ?? initialDraft.subproject,
     })
   })

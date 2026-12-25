@@ -1,10 +1,14 @@
 import { createContext, useContext } from "react"
+import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import { findActiveSubproject } from "./subprojects"
 
 /** Ways to open New Task from deep in the views without threading callbacks through each one. */
 export interface NewTaskLauncher {
-  /** Opens New Task in the done task's project, with it as Parent Task and the Follow-Up template. */
+  /** Opens New Task in the task's project, with it as Parent Task and the Follow-Up template. */
   openFollowUp: (record: TaskRecord) => void
+  /** Opens New Task in the task's project, pre-linked in Related with the project default template. */
+  openRelated: (record: TaskRecord) => void
 }
 
 export const NewTaskLauncherContext = createContext<NewTaskLauncher | null>(null)
@@ -19,4 +23,46 @@ export function resolveFollowUpTemplateId(
   globalFollowUpTemplate: string | null | undefined,
 ): string | null {
   return projectFollowUpTemplate || globalFollowUpTemplate || null
+}
+
+/**
+ * Resolves which active subproject a task launched from a context menu should inherit:
+ * prefers the clicked task's active subproject, falling back to the open route subproject
+ * when viewing the same project.
+ */
+export function resolveInheritedSubproject(
+  projectConfig: ProjectConfig | undefined,
+  taskSubproject: string | null | undefined,
+  routeProjectUid: string | null,
+  recordProjectUid: string,
+  currentRouteSubproject: string | null,
+): string | null {
+  return (
+    findActiveSubproject(projectConfig, taskSubproject)?.id ??
+    (routeProjectUid === recordProjectUid ? currentRouteSubproject : null)
+  )
+}
+
+/** Trims, drops blanks, and deduplicates initial Related task IDs while preserving order. */
+export function normalizeInitialRelated(
+  initialRelated: ReadonlyArray<string> | null | undefined,
+): string[] {
+  if (!initialRelated || initialRelated.length === 0) {
+    return []
+  }
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const rawId of initialRelated) {
+    const trimmed = rawId.trim()
+    if (!trimmed) {
+      continue
+    }
+    const key = trimmed.toLowerCase()
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    result.push(trimmed)
+  }
+  return result
 }

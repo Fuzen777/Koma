@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-165",
+  "aliases": [],
+  "title": "Create Follow-Up and Related Tasks From Task Right-Click Menu",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "79881cf0-8486-45eb-805d-8a1a1ef0c8eb",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Creation Actions on All Tasks**: Show both **Create Follow-Up…** (sets `parent` to the clicked task, uses project/global Follow-Up template, inherits active subproject) and **Create Related…** (pre-populates `related: [taskId]`, uses the project's regular default template, inherits active subproject) in `TaskContextMenu` for **all** tasks (both Done and non-Done).\n2. **Surfaces**: Keep on existing `TaskContextMenu` surfaces (Board, Parked, and Archive cards); do not add a new context menu to Project List rows.\n\n**Current state**: `koma/src/components/TaskContextMenu.tsx` (lines 75–89) currently gates `followUpGroup` behind `record.status_group === \"done\"`. `koma/src/newTaskLauncher.ts` and `koma/src/App.tsx` wire `openFollowUp(record)` into `modalSession`; `koma/src/components/NewTaskModal.tsx` already holds `related: string[]` in its draft state and only needs an `initialRelated?: string[]` prop and `openRelated(record)` on `NewTaskLauncher`.\n\n**Assumed, not discussed**: Pair `CornerDownRight` (**Create Follow-Up…**) with `Link2` (**Create Related…**), add Title Case labels in `koma/src/strings.ts`, and cover the launcher/modal prefill with unit tests.\n\n**Effort (`s`)**: Small, self-contained frontend extension across `TaskContextMenu`, `newTaskLauncher`, `App`, `NewTaskModal`, `strings.ts`, and tests.",
+      "created_at": "2026-12-25T22:41:09Z",
+      "updated_at": "2026-12-25T22:41:09Z"
+    },
+    {
+      "id": "b39d0bde-bb19-4764-a1ef-00000c0b53d7",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Added `openRelated(record)`, `resolveInheritedSubproject`, and `normalizeInitialRelated` in `koma/src/newTaskLauncher.ts`; added `initialRelated` support to `NewTaskModal.tsx` and wired `modalSession.related` in `App.tsx`; removed the `status_group === \"done\"` gate in `TaskContextMenu.tsx` so both **Create Follow-Up…** (`CornerDownRight`) and **Create Related…** (`Link2`) appear on all tasks across Board, Parked, and Archive cards; added `strings.taskMenu.createRelated`. Updated `FEATURES.md` and bumped version to `v0.1.154`.\n- **Verification**: `Scripts\\Check.cmd` and `npm --prefix koma run build` passed with zero warnings (including new unit tests in `newTaskLauncher.test.ts`). Created manual check `create-follow-up-and-related-tasks-from-context-menu` and recorded initial agent evidence run.\n- **Decided autonomously**: Extracted `resolveInheritedSubproject` and `normalizeInitialRelated` into `newTaskLauncher.ts` for shared reuse and unit testability; verified `draftState.ts` preserves `draft.related` across template switches.",
+      "created_at": "2026-12-25T23:30:41Z",
+      "updated_at": "2026-12-25T23:30:41Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.151",
+  "review_since": "2026-12-25T23:30:41Z",
+  "changelog_entry": "**Create Follow-Up and Related Tasks** - Right-clicking any task card on Board, Parked, or Archive now offers Create Follow-Up… and Create Related… to open New Task pre-linked to that task.",
+  "changelog_icon": "link-2",
+  "created_at": "2026-12-25T20:41:28Z",
+  "updated_at": "2026-12-25T23:30:41Z",
+  "closed_at": null
+}

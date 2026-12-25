@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, CornerDownRight, MoveRight, Tag } from "lucide-react"
+import { CheckCircle2, Copy, CornerDownRight, Link2, MoveRight, Tag } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -27,8 +27,8 @@ interface TaskContextMenuProps {
 }
 
 /**
- * Right-click menu for a task card: Mark as Done, Move to a status, Assign a type,
- * Copy its ID or ID & Title, and Create Follow-Up… on done tasks.
+ * Right-click menu for a task card: Create Follow-Up…, Create Related…, Mark as Done,
+ * Move to a status, Assign a type, and Copy its ID or ID & Title.
  */
 export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextMenuProps) {
   const { record } = target
@@ -72,25 +72,30 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
   const currentStatus = record.task.status.toLowerCase()
   const currentType = record.task.type.toLowerCase()
 
-  const followUpGroup: ContextMenuGroup[] =
-    launcher && record.status_group === "done"
-      ? [
-          {
-            id: "follow-up",
-            items: [
-              {
-                id: "create-follow-up",
-                label: strings.taskMenu.createFollowUp,
-                icon: <CornerDownRight className="size-3.5" aria-hidden="true" />,
-                onSelect: () => launcher.openFollowUp(record),
-              },
-            ],
-          },
-        ]
-      : []
+  const launcherGroup: ContextMenuGroup[] = launcher
+    ? [
+        {
+          id: "create-linked",
+          items: [
+            {
+              id: "create-follow-up",
+              label: strings.taskMenu.createFollowUp,
+              icon: <CornerDownRight className="size-3.5" aria-hidden="true" />,
+              onSelect: () => launcher.openFollowUp(record),
+            },
+            {
+              id: "create-related",
+              label: strings.taskMenu.createRelated,
+              icon: <Link2 className="size-3.5" aria-hidden="true" />,
+              onSelect: () => launcher.openRelated(record),
+            },
+          ],
+        },
+      ]
+    : []
 
   const groups: ContextMenuGroup[] = [
-    ...followUpGroup,
+    ...launcherGroup,
     {
       id: "status",
       items: [

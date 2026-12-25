@@ -75,7 +75,11 @@ import {
   useUpdateProjectConfig,
   useUpdateTask,
 } from "./queries"
-import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLauncher"
+import {
+  NewTaskLauncherContext,
+  resolveFollowUpTemplateId,
+  resolveInheritedSubproject,
+} from "./newTaskLauncher"
 import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
 import { getProjectColor, projectColorStyle } from "./projectColor"
 import { tintedBadgeStyle } from "./taxonomyColors"
@@ -451,6 +455,7 @@ function KomaShell() {
     typeOverride: string | null
     projectUid: string | null
     parent?: string | null
+    related?: string[] | null
     templateId?: string | null
     subproject?: string | null
   } | null>(null)
@@ -931,28 +936,53 @@ function KomaShell() {
 
   const followUpTemplateSetting = settings?.follow_up_template
   const newTaskLauncher = useMemo(
-    () => ({
-      openFollowUp: (record: TaskRecord) => {
+    () => {
+      const inheritedForRecord = (record: TaskRecord) => {
         const project = projects.find((candidate) => candidate.uid === record.project_uid)
-        const inheritedSubproject =
-          findActiveSubproject(project?.config, record.task.subproject)?.id ??
-          (nav.route.kind === "project" && nav.route.projectUid === record.project_uid
-            ? currentRouteSubproject
-            : null)
-        setModalSession((prev) => ({
-          id: (prev?.id ?? 0) + 1,
-          statusOverride: null,
-          typeOverride: null,
-          projectUid: record.project_uid,
-          parent: record.task.id,
-          templateId: resolveFollowUpTemplateId(
-            project?.config.follow_up_template,
-            followUpTemplateSetting,
+        const routeProjectUid = nav.route.kind === "project" ? nav.route.projectUid : null
+        return {
+          project,
+          subproject: resolveInheritedSubproject(
+            project?.config,
+            record.task.subproject,
+            routeProjectUid,
+            record.project_uid,
+            currentRouteSubproject,
           ),
-          subproject: inheritedSubproject,
-        }))
-      },
-    }),
+        }
+      }
+      return {
+        openFollowUp: (record: TaskRecord) => {
+          const { project, subproject } = inheritedForRecord(record)
+          setModalSession((prev) => ({
+            id: (prev?.id ?? 0) + 1,
+            statusOverride: null,
+            typeOverride: null,
+            projectUid: record.project_uid,
+            parent: record.task.id,
+            related: null,
+            templateId: resolveFollowUpTemplateId(
+              project?.config.follow_up_template,
+              followUpTemplateSetting,
+            ),
+            subproject,
+          }))
+        },
+        openRelated: (record: TaskRecord) => {
+          const { subproject } = inheritedForRecord(record)
+          setModalSession((prev) => ({
+            id: (prev?.id ?? 0) + 1,
+            statusOverride: null,
+            typeOverride: null,
+            projectUid: record.project_uid,
+            parent: null,
+            related: [record.task.id],
+            templateId: null,
+            subproject,
+          }))
+        },
+      }
+    },
     [projects, followUpTemplateSetting, nav.route, currentRouteSubproject],
   )
 
@@ -1695,6 +1725,7 @@ function KomaShell() {
               statusOverride={modalSession.statusOverride}
               typeOverride={modalSession.typeOverride}
               initialParent={modalSession.parent ?? null}
+              initialRelated={modalSession.related ?? null}
               initialTemplateId={modalSession.templateId ?? null}
               initialSubproject={modalSession.subproject ?? null}
               allTasks={allTasks}

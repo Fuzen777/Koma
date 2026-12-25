@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "create-follow-up-and-related-tasks-from-context-menu",
+  "title": "Create Follow-Up and Related Tasks From Context Menu",
+  "sections": {
+    "main": [
+      {
+        "items": [
+          {
+            "id": "menu-visible-all",
+            "text": "Right-click an open Board card and a Done/Parked/Archive card; confirm both Create Follow-Up… and Create Related… appear on all cards."
+          },
+          {
+            "id": "follow-up-prefill",
+            "text": "Click Create Follow-Up…; confirm New Task opens with Parent set to the clicked task, the Follow-Up template selected, and the active subproject inherited."
+          },
+          {
+            "id": "related-prefill",
+            "text": "Click Create Related…; confirm New Task opens with the clicked task chip pre-populated in Related, the project default template selected, and the active subproject inherited."
+          },
+          {
+            "id": "save-linked",
+            "text": "Save a task from Create Related… and confirm the Related link appears on both tasks."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "items": [
+          {
+            "id": "template-switch",
+            "text": "While creating a Related task, switch templates in New Task and confirm the pre-populated Related chip stays intact."
+          },
+          {
+            "id": "list-unchanged",
+            "text": "Confirm Project List rows remain unchanged without a new task context menu."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-165"
+  ],
+  "runs": [
+    {
+      "id": "6b3ba714-fee1-43d3-a079-d6852ef7fb9e",
+      "result": "passed",
+      "evidence": "Verified with Scripts\\Check.cmd (cargo fmt, clippy, cargo test --workspace, tsc -b, eslint --max-warnings 0, vitest including newTaskLauncher.test.ts) and vite build. Interactive context menu and modal prefill await human check in app.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T23:30:41Z"
+    }
+  ],
+  "created_at": "2026-12-25T23:30:40Z",
+  "updated_at": "2026-12-25T23:30:41Z"
+}

@@ -811,6 +811,7 @@ export const strings = {
     copyWorkCommand: "Copy /koma-work Command",
     copyCycleCommand: "Copy /koma-cycle Command",
     createFollowUp: "Create Follow-Up…",
+    createRelated: "Create Related…",
     copiedIdTitle: "Task ID Copied",
     copiedIdAndTitleTitle: "Task ID & Title Copied",
     copiedGrillCommandTitle: "/koma-grill Command Copied",
