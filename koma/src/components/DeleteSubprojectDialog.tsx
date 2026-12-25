@@ -210,6 +210,7 @@ export function DeleteSubprojectDialog({
                     </span>
                     {choice === "move" ? (
                       <SubprojectCombobox
+                        projectUid={project.uid}
                         subprojects={otherSubprojects}
                         value={effectiveTarget || null}
                         onChange={(next) => {

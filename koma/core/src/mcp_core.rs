@@ -1322,7 +1322,8 @@ pub fn tool_definitions() -> Vec<Value> {
                                         "id": { "type": "string", "description": "Optional unique ID (auto-slugified from name when omitted; 'none' is reserved)." },
                                         "name": { "type": "string" },
                                         "folder": { "type": "string" },
-                                        "description": { "type": "string" }
+                                        "description": { "type": "string" },
+                                        "icon": { "type": "string", "description": "Optional PascalCase Lucide icon name or project-relative file icon ('file:<path>')." }
                                     },
                                     "required": ["name"],
                                     "additionalProperties": false
@@ -1337,6 +1338,7 @@ pub fn tool_definitions() -> Vec<Value> {
                                         "name": { "type": "string" },
                                         "folder": { "type": ["string", "null"], "description": "Pass null to clear." },
                                         "description": { "type": ["string", "null"], "description": "Pass null to clear." },
+                                        "icon": { "type": ["string", "null"], "description": "Optional PascalCase Lucide icon name or 'file:<path>'; pass null to clear." },
                                         "archived": { "type": "boolean", "description": "Set true to archive or false to unarchive (keeps tasks intact)." }
                                     },
                                     "required": ["id"],
@@ -2549,6 +2551,68 @@ mod tests {
         )
         .expect("koma_update_project");
         assert_eq!(res["added"], json!(["android-app", "cli"]));
+
+        // Icon set, preserve across unrelated updates, and clear.
+        let with_icon = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_update_project",
+            json!({
+                "subprojects": {
+                    "update": [{ "id": "cli", "icon": "Terminal" }]
+                }
+            }),
+            McpOptions::default(),
+        )
+        .expect("set icon");
+        let cli_sub = with_icon["subprojects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == "cli")
+            .unwrap();
+        assert_eq!(cli_sub["icon"], json!("Terminal"));
+
+        let preserved = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_update_project",
+            json!({
+                "subprojects": {
+                    "update": [{ "id": "cli", "name": "Command Line" }]
+                }
+            }),
+            McpOptions::default(),
+        )
+        .expect("preserve icon");
+        let cli_sub = preserved["subprojects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == "cli")
+            .unwrap();
+        assert_eq!(cli_sub["name"], json!("Command Line"));
+        assert_eq!(cli_sub["icon"], json!("Terminal"));
+
+        let cleared = dispatch_tool(
+            &engine,
+            &proj,
+            "koma_update_project",
+            json!({
+                "subprojects": {
+                    "update": [{ "id": "cli", "icon": null }]
+                }
+            }),
+            McpOptions::default(),
+        )
+        .expect("clear icon");
+        let cli_sub = cleared["subprojects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == "cli")
+            .unwrap();
+        assert!(cli_sub.get("icon").is_none());
 
         let prime = dispatch_tool(
             &engine,

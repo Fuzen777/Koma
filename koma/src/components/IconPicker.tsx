@@ -10,17 +10,27 @@ import {
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { ITEM_ICON_NAMES, getChangelogIconSvg } from "@fuzen/ui/core"
-import { Search } from "lucide-react"
+import { AlertTriangle, FolderOpen, Search } from "lucide-react"
+import { formatApiError, pickIconFile } from "../api"
 import { clampMenuPosition } from "../menuPosition"
 import { POPOVER_MOTION } from "../motion"
 import {
   CURATED_CHANGELOG_ICON_SET,
   LUCIDE_ICONS,
+  fileIconRelativePath,
   getChangelogLucideIcon,
+  isFileIcon,
+  joinDefaultBrowsePath,
   searchChangelogIconNames,
   searchIconNames,
 } from "../projectIcons"
+import {
+  useDiscoveredProjectIcons,
+  useImportProjectIcon,
+  useProjectFileIcon,
+} from "../queries"
 import { strings } from "../strings"
+import { useToast } from "../toast"
 
 const MAX_ICON_RESULTS = 120
 
@@ -49,6 +59,13 @@ export function ChangelogIconGlyph({
   return null
 }
 
+export interface FileIconPickerContext {
+  projectUid: string
+  projectPath: string
+  subprojectId?: string | null
+  subprojectFolder?: string | null
+}
+
 interface IconPickerProps {
   mode: "project" | "changelog"
   selected: string | null | undefined
@@ -56,9 +73,11 @@ interface IconPickerProps {
   onPick: (icon: string | null) => void
   onClose: () => void
   clearLabel?: string
+  fileIconContext?: FileIconPickerContext
+  onImportedExternalIcon?: () => void
 }
 
-/** Portaled searchable Lucide icon picker shared by project identity and changelog entries. */
+/** Portaled searchable icon picker shared by project identity, subprojects, and changelog entries. */
 export function IconPicker({
   mode,
   selected,
@@ -66,12 +85,29 @@ export function IconPicker({
   onPick,
   onClose,
   clearLabel,
+  fileIconContext,
+  onImportedExternalIcon,
 }: IconPickerProps) {
   const [query, setQuery] = useState("")
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const { pushToast } = useToast()
+
+  const showFileIcons = mode === "project" && Boolean(fileIconContext)
+  const importIcon = useImportProjectIcon()
+  const { data: discoveredCandidates = [], isLoading: isLoadingCandidates } =
+    useDiscoveredProjectIcons(
+      fileIconContext?.projectUid,
+      fileIconContext?.subprojectFolder,
+      showFileIcons,
+    )
+  const { data: resolvedSelectedFile } = useProjectFileIcon(
+    fileIconContext?.projectUid,
+    showFileIcons && isFileIcon(selected) ? selected : null,
+  )
 
   const trimmedQuery = query.trim()
+  const queryLower = trimmedQuery.toLowerCase()
   const projectResults = useMemo(
     () => (mode === "project" ? searchIconNames(query, MAX_ICON_RESULTS) : []),
     [mode, query],
@@ -80,9 +116,23 @@ export function IconPicker({
     () => (mode === "changelog" ? searchChangelogIconNames(query, MAX_ICON_RESULTS) : []),
     [mode, query],
   )
+  const filteredCandidates = useMemo(() => {
+    if (!showFileIcons) {
+      return []
+    }
+    if (!queryLower) {
+      return discoveredCandidates
+    }
+    return discoveredCandidates.filter(
+      (cand) =>
+        cand.file_name.toLowerCase().includes(queryLower) ||
+        cand.relative_path.toLowerCase().includes(queryLower),
+    )
+  }, [showFileIcons, discoveredCandidates, queryLower])
 
   const normalizedSelected =
     mode === "changelog" ? (selected?.trim().toLowerCase() ?? null) : (selected ?? null)
+  const selectedFilePath = showFileIcons ? fileIconRelativePath(selected) : null
 
   useLayoutEffect(() => {
     const anchorEl = anchorRef.current
@@ -101,7 +151,7 @@ export function IconPicker({
         viewportHeight: window.innerHeight,
       }),
     )
-  }, [anchorRef, mode, trimmedQuery])
+  }, [anchorRef, mode, trimmedQuery, filteredCandidates.length, isLoadingCandidates, selected])
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -130,6 +180,41 @@ export function IconPicker({
 
   if (typeof document === "undefined") {
     return null
+  }
+
+  const handleBrowseFile = async () => {
+    if (!fileIconContext) {
+      return
+    }
+    const defaultPath = joinDefaultBrowsePath(
+      fileIconContext.projectPath,
+      fileIconContext.subprojectFolder,
+    )
+    try {
+      const picked = await pickIconFile(
+        strings.projectIdentity.browseFileTitle,
+        strings.projectIdentity.iconFileFilterName,
+        defaultPath || undefined,
+      )
+      if (!picked) {
+        return
+      }
+      const result = await importIcon.mutateAsync({
+        projectUid: fileIconContext.projectUid,
+        subprojectId: fileIconContext.subprojectId ?? null,
+        sourcePath: picked,
+      })
+      if (result.imported) {
+        onImportedExternalIcon?.()
+      }
+      onPick(result.icon)
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.projectIdentity.importIconFailedTitle,
+        message: formatApiError(error),
+      })
+    }
   }
 
   const renderIconButton = (name: string) => {
@@ -163,7 +248,7 @@ export function IconPicker({
   const otherChangelogNames = showGroupedChangelog
     ? changelogResults.filter((slug) => !CURATED_CHANGELOG_ICON_SET.has(slug))
     : []
-  const hasAnyResults =
+  const hasAnyLucideResults =
     mode === "project" ? projectResults.length > 0 : changelogResults.length > 0
 
   return createPortal(
@@ -193,8 +278,92 @@ export function IconPicker({
           />
         </label>
 
+        {selectedFilePath ? (
+          <div
+            className={`flex items-start gap-2 rounded-lg border px-2 py-1.5 text-[11px] ${
+              resolvedSelectedFile && !resolvedSelectedFile.exists
+                ? "border-warning-border bg-warning-soft text-warning"
+                : "border-line bg-input/60 text-fg-secondary"
+            }`}
+          >
+            {resolvedSelectedFile && !resolvedSelectedFile.exists ? (
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            ) : resolvedSelectedFile?.data_url ? (
+              <img
+                src={resolvedSelectedFile.data_url}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="mt-0.5 size-4 shrink-0 object-contain"
+              />
+            ) : null}
+            <span className="min-w-0 flex-1 break-all">
+              {resolvedSelectedFile && !resolvedSelectedFile.exists
+                ? `${strings.projectIdentity.missingFileIcon} (${selectedFilePath})`
+                : `${strings.projectIdentity.currentFileIconLabel}: ${selectedFilePath}`}
+            </span>
+          </div>
+        ) : null}
+
         <div className="koma-scroll flex max-h-64 flex-col gap-2 overflow-y-auto">
-          {!hasAnyResults ? (
+          {showFileIcons ? (
+            <div className="flex flex-col gap-1.5 border-b border-line pb-2">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                  {strings.projectIdentity.foundInFolderHeading}
+                </span>
+                <button
+                  type="button"
+                  disabled={importIcon.isPending}
+                  onClick={() => void handleBrowseFile()}
+                  className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
+                >
+                  <FolderOpen className="size-3" aria-hidden="true" />
+                  <span>{strings.projectIdentity.browseFile}</span>
+                </button>
+              </div>
+              {isLoadingCandidates ? (
+                <p className="px-1 text-[11px] text-fg-muted">
+                  {strings.projectIdentity.scanningFolder}
+                </p>
+              ) : filteredCandidates.length === 0 ? (
+                <p className="px-1 text-[11px] text-fg-muted">
+                  {strings.projectIdentity.noFolderIcons}
+                </p>
+              ) : (
+                <div className="grid grid-cols-8 gap-1">
+                  {filteredCandidates.map((cand) => {
+                    const isSelected = normalizedSelected === cand.icon
+                    return (
+                      <button
+                        key={cand.icon}
+                        type="button"
+                        title={cand.relative_path}
+                        aria-label={cand.file_name}
+                        aria-pressed={isSelected}
+                        onClick={() => onPick(cand.icon)}
+                        className={`flex size-8 items-center justify-center rounded-lg border transition-colors ${
+                          isSelected
+                            ? "border-accent bg-active"
+                            : "border-transparent hover:bg-input"
+                        }`}
+                      >
+                        <img
+                          src={cand.data_url}
+                          alt=""
+                          aria-hidden="true"
+                          draggable={false}
+                          className="size-5 object-contain"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {!hasAnyLucideResults ? (
             <p className="px-1 py-2 text-xs text-fg-muted">{strings.projectIdentity.noIcons}</p>
           ) : showGroupedChangelog ? (
             <>
@@ -218,8 +387,15 @@ export function IconPicker({
               ) : null}
             </>
           ) : (
-            <div className="grid grid-cols-8 gap-1">
-              {(mode === "project" ? projectResults : changelogResults).map(renderIconButton)}
+            <div className="flex flex-col gap-1">
+              {showFileIcons ? (
+                <span className="px-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                  {strings.projectIdentity.lucideIconsHeading}
+                </span>
+              ) : null}
+              <div className="grid grid-cols-8 gap-1">
+                {(mode === "project" ? projectResults : changelogResults).map(renderIconButton)}
+              </div>
             </div>
           )}
         </div>

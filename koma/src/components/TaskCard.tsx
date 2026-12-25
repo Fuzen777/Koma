@@ -132,7 +132,11 @@ export function TaskCard({
       {hasFooter ? (
         <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
           <div className="flex flex-wrap items-center gap-1">
-            <SubprojectBadge config={projectConfig} subprojectId={record.task.subproject} />
+            <SubprojectBadge
+              projectUid={record.project_uid}
+              config={projectConfig}
+              subprojectId={record.task.subproject}
+            />
             {isBlocked ? (
               <span
                 title={strings.task.blocked}

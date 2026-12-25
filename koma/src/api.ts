@@ -37,6 +37,9 @@ import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
+import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
+import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
+import type { ResolvedFileIcon } from "./bindings/ResolvedFileIcon"
 import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
 import type { PublishReleaseResult } from "./bindings/PublishReleaseResult"
 import type { ReleaseKind } from "./bindings/ReleaseKind"
@@ -60,6 +63,10 @@ import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
   standInAddComment,
+  standInCleanupUnusedProjectIcons,
+  standInDiscoverProjectIcons,
+  standInImportProjectIcon,
+  standInResolveProjectFileIcon,
   standInAddDeferralNote,
   standInAddTaskFile,
   standInChangelogPreview,
@@ -872,6 +879,70 @@ export async function pickFile(title: string, defaultPath?: string): Promise<str
   }
   const selected = await openDialog({ directory: false, multiple: false, title, defaultPath })
   return typeof selected === "string" ? selected : null
+}
+
+/** Asks for one icon file (`.ico`, `.exe`, `.png`, `.svg`), starting in `defaultPath`. */
+export async function pickIconFile(
+  title: string,
+  filterName: string,
+  defaultPath?: string,
+): Promise<string | null> {
+  if (!isTauri()) {
+    return window.prompt(title)?.trim() || null
+  }
+  const selected = await openDialog({
+    directory: false,
+    multiple: false,
+    title,
+    defaultPath,
+    filters: [{ name: filterName, extensions: ["ico", "exe", "png", "svg"] }],
+  })
+  return typeof selected === "string" ? selected : null
+}
+
+export async function resolveProjectFileIcon(
+  projectUid: string,
+  icon: string,
+): Promise<ResolvedFileIcon> {
+  if (!isTauri()) {
+    return standInResolveProjectFileIcon(projectUid, icon)
+  }
+  return invoke<ResolvedFileIcon>("resolve_project_file_icon", { projectUid, icon })
+}
+
+export async function discoverProjectIcons(
+  projectUid: string,
+  subprojectFolder: string | null = null,
+): Promise<DiscoveredIconCandidate[]> {
+  if (!isTauri()) {
+    return standInDiscoverProjectIcons(projectUid, subprojectFolder)
+  }
+  return invoke<DiscoveredIconCandidate[]>("discover_project_icons", {
+    projectUid,
+    subprojectFolder,
+  })
+}
+
+export async function importProjectIcon(
+  projectUid: string,
+  subprojectId: string | null,
+  sourcePath: string,
+): Promise<ImportProjectIconResult> {
+  if (!isTauri()) {
+    return standInImportProjectIcon(projectUid, subprojectId, sourcePath)
+  }
+  return invoke<ImportProjectIconResult>("import_project_icon", {
+    projectUid,
+    subprojectId,
+    sourcePath,
+  })
+}
+
+export async function cleanupUnusedProjectIcons(projectUid: string): Promise<void> {
+  if (!isTauri()) {
+    return standInCleanupUnusedProjectIcons(projectUid)
+  }
+  await invoke<void>("cleanup_unused_project_icons", { projectUid })
 }
 
 export async function moveTask(input: MoveTaskInput): Promise<MoveTaskResult> {

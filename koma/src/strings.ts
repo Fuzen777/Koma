@@ -94,6 +94,7 @@ export const strings = {
   subprojectDialog: {
     createTitle: "New Subproject",
     editTitle: "Edit Subproject",
+    iconLabel: "Icon",
     nameLabel: "Name",
     folderLabel: "Folder",
     folderPlaceholder: "Optional, e.g. apps/android",
@@ -605,6 +606,7 @@ export const strings = {
     searchPlaceholder: "Search Subprojects…",
     noMatches: "No matching subprojects.",
     clearSelection: "Clear Subproject",
+    chooseIcon: "Choose Subproject Icon",
   },
 
   effort: {
@@ -1308,6 +1310,17 @@ export const strings = {
     searchIcons: "Search Icons",
     noIcons: "No icons match.",
     defaultIcon: "Use Default Icon",
+    browseFile: "Browse File…",
+    browseFileTitle: "Choose an Icon File",
+    iconFileFilterName: "Icon Files",
+    foundInFolderHeading: "Found in Folder",
+    lucideIconsHeading: "Lucide Icons",
+    scanningFolder: "Scanning folder…",
+    noFolderIcons: "No icon files found in this folder.",
+    missingFileIcon: "Icon file not found on disk — showing default icon.",
+    missingFileIconBadge: "Missing icon file",
+    importIconFailedTitle: "Could Not Use Icon File",
+    currentFileIconLabel: "Current File",
     colorLabel: "Color",
     noColor: "No Color",
     customColorLabel: "Custom Color",

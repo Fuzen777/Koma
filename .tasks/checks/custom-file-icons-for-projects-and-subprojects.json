@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "custom-file-icons-for-projects-and-subprojects",
+  "title": "Custom File Icons for Projects and Subprojects",
+  "steps": "1. Open **Project Settings → Icon** on a project that contains `.ico`, `.exe`, or icon-named `.svg`/`.png` files; confirm **Found in Folder** lists them and selecting one renders it in its native colors across the sidebar, Projects tile, header, New Task, and Task Drawer.\n2. Click **Browse File…** and pick an external `.exe` (or `.ico`) outside the project folder; confirm a PNG is extracted into `.tasks/icons/` and persists as `file:.tasks/icons/...` in `.tasks/project.json`.\n3. Set a custom icon for a subproject both from **Project Settings → Subprojects** and from the **Edit Subproject** dialog; confirm it renders in sidebar rows, the `Parent › Subproject` header breadcrumb, subproject pickers, and `SubprojectBadge` pills on task cards/rows.\n4. Cancel **Edit Subproject** after importing an external file (without saving) and switch/clear an active icon; confirm unused files under `.tasks/icons/` are removed automatically (and the empty folder disappears).\n5. Point a project or subproject icon at a missing relative file (or move the file); confirm Koma falls back cleanly to the default Lucide icon (`FolderGit2` / `Boxes`) and shows the missing-file warning in settings/`IconPicker`.",
+  "expected": "Detected icons appear in Found in Folder and render in native colors without project-color tinting across sidebar rows, project tiles, headers, breadcrumbs, New Task, Task Drawer, pickers, and task badges. External files are extracted/copied into .tasks/icons/, orphaned imports are cleaned up when replaced/cleared/deleted, and missing files fall back cleanly to the default Lucide icon with an amber note.",
+  "tasks": [
+    "KOMA-156"
+  ],
+  "runs": [
+    {
+      "id": "61142af5-2684-4246-9fe6-5b02f369f751",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed at v0.1.142 (cargo fmt --all --check, clippy --workspace --all-targets -D warnings, 252 Rust tests including real icon.ico + synthetic PE32/PE32+/DIB/PNG/SVG/discovery/import/cleanup tests, tsc -b, eslint --max-warnings 0, 52 Vitest suites / 262 tests).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T04:24:50Z"
+    }
+  ],
+  "created_at": "2026-12-25T04:24:50Z",
+  "updated_at": "2026-12-25T04:24:50Z"
+}

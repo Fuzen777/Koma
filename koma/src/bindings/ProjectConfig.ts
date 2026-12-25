@@ -32,7 +32,7 @@ new_task_type?: string, types: Array<TypeDef>, statuses: Array<StatusDef>, label
  */
 subprojects?: Array<SubprojectDef>, 
 /**
- * Lucide icon name (PascalCase, e.g. `BookOpen`) shown for the project; omitted when unset.
+ * Lucide icon name (PascalCase, e.g. `BookOpen`) or project-relative file icon (`file:<relpath>`); omitted when unset.
  */
 icon?: string, 
 /**

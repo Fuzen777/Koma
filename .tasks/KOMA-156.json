@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-156",
+  "aliases": [],
+  "title": "Custom File Icons (.ico, .exe, .png, .svg) for Projects and Subprojects",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "ee16c539-d9fe-46b4-9fd0-ae46dbca7755",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **File Location & Storage**:\n   - Files inside the project folder are referenced in place by a normalized project-relative path (e.g., `file:koma/src-tauri/icons/icon.ico`) in `.tasks/project.json` — no duplication, and icon edits reflect automatically.\n   - Files picked outside the project folder (e.g., a Steam game `.exe` or portable `.exe` in `D:\\Apps`) are imported into `.tasks/icons/` so they stay portable across machines (`.exe` / `.ico` extracted to high-DPI RGBA PNG; `.png` / `.svg` copied in) and referenced via the same relative-path format (`file:.tasks/icons/...`).\n   - Deterministic naming (e.g., `.tasks/icons/project.<ext>` and `.tasks/icons/subproject-<id>.<ext>`) or orphan cleanup ensures switching icons, resetting to default, or deleting a subproject removes stale `.tasks/icons/` files.\n2. **Discovery & Selection**:\n   - Manual pick only (never silently auto-apply an icon when unset).\n   - Inside `IconPicker`, show a **Found in Folder** quick-pick strip of detected candidates from the project folder (or `<project_root>/<subproject.folder>` when set, falling back to `<project_root>`) plus a **Browse File…** button (dialog starting in that same folder) alongside the Lucide icon search grid and **Use Default Icon**.\n3. **Supported Formats**:\n   - **Browse File…** accepts `.ico`, `.exe`, `.png`, and `.svg`.\n   - **Found in Folder** scans up to a bounded depth (e.g., depth 4, skipping `.git`, `node_modules`, `target`, `.tasks/files`, `dist`, `build`, `bin`, `obj`, capped at ~24 candidates) and focuses on `.ico`, `.exe`, and icon-named `.png`/`.svg` files (e.g., `icon.*`, `favicon.*`, `app-icon.*`, `logo.*`, or files inside an `icons/` directory) so general repo images do not clutter suggestions.\n4. **Subproject Parity & Placement**:\n   - Add optional `icon` to `SubprojectDef` with full parity alongside projects (Lucide icons + file icons, defaulting to `Boxes`).\n   - Show subproject icons everywhere subprojects appear: sidebar rows, the `Parent › Subproject` project header breadcrumb (parent icon before parent name, subproject icon before subproject name), `SubprojectCombobox` rows, and `SubprojectBadge` pills on task cards and list rows.\n   - Subprojects get an icon picker trigger on each row in `SubprojectsEditor` and inside `SubprojectDialog` (Create / Rename).\n\n**Current state**:\n- `ProjectConfig.icon` (`koma/core/src/model.rs`) is `Option<String>` currently validated as ASCII-alphanumeric Lucide names only; `SubprojectDef` has no `icon` field (`Boxes` is hardcoded in `Sidebar.tsx` and `SubprojectControls.tsx`).\n- `ProjectIcon` (`koma/src/components/ProjectIcon.tsx`) renders across 9 UI sites; `IconPicker` (`koma/src/components/IconPicker.tsx`) is already shared between project identity and changelog entries.\n- `koma/src-tauri` already bundles `tauri-plugin-dialog`, `windows-sys`, and CSP `img-src 'self' data: blob:` (allowing backend-extracted PNG/SVG data URLs with caching).\n\n**Assumed, not discussed**:\n- File icons render in their native colors (`object-contain`, never CSS-tinted by `project.config.color`); project color continues tinting rows, headers, badges, and accents.\n- `.exe` files extract their primary application icon at the highest crisp resolution available, cached by path + modified time/size so lists and sidebar rows stay instantaneous.\n- Missing files on disk fall back cleanly to the default Lucide icon (`FolderGit2` / `Boxes`) and display a missing-file note inside settings/`IconPicker`.\n- `koma_update_project` (MCP) and `koma subproject` (CLI) preserve custom `icon` fields and optionally accept setting/clearing `icon`; browser preview (`standIns.ts`) degrades cleanly without Tauri.\n\n**Effort (`l`)**: Spans `koma-core` schema/validation/folder scanning + Win32 `.exe`/`.ico` RGBA extraction & `.tasks/icons/` lifecycle, Tauri IPC + caching, CLI/MCP subproject parity, `ts-rs` bindings, and shared UI updates across `IconPicker`, `ProjectIcon`, subproject icon rendering, `SubprojectsEditor`, `SubprojectDialog`, `Sidebar`, `App`, `SubprojectControls`, tests, and docs.",
+      "created_at": "2026-12-25T04:08:20Z",
+      "updated_at": "2026-12-25T04:08:20Z"
+    },
+    {
+      "id": "6f37a204-6a85-438b-940e-c96d5bd8c34a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Extended `ProjectConfig.icon` validation and added optional `SubprojectDef.icon` (Lucide name or project-relative `file:<relpath>`) with `koma_update_project` (MCP) and `koma subproject add/update` (`--icon` / `--clear-icon`) CLI parity.\n  - Added pure-Rust `koma/core/src/project_icons.rs` supporting `.png`, `.svg`, `.ico` (embedded PNG + 1/4/8/24/32bpp DIB with XOR/AND masks), and streaming PE32/PE32+ `.exe` `.rsrc` icon extraction, zlib/CRC-32 RGBA PNG encoding, mtime/size-keyed in-memory caching, in-place relative referencing vs. portable `.tasks/icons/` import, automatic orphan cleanup on config update / subproject delete / dialog cancel, and bounded **Found in Folder** discovery.\n  - Added 4 thin Tauri IPC commands (`resolve_project_file_icon`, `discover_project_icons`, `import_project_icon`, `cleanup_unused_project_icons`) plus `pickIconFile` and browser-preview stand-ins in `api.ts` / `standIns.ts`, and React Query hooks/invalidation in `queries.ts`.\n  - Updated `ProjectIcon` (plus new `SubprojectIcon`), `IconPicker` (with **Found in Folder** strip, **Browse File…**, and missing-file status banner), `ProjectIdentityEditor`, `SubprojectsEditor`, `SubprojectDialog` (with Escape guard while picker is open and cancel cleanup), `SubprojectControls`, and all project/subproject render sites (sidebar, header breadcrumb, project tiles, settings, New Task, Task Drawer, TaskCard, List, Board, Changelog, Templates, DeleteSubprojectDialog, AGENTS.md rows, Onboarding).\n  - Updated `FEATURES.md` and `DESIGN.md`; bumped patch version to `0.1.142` (`package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`).\n- **Verification**:\n  - `Scripts\\Check.cmd` passed with zero errors or warnings (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, 252 Rust tests across `koma-core`, `koma`, `cli_and_mcp`, `koma-lib`, `tsc -b`, `eslint . --max-warnings 0`, and 52 Vitest files / 262 tests).\n  - Created manual visual check **Custom File Icons for Projects and Subprojects** linked to `KOMA-156` with an initial agent `passed` run; moved to `Review` for real-app visual verification.\n- **Decided autonomously**:\n  - Implemented a streaming PE32/PE32+ `.rsrc` parser + pure-Rust stored-DEFLATE PNG encoder in `koma-core` with zero new external dependencies and without ever loading full `.exe` binaries into memory.\n  - Used content-hashed filenames inside `.tasks/icons/` (`project-<hash>.<ext>` / `subproject-<id>-<hash>.<ext>`) with automatic orphan cleanup (removing `.tasks/icons/` once empty) to avoid cache staleness when replacing an imported icon.\n  - Filtered **Found in Folder** `.png`/`.svg` hits to icon-named files or files inside `icon/`/`icons/` directories while always including `.ico` and readable `.exe` files, capped at 24 candidates at depth 4.",
+      "created_at": "2026-12-25T04:24:51Z",
+      "updated_at": "2026-12-25T04:24:51Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "created_version": "0.1.141",
+  "review_since": "2026-12-25T04:24:51Z",
+  "changelog_entry": "**Custom Project and Subproject Icons** - Use .ico, .exe, .png, or .svg icons from your project folder (or import external files into .tasks/icons/) with folder suggestions and full subproject icon support across the sidebar, header, pickers, and task badges.",
+  "created_at": "2026-12-25T03:54:12Z",
+  "updated_at": "2026-12-25T04:24:51Z",
+  "closed_at": null
+}

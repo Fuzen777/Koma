@@ -83,7 +83,7 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
     <li className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          <ProjectIcon config={project.config} />
+          <ProjectIcon config={project.config} projectUid={project.uid} />
           <span className="truncate text-xs font-medium text-fg">{project.name}</span>
           {preview ? (
             <span

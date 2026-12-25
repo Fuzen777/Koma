@@ -386,8 +386,10 @@ enum SubprojectAction {
         folder: Option<String>,
         #[arg(long)]
         description: Option<String>,
+        #[arg(long)]
+        icon: Option<String>,
     },
-    /// Update a subproject's name, folder, or description (ID stays immutable).
+    /// Update a subproject's name, folder, description, or icon (ID stays immutable).
     Update {
         /// Existing subproject ID or name.
         target: String,
@@ -401,6 +403,11 @@ enum SubprojectAction {
         description: Option<String>,
         #[arg(long, conflicts_with = "description")]
         clear_description: bool,
+        /// PascalCase Lucide icon name or project-relative file icon (`file:<path>`).
+        #[arg(long)]
+        icon: Option<String>,
+        #[arg(long, conflicts_with = "icon")]
+        clear_icon: bool,
         /// Archive (true) or unarchive (false) the subproject.
         #[arg(long)]
         archived: Option<bool>,
@@ -2081,6 +2088,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     id,
                     folder,
                     description,
+                    icon,
                 } => {
                     let result = engine.update_project(
                         &project.uid,
@@ -2091,6 +2099,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                                     name,
                                     folder,
                                     description,
+                                    icon,
                                 }],
                                 ..Default::default()
                             }),
@@ -2110,6 +2119,8 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     clear_folder,
                     description,
                     clear_description,
+                    icon,
+                    clear_icon,
                     archived,
                 } => {
                     let folder_patch = if clear_folder {
@@ -2122,6 +2133,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     } else {
                         description.map(Some)
                     };
+                    let icon_patch = if clear_icon {
+                        Some(None)
+                    } else {
+                        icon.map(Some)
+                    };
                     let result = engine.update_project(
                         &project.uid,
                         UpdateProjectInput {
@@ -2131,6 +2147,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                                     name,
                                     folder: folder_patch,
                                     description: description_patch,
+                                    icon: icon_patch,
                                     archived,
                                 }],
                                 ..Default::default()

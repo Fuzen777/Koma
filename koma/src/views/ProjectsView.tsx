@@ -152,7 +152,7 @@ function ProjectTileCard({
   const heading = (
     <>
       <span className="flex max-w-full items-center gap-2">
-        <ProjectIcon config={project.config} />
+        <ProjectIcon config={project.config} projectUid={project.uid} />
         <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
         <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
           {project.prefix}

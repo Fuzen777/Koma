@@ -13,6 +13,10 @@ folder?: string,
  */
 description?: string, 
 /**
+ * Lucide icon name (PascalCase) or project-relative file icon (`file:<relpath>`); omitted when unset.
+ */
+icon?: string, 
+/**
  * Archived subprojects leave the sidebar, new-task pickers, and `koma prime`, while tasks keep their tag.
  */
 archived?: boolean, };

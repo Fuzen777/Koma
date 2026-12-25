@@ -601,7 +601,7 @@ function DrawerBody({
                 : "border-line bg-input text-fg-secondary"
             }`}
           >
-            <ProjectIcon config={project?.config} className="size-3.5" />
+            <ProjectIcon config={project?.config} projectUid={record.project_uid} className="size-3.5" />
             <span>{record.project_name}</span>
           </span>
           <TypeBadge typeId={task.type} projectConfig={project?.config} />
@@ -796,6 +796,7 @@ function DrawerBody({
                 {strings.subprojects.label}
               </span>
               <SubprojectSelect
+                projectUid={record.project_uid}
                 config={project?.config}
                 ariaLabel={strings.subprojects.label}
                 value={task.subproject}

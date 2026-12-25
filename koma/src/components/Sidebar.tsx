@@ -4,7 +4,6 @@ import {
   type LucideIcon,
   AlertTriangle,
   Archive,
-  Boxes,
   ChevronRight,
   Copy,
   FileText,
@@ -60,7 +59,7 @@ import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { canDragReorderSidebarProjects } from "../projectOrder"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
-import { ProjectIcon } from "./ProjectIcon"
+import { ProjectIcon, SubprojectIcon } from "./ProjectIcon"
 import { SidebarProjectFilterPopover } from "./SidebarProjectFilterPopover"
 import {
   PROJECT_COLORS,
@@ -244,7 +243,7 @@ function SidebarProjectButton({
             />
           ) : null}
           <span className="flex min-w-0 items-center gap-2">
-            <ProjectIcon config={project.config} muted={!active && activeSubproject === null} />
+            <ProjectIcon config={project.config} projectUid={project.uid} muted={!active && activeSubproject === null} />
             {!collapsed ? <span className="truncate">{project.name}</span> : null}
           </span>
 
@@ -330,9 +329,11 @@ function SidebarProjectButton({
                       />
                     ) : null}
                     <span className="flex min-w-0 items-center gap-2">
-                      <Boxes
-                        className={`size-3.5 shrink-0 ${isCurrent ? "text-fg" : "text-fg-muted"}`}
-                        aria-hidden="true"
+                      <SubprojectIcon
+                        projectUid={project.uid}
+                        subproject={sub}
+                        className="size-3.5"
+                        muted={!isCurrent}
                       />
                       <span className="truncate">{sub.name}</span>
                     </span>

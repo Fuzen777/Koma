@@ -37,6 +37,7 @@ use crate::model::{
     validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
+use crate::project_icons::{CachedIconEntry, cleanup_unused_imported_icons};
 use crate::template_structure;
 use crate::watcher::SelfWriteGuard;
 
@@ -53,6 +54,7 @@ pub struct Engine {
     pub(crate) data_dir: Option<PathBuf>,
     pub(crate) self_writes: Arc<SelfWriteGuard>,
     pub(crate) io_lock: Mutex<()>,
+    pub(crate) icon_cache: Mutex<HashMap<PathBuf, CachedIconEntry>>,
 }
 
 impl Engine {
@@ -63,6 +65,7 @@ impl Engine {
             data_dir: db_path.parent().map(Path::to_path_buf),
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
+            icon_cache: Mutex::new(HashMap::new()),
         };
         // A failed upgrade never stops Koma from opening; it is tried again next time.
         if let Err(error) = engine.upgrade_builtin_defaults() {
@@ -135,6 +138,7 @@ impl Engine {
             data_dir: None,
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
+            icon_cache: Mutex::new(HashMap::new()),
         })
     }
 
@@ -794,6 +798,7 @@ impl Engine {
         stored.config = new_config.clone();
         stored.updated_at = now_rfc3339();
         self.db.upsert_project(&stored)?;
+        cleanup_unused_imported_icons(Path::new(&stored.path), &new_config);
 
         // Tasks in a removed subproject are left without one.
         for row in self.db.list_project_tasks(&stored.uid)? {
@@ -907,6 +912,7 @@ impl Engine {
                     name,
                     folder: normalize_opt_text(entry.folder),
                     description: normalize_opt_text(entry.description),
+                    icon: normalize_opt_text(entry.icon),
                     archived: false,
                 });
                 added.push(id);
@@ -936,6 +942,9 @@ impl Engine {
                 }
                 if let Some(description) = entry.description {
                     sub.description = normalize_opt_text(description);
+                }
+                if let Some(icon) = entry.icon {
+                    sub.icon = normalize_opt_text(icon);
                 }
                 if let Some(archived) = entry.archived {
                     sub.archived = archived;
@@ -1050,6 +1059,7 @@ impl Engine {
             stored.config = next_config.clone();
             stored.updated_at = now_rfc3339();
             self.db.upsert_project(&stored)?;
+            cleanup_unused_imported_icons(Path::new(&stored.path), &next_config);
 
             if !reassignments.is_empty() {
                 let now = now_rfc3339();
@@ -1247,9 +1257,10 @@ impl Engine {
             .record_write(&project_config_path(&tasks_dir));
         write_project_config(&tasks_dir, &next_config)?;
 
-        stored.config = next_config;
+        stored.config = next_config.clone();
         stored.updated_at = now_rfc3339();
         self.db.upsert_project(&stored)?;
+        cleanup_unused_imported_icons(Path::new(&stored.path), &next_config);
 
         let mut tasks_reassigned = 0_u32;
         let mut tasks_deleted = 0_u32;
@@ -3634,6 +3645,7 @@ mod tests {
                 name: "Android App".to_string(),
                 folder: Some("android".to_string()),
                 description: Some("Kotlin client".to_string()),
+                icon: None,
                 archived: false,
             },
             crate::model::SubprojectDef {
@@ -3641,6 +3653,7 @@ mod tests {
                 name: "Companion Script".to_string(),
                 folder: None,
                 description: None,
+                icon: None,
                 archived: false,
             },
         ];
@@ -4017,6 +4030,7 @@ mod tests {
             name: "UI".to_string(),
             folder: None,
             description: None,
+            icon: None,
             archived: false,
         });
         engine.update_project_config(&proj.uid, config).unwrap();
@@ -4668,6 +4682,7 @@ mod tests {
             name: "UI".to_string(),
             folder: None,
             description: None,
+            icon: None,
             archived: false,
         });
         engine.update_project_config(&alpha.uid, config).unwrap();

@@ -156,7 +156,12 @@ export function ProjectConfigEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <ProjectIdentityEditor config={config} onChange={patch} />
+      <ProjectIdentityEditor
+        projectUid={project.uid}
+        projectPath={project.path}
+        config={config}
+        onChange={patch}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
@@ -276,6 +281,8 @@ export function ProjectConfigEditor({
       </div>
 
       <SubprojectsEditor
+        projectUid={project.uid}
+        projectPath={project.path}
         config={config}
         onSave={(subprojects) => patch({ subprojects })}
         onSetSubprojectArchived={onSetSubprojectArchived}

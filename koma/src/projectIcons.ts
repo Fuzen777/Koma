@@ -4,6 +4,37 @@ import { icons, type LucideIcon } from "lucide-react"
 /** Every Lucide icon by its PascalCase name, for the project icon picker and stored icons. */
 export const LUCIDE_ICONS: Readonly<Record<string, LucideIcon>> = icons
 
+/** Prefix marking a project or subproject icon as a project-relative file path. */
+export const FILE_ICON_PREFIX = "file:"
+
+/** Returns true when `icon` points to a project-relative file icon (`file:<relpath>`). */
+export function isFileIcon(icon: string | null | undefined): icon is string {
+  return typeof icon === "string" && icon.startsWith(FILE_ICON_PREFIX)
+}
+
+/** Strips the `file:` prefix from a file icon reference, returning `null` for Lucide icons. */
+export function fileIconRelativePath(icon: string | null | undefined): string | null {
+  if (!isFileIcon(icon)) {
+    return null
+  }
+  const rel = icon.slice(FILE_ICON_PREFIX.length)
+  return rel.length > 0 ? rel : null
+}
+
+/** Joins a project root path and optional relative subproject folder while keeping separator style. */
+export function joinDefaultBrowsePath(
+  projectPath: string,
+  subprojectFolder?: string | null,
+): string {
+  const base = projectPath.trim().replace(/[\\/]+$/, "")
+  const rel = subprojectFolder?.trim().replace(/^[\\/]+|[\\/]+$/g, "") ?? ""
+  if (!base || !rel) {
+    return base
+  }
+  const sep = base.includes("\\") ? "\\" : "/"
+  return `${base}${sep}${rel.replace(/[\\/]+/g, sep)}`
+}
+
 const ICON_NAMES = Object.keys(icons)
 
 /** Converts a PascalCase Lucide icon name (e.g. `AppWindow`, `Link2Off`) to kebab-case (`app-window`, `link-2-off`). */

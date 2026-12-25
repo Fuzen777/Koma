@@ -1,4 +1,7 @@
 import type { Check } from "./bindings/Check"
+import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
+import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
+import type { ResolvedFileIcon } from "./bindings/ResolvedFileIcon"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { CreateCheckInput } from "./bindings/CreateCheckInput"
 import type { OutstandingCheck } from "./bindings/OutstandingCheck"
@@ -2686,4 +2689,71 @@ export function standInGithubPostComment(
     comment.github_comment_id = 9000 + row.task.comments.indexOf(comment)
   }
   return structuredClone(row)
+}
+
+const STAND_IN_SAMPLE_ICON_SVG =
+  "data:image/svg+xml;base64," +
+  btoa(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#155dfc"/><path d="M9 21L16 9l7 12H9z" fill="#fff"/></svg>',
+  )
+
+export function standInResolveProjectFileIcon(
+  _projectUid: string,
+  icon: string,
+): ResolvedFileIcon {
+  const relativePath = icon.startsWith("file:") ? icon.slice(5) : icon
+  if (relativePath.includes("missing")) {
+    return {
+      icon,
+      relative_path: relativePath,
+      exists: false,
+      error: "Icon file not found",
+    }
+  }
+  return {
+    icon,
+    relative_path: relativePath,
+    exists: true,
+    data_url: STAND_IN_SAMPLE_ICON_SVG,
+  }
+}
+
+export function standInDiscoverProjectIcons(
+  _projectUid: string,
+  subprojectFolder: string | null,
+): DiscoveredIconCandidate[] {
+  const prefix = subprojectFolder?.trim() ? `${subprojectFolder.trim().replace(/[\\/]+$/, "")}/` : ""
+  return [
+    {
+      icon: `file:${prefix}assets/app.ico`,
+      relative_path: `${prefix}assets/app.ico`,
+      file_name: "app.ico",
+      data_url: STAND_IN_SAMPLE_ICON_SVG,
+    },
+    {
+      icon: `file:${prefix}icons/logo.svg`,
+      relative_path: `${prefix}icons/logo.svg`,
+      file_name: "logo.svg",
+      data_url: STAND_IN_SAMPLE_ICON_SVG,
+    },
+  ]
+}
+
+export function standInImportProjectIcon(
+  _projectUid: string,
+  _subprojectId: string | null,
+  sourcePath: string,
+): ImportProjectIconResult {
+  const normalized = sourcePath.replace(/\\/g, "/").replace(/^\/+/, "")
+  const relativePath = normalized || "assets/icon.ico"
+  return {
+    icon: `file:${relativePath}`,
+    relative_path: relativePath,
+    imported: false,
+    data_url: STAND_IN_SAMPLE_ICON_SVG,
+  }
+}
+
+export function standInCleanupUnusedProjectIcons(_projectUid: string): void {
+  // Browser preview stores no files on disk.
 }

@@ -365,7 +365,7 @@ export function NewTaskModal({
                     : "border-line bg-input text-fg-secondary"
                 }`}
               >
-                <ProjectIcon config={selectedProject.config} className="size-3.5" />
+                <ProjectIcon config={selectedProject.config} projectUid={selectedProject.uid} className="size-3.5" />
                 <span className="truncate">{selectedProject.name}</span>
                 <span className="shrink-0 font-mono text-[11px] opacity-85">
                   {selectedProject.prefix}
@@ -569,6 +569,7 @@ export function NewTaskModal({
                     {strings.subprojects.label}
                   </span>
                   <SubprojectSelect
+                    projectUid={selectedProject?.uid}
                     config={selectedProject?.config}
                     ariaLabel={strings.subprojects.label}
                     value={draft.subproject}

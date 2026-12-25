@@ -121,7 +121,7 @@ export function OnboardingWizard({
                         title={project.path}
                         className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
                       >
-                        <ProjectIcon config={project.config} className="size-3.5" />
+                        <ProjectIcon config={project.config} projectUid={project.uid} className="size-3.5" />
                         {project.name}
                       </li>
                     ))}

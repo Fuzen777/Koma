@@ -445,6 +445,7 @@ function TemplateEditorCard({
                 {strings.subprojects.label}
               </span>
               <SubprojectSelect
+                projectUid={project?.uid}
                 config={project?.config}
                 ariaLabel={strings.subprojects.label}
                 value={draft.default_subproject}

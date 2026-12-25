@@ -134,6 +134,73 @@ pub struct LabelDef {
     pub ephemeral: bool,
 }
 
+/// Prefix marking a project or subproject icon as a project-relative file path (`file:<relpath>`).
+pub const FILE_ICON_PREFIX: &str = "file:";
+
+/// Supported file extensions for custom project and subproject icons.
+pub const SUPPORTED_ICON_EXTENSIONS: [&str; 4] = ["ico", "exe", "png", "svg"];
+
+/// Validates an optional Lucide icon name (PascalCase) or project-relative file icon (`file:<relpath>`).
+pub(crate) fn validate_optional_icon(what: &str, icon: Option<&str>) -> KomaResult<()> {
+    let Some(icon) = icon else {
+        return Ok(());
+    };
+    if let Some(rel) = icon.strip_prefix(FILE_ICON_PREFIX) {
+        if rel.is_empty()
+            || rel.len() > 512
+            || rel.contains('\\')
+            || rel.contains('\0')
+            || rel.contains(':')
+            || rel.starts_with('/')
+        {
+            return Err(KomaError::Validation(format!(
+                "{what} file icon must be a clean project-relative path starting with '{FILE_ICON_PREFIX}', got '{icon}'"
+            )));
+        }
+        let segments: Vec<&str> = rel.split('/').collect();
+        if segments
+            .iter()
+            .any(|s| s.is_empty() || *s == "." || *s == "..")
+        {
+            return Err(KomaError::Validation(format!(
+                "{what} file icon path cannot contain empty segments or traversal ('..'), got '{icon}'"
+            )));
+        }
+        let path = std::path::Path::new(rel);
+        if path.components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+                    | std::path::Component::CurDir
+            )
+        }) {
+            return Err(KomaError::Validation(format!(
+                "{what} file icon must be a project-relative path without traversal, got '{icon}'"
+            )));
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        if !SUPPORTED_ICON_EXTENSIONS.contains(&ext.as_str()) {
+            return Err(KomaError::Validation(format!(
+                "{what} file icon must be one of {}, got '{icon}'",
+                SUPPORTED_ICON_EXTENSIONS.join(", ")
+            )));
+        }
+        return Ok(());
+    }
+    if icon.is_empty() || icon.len() > 64 || !icon.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(KomaError::Validation(format!(
+            "{what} icon must be a Lucide icon name or '{FILE_ICON_PREFIX}<path>', got '{icon}'"
+        )));
+    }
+    Ok(())
+}
+
 /// Part of a project (e.g. a main app, an Android app, a companion script) that a task can belong to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -148,6 +215,10 @@ pub struct SubprojectDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub description: Option<String>,
+    /// Lucide icon name (PascalCase) or project-relative file icon (`file:<relpath>`); omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon: Option<String>,
     /// Archived subprojects leave the sidebar, new-task pickers, and `koma prime`, while tasks keep their tag.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
@@ -200,6 +271,8 @@ pub struct AddSubprojectInput {
     pub folder: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 /// Explicit policy for tasks still assigned to a subproject being removed.
@@ -220,6 +293,8 @@ pub struct UpdateSubprojectInput {
     pub folder: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     pub description: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    pub icon: Option<Option<String>>,
     #[serde(default)]
     pub archived: Option<bool>,
 }
@@ -409,7 +484,7 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<SubprojectDef>>")]
     pub subprojects: Vec<SubprojectDef>,
-    /// Lucide icon name (PascalCase, e.g. `BookOpen`) shown for the project; omitted when unset.
+    /// Lucide icon name (PascalCase, e.g. `BookOpen`) or project-relative file icon (`file:<relpath>`); omitted when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub icon: Option<String>,
@@ -520,15 +595,7 @@ impl ProjectConfig {
             ));
         }
         validate_prefix(&self.prefix)?;
-        if let Some(icon) = &self.icon
-            && (icon.is_empty()
-                || icon.len() > 64
-                || !icon.chars().all(|c| c.is_ascii_alphanumeric()))
-        {
-            return Err(KomaError::Validation(format!(
-                "Project icon must be a Lucide icon name, got '{icon}'"
-            )));
-        }
+        validate_optional_icon("Project", self.icon.as_deref())?;
         validate_optional_color("Project", self.color.as_deref())?;
         if self.next_id == 0 {
             return Err(KomaError::Validation(
@@ -606,6 +673,7 @@ impl ProjectConfig {
                     sub.id
                 )));
             }
+            validate_optional_icon("Subproject", sub.icon.as_deref())?;
         }
 
         if let Some(path) = self.changelog_path.as_deref() {
@@ -2308,23 +2376,77 @@ mod tests {
             name: "Desktop".to_string(),
             folder: None,
             description: None,
+            icon: None,
             archived: false,
         };
         let active_sub_json = serde_json::to_string(&active_sub).unwrap();
         assert!(!active_sub_json.contains("archived"));
+        assert!(!active_sub_json.contains("icon"));
 
         let parsed_sub: SubprojectDef =
             serde_json::from_str(r#"{"id":"desktop","name":"Desktop"}"#).unwrap();
         assert!(!parsed_sub.archived);
+        assert!(parsed_sub.icon.is_none());
 
         let archived_sub = SubprojectDef {
             archived: true,
+            icon: Some("file:assets/desktop.ico".to_string()),
             ..active_sub
         };
         let archived_sub_json = serde_json::to_string(&archived_sub).unwrap();
         assert!(archived_sub_json.contains("\"archived\":true"));
+        assert!(archived_sub_json.contains("\"icon\":\"file:assets/desktop.ico\""));
         let roundtrip_sub: SubprojectDef = serde_json::from_str(&archived_sub_json).unwrap();
         assert!(roundtrip_sub.archived);
+        assert_eq!(
+            roundtrip_sub.icon.as_deref(),
+            Some("file:assets/desktop.ico")
+        );
+
+        // Validate project & subproject file icon rules.
+        for valid in [
+            "BookOpen",
+            "file:icon.ico",
+            "file:assets/app.exe",
+            "file:icons/logo.png",
+            "file:icons/mark.SVG",
+            "file:.tasks/icons/project-deadbeef.png",
+        ] {
+            assert!(
+                validate_optional_icon("Project", Some(valid)).is_ok(),
+                "expected valid icon: {valid}"
+            );
+        }
+        for invalid in [
+            "",
+            "file:",
+            "file:/icon.ico",
+            "file:../icon.ico",
+            "file:a/../icon.ico",
+            "file:./icon.ico",
+            "file:a//icon.ico",
+            "file:assets\\icon.ico",
+            "file:C:/icon.ico",
+            "file:icon.jpg",
+            "file:icon.bmp",
+            "file:icon",
+            "Book Open",
+        ] {
+            assert!(
+                validate_optional_icon("Project", Some(invalid)).is_err(),
+                "expected invalid icon: {invalid}"
+            );
+        }
+        config.subprojects.push(SubprojectDef {
+            id: "bad-icon".to_string(),
+            name: "Bad Icon".to_string(),
+            folder: None,
+            description: None,
+            icon: Some("file:../evil.ico".to_string()),
+            archived: false,
+        });
+        assert!(matches!(config.validate(), Err(KomaError::Validation(_))));
+        config.subprojects.pop();
 
         let empty_prefs = BoardViewPrefs::default();
         assert!(

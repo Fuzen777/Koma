@@ -23,6 +23,9 @@ use koma_core::model::{
     ReorderTaskInput, SubprojectDeletePreview, SyncResolutionSummary, TaskDetail, TaskFilter,
     TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
 };
+use koma_core::project_icons::{
+    DiscoveredIconCandidate, ImportProjectIconResult, ResolvedFileIcon,
+};
 use koma_core::releases::{
     PublishReleaseInput, PublishReleaseResult, ReleaseKind, ReleaseRecord, ReleaseWorkspace,
     SaveReleaseDraftInput, UpdatePublishedReleaseInput,
@@ -448,6 +451,54 @@ pub async fn delete_subproject(
     state
         .engine
         .delete_subproject(&project_uid, input)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn resolve_project_file_icon(
+    state: State<'_, AppState>,
+    project_uid: String,
+    icon: String,
+) -> Result<ResolvedFileIcon, CommandError> {
+    state
+        .engine
+        .resolve_project_file_icon(&project_uid, &icon)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn discover_project_icons(
+    state: State<'_, AppState>,
+    project_uid: String,
+    subproject_folder: Option<String>,
+) -> Result<Vec<DiscoveredIconCandidate>, CommandError> {
+    state
+        .engine
+        .discover_project_icons(&project_uid, subproject_folder.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn import_project_icon(
+    state: State<'_, AppState>,
+    project_uid: String,
+    subproject_id: Option<String>,
+    source_path: String,
+) -> Result<ImportProjectIconResult, CommandError> {
+    state
+        .engine
+        .import_project_icon(&project_uid, subproject_id.as_deref(), &source_path)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn cleanup_unused_project_icons(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .cleanup_unused_project_icons(&project_uid)
         .map_err(Into::into)
 }
 

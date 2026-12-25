@@ -29,7 +29,7 @@ import { NewTaskModal } from "./components/NewTaskModal"
 import { OnboardingWizard } from "./components/OnboardingWizard"
 import { Sidebar } from "./components/Sidebar"
 import { TaskDrawer } from "./components/TaskDrawer"
-import { ProjectIcon } from "./components/ProjectIcon"
+import { ProjectIcon, SubprojectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
 import { ToastProvider } from "./components/ToastStack"
 import { WindowTitleBar } from "./components/WindowTitleBar"
@@ -203,7 +203,7 @@ function ProjectWorkspace({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <ProjectIcon config={project.config} className="size-5" />
+              <ProjectIcon config={project.config} projectUid={project.uid} className="size-5" />
               {activeSubproject ? (
                 <nav
                   aria-label={strings.subprojects.breadcrumbLabel}
@@ -218,6 +218,11 @@ function ProjectWorkspace({
                     {project.name}
                   </button>
                   <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                  <SubprojectIcon
+                    projectUid={project.uid}
+                    subproject={activeSubproject}
+                    className="size-5"
+                  />
                   <h1 className="truncate text-xl font-semibold text-fg">{activeSubproject.name}</h1>
                 </nav>
               ) : (

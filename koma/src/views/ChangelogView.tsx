@@ -629,6 +629,7 @@ export function ChangelogView({
 
           {hasSubprojects ? (
             <SubprojectFilterSelect
+              projectUid={project.uid}
               config={project.config}
               value={subprojectFilter}
               onChange={setSubprojectFilter}
@@ -727,6 +728,7 @@ export function ChangelogView({
                               </TaskReference>
                               <TypeBadge typeId={rec.task.type} projectConfig={project.config} />
                               <SubprojectBadge
+                                projectUid={project.uid}
                                 config={project.config}
                                 subprojectId={rec.task.subproject}
                               />
@@ -896,6 +898,7 @@ export function ChangelogView({
                                   </span>
                                 ) : null}
                                 <SubprojectBadge
+                                  projectUid={project.uid}
                                   config={project.config}
                                   subprojectId={rec.task.subproject}
                                 />

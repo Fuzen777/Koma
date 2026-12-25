@@ -1305,6 +1305,7 @@ export function ProjectBoardView({
 
           {!inSubprojectFolder ? (
             <SubprojectFilterSelect
+              projectUid={project.uid}
               config={project.config}
               value={subprojectFilter}
               onChange={(value) => onSubprojectFilterChange?.(value)}

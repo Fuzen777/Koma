@@ -1,7 +1,9 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Archive, ArchiveRestore, Trash2 } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
+import { isFileIcon } from "../projectIcons"
+import { useProjectFileIcon } from "../queries"
 import { strings } from "../strings"
 import {
   activeSubprojects,
@@ -12,14 +14,76 @@ import {
 } from "../subprojects"
 import { CommitTextInput } from "./CommitTextInput"
 import { ExpandingIconButton } from "./ExpandingIconButton"
+import { IconPicker } from "./IconPicker"
+import { SubprojectIcon } from "./ProjectIcon"
 
-/** Project settings section listing active and archived subprojects: name, folder, and agent description, all autosaved. */
+function SubprojectIconTrigger({
+  projectUid,
+  projectPath,
+  subproject,
+  onPick,
+}: {
+  projectUid: string
+  projectPath: string
+  subproject: SubprojectDef
+  onPick: (icon: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const { data: resolved } = useProjectFileIcon(
+    projectUid,
+    isFileIcon(subproject.icon) ? subproject.icon : null,
+  )
+  const isMissing = Boolean(isFileIcon(subproject.icon) && resolved && !resolved.exists)
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        aria-label={`${strings.subprojects.chooseIcon}: ${subproject.name}`}
+        title={isMissing ? strings.projectIdentity.missingFileIcon : strings.subprojects.chooseIcon}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`flex size-7 items-center justify-center rounded border bg-input transition-colors hover:border-accent ${
+          isMissing ? "border-warning-border" : "border-line"
+        }`}
+      >
+        <SubprojectIcon projectUid={projectUid} subproject={subproject} className="size-3.5" muted />
+      </button>
+      {open ? (
+        <IconPicker
+          mode="project"
+          selected={subproject.icon}
+          anchorRef={triggerRef}
+          fileIconContext={{
+            projectUid,
+            projectPath,
+            subprojectId: subproject.id,
+            subprojectFolder: subproject.folder ?? null,
+          }}
+          onPick={(icon) => {
+            setOpen(false)
+            onPick(icon)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** Project settings section listing active and archived subprojects: icon, name, folder, and agent description, all autosaved. */
 export function SubprojectsEditor({
+  projectUid,
+  projectPath,
   config,
   onSave,
   onSetSubprojectArchived,
   onDeleteSubproject,
 }: {
+  projectUid: string
+  projectPath: string
   config: ProjectConfig
   onSave: (subprojects: SubprojectDef[]) => void
   onSetSubprojectArchived: (subproject: SubprojectDef, archived: boolean) => void
@@ -58,8 +122,14 @@ export function SubprojectsEditor({
           {active.map((sub) => (
             <div
               key={sub.id}
-              className="grid grid-cols-[10rem_10rem_1fr_auto_auto] items-center gap-1.5"
+              className="grid grid-cols-[auto_10rem_10rem_1fr_auto_auto] items-center gap-1.5"
             >
+              <SubprojectIconTrigger
+                projectUid={projectUid}
+                projectPath={projectPath}
+                subproject={sub}
+                onPick={(icon) => patchById(sub.id, { icon: icon ?? undefined })}
+              />
               <CommitTextInput
                 aria-label={strings.subprojects.nameLabel}
                 value={sub.name}
@@ -136,8 +206,14 @@ export function SubprojectsEditor({
             {archived.map((sub) => (
               <div
                 key={sub.id}
-                className="grid grid-cols-[10rem_10rem_1fr_auto_auto] items-center gap-1.5 rounded-lg border border-dashed border-line bg-card/50 px-2.5 py-1.5"
+                className="grid grid-cols-[auto_10rem_10rem_1fr_auto_auto] items-center gap-1.5 rounded-lg border border-dashed border-line bg-card/50 px-2.5 py-1.5"
               >
+                <SubprojectIcon
+                  projectUid={projectUid}
+                  subproject={sub}
+                  className="size-3.5"
+                  muted
+                />
                 <span className="truncate text-xs font-medium text-fg-secondary">{sub.name}</span>
                 <span className="truncate font-mono text-[11px] text-fg-muted">
                   {sub.folder ?? ""}

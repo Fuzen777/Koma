@@ -46,6 +46,9 @@ import {
   deleteProjectTemplate,
   deleteSubproject,
   deleteTask,
+  discoverProjectIcons,
+  importProjectIcon,
+  resolveProjectFileIcon,
   getAppChangelog,
   getAppMeta,
   getSettings,
@@ -91,6 +94,7 @@ import {
 } from "./api"
 import { announceTaskParked } from "./deferral"
 import { askDoneGate } from "./doneGate"
+import { isFileIcon } from "./projectIcons"
 
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
@@ -103,6 +107,10 @@ export const queryKeys = {
   taskDetail: (idOrAlias: string, projectUid: string | null = null) =>
     ["taskDetail", idOrAlias, projectUid] as const,
   templates: (projectUid: string | null = null) => ["templates", projectUid] as const,
+  projectFileIcon: (projectUid: string, icon: string) =>
+    ["projectFileIcon", projectUid, icon] as const,
+  discoveredProjectIcons: (projectUid: string, subprojectFolder: string | null = null) =>
+    ["discoveredProjectIcons", projectUid, subprojectFolder ?? ""] as const,
   syncStatusAll: ["syncStatusAll"] as const,
   projectSyncStatus: (projectUid: string) => ["projectSyncStatus", projectUid] as const,
 }
@@ -778,6 +786,7 @@ export function useUpdateProjectConfig() {
       updateProjectConfig(args.projectUid, args.config),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
@@ -948,6 +957,7 @@ export function useDeleteSubproject() {
       deleteSubproject(args.projectUid, args.input),
     onSuccess: (_data, vars) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
@@ -972,6 +982,51 @@ export function useResolveProjectSync() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.projectSyncStatus(vars.projectUid),
+      })
+    },
+  })
+}
+
+export function useProjectFileIcon(
+  projectUid: string | null | undefined,
+  icon: string | null | undefined,
+) {
+  const valid = Boolean(projectUid && isFileIcon(icon))
+  return useQuery({
+    queryKey: queryKeys.projectFileIcon(projectUid ?? "", icon ?? ""),
+    queryFn: () => resolveProjectFileIcon(projectUid as string, icon as string),
+    enabled: valid,
+    staleTime: 60_000,
+  })
+}
+
+export function useDiscoveredProjectIcons(
+  projectUid: string | null | undefined,
+  subprojectFolder: string | null | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys.discoveredProjectIcons(projectUid ?? "", subprojectFolder ?? null),
+    queryFn: () => discoverProjectIcons(projectUid as string, subprojectFolder ?? null),
+    enabled: Boolean(projectUid && enabled),
+    staleTime: 15_000,
+  })
+}
+
+export function useImportProjectIcon() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: {
+      projectUid: string
+      subprojectId: string | null
+      sourcePath: string
+    }) => importProjectIcon(args.projectUid, args.subprojectId, args.sourcePath),
+    onSuccess: (result, vars) => {
+      queryClient.setQueryData(queryKeys.projectFileIcon(vars.projectUid, result.icon), {
+        icon: result.icon,
+        relative_path: result.relative_path,
+        exists: true,
+        data_url: result.data_url,
       })
     },
   })
@@ -1007,6 +1062,7 @@ export function useKomaEventSync(
       onDivergenceChanged: invalidateAllWork,
       onProjectsChanged: (event) => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+        void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
         void queryClient.invalidateQueries({ queryKey: ["templates"] })
         onWatchEvent?.(event)
       },

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react"
-import { Boxes, ChevronDown, X } from "lucide-react"
+import { ChevronDown, X } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
+import { isFileIcon } from "../projectIcons"
 import { strings } from "../strings"
 import {
   SUBPROJECT_NONE,
@@ -11,12 +12,15 @@ import {
   findSubproject,
   type SubprojectFilterValue,
 } from "../subprojects"
+import { SubprojectIcon } from "./ProjectIcon"
 
 /** Badge naming a task's subproject; renders nothing for tasks without one. */
 export function SubprojectBadge({
+  projectUid,
   config,
   subprojectId,
 }: {
+  projectUid?: string
   config: ProjectConfig | undefined
   subprojectId: string | null | undefined
 }) {
@@ -31,7 +35,12 @@ export function SubprojectBadge({
       title={`${strings.subprojects.label}: ${name}${titleSuffix}`}
       className="inline-flex h-5 max-w-40 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] font-medium text-fg-secondary"
     >
-      <Boxes className="size-2.5 shrink-0" aria-hidden="true" />
+      <SubprojectIcon
+        projectUid={projectUid}
+        subproject={subproject}
+        className={isFileIcon(subproject?.icon) ? "size-3" : "size-2.5"}
+        muted
+      />
       <span className="truncate">{name}</span>
     </span>
   )
@@ -48,6 +57,7 @@ interface ComboboxOption {
   value: string | null
   label: string
   folder?: string | null
+  subproject?: SubprojectDef
   isSpecial: boolean
 }
 
@@ -68,6 +78,7 @@ function matchesSpecial(option: SubprojectSpecialOption, query: string): boolean
  * clear button stays out of Tab order (`tabIndex={-1}`).
  */
 export function SubprojectCombobox({
+  projectUid,
   subprojects,
   value,
   onChange,
@@ -82,6 +93,7 @@ export function SubprojectCombobox({
   inputClassName = "h-8 rounded-lg border border-line bg-input text-xs text-fg",
   dropdownClassName = "min-w-full",
 }: {
+  projectUid?: string
   subprojects: ReadonlyArray<SubprojectDef>
   value: string | null
   onChange: (value: string | null) => void
@@ -122,6 +134,7 @@ export function SubprojectCombobox({
         value: sub.id,
         label: sub.name,
         folder: sub.folder,
+        subproject: sub,
         isSpecial: false,
       })
     }
@@ -264,7 +277,12 @@ export function SubprojectCombobox({
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     {!option.isSpecial ? (
-                      <Boxes className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                      <SubprojectIcon
+                        projectUid={projectUid}
+                        subproject={option.subproject}
+                        className="size-3.5"
+                        muted
+                      />
                     ) : null}
                     <span className="flex min-w-0 flex-col">
                       <span
@@ -310,10 +328,12 @@ const FILTER_TRAILING_OPTIONS: ReadonlyArray<SubprojectSpecialOption> = [
 
 /** Board, List, and Changelog searchable subproject filter; hidden for projects without subprojects. */
 export function SubprojectFilterSelect({
+  projectUid,
   config,
   value,
   onChange,
 }: {
+  projectUid?: string
   config: ProjectConfig
   value: SubprojectFilterValue
   onChange: (value: SubprojectFilterValue) => void
@@ -324,6 +344,7 @@ export function SubprojectFilterSelect({
   }
   return (
     <SubprojectCombobox
+      projectUid={projectUid}
       subprojects={subprojects}
       value={value}
       onChange={onChange}
@@ -342,6 +363,7 @@ export function SubprojectFilterSelect({
 
 /** Searchable picker for a task's or template's subproject, or none. */
 export function SubprojectSelect({
+  projectUid,
   config,
   value,
   onChange,
@@ -349,6 +371,7 @@ export function SubprojectSelect({
   className,
   preserveArchivedCurrent = false,
 }: {
+  projectUid?: string
   config: ProjectConfig | undefined
   value: string | null | undefined
   onChange: (value: string | null) => void
@@ -373,6 +396,7 @@ export function SubprojectSelect({
     : (findActiveSubproject(config, value)?.id ?? null)
   return (
     <SubprojectCombobox
+      projectUid={projectUid}
       subprojects={subprojects}
       value={current}
       onChange={onChange}

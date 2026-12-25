@@ -141,7 +141,7 @@ export function ProjectSettingsView({
       <div className="flex flex-col gap-2">
         {backLink}
         <div className="flex items-center gap-2.5">
-          <ProjectIcon config={project.config} className="size-5" />
+          <ProjectIcon config={project.config} projectUid={project.uid} className="size-5" />
           <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
           <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
             {project.prefix}

@@ -353,6 +353,7 @@ export function ProjectListView({
 
         {!inSubprojectFolder ? (
           <SubprojectFilterSelect
+            projectUid={project.uid}
             config={project.config}
             value={subprojectFilter}
             onChange={(value) => onSubprojectFilterChange?.(value)}
@@ -494,6 +495,7 @@ export function ProjectListView({
                           {rec.task.title}
                         </span>
                         <SubprojectBadge
+                          projectUid={project.uid}
                           config={project.config}
                           subprojectId={rec.task.subproject}
                         />
