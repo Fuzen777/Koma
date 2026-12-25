@@ -1595,6 +1595,10 @@ pub struct AppSettings {
     /// Project UIDs whose subproject list is collapsed in the sidebar.
     #[serde(default)]
     pub sidebar_collapsed_projects: Vec<String>,
+    /// Expanded sidebar width in px; unset uses the default 240 px width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sidebar_width: Option<u32>,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1691,6 +1695,7 @@ impl Default for AppSettings {
             sidebar_badge_groups: default_sidebar_badge_groups(),
             sidebar_collapsed: false,
             sidebar_collapsed_projects: Vec::new(),
+            sidebar_width: None,
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
@@ -2297,6 +2302,26 @@ mod tests {
             decoded.sidebar_collapsed_projects,
             vec!["proj-1".to_string()]
         );
+    }
+
+    #[test]
+    fn sidebar_width_omits_none_and_round_trips() {
+        let default_settings = AppSettings::default();
+        assert_eq!(default_settings.sidebar_width, None);
+        assert!(
+            !serde_json::to_string(&default_settings)
+                .unwrap()
+                .contains("sidebar_width")
+        );
+
+        let configured = AppSettings {
+            sidebar_width: Some(300),
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&configured).expect("serialize");
+        assert!(encoded.contains("sidebar_width"));
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(decoded.sidebar_width, Some(300));
     }
 
     #[test]

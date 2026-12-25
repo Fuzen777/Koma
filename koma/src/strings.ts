@@ -18,6 +18,7 @@ export const strings = {
   sidebar: {
     collapse: "Collapse Sidebar",
     expand: "Expand Sidebar",
+    resize: "Resize Sidebar",
     searchButton: "Search",
     searchShortcut: "Ctrl+K",
     commandCenter: "Command Center",

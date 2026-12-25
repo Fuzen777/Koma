@@ -104,6 +104,10 @@ sidebar_collapsed: boolean,
  */
 sidebar_collapsed_projects: Array<string>, 
 /**
+ * Expanded sidebar width in px; unset uses the default 240 px width.
+ */
+sidebar_width?: number, 
+/**
  * Statuses, types and labels every project inherits (KOMA-061).
  */
 global_taxonomy: GlobalTaxonomy, 

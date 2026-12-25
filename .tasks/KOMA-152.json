@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-152",
+  "aliases": [],
+  "title": "Resizable Sidebar",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 12000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "118abfd8-24b9-46c7-a8a8-b00c2be844ad",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\nAccepted without grilling (Already Clear).\n\n**Current state**: `koma/src/components/Sidebar.tsx` (lines 507–511) uses hardcoded Tailwind widths (`w-14` collapsed / `w-60` = `240px` expanded) with `transition-[width]`. `koma/src/components/ColumnResizeHandle.tsx` already implements Koma's pointer-capture drag resize handle pattern (live preview, commit on release, double-click / Enter reset, and `ArrowLeft`/`ArrowRight` keyboard stepping).\n\n**Assumed, not discussed**:\n- Add a **global-only** field `sidebar_width: Option<u32>` on `AppSettings` in `koma/core/src/model.rs` (`#[serde(default)]`, `None` = default `240px`, exported via `ts-rs`, mirrored in `koma/src/standIns.ts`, persisted via `usePatchSettings`).\n- Add a vertical drag resize handle along the sidebar's right edge following `ColumnResizeHandle.tsx` conventions: pointer capture, live width preview (temporarily disabling CSS `transition-[width]` while dragging so tracking is immediate), persist on pointer-up, double-click or `Enter` resets to default `240px` (`null`), and `ArrowLeft`/`ArrowRight` steps width.\n- Clamp expanded width to `180px`–`420px` and cap dynamically at `45%` of viewport width so narrow windows never starve the main content pane.\n- Hide/disable the handle while the sidebar is collapsed (`w-14` rail stays fixed; re-expanding restores the saved custom width). Dragging stops at the minimum width (`180px`) without auto-collapsing.\n- Keep aria/tooltip strings in `koma/src/strings.ts` (Title Case), update `FEATURES.md`, and add unit tests for width clamping.\n- Renamed from \"Resizable sidebar\" to \"Resizable Sidebar\" for Title Case.\n\n**Effort (`xs`)**: One global `AppSettings` field + regenerated `ts-rs` bindings + `standIns.ts` default + sidebar edge resize handle reusing Koma's existing pointer-capture pattern.",
+      "created_at": "2026-12-25T00:40:39Z",
+      "updated_at": "2026-12-25T00:40:39Z"
+    },
+    {
+      "id": "81087499-7f93-4c3a-92cb-48d63081abd3",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added global-only optional `sidebar_width` to `AppSettings` (exported via `ts-rs`, omitted from JSON when unset), created `sidebarWidth.ts` clamping helpers (180–420 px and 45% viewport cap, 240 px default, 16 px keyboard step) with unit tests in `sidebarWidth.test.ts`, added a pointer-capture vertical resize handle along the sidebar's right edge (disabling width transition while dragging, hidden while collapsed, supporting double-click/Enter reset and Left/Right arrow keys), wired `App.tsx`, added `strings.sidebar.resize`, updated `FEATURES.md`, and bumped version to `0.1.130`.\n- **Verification**: `cargo fmt --all`, `Scripts\\Check.cmd` (clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 218 passed / 1 ignored including `sidebar_width_omits_none_and_round_trips`, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 243 passed), and `npm --prefix koma run build` (`1.72s`). Manual check created for real-app drag/persistence verification.\n- **Decided autonomously**: Kept `sidebar_width` omitted from `standIns.ts` (matching other optional `AppSettings` fields so omitted = 240 px default) and checked `hasPointerCapture` before calling `releasePointerCapture`.",
+      "created_at": "2026-12-25T01:33:55Z",
+      "updated_at": "2026-12-25T01:33:55Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "created_version": "0.1.127",
+  "review_since": "2026-12-25T01:33:55Z",
+  "changelog_entry": "**Resizable Sidebar** - Drag the sidebar's right edge to resize it (180–420 px, double-click or press Enter to reset), remembered across restarts.",
+  "created_at": "2026-12-25T00:35:37Z",
+  "updated_at": "2026-12-25T01:33:55Z",
+  "closed_at": null
+}

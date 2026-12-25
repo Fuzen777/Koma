@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "resizable-sidebar-width-and-persistence",
+  "title": "Resizable Sidebar Width and Persistence",
+  "steps": "1. Drag the right edge of the sidebar wider and narrower; verify it clamps between 180 px and 420 px without auto-collapsing.\n2. Narrow the application window and confirm the sidebar caps at 45% of the viewport width.\n3. Collapse the sidebar and verify the resize handle disappears; re-expand and verify the custom width returns.\n4. Restart Koma and confirm the custom width persists.\n5. Focus the handle and test ArrowLeft/ArrowRight stepping, then double-click (or press Enter) to reset to 240 px.",
+  "expected": "Dragging resizes smoothly without lag, clamped to 180–420 px and 45% of the viewport width; dragging stops at 180 px without auto-collapsing; handle is hidden while collapsed; custom width survives collapse/expand and restart; double-click and Enter reset to 240 px; arrow keys step by 16 px.",
+  "tasks": [
+    "KOMA-152"
+  ],
+  "runs": [
+    {
+      "id": "6b8858d3-dc75-4624-9fd8-087561b6cf83",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo fmt --check, clippy -D warnings, koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 218 passed / 1 ignored including sidebar_width_omits_none_and_round_trips, koma-lib 1 passed, tsc -b, eslint --max-warnings 0, Vitest 51 files / 243 passed including sidebarWidth.test.ts) and npm --prefix koma run build succeeded in 1.72s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T01:33:54Z"
+    }
+  ],
+  "created_at": "2026-12-25T01:33:54Z",
+  "updated_at": "2026-12-25T01:33:54Z"
+}

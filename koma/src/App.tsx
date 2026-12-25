@@ -536,6 +536,15 @@ function KomaShell() {
     },
     [patchSettings, settings, collapsedProjectUids],
   )
+  const handleSetSidebarWidth = useCallback(
+    (nextWidth: number | null) => {
+      if (!settings) {
+        return
+      }
+      patchSettings.mutate({ sidebar_width: nextWidth ?? undefined })
+    },
+    [patchSettings, settings],
+  )
   const setProjectArchived = useSetProjectArchived()
   // Archived projects stay reachable from the Projects page and by direct links only.
   const visibleProjects = useMemo(() => projects.filter((proj) => !proj.is_archived), [projects])
@@ -1249,6 +1258,8 @@ function KomaShell() {
         <div className="flex min-h-0 flex-1">
           <Sidebar
             collapsed={sidebarCollapsed}
+            width={settings?.sidebar_width ?? null}
+            onSetWidth={handleSetSidebarWidth}
             collapsedProjectUids={collapsedProjectUids}
             onToggleProjectSubprojects={toggleProjectSubprojectsCollapsed}
             route={nav.route}

@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import {
   type LucideIcon,
@@ -41,6 +41,13 @@ import { useOutstandingChecks, useSettings } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
 import { AnimatedCount } from "./AnimatedCount"
 import { WaitingChecksBadge } from "./WaitingChecksBadge"
+import {
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_RESIZE_STEP,
+  clampSidebarWidth,
+  maxSidebarWidth,
+  resolveSidebarWidth,
+} from "../sidebarWidth"
 import { getSidebarBadges, getSubprojectBadges, type SidebarBadge } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
@@ -51,6 +58,8 @@ import { SubprojectDialog } from "./SubprojectDialog"
 
 interface SidebarProps {
   collapsed: boolean
+  width: number | null
+  onSetWidth: (width: number | null) => void
   collapsedProjectUids: ReadonlyArray<string>
   onToggleProjectSubprojects: (projectUid: string) => void
   route: Route
@@ -302,6 +311,8 @@ function SidebarProjectButton({
 
 export function Sidebar({
   collapsed,
+  width,
+  onSetWidth,
   collapsedProjectUids,
   onToggleProjectSubprojects,
   route,
@@ -338,7 +349,24 @@ export function Sidebar({
     project: ProjectSummary
     subproject: SubprojectDef | null
   } | null>(null)
+  const [viewportWidth, setViewportWidth] = useState<number | undefined>(() =>
+    typeof window !== "undefined" ? window.innerWidth : undefined,
+  )
+  const [previewWidth, setPreviewWidth] = useState<number | null>(null)
+  const [isResizing, setIsResizing] = useState(false)
+  const dragRef = useRef<{ startX: number; startWidth: number; lastWidth: number | null } | null>(
+    null,
+  )
   const { pushToast } = useToast()
+
+  useEffect(() => {
+    const handleResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [])
+
+  const effectiveWidth = resolveSidebarWidth(previewWidth ?? width, viewportWidth)
+  const maxWidth = maxSidebarWidth(viewportWidth)
 
   const copyText = (text: string, copiedTitle: string) => {
     navigator.clipboard
@@ -524,9 +552,12 @@ export function Sidebar({
   return (
     <aside
       aria-label={strings.appName}
-      className={`flex shrink-0 select-none flex-col justify-between pb-3 transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-        collapsed ? "w-14 px-2" : "w-60 px-2.5"
-      }`}
+      style={collapsed ? undefined : { width: `${effectiveWidth}px` }}
+      className={`relative flex shrink-0 select-none flex-col justify-between pb-3 ${
+        isResizing
+          ? ""
+          : "transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none"
+      } ${collapsed ? "w-14 px-2" : "px-2.5"}`}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         <button
@@ -743,6 +774,86 @@ export function Sidebar({
           />
         ) : null}
       </AnimatePresence>
+
+      {!collapsed ? (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={strings.sidebar.resize}
+          aria-valuemin={SIDEBAR_MIN_WIDTH}
+          aria-valuemax={maxWidth}
+          aria-valuenow={effectiveWidth}
+          title={strings.sidebar.resize}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            if (event.button !== 0) {
+              return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+            event.currentTarget.setPointerCapture(event.pointerId)
+            dragRef.current = {
+              startX: event.clientX,
+              startWidth: effectiveWidth,
+              lastWidth: null,
+            }
+            setIsResizing(true)
+          }}
+          onPointerMove={(event) => {
+            const drag = dragRef.current
+            if (!drag) {
+              return
+            }
+            const nextWidth = clampSidebarWidth(
+              drag.startWidth + event.clientX - drag.startX,
+              viewportWidth,
+            )
+            drag.lastWidth = nextWidth
+            setPreviewWidth(nextWidth)
+          }}
+          onPointerUp={(event) => {
+            const drag = dragRef.current
+            dragRef.current = null
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId)
+            }
+            setIsResizing(false)
+            setPreviewWidth(null)
+            if (drag?.lastWidth != null) {
+              onSetWidth(drag.lastWidth)
+            }
+          }}
+          onPointerCancel={() => {
+            dragRef.current = null
+            setIsResizing(false)
+            setPreviewWidth(null)
+          }}
+          onDoubleClick={() => {
+            setPreviewWidth(null)
+            onSetWidth(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault()
+              const step = event.key === "ArrowRight" ? SIDEBAR_RESIZE_STEP : -SIDEBAR_RESIZE_STEP
+              onSetWidth(clampSidebarWidth(effectiveWidth + step, viewportWidth))
+            } else if (event.key === "Enter") {
+              event.preventDefault()
+              onSetWidth(null)
+            }
+          }}
+          className="group absolute inset-y-0 -right-1.5 z-20 flex w-3 cursor-col-resize touch-none justify-center outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`my-3 w-0.5 rounded-full transition-colors ${
+              isResizing
+                ? "bg-accent-fill"
+                : "bg-transparent group-hover:bg-line-strong group-focus-visible:bg-accent-fill"
+            }`}
+          />
+        </div>
+      ) : null}
     </aside>
   )
 }
