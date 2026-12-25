@@ -1,5 +1,6 @@
-//! Bundled agent skill management (`koma-grill`): inspects, installs, updates, backs up,
-//! and restores Koma's bundled `SKILL.md` across standard user skill directories without symlinks.
+//! Bundled agent skill suite management (`koma-grill`, `koma-work`, `koma-cycle`): inspects,
+//! installs, updates, backs up, and restores Koma's bundled `SKILL.md` files across standard
+//! user skill directories without symlinks.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,16 +13,86 @@ use crate::error::{KomaError, KomaResult};
 pub const KOMA_GRILL_SKILL_ID: &str = "koma-grill";
 pub const KOMA_GRILL_SKILL_MD: &str = include_str!("../skills/koma-grill/SKILL.md");
 
+pub const KOMA_WORK_SKILL_ID: &str = "koma-work";
+pub const KOMA_WORK_SKILL_MD: &str = include_str!("../skills/koma-work/SKILL.md");
+
+pub const KOMA_CYCLE_SKILL_ID: &str = "koma-cycle";
+pub const KOMA_CYCLE_SKILL_MD: &str = include_str!("../skills/koma-cycle/SKILL.md");
+
+/// Bundled agent skills shipped with Koma.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export)]
+pub enum BundledSkillId {
+    KomaGrill,
+    KomaWork,
+    KomaCycle,
+}
+
+impl BundledSkillId {
+    pub const ALL: [BundledSkillId; 3] = [
+        BundledSkillId::KomaGrill,
+        BundledSkillId::KomaWork,
+        BundledSkillId::KomaCycle,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            BundledSkillId::KomaGrill => KOMA_GRILL_SKILL_ID,
+            BundledSkillId::KomaWork => KOMA_WORK_SKILL_ID,
+            BundledSkillId::KomaCycle => KOMA_CYCLE_SKILL_ID,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            BundledSkillId::KomaGrill => "/koma-grill",
+            BundledSkillId::KomaWork => "/koma-work",
+            BundledSkillId::KomaCycle => "/koma-cycle",
+        }
+    }
+
+    pub fn summary(self) -> &'static str {
+        match self {
+            BundledSkillId::KomaGrill => "Refine unready backlog tasks until they are agent-ready.",
+            BundledSkillId::KomaWork => {
+                "Implement agent-ready tasks autonomously with checks and commits."
+            }
+            BundledSkillId::KomaCycle => {
+                "Chain /koma-grill into /koma-work with one confirmation gate."
+            }
+        }
+    }
+
+    pub fn bundled_content(self) -> &'static str {
+        match self {
+            BundledSkillId::KomaGrill => KOMA_GRILL_SKILL_MD,
+            BundledSkillId::KomaWork => KOMA_WORK_SKILL_MD,
+            BundledSkillId::KomaCycle => KOMA_CYCLE_SKILL_MD,
+        }
+    }
+}
+
+/// Metadata and embedded Markdown for one bundled skill.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BundledSkillInfo {
+    pub id: BundledSkillId,
+    pub label: String,
+    pub summary: String,
+    pub bundled_content: String,
+}
+
 /// User-level skill installation targets managed by Koma.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum SkillTargetId {
-    /// Shared cross-agent skills directory (`~/.agents/skills/koma-grill/SKILL.md`).
+    /// Shared cross-agent skills directory (`~/.agents/skills/<skill>/SKILL.md`).
     Agents,
-    /// Claude Code user skills directory (`~/.claude/skills/koma-grill/SKILL.md`).
+    /// Claude Code user skills directory (`~/.claude/skills/<skill>/SKILL.md`).
     Claude,
-    /// Cursor user skills directory (`~/.cursor/skills/koma-grill/SKILL.md`).
+    /// Cursor user skills directory (`~/.cursor/skills/<skill>/SKILL.md`).
     Cursor,
 }
 
@@ -57,7 +128,7 @@ impl SkillTargetId {
     }
 }
 
-/// Installation state of the bundled skill in one target directory.
+/// Installation state of a bundled skill in one target directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -67,15 +138,12 @@ pub enum SkillInstallState {
     Outdated,
 }
 
-/// Status of the bundled `koma-grill` skill for one target directory.
+/// Status of one bundled skill inside one target directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct SkillTargetStatus {
-    pub target: SkillTargetId,
-    pub label: String,
+pub struct SkillInstallEntry {
+    pub skill_id: BundledSkillId,
     pub path: String,
-    /// Whether the target client's root config directory exists on this PC.
-    pub detected: bool,
     pub state: SkillInstallState,
     /// Current file contents when installed and differing from the bundled skill.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,12 +158,27 @@ pub struct SkillTargetStatus {
     pub error: Option<String>,
 }
 
-/// Snapshot of Koma's bundled `koma-grill` skill across all supported user directories.
+/// Aggregate and per-skill status of Koma's bundled skill suite for one target directory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SkillTargetStatus {
+    pub target: SkillTargetId,
+    pub label: String,
+    pub skills_dir: String,
+    /// Whether the target client's root config directory exists on this PC.
+    pub detected: bool,
+    pub installed_count: u32,
+    pub up_to_date_count: u32,
+    pub outdated_count: u32,
+    pub total_count: u32,
+    pub skills: Vec<SkillInstallEntry>,
+}
+
+/// Snapshot of Koma's bundled agent skills across all supported user directories.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct BundledSkillOverview {
-    pub skill_id: String,
-    pub bundled_content: String,
+    pub skills: Vec<BundledSkillInfo>,
     pub targets: Vec<SkillTargetStatus>,
 }
 
@@ -116,40 +199,63 @@ fn apply_line_ending(text: &str, ending: &str) -> String {
     }
 }
 
-fn target_skill_path(home_dir: &Path, target: SkillTargetId) -> PathBuf {
-    home_dir
-        .join(target.config_dir_name())
-        .join("skills")
-        .join(KOMA_GRILL_SKILL_ID)
+fn selected_skills(skill_filter: Option<BundledSkillId>) -> Vec<BundledSkillId> {
+    match skill_filter {
+        Some(skill) => vec![skill],
+        None => BundledSkillId::ALL.to_vec(),
+    }
+}
+
+fn skill_info(skill_id: BundledSkillId) -> BundledSkillInfo {
+    BundledSkillInfo {
+        id: skill_id,
+        label: skill_id.label().to_string(),
+        summary: skill_id.summary().to_string(),
+        bundled_content: skill_id.bundled_content().to_string(),
+    }
+}
+
+fn target_skills_dir(home_dir: &Path, target: SkillTargetId) -> PathBuf {
+    home_dir.join(target.config_dir_name()).join("skills")
+}
+
+fn target_skill_path(home_dir: &Path, target: SkillTargetId, skill_id: BundledSkillId) -> PathBuf {
+    target_skills_dir(home_dir, target)
+        .join(skill_id.id())
         .join("SKILL.md")
 }
 
-fn target_backup_path(backup_root: &Path, target: SkillTargetId) -> PathBuf {
-    backup_root.join(format!("{KOMA_GRILL_SKILL_ID}-{}.md", target.key()))
+fn target_backup_path(
+    backup_root: &Path,
+    target: SkillTargetId,
+    skill_id: BundledSkillId,
+) -> PathBuf {
+    backup_root.join(format!("{}-{}.md", skill_id.id(), target.key()))
 }
 
-fn existing_backup_path(backup_root: Option<&Path>, target: SkillTargetId) -> Option<PathBuf> {
+fn existing_backup_path(
+    backup_root: Option<&Path>,
+    target: SkillTargetId,
+    skill_id: BundledSkillId,
+) -> Option<PathBuf> {
     backup_root
-        .map(|root| target_backup_path(root, target))
+        .map(|root| target_backup_path(root, target, skill_id))
         .filter(|path| path.is_file())
 }
 
-fn inspect_target(
+fn inspect_skill_entry(
     home_dir: &Path,
     backup_root: Option<&Path>,
     target: SkillTargetId,
-) -> SkillTargetStatus {
-    let config_root = home_dir.join(target.config_dir_name());
-    let path = target_skill_path(home_dir, target);
-    let detected = config_root.is_dir();
-    let backup_path =
-        existing_backup_path(backup_root, target).map(|p| p.to_string_lossy().to_string());
+    skill_id: BundledSkillId,
+) -> SkillInstallEntry {
+    let path = target_skill_path(home_dir, target, skill_id);
+    let backup_path = existing_backup_path(backup_root, target, skill_id)
+        .map(|p| p.to_string_lossy().to_string());
 
-    let mut status = SkillTargetStatus {
-        target,
-        label: target.label().to_string(),
+    let mut entry = SkillInstallEntry {
+        skill_id,
         path: path.to_string_lossy().to_string(),
-        detected,
         state: SkillInstallState::NotInstalled,
         current_content: None,
         backup_path,
@@ -157,33 +263,83 @@ fn inspect_target(
     };
 
     if !path.is_file() {
-        return status;
+        return entry;
     }
 
     match fs::read_to_string(&path) {
         Ok(existing) => {
-            if normalize_lf(&existing) == normalize_lf(KOMA_GRILL_SKILL_MD) {
-                status.state = SkillInstallState::UpToDate;
+            if normalize_lf(&existing) == normalize_lf(skill_id.bundled_content()) {
+                entry.state = SkillInstallState::UpToDate;
             } else {
-                status.state = SkillInstallState::Outdated;
-                status.current_content = Some(existing);
+                entry.state = SkillInstallState::Outdated;
+                entry.current_content = Some(existing);
             }
         }
         Err(error) => {
-            status.error = Some(error.to_string());
+            entry.error = Some(error.to_string());
         }
     }
-    status
+    entry
 }
 
-/// Inspects the bundled `koma-grill` skill across all managed user skill directories.
-pub fn inspect_bundled_skill(home_dir: &Path, backup_root: Option<&Path>) -> BundledSkillOverview {
+fn build_target_status(
+    home_dir: &Path,
+    target: SkillTargetId,
+    skills: Vec<SkillInstallEntry>,
+) -> SkillTargetStatus {
+    let config_root = home_dir.join(target.config_dir_name());
+    let skills_dir = target_skills_dir(home_dir, target);
+    let detected = config_root.is_dir();
+
+    let total_count = skills.len() as u32;
+    let up_to_date_count = skills
+        .iter()
+        .filter(|entry| entry.state == SkillInstallState::UpToDate)
+        .count() as u32;
+    let outdated_count = skills
+        .iter()
+        .filter(|entry| entry.state == SkillInstallState::Outdated)
+        .count() as u32;
+    let installed_count = up_to_date_count + outdated_count;
+
+    SkillTargetStatus {
+        target,
+        label: target.label().to_string(),
+        skills_dir: skills_dir.to_string_lossy().to_string(),
+        detected,
+        installed_count,
+        up_to_date_count,
+        outdated_count,
+        total_count,
+        skills,
+    }
+}
+
+fn inspect_target(
+    home_dir: &Path,
+    backup_root: Option<&Path>,
+    target: SkillTargetId,
+    skill_ids: &[BundledSkillId],
+) -> SkillTargetStatus {
+    let entries = skill_ids
+        .iter()
+        .map(|&skill_id| inspect_skill_entry(home_dir, backup_root, target, skill_id))
+        .collect();
+    build_target_status(home_dir, target, entries)
+}
+
+/// Inspects Koma's bundled skills (or one filtered skill) across all managed user skill directories.
+pub fn inspect_bundled_skills(
+    home_dir: &Path,
+    backup_root: Option<&Path>,
+    skill_filter: Option<BundledSkillId>,
+) -> BundledSkillOverview {
+    let skill_ids = selected_skills(skill_filter);
     BundledSkillOverview {
-        skill_id: KOMA_GRILL_SKILL_ID.to_string(),
-        bundled_content: KOMA_GRILL_SKILL_MD.to_string(),
+        skills: skill_ids.iter().map(|&id| skill_info(id)).collect(),
         targets: SkillTargetId::ALL
             .into_iter()
-            .map(|target| inspect_target(home_dir, backup_root, target))
+            .map(|target| inspect_target(home_dir, backup_root, target, &skill_ids))
             .collect(),
     }
 }
@@ -211,75 +367,135 @@ fn write_file_atomically(path: &Path, content: &str) -> KomaResult<()> {
     Ok(())
 }
 
-/// Installs or updates the bundled `koma-grill` skill for one target directory.
-/// When overwriting an existing differing file, backs it up first and preserves its line endings.
-pub fn install_bundled_skill(
+fn install_single_skill(
     home_dir: &Path,
     backup_root: Option<&Path>,
     target: SkillTargetId,
-) -> KomaResult<SkillTargetStatus> {
-    let path = target_skill_path(home_dir, target);
+    skill_id: BundledSkillId,
+) -> KomaResult<()> {
+    let path = target_skill_path(home_dir, target, skill_id);
     let existing = if path.is_file() {
         Some(fs::read_to_string(&path)?)
     } else {
         None
     };
 
+    let bundled = skill_id.bundled_content();
     if let Some(current) = existing.as_deref() {
-        if normalize_lf(current) == normalize_lf(KOMA_GRILL_SKILL_MD) {
-            return Ok(inspect_target(home_dir, backup_root, target));
+        if normalize_lf(current) == normalize_lf(bundled) {
+            return Ok(());
         }
         if let Some(root) = backup_root {
-            let backup_file = target_backup_path(root, target);
+            let backup_file = target_backup_path(root, target, skill_id);
             write_file_atomically(&backup_file, current)?;
         }
     }
 
     let line_ending = existing.as_deref().map(detect_line_ending).unwrap_or("\n");
-    let to_write = apply_line_ending(KOMA_GRILL_SKILL_MD, line_ending);
+    let to_write = apply_line_ending(bundled, line_ending);
     write_file_atomically(&path, &to_write)?;
-    Ok(inspect_target(home_dir, backup_root, target))
+    Ok(())
 }
 
-/// Updates every already-installed target whose `SKILL.md` differs from the bundled version.
-/// Never auto-installs into targets where the skill is not currently installed.
-pub fn update_outdated_skills(home_dir: &Path, backup_root: Option<&Path>) -> BundledSkillOverview {
-    let current = inspect_bundled_skill(home_dir, backup_root);
-    let mut updated_targets = Vec::with_capacity(current.targets.len());
-    for mut status in current.targets {
-        if status.state == SkillInstallState::Outdated {
-            match install_bundled_skill(home_dir, backup_root, status.target) {
-                Ok(refreshed) => status = refreshed,
-                Err(error) => status.error = Some(error.to_string()),
-            }
-        }
-        updated_targets.push(status);
+/// Installs or updates one bundled skill (`Some(id)`) or the entire suite (`None`) for a target.
+/// When overwriting an existing differing file, backs it up first and preserves its line endings.
+/// Returns the refreshed status for all bundled skills in that target directory.
+pub fn install_bundled_skill(
+    home_dir: &Path,
+    backup_root: Option<&Path>,
+    target: SkillTargetId,
+    skill_id: Option<BundledSkillId>,
+) -> KomaResult<SkillTargetStatus> {
+    for id in selected_skills(skill_id) {
+        install_single_skill(home_dir, backup_root, target, id)?;
     }
+    Ok(inspect_target(
+        home_dir,
+        backup_root,
+        target,
+        &BundledSkillId::ALL,
+    ))
+}
+
+/// Updates every already-installed `(skill, target)` whose `SKILL.md` differs from the bundled version.
+/// Never auto-installs missing skills or unused target directories.
+pub fn update_outdated_skills(
+    home_dir: &Path,
+    backup_root: Option<&Path>,
+    skill_filter: Option<BundledSkillId>,
+) -> BundledSkillOverview {
+    let skill_ids = selected_skills(skill_filter);
+    let current = inspect_bundled_skills(home_dir, backup_root, skill_filter);
+    let mut updated_targets = Vec::with_capacity(current.targets.len());
+
+    for target_status in current.targets {
+        let mut updated_entries = Vec::with_capacity(target_status.skills.len());
+        for mut entry in target_status.skills {
+            if entry.state == SkillInstallState::Outdated {
+                match install_single_skill(
+                    home_dir,
+                    backup_root,
+                    target_status.target,
+                    entry.skill_id,
+                ) {
+                    Ok(()) => {
+                        entry = inspect_skill_entry(
+                            home_dir,
+                            backup_root,
+                            target_status.target,
+                            entry.skill_id,
+                        );
+                    }
+                    Err(error) => entry.error = Some(error.to_string()),
+                }
+            }
+            updated_entries.push(entry);
+        }
+        updated_targets.push(build_target_status(
+            home_dir,
+            target_status.target,
+            updated_entries,
+        ));
+    }
+
     BundledSkillOverview {
-        skill_id: KOMA_GRILL_SKILL_ID.to_string(),
-        bundled_content: KOMA_GRILL_SKILL_MD.to_string(),
+        skills: skill_ids.iter().map(|&id| skill_info(id)).collect(),
         targets: updated_targets,
     }
 }
 
-/// Returns the backup file path for a target if Koma has saved one.
-pub fn skill_backup_file(backup_root: Option<&Path>, target: SkillTargetId) -> KomaResult<PathBuf> {
-    existing_backup_path(backup_root, target).ok_or_else(|| {
-        KomaError::NotFound(format!("No backup for {} skill target yet", target.label()))
+/// Returns the backup file path for one `(skill, target)` if Koma has saved one.
+pub fn skill_backup_file(
+    backup_root: Option<&Path>,
+    target: SkillTargetId,
+    skill_id: BundledSkillId,
+) -> KomaResult<PathBuf> {
+    existing_backup_path(backup_root, target, skill_id).ok_or_else(|| {
+        KomaError::NotFound(format!(
+            "No backup for {} in {} skill target yet",
+            skill_id.id(),
+            target.label()
+        ))
     })
 }
 
-/// Restores a target's `SKILL.md` from Koma's saved backup.
+/// Restores one `(skill, target)` `SKILL.md` from Koma's saved backup.
 pub fn restore_skill_backup(
     home_dir: &Path,
     backup_root: Option<&Path>,
     target: SkillTargetId,
+    skill_id: BundledSkillId,
 ) -> KomaResult<SkillTargetStatus> {
-    let backup = skill_backup_file(backup_root, target)?;
+    let backup = skill_backup_file(backup_root, target, skill_id)?;
     let contents = fs::read_to_string(&backup)?;
-    let path = target_skill_path(home_dir, target);
+    let path = target_skill_path(home_dir, target, skill_id);
     write_file_atomically(&path, &contents)?;
-    Ok(inspect_target(home_dir, backup_root, target))
+    Ok(inspect_target(
+        home_dir,
+        backup_root,
+        target,
+        &BundledSkillId::ALL,
+    ))
 }
 
 #[cfg(test)]
@@ -287,60 +503,185 @@ mod tests {
     use super::*;
     use tempfile::TempDir;
 
+    fn entry_for(status: &SkillTargetStatus, skill_id: BundledSkillId) -> &SkillInstallEntry {
+        status
+            .skills
+            .iter()
+            .find(|entry| entry.skill_id == skill_id)
+            .expect("skill entry present")
+    }
+
     #[test]
-    fn detects_not_installed_up_to_date_crlf_and_outdated_targets() {
+    fn detects_all_bundled_skills_and_crlf_equivalence() {
         let home = TempDir::new().expect("temp home");
         let backups = TempDir::new().expect("temp backups");
         fs::create_dir_all(home.path().join(".claude")).expect("claude dir");
 
-        let initial = inspect_bundled_skill(home.path(), Some(backups.path()));
+        let initial = inspect_bundled_skills(home.path(), Some(backups.path()), None);
+        assert_eq!(initial.skills.len(), 3);
+        assert_eq!(
+            initial.skills.iter().map(|s| s.id).collect::<Vec<_>>(),
+            vec![
+                BundledSkillId::KomaGrill,
+                BundledSkillId::KomaWork,
+                BundledSkillId::KomaCycle,
+            ]
+        );
         let agents = &initial.targets[0];
         let claude = &initial.targets[1];
         let cursor = &initial.targets[2];
-        assert_eq!(agents.target, SkillTargetId::Agents);
-        assert_eq!(agents.state, SkillInstallState::NotInstalled);
+        assert_eq!(agents.total_count, 3);
+        assert_eq!(agents.installed_count, 0);
         assert!(!agents.detected);
-        assert_eq!(claude.target, SkillTargetId::Claude);
         assert!(claude.detected);
-        assert_eq!(claude.state, SkillInstallState::NotInstalled);
-        assert_eq!(cursor.target, SkillTargetId::Cursor);
+        assert_eq!(claude.installed_count, 0);
         assert!(!cursor.detected);
 
-        // CRLF copy with identical content must report UpToDate.
-        let agents_path = target_skill_path(home.path(), SkillTargetId::Agents);
-        fs::create_dir_all(agents_path.parent().unwrap()).expect("agents skill dir");
-        let crlf_content = KOMA_GRILL_SKILL_MD.replace('\n', "\r\n");
-        fs::write(&agents_path, &crlf_content).expect("write crlf skill");
+        // CRLF copy of koma-work with identical content must report UpToDate.
+        let work_path =
+            target_skill_path(home.path(), SkillTargetId::Agents, BundledSkillId::KomaWork);
+        fs::create_dir_all(work_path.parent().unwrap()).expect("agents work dir");
+        let crlf_content = KOMA_WORK_SKILL_MD.replace('\n', "\r\n");
+        fs::write(&work_path, &crlf_content).expect("write crlf skill");
 
-        let after_crlf = inspect_bundled_skill(home.path(), Some(backups.path()));
-        assert_eq!(after_crlf.targets[0].state, SkillInstallState::UpToDate);
+        let after_crlf = inspect_bundled_skills(home.path(), Some(backups.path()), None);
+        let agents_after = &after_crlf.targets[0];
+        assert_eq!(agents_after.installed_count, 1);
+        assert_eq!(agents_after.up_to_date_count, 1);
+        assert_eq!(agents_after.outdated_count, 0);
+        assert_eq!(
+            entry_for(agents_after, BundledSkillId::KomaWork).state,
+            SkillInstallState::UpToDate
+        );
+        assert_eq!(
+            entry_for(agents_after, BundledSkillId::KomaGrill).state,
+            SkillInstallState::NotInstalled
+        );
+
+        // Filter narrows overview to the requested skill only.
+        let filtered = inspect_bundled_skills(
+            home.path(),
+            Some(backups.path()),
+            Some(BundledSkillId::KomaCycle),
+        );
+        assert_eq!(filtered.skills.len(), 1);
+        assert_eq!(filtered.skills[0].id, BundledSkillId::KomaCycle);
+        assert_eq!(filtered.targets[0].total_count, 1);
     }
 
     #[test]
-    fn updates_outdated_with_backup_crlf_preservation_and_skips_not_installed() {
+    fn installs_single_or_full_suite_without_clobbering_siblings() {
         let home = TempDir::new().expect("temp home");
         let backups = TempDir::new().expect("temp backups");
 
-        let agents_path = target_skill_path(home.path(), SkillTargetId::Agents);
-        fs::create_dir_all(agents_path.parent().unwrap()).expect("agents skill dir");
-        let old_crlf = "# Old Skill\r\nCustom line.\r\n";
-        fs::write(&agents_path, old_crlf).expect("write outdated skill");
+        let single = install_bundled_skill(
+            home.path(),
+            Some(backups.path()),
+            SkillTargetId::Claude,
+            Some(BundledSkillId::KomaCycle),
+        )
+        .expect("install single skill");
+        assert_eq!(single.installed_count, 1);
+        assert_eq!(
+            entry_for(&single, BundledSkillId::KomaCycle).state,
+            SkillInstallState::UpToDate
+        );
+        assert_eq!(
+            entry_for(&single, BundledSkillId::KomaGrill).state,
+            SkillInstallState::NotInstalled
+        );
+        assert_eq!(
+            entry_for(&single, BundledSkillId::KomaWork).state,
+            SkillInstallState::NotInstalled
+        );
 
-        let updated = update_outdated_skills(home.path(), Some(backups.path()));
-        assert_eq!(updated.targets[0].state, SkillInstallState::UpToDate);
-        assert!(updated.targets[0].backup_path.is_some());
-        // Never auto-installs missing targets.
-        assert_eq!(updated.targets[1].state, SkillInstallState::NotInstalled);
-        assert_eq!(updated.targets[2].state, SkillInstallState::NotInstalled);
+        let suite = install_bundled_skill(
+            home.path(),
+            Some(backups.path()),
+            SkillTargetId::Claude,
+            None,
+        )
+        .expect("install full suite");
+        assert_eq!(suite.installed_count, 3);
+        assert_eq!(suite.up_to_date_count, 3);
+        assert_eq!(suite.outdated_count, 0);
+    }
 
-        let written = fs::read_to_string(&agents_path).expect("read updated skill");
-        assert!(written.contains("\r\n"));
-        assert_eq!(normalize_lf(&written), normalize_lf(KOMA_GRILL_SKILL_MD));
+    #[test]
+    fn updates_only_outdated_with_per_skill_backups_crlf_and_restore() {
+        let home = TempDir::new().expect("temp home");
+        let backups = TempDir::new().expect("temp backups");
 
-        let restored =
-            restore_skill_backup(home.path(), Some(backups.path()), SkillTargetId::Agents)
-                .expect("restore backup");
-        assert_eq!(restored.state, SkillInstallState::Outdated);
-        assert_eq!(fs::read_to_string(&agents_path).unwrap(), old_crlf);
+        let grill_path = target_skill_path(
+            home.path(),
+            SkillTargetId::Agents,
+            BundledSkillId::KomaGrill,
+        );
+        let work_path =
+            target_skill_path(home.path(), SkillTargetId::Agents, BundledSkillId::KomaWork);
+        fs::create_dir_all(grill_path.parent().unwrap()).expect("grill dir");
+        fs::create_dir_all(work_path.parent().unwrap()).expect("work dir");
+        let old_grill_crlf = "# Old Grill\r\nCustom grill line.\r\n";
+        let old_work_lf = "# Old Work\nCustom work line.\n";
+        fs::write(&grill_path, old_grill_crlf).expect("write outdated grill");
+        fs::write(&work_path, old_work_lf).expect("write outdated work");
+
+        // Filtered update refreshes only koma-grill and leaves koma-work & missing koma-cycle untouched.
+        let grill_only = update_outdated_skills(
+            home.path(),
+            Some(backups.path()),
+            Some(BundledSkillId::KomaGrill),
+        );
+        let agents_grill_only = &grill_only.targets[0];
+        assert_eq!(agents_grill_only.skills.len(), 1);
+        assert_eq!(
+            agents_grill_only.skills[0].state,
+            SkillInstallState::UpToDate
+        );
+        let grill_backup = agents_grill_only.skills[0]
+            .backup_path
+            .as_deref()
+            .expect("grill backup saved");
+        assert!(grill_backup.ends_with("koma-grill-agents.md"));
+
+        let written_grill = fs::read_to_string(&grill_path).expect("read updated grill");
+        assert!(written_grill.contains("\r\n"));
+        assert_eq!(
+            normalize_lf(&written_grill),
+            normalize_lf(KOMA_GRILL_SKILL_MD)
+        );
+        assert_eq!(fs::read_to_string(&work_path).unwrap(), old_work_lf);
+
+        // Full update refreshes remaining outdated koma-work while never installing missing skills/targets.
+        let updated = update_outdated_skills(home.path(), Some(backups.path()), None);
+        let agents = &updated.targets[0];
+        assert_eq!(
+            entry_for(agents, BundledSkillId::KomaWork).state,
+            SkillInstallState::UpToDate
+        );
+        assert_eq!(
+            entry_for(agents, BundledSkillId::KomaCycle).state,
+            SkillInstallState::NotInstalled
+        );
+        assert_eq!(updated.targets[1].installed_count, 0);
+        assert_eq!(updated.targets[2].installed_count, 0);
+
+        // Restore affects only the requested (skill, target).
+        let restored = restore_skill_backup(
+            home.path(),
+            Some(backups.path()),
+            SkillTargetId::Agents,
+            BundledSkillId::KomaGrill,
+        )
+        .expect("restore grill backup");
+        assert_eq!(
+            entry_for(&restored, BundledSkillId::KomaGrill).state,
+            SkillInstallState::Outdated
+        );
+        assert_eq!(
+            entry_for(&restored, BundledSkillId::KomaWork).state,
+            SkillInstallState::UpToDate
+        );
+        assert_eq!(fs::read_to_string(&grill_path).unwrap(), old_grill_crlf);
     }
 }

@@ -4,6 +4,7 @@ import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import {
   canCopyGrillTaskCommand,
+  canCopySkillTaskCommand,
   collectRelatedLinks,
   clampCardTitleLines,
   computeProjectTabCounts,
@@ -13,6 +14,9 @@ import {
   formatGrillProjectCommand,
   formatGrillSubprojectCommand,
   formatGrillTaskCommand,
+  formatSkillProjectCommand,
+  formatSkillSubprojectCommand,
+  formatSkillTaskCommand,
   formatTaskIdAndTitle,
   groupCommandCenterTasks,
   isTaskBlocked,
@@ -258,19 +262,52 @@ describe("computeProjectTabCounts", () => {
   })
 })
 
-describe("/koma-grill copy helpers", () => {
-  it("formats task, project, and subproject commands and hides done/concern tasks", () => {
+describe("agent skill copy helpers", () => {
+  it("formats task, project, and subproject commands for all bundled skills and gates koma-work on agent-ready", () => {
     expect(formatGrillTaskCommand("KOMA-122", "  Bundle Skill  ")).toBe(
       "/koma-grill KOMA-122 - Bundle Skill",
     )
+    expect(formatSkillTaskCommand("koma-work", "KOMA-157", " Bundle Suite ")).toBe(
+      "/koma-work KOMA-157 - Bundle Suite",
+    )
+    expect(formatSkillTaskCommand("koma-cycle", "KOMA-157", "Bundle Suite")).toBe(
+      "/koma-cycle KOMA-157 - Bundle Suite",
+    )
     expect(formatGrillProjectCommand(" KOMA ")).toBe("/koma-grill KOMA")
+    expect(formatSkillProjectCommand("koma-work", " KOMA ")).toBe("/koma-work KOMA")
+    expect(formatSkillProjectCommand("koma-cycle", " KOMA ")).toBe("/koma-cycle KOMA")
     expect(formatGrillSubprojectCommand("KOMA", " Android App ")).toBe(
       "/koma-grill KOMA Android App",
     )
-    expect(canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-1", group: "pending" }))).toBe(true)
-    expect(canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-2", group: "done" }))).toBe(false)
-    expect(
-      canCopyGrillTaskCommand(makeTaskRecord({ id: "KOMA-3", group: "pending", type: "concern" })),
-    ).toBe(false)
+    expect(formatSkillSubprojectCommand("koma-work", "KOMA", " Android App ")).toBe(
+      "/koma-work KOMA Android App",
+    )
+    expect(formatSkillSubprojectCommand("koma-cycle", "KOMA", " Android App ")).toBe(
+      "/koma-cycle KOMA Android App",
+    )
+
+    const unreadyPending = makeTaskRecord({ id: "KOMA-1", group: "pending", labels: [] })
+    const readyPending = makeTaskRecord({
+      id: "KOMA-2",
+      group: "pending",
+      labels: ["agent-ready"],
+    })
+    const doneReady = makeTaskRecord({ id: "KOMA-3", group: "done", labels: ["agent-ready"] })
+    const concernReady = makeTaskRecord({
+      id: "KOMA-4",
+      group: "pending",
+      type: "concern",
+      labels: ["agent-ready"],
+    })
+
+    expect(canCopyGrillTaskCommand(unreadyPending)).toBe(true)
+    expect(canCopySkillTaskCommand(unreadyPending, "koma-cycle")).toBe(true)
+    expect(canCopySkillTaskCommand(unreadyPending, "koma-work")).toBe(false)
+    expect(canCopySkillTaskCommand(readyPending, "koma-work")).toBe(true)
+
+    for (const skill of ["koma-grill", "koma-work", "koma-cycle"] as const) {
+      expect(canCopySkillTaskCommand(doneReady, skill)).toBe(false)
+      expect(canCopySkillTaskCommand(concernReady, skill)).toBe(false)
+    }
   })
 })

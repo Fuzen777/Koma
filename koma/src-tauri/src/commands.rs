@@ -31,7 +31,7 @@ use koma_core::releases::{
     SaveReleaseDraftInput, UpdatePublishedReleaseInput,
 };
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
-use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
+use koma_core::skills::{BundledSkillId, BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::task_files::TaskFilePreview;
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
@@ -350,35 +350,41 @@ pub async fn open_agents_md_backup(
 pub async fn bundled_skill_status(
     state: State<'_, AppState>,
 ) -> Result<BundledSkillOverview, CommandError> {
-    state.engine.bundled_skill_status().map_err(Into::into)
+    state.engine.bundled_skill_status(None).map_err(Into::into)
 }
 
 #[tauri::command]
 pub async fn install_bundled_skill(
     state: State<'_, AppState>,
     target: SkillTargetId,
+    skill_id: Option<BundledSkillId>,
 ) -> Result<SkillTargetStatus, CommandError> {
     state
         .engine
-        .install_bundled_skill(target)
+        .install_bundled_skill(target, skill_id)
         .map_err(Into::into)
 }
 
 #[tauri::command]
 pub async fn update_outdated_skills(
     state: State<'_, AppState>,
+    skill_id: Option<BundledSkillId>,
 ) -> Result<BundledSkillOverview, CommandError> {
-    state.engine.update_outdated_skills().map_err(Into::into)
+    state
+        .engine
+        .update_outdated_skills(skill_id)
+        .map_err(Into::into)
 }
 
 #[tauri::command]
 pub async fn restore_skill_backup(
     state: State<'_, AppState>,
     target: SkillTargetId,
+    skill_id: BundledSkillId,
 ) -> Result<SkillTargetStatus, CommandError> {
     state
         .engine
-        .restore_skill_backup(target)
+        .restore_skill_backup(target, skill_id)
         .map_err(Into::into)
 }
 
@@ -387,8 +393,9 @@ pub async fn restore_skill_backup(
 pub async fn open_skill_backup(
     state: State<'_, AppState>,
     target: SkillTargetId,
+    skill_id: BundledSkillId,
 ) -> Result<(), CommandError> {
-    let path = state.engine.skill_backup_file(target)?;
+    let path = state.engine.skill_backup_file(target, skill_id)?;
     tauri_plugin_opener::open_path(path, None::<&str>).map_err(opener_error)
 }
 

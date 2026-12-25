@@ -36,7 +36,7 @@ import {
 } from "../navigation"
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
-import { formatGrillProjectCommand, formatGrillSubprojectCommand } from "../taskUtils"
+import { formatSkillProjectCommand, formatSkillSubprojectCommand } from "../taskUtils"
 import { useOutstandingChecks, useSettings, useUpdateProjectConfig } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
 import { AgentReadyBadge } from "./AgentReadyBadge"
@@ -559,14 +559,39 @@ export function Sidebar({
           icon: <Copy className="size-3.5" aria-hidden="true" />,
           onSelect: () => copyText(project.prefix, strings.projectMenu.copiedPrefixTitle),
         },
+      ],
+    },
+    {
+      id: "agent-commands",
+      items: [
         {
           id: "copy-grill-command",
           label: strings.projectMenu.copyGrillCommand,
           icon: <Copy className="size-3.5" aria-hidden="true" />,
           onSelect: () =>
             copyText(
-              formatGrillProjectCommand(project.prefix),
+              formatSkillProjectCommand("koma-grill", project.prefix),
               strings.projectMenu.copiedGrillCommandTitle,
+            ),
+        },
+        {
+          id: "copy-work-command",
+          label: strings.projectMenu.copyWorkCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatSkillProjectCommand("koma-work", project.prefix),
+              strings.projectMenu.copiedWorkCommandTitle,
+            ),
+        },
+        {
+          id: "copy-cycle-command",
+          label: strings.projectMenu.copyCycleCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatSkillProjectCommand("koma-cycle", project.prefix),
+              strings.projectMenu.copiedCycleCommandTitle,
             ),
         },
       ],
@@ -606,7 +631,7 @@ export function Sidebar({
       ],
     },
     {
-      id: "copy",
+      id: "agent-commands",
       items: [
         {
           id: "copy-grill-command",
@@ -614,8 +639,28 @@ export function Sidebar({
           icon: <Copy className="size-3.5" aria-hidden="true" />,
           onSelect: () =>
             copyText(
-              formatGrillSubprojectCommand(project.prefix, subproject.name),
+              formatSkillSubprojectCommand("koma-grill", project.prefix, subproject.name),
               strings.projectMenu.copiedGrillCommandTitle,
+            ),
+        },
+        {
+          id: "copy-work-command",
+          label: strings.projectMenu.copyWorkCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatSkillSubprojectCommand("koma-work", project.prefix, subproject.name),
+              strings.projectMenu.copiedWorkCommandTitle,
+            ),
+        },
+        {
+          id: "copy-cycle-command",
+          label: strings.projectMenu.copyCycleCommand,
+          icon: <Copy className="size-3.5" aria-hidden="true" />,
+          onSelect: () =>
+            copyText(
+              formatSkillSubprojectCommand("koma-cycle", project.prefix, subproject.name),
+              strings.projectMenu.copiedCycleCommandTitle,
             ),
         },
       ],

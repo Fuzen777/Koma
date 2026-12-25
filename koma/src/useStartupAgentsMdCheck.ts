@@ -14,7 +14,7 @@ import { useToast } from "./toast"
 /**
  * Once per start, in the background: records the running version, checks every project's
  * AGENTS.md, and (after a Koma update with Refresh Installed Skills on) refreshes outdated
- * installed `koma-grill` skill copies without auto-installing missing targets.
+ * installed bundled skill copies without auto-installing missing skills or targets.
  */
 export function useStartupAgentsMdCheck({
   projectsLoaded,
@@ -49,14 +49,16 @@ export function useStartupAgentsMdCheck({
     if (justUpdated && settings.auto_refresh_skills) {
       const refreshSkills = async () => {
         const before = await getBundledSkillStatus()
-        const outdatedBefore = before.targets.filter((t) => t.state === "outdated").length
+        const outdatedBefore = before.targets.reduce((sum, t) => sum + t.outdated_count, 0)
         if (outdatedBefore === 0) {
           return
         }
         const after = await updateOutdatedSkills()
-        const errors = after.targets
-          .filter((t) => t.error)
-          .map((t) => `${t.label}: ${t.error}`)
+        const errors = after.targets.flatMap((t) =>
+          t.skills
+            .filter((entry) => entry.error)
+            .map((entry) => `${t.label} (${entry.skill_id}): ${entry.error}`),
+        )
         if (errors.length > 0) {
           pushToast({
             tone: "error",
@@ -64,7 +66,7 @@ export function useStartupAgentsMdCheck({
             message: errors.join("\n"),
           })
         }
-        const outdatedAfter = after.targets.filter((t) => t.state === "outdated").length
+        const outdatedAfter = after.targets.reduce((sum, t) => sum + t.outdated_count, 0)
         if (outdatedBefore > outdatedAfter) {
           pushToast({
             tone: "success",

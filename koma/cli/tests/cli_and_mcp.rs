@@ -884,22 +884,71 @@ fn cli_skill_status_and_install_respect_skill_home() {
     };
 
     let before = run_with_home(&["skill", "status", "--json"]);
-    assert_eq!(before["skill_id"], "koma-grill");
-    assert_eq!(before["targets"][0]["state"], "not_installed");
+    assert_eq!(
+        before["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["koma-grill", "koma-work", "koma-cycle"]
+    );
+    assert_eq!(before["targets"][0]["installed_count"], 0);
+    assert_eq!(before["targets"][0]["total_count"], 3);
 
+    // Filtered single-skill install leaves siblings and other targets untouched.
+    let single = run_with_home(&[
+        "skill",
+        "install",
+        "--target",
+        "claude",
+        "--skill",
+        "koma-cycle",
+        "--json",
+    ]);
+    assert_eq!(single["target"], "claude");
+    assert_eq!(single["installed_count"], 1);
+    let claude_cycle_file = skill_home
+        .join(".claude")
+        .join("skills")
+        .join("koma-cycle")
+        .join("SKILL.md");
+    assert!(claude_cycle_file.is_file());
+    assert!(
+        !skill_home
+            .join(".claude")
+            .join("skills")
+            .join("koma-work")
+            .join("SKILL.md")
+            .exists()
+    );
+
+    // Filtered status shows only the requested skill.
+    let filtered_status = run_with_home(&["skill", "status", "--skill", "koma-cycle", "--json"]);
+    assert_eq!(filtered_status["skills"].as_array().unwrap().len(), 1);
+    assert_eq!(filtered_status["targets"][1]["up_to_date_count"], 1);
+    assert_eq!(filtered_status["targets"][0]["up_to_date_count"], 0);
+
+    // Default install installs the full 3-skill suite into `agents`.
     let installed = run_with_home(&["skill", "install", "--json"]);
     assert_eq!(installed["target"], "agents");
-    assert_eq!(installed["state"], "up_to_date");
+    assert_eq!(installed["installed_count"], 3);
+    assert_eq!(installed["up_to_date_count"], 3);
 
-    let skill_file = skill_home
-        .join(".agents")
-        .join("skills")
-        .join("koma-grill")
-        .join("SKILL.md");
-    assert!(skill_file.is_file());
+    for id in ["koma-grill", "koma-work", "koma-cycle"] {
+        assert!(
+            skill_home
+                .join(".agents")
+                .join("skills")
+                .join(id)
+                .join("SKILL.md")
+                .is_file()
+        );
+    }
     let after = run_with_home(&["skill", "status", "--json"]);
-    assert_eq!(after["targets"][0]["state"], "up_to_date");
-    assert_eq!(after["targets"][1]["state"], "not_installed");
+    assert_eq!(after["targets"][0]["up_to_date_count"], 3);
+    assert_eq!(after["targets"][1]["up_to_date_count"], 1);
+    assert_eq!(after["targets"][2]["installed_count"], 0);
 }
 
 #[test]

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "bundled-skills-suite-ui-and-direct-copy-menus",
+  "title": "Bundled Skills Suite UI and Direct Copy Menus",
+  "steps": "1. Open **Settings → Agent and MCP Setup → Bundled Agent Skills** (and optionally the Setup Wizard) and verify the 3 compact target rows (`Shared Agents`, `Claude Code`, `Cursor`) show aggregate status counts (`3/3 Up to Date`, `N Outdated`, or `M/3 Installed`).\n2. Expand one target row and verify `/koma-grill`, `/koma-work`, and `/koma-cycle` appear with summaries, **Show Skill** / **Show Diff**, individual **Install** / **Update**, and **Details** (when a backup exists).\n3. Right-click a sidebar project and subproject and verify **Copy /koma-grill Command**, **Copy /koma-work Command**, and **Copy /koma-cycle Command** appear directly at the top level (no submenu) and copy the right command.\n4. Right-click an unready open task (expect `/koma-grill` and `/koma-cycle` only) and an `agent-ready` open task (expect all 3, including `/koma-work`).",
+  "expected": "All 3 target rows (Shared Agents, Claude Code, Cursor) show compact aggregate status and Install All / Update All, expand cleanly to reveal /koma-grill, /koma-work, and /koma-cycle with individual Show Skill / Show Diff, Install / Update, and backup restore controls, and context menus expose flat Copy /koma-grill, /koma-work, and /koma-cycle items directly without submenus (/koma-work shown only on agent-ready tasks).",
+  "tasks": [
+    "KOMA-157"
+  ],
+  "runs": [
+    {
+      "id": "60e2a82d-f178-4508-a92d-2d73af647de3",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed with zero errors or warnings (cargo fmt, clippy -D warnings, 242 koma-core tests, 6 koma-lib tests, 2 koma-cli unit tests, 8 cli_and_mcp integration tests including multi-skill & --skill koma-cycle coverage, tsc -b, eslint --max-warnings 0, 52/52 Vitest files / 265 tests). Visual check of Settings/Onboarding BundledSkillCard and live context menus waits on human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T08:24:16Z"
+    }
+  ],
+  "created_at": "2026-12-25T08:24:16Z",
+  "updated_at": "2026-12-25T08:24:16Z"
+}

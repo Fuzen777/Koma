@@ -22,7 +22,7 @@ use koma_core::model::{
     UpdateSubprojectInput, UpdateTaskInput,
 };
 use koma_core::similar::SimilarTasksQuery;
-use koma_core::skills::{SkillInstallState, SkillTargetId};
+use koma_core::skills::{BundledSkillId, SkillInstallState, SkillTargetId};
 use serde::Serialize;
 
 const DB_FILE_NAME: &str = "koma.db";
@@ -231,7 +231,7 @@ enum Command {
         write: bool,
     },
 
-    /// Inspect or install Koma's bundled `koma-grill` agent skill.
+    /// Inspect or install Koma's bundled agent skills (`koma-grill`, `koma-work`, `koma-cycle`).
     Skill {
         #[command(subcommand)]
         action: SkillAction,
@@ -351,16 +351,43 @@ impl From<CliSkillTarget> for SkillTargetId {
     }
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliBundledSkill {
+    #[value(name = "koma-grill")]
+    Grill,
+    #[value(name = "koma-work")]
+    Work,
+    #[value(name = "koma-cycle")]
+    Cycle,
+}
+
+impl From<CliBundledSkill> for BundledSkillId {
+    fn from(value: CliBundledSkill) -> Self {
+        match value {
+            CliBundledSkill::Grill => BundledSkillId::KomaGrill,
+            CliBundledSkill::Work => BundledSkillId::KomaWork,
+            CliBundledSkill::Cycle => BundledSkillId::KomaCycle,
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum SkillAction {
-    /// Show bundled `koma-grill` skill status across managed user directories.
-    Status,
-    /// Install or update the bundled `koma-grill` skill.
+    /// Show bundled agent skill status across managed user directories.
+    Status {
+        /// Restrict status output to one bundled skill (defaults to all).
+        #[arg(long, value_enum)]
+        skill: Option<CliBundledSkill>,
+    },
+    /// Install or update Koma's bundled agent skills.
     Install {
+        /// Restrict install/update to one bundled skill (defaults to all).
+        #[arg(long, value_enum)]
+        skill: Option<CliBundledSkill>,
         /// Target directory to install or update (defaults to `agents`).
         #[arg(long, value_enum)]
         target: Option<CliSkillTarget>,
-        /// Update only already-installed outdated copies (never auto-install missing targets).
+        /// Update only already-installed outdated copies (never auto-install missing skills or targets).
         #[arg(long)]
         update_only: bool,
         /// Install into `agents` plus all detected client folders.
@@ -1993,57 +2020,84 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         }
         Command::Skill { action } => {
             let (engine, _cwd) = open_engine()?;
+            let state_label = |state: SkillInstallState| match state {
+                SkillInstallState::NotInstalled => "not installed",
+                SkillInstallState::UpToDate => "up to date",
+                SkillInstallState::Outdated => "outdated",
+            };
+            let format_target = |t: &koma_core::skills::SkillTargetStatus| {
+                let detected = if t.detected { " [detected]" } else { "" };
+                let header = format!(
+                    "{}{}: {}/{} up to date ({} installed, {} outdated) — {}",
+                    t.label,
+                    detected,
+                    t.up_to_date_count,
+                    t.total_count,
+                    t.installed_count,
+                    t.outdated_count,
+                    t.skills_dir
+                );
+                let lines = t.skills.iter().map(|entry| {
+                    format!(
+                        "  - {}: {} ({})",
+                        entry.skill_id.id(),
+                        state_label(entry.state),
+                        entry.path
+                    )
+                });
+                std::iter::once(header)
+                    .chain(lines)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
             match action {
-                SkillAction::Status => {
-                    let overview = engine.bundled_skill_status()?;
+                SkillAction::Status { skill } => {
+                    let skill_filter = skill.map(Into::into);
+                    let overview = engine.bundled_skill_status(skill_filter)?;
                     let human = overview
                         .targets
                         .iter()
-                        .map(|t| {
-                            let state = match t.state {
-                                SkillInstallState::NotInstalled => "not installed",
-                                SkillInstallState::UpToDate => "up to date",
-                                SkillInstallState::Outdated => "outdated",
-                            };
-                            let detected = if t.detected { " [detected]" } else { "" };
-                            format!("{}{}: {} ({})", t.label, detected, state, t.path)
-                        })
+                        .map(format_target)
                         .collect::<Vec<_>>()
                         .join("\n");
                     RenderedOutput::from_data(overview, human)
                 }
                 SkillAction::Install {
+                    skill,
                     target,
                     update_only,
                     all_detected,
                 } => {
+                    let skill_filter = skill.map(Into::into);
                     if update_only {
-                        let overview = engine.update_outdated_skills()?;
+                        let overview = engine.update_outdated_skills(skill_filter)?;
                         let human = overview
                             .targets
                             .iter()
-                            .map(|t| format!("{}: {:?}", t.label, t.state))
+                            .map(format_target)
                             .collect::<Vec<_>>()
                             .join("\n");
                         RenderedOutput::from_data(overview, human)
                     } else if all_detected {
-                        let initial = engine.bundled_skill_status()?;
+                        let initial = engine.bundled_skill_status(skill_filter)?;
                         let mut results = Vec::new();
                         for entry in initial.targets {
                             if entry.target == SkillTargetId::Agents || entry.detected {
-                                results.push(engine.install_bundled_skill(entry.target)?);
+                                results.push(
+                                    engine.install_bundled_skill(entry.target, skill_filter)?,
+                                );
                             }
                         }
                         let human = results
                             .iter()
-                            .map(|t| format!("{}: installed ({})", t.label, t.path))
+                            .map(format_target)
                             .collect::<Vec<_>>()
                             .join("\n");
                         RenderedOutput::from_data(results, human)
                     } else {
                         let selected = target.map(Into::into).unwrap_or(SkillTargetId::Agents);
-                        let status = engine.install_bundled_skill(selected)?;
-                        let human = format!("{}: up to date ({})", status.label, status.path);
+                        let status = engine.install_bundled_skill(selected, skill_filter)?;
+                        let human = format_target(&status);
                         RenderedOutput::from_data(status, human)
                     }
                 }

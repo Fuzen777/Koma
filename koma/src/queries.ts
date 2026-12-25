@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
@@ -721,7 +722,7 @@ export function useRestoreAgentsMdBackup() {
 
 export function useBundledSkillStatus(enabled = true) {
   return useQuery({
-    queryKey: ["bundledSkill", "koma-grill"],
+    queryKey: ["bundledSkill"],
     queryFn: getBundledSkillStatus,
     enabled,
     staleTime: 0,
@@ -732,7 +733,13 @@ export function useBundledSkillStatus(enabled = true) {
 export function useInstallBundledSkill() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: installBundledSkill,
+    mutationFn: ({
+      target,
+      skillId = null,
+    }: {
+      target: import("./bindings/SkillTargetId").SkillTargetId
+      skillId?: BundledSkillId | null
+    }) => installBundledSkill(target, skillId),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
   })
 }
@@ -740,7 +747,7 @@ export function useInstallBundledSkill() {
 export function useUpdateOutdatedSkills() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: updateOutdatedSkills,
+    mutationFn: (skillId?: BundledSkillId | null) => updateOutdatedSkills(skillId),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
   })
 }
@@ -748,7 +755,13 @@ export function useUpdateOutdatedSkills() {
 export function useRestoreSkillBackup() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: restoreSkillBackup,
+    mutationFn: ({
+      target,
+      skillId,
+    }: {
+      target: import("./bindings/SkillTargetId").SkillTargetId
+      skillId: BundledSkillId
+    }) => restoreSkillBackup(target, skillId),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["bundledSkill"] }),
   })
 }

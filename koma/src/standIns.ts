@@ -32,7 +32,10 @@ import type { TaskFile } from "./bindings/TaskFile"
 import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
+import type { BundledSkillId } from "./bindings/BundledSkillId"
+import type { BundledSkillInfo } from "./bindings/BundledSkillInfo"
 import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
+import type { SkillInstallEntry } from "./bindings/SkillInstallEntry"
 import type { SkillTargetId } from "./bindings/SkillTargetId"
 import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
@@ -1030,101 +1033,176 @@ export function standInRestoreAgentsMdBackup(projectUid: string): AgentsMdPrevie
   return standInPreviewAgentsMd(projectUid)
 }
 
-const STAND_IN_SKILL_ID = "koma-grill"
-const STAND_IN_SKILL_MD =
-  "---\nname: koma-grill\ndescription: Refine Koma backlog tasks until agent-ready.\n---\n\n# Koma Grill\n"
+const STAND_IN_SKILLS: ReadonlyArray<BundledSkillInfo> = [
+  {
+    id: "koma-grill",
+    label: "/koma-grill",
+    summary: "Refine unready backlog tasks until they are agent-ready.",
+    bundled_content:
+      "---\nname: koma-grill\ndescription: Refine Koma backlog tasks until agent-ready.\n---\n\n# Koma Grill\n",
+  },
+  {
+    id: "koma-work",
+    label: "/koma-work",
+    summary: "Implement agent-ready tasks autonomously with checks and commits.",
+    bundled_content:
+      "---\nname: koma-work\ndescription: Autonomously implement agent-ready Koma tasks.\n---\n\n# Koma Work\n",
+  },
+  {
+    id: "koma-cycle",
+    label: "/koma-cycle",
+    summary: "Chain /koma-grill into /koma-work with one confirmation gate.",
+    bundled_content:
+      "---\nname: koma-cycle\ndescription: Chain koma-grill and koma-work in one session.\n---\n\n# Koma Cycle\n",
+  },
+]
 
-const standInSkillContent = new Map<SkillTargetId, string>([
-  ["claude", "# Old Koma Grill\nCustom user note.\n"],
+const standInSkillKey = (target: SkillTargetId, skillId: BundledSkillId) =>
+  `${target}::${skillId}`
+
+const standInSkillContent = new Map<string, string>([
+  [standInSkillKey("claude", "koma-grill"), "# Old Koma Grill\nCustom user note.\n"],
 ])
-const standInSkillBackups = new Map<SkillTargetId, string>()
+const standInSkillBackups = new Map<string, string>()
 
 const STAND_IN_SKILL_TARGETS: ReadonlyArray<{
   target: SkillTargetId
   label: string
-  path: string
+  skills_dir: string
   detected: boolean
 }> = [
   {
     target: "agents",
     label: "Shared Agents",
-    path: "C:\\Users\\Preview\\.agents\\skills\\koma-grill\\SKILL.md",
+    skills_dir: "C:\\Users\\Preview\\.agents\\skills",
     detected: true,
   },
   {
     target: "claude",
     label: "Claude Code",
-    path: "C:\\Users\\Preview\\.claude\\skills\\koma-grill\\SKILL.md",
+    skills_dir: "C:\\Users\\Preview\\.claude\\skills",
     detected: true,
   },
   {
     target: "cursor",
     label: "Cursor",
-    path: "C:\\Users\\Preview\\.cursor\\skills\\koma-grill\\SKILL.md",
+    skills_dir: "C:\\Users\\Preview\\.cursor\\skills",
     detected: false,
   },
 ]
 
-function buildStandInSkillTargetStatus(target: SkillTargetId): SkillTargetStatus {
+function buildStandInSkillEntry(
+  target: SkillTargetId,
+  skill: BundledSkillInfo,
+): SkillInstallEntry {
+  const key = standInSkillKey(target, skill.id)
   const meta = STAND_IN_SKILL_TARGETS.find((entry) => entry.target === target)!
-  const existing = standInSkillContent.get(target)
-  const backupPath = standInSkillBackups.has(target)
-    ? `D:\\Dev\\koma\\data\\backups\\skills\\koma-grill-${target}.md`
+  const existing = standInSkillContent.get(key)
+  const backupPath = standInSkillBackups.has(key)
+    ? `D:\\Dev\\koma\\data\\backups\\skills\\${skill.id}-${target}.md`
     : undefined
+  const path = `${meta.skills_dir}\\${skill.id}\\SKILL.md`
   if (existing === undefined) {
     return {
-      ...meta,
+      skill_id: skill.id,
+      path,
       state: "not_installed",
       backup_path: backupPath,
     }
   }
-  if (existing.replace(/\r\n/g, "\n") === STAND_IN_SKILL_MD) {
+  if (existing.replace(/\r\n/g, "\n") === skill.bundled_content) {
     return {
-      ...meta,
+      skill_id: skill.id,
+      path,
       state: "up_to_date",
       backup_path: backupPath,
     }
   }
   return {
-    ...meta,
+    skill_id: skill.id,
+    path,
     state: "outdated",
     current_content: existing,
     backup_path: backupPath,
   }
 }
 
-export function standInBundledSkillStatus(): BundledSkillOverview {
+function buildStandInSkillTargetStatus(
+  target: SkillTargetId,
+  skills: ReadonlyArray<BundledSkillInfo> = STAND_IN_SKILLS,
+): SkillTargetStatus {
+  const meta = STAND_IN_SKILL_TARGETS.find((entry) => entry.target === target)!
+  const entries = skills.map((skill) => buildStandInSkillEntry(target, skill))
+  const up_to_date_count = entries.filter((entry) => entry.state === "up_to_date").length
+  const outdated_count = entries.filter((entry) => entry.state === "outdated").length
   return {
-    skill_id: STAND_IN_SKILL_ID,
-    bundled_content: STAND_IN_SKILL_MD,
-    targets: STAND_IN_SKILL_TARGETS.map((entry) => buildStandInSkillTargetStatus(entry.target)),
+    ...meta,
+    installed_count: up_to_date_count + outdated_count,
+    up_to_date_count,
+    outdated_count,
+    total_count: entries.length,
+    skills: entries,
   }
 }
 
-export function standInInstallBundledSkill(target: SkillTargetId): SkillTargetStatus {
-  const existing = standInSkillContent.get(target)
-  if (existing !== undefined && existing.replace(/\r\n/g, "\n") !== STAND_IN_SKILL_MD) {
-    standInSkillBackups.set(target, existing)
+export function standInBundledSkillStatus(
+  skillFilter: BundledSkillId | null = null,
+): BundledSkillOverview {
+  const skills = skillFilter
+    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillFilter)
+    : [...STAND_IN_SKILLS]
+  return {
+    skills,
+    targets: STAND_IN_SKILL_TARGETS.map((entry) =>
+      buildStandInSkillTargetStatus(entry.target, skills),
+    ),
   }
-  standInSkillContent.set(target, STAND_IN_SKILL_MD)
+}
+
+export function standInInstallBundledSkill(
+  target: SkillTargetId,
+  skillId: BundledSkillId | null = null,
+): SkillTargetStatus {
+  const toInstall = skillId
+    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillId)
+    : STAND_IN_SKILLS
+  for (const skill of toInstall) {
+    const key = standInSkillKey(target, skill.id)
+    const existing = standInSkillContent.get(key)
+    if (existing !== undefined && existing.replace(/\r\n/g, "\n") !== skill.bundled_content) {
+      standInSkillBackups.set(key, existing)
+    }
+    standInSkillContent.set(key, skill.bundled_content)
+  }
   return buildStandInSkillTargetStatus(target)
 }
 
-export function standInUpdateOutdatedSkills(): BundledSkillOverview {
+export function standInUpdateOutdatedSkills(
+  skillFilter: BundledSkillId | null = null,
+): BundledSkillOverview {
+  const skills = skillFilter
+    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillFilter)
+    : STAND_IN_SKILLS
   for (const entry of STAND_IN_SKILL_TARGETS) {
-    if (buildStandInSkillTargetStatus(entry.target).state === "outdated") {
-      standInInstallBundledSkill(entry.target)
+    for (const skill of skills) {
+      if (buildStandInSkillEntry(entry.target, skill).state === "outdated") {
+        standInInstallBundledSkill(entry.target, skill.id)
+      }
     }
   }
-  return standInBundledSkillStatus()
+  return standInBundledSkillStatus(skillFilter)
 }
 
-export function standInRestoreSkillBackup(target: SkillTargetId): SkillTargetStatus {
-  const backup = standInSkillBackups.get(target)
+export function standInRestoreSkillBackup(
+  target: SkillTargetId,
+  skillId: BundledSkillId,
+): SkillTargetStatus {
+  const key = standInSkillKey(target, skillId)
+  const backup = standInSkillBackups.get(key)
   if (backup === undefined) {
-    throw new Error(`No backup for ${target} skill target yet`)
+    throw new Error(`No backup for ${skillId} in ${target} skill target yet`)
   }
-  standInSkillContent.set(target, backup)
+  standInSkillContent.set(key, backup)
   return buildStandInSkillTargetStatus(target)
 }
 

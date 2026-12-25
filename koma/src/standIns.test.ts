@@ -148,28 +148,39 @@ describe("stand-in workspace fixtures", () => {
     )
   })
 
-  it("manages bundled koma-grill skill status, update-only refresh, install, and backup restore", async () => {
+  it("manages bundled agent skills status, update-only refresh, single/suite install, and backup restore", async () => {
     const initial = await getBundledSkillStatus()
-    expect(initial.skill_id).toBe("koma-grill")
-    expect(initial.targets.map((t) => [t.target, t.state])).toEqual([
-      ["agents", "not_installed"],
-      ["claude", "outdated"],
-      ["cursor", "not_installed"],
+    expect(initial.skills.map((s) => s.id)).toEqual(["koma-grill", "koma-work", "koma-cycle"])
+    expect(initial.targets.map((t) => [t.target, t.installed_count, t.outdated_count])).toEqual([
+      ["agents", 0, 0],
+      ["claude", 1, 1],
+      ["cursor", 0, 0],
     ])
 
-    // Update all refreshes outdated Claude copy with backup, leaving missing targets untouched.
+    // Update all refreshes outdated Claude koma-grill copy with backup, leaving missing skills/targets untouched.
     const refreshed = await updateOutdatedSkills()
-    expect(refreshed.targets.find((t) => t.target === "claude")?.state).toBe("up_to_date")
-    expect(refreshed.targets.find((t) => t.target === "claude")?.backup_path).toBeDefined()
-    expect(refreshed.targets.find((t) => t.target === "agents")?.state).toBe("not_installed")
-    expect(refreshed.targets.find((t) => t.target === "cursor")?.state).toBe("not_installed")
+    const claudeAfter = refreshed.targets.find((t) => t.target === "claude")!
+    const claudeGrill = claudeAfter.skills.find((s) => s.skill_id === "koma-grill")!
+    expect(claudeGrill.state).toBe("up_to_date")
+    expect(claudeGrill.backup_path).toBeDefined()
+    expect(claudeAfter.skills.find((s) => s.skill_id === "koma-work")?.state).toBe("not_installed")
+    expect(refreshed.targets.find((t) => t.target === "agents")?.installed_count).toBe(0)
+    expect(refreshed.targets.find((t) => t.target === "cursor")?.installed_count).toBe(0)
 
-    const installedAgents = await installBundledSkill("agents")
-    expect(installedAgents.state).toBe("up_to_date")
+    // Single-skill install leaves sibling skills untouched; suite install installs all 3.
+    const singleAgents = await installBundledSkill("agents", "koma-cycle")
+    expect(singleAgents.installed_count).toBe(1)
+    expect(singleAgents.skills.find((s) => s.skill_id === "koma-cycle")?.state).toBe("up_to_date")
+    expect(singleAgents.skills.find((s) => s.skill_id === "koma-work")?.state).toBe("not_installed")
 
-    const restoredClaude = await restoreSkillBackup("claude")
-    expect(restoredClaude.state).toBe("outdated")
-    expect(restoredClaude.current_content).toContain("Custom user note")
+    const suiteAgents = await installBundledSkill("agents")
+    expect(suiteAgents.installed_count).toBe(3)
+    expect(suiteAgents.up_to_date_count).toBe(3)
+
+    const restoredClaude = await restoreSkillBackup("claude", "koma-grill")
+    const restoredGrill = restoredClaude.skills.find((s) => s.skill_id === "koma-grill")!
+    expect(restoredGrill.state).toBe("outdated")
+    expect(restoredGrill.current_content).toContain("Custom user note")
   })
 
   it("excludes concerns from project summary and subproject counts while updating last_activity", async () => {

@@ -1,5 +1,6 @@
 import { isConcern } from "./concerns"
 import { effortRank, matchesEffortFilter, type EffortFilterValue } from "./effort"
+import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { StatusDef } from "./bindings/StatusDef"
 import type { StatusGroup } from "./bindings/StatusGroup"
@@ -436,18 +437,54 @@ export function formatShortDate(iso: string | null): string {
   }).format(ms)
 }
 
+export const AGENT_SKILL_COMMANDS: readonly BundledSkillId[] = [
+  "koma-grill",
+  "koma-work",
+  "koma-cycle",
+]
+
+export function canCopySkillTaskCommand(record: TaskRecord, skill: BundledSkillId): boolean {
+  if (record.status_group === "done" || isConcern(record)) {
+    return false
+  }
+  if (skill === "koma-work") {
+    return record.task.labels.some((label) => label.toLowerCase() === "agent-ready")
+  }
+  return true
+}
+
+export function formatSkillTaskCommand(
+  skill: BundledSkillId,
+  taskId: string,
+  title: string,
+): string {
+  return `/${skill} ${formatTaskIdAndTitle(taskId, title)}`
+}
+
+export function formatSkillProjectCommand(skill: BundledSkillId, prefix: string): string {
+  return `/${skill} ${prefix.trim()}`
+}
+
+export function formatSkillSubprojectCommand(
+  skill: BundledSkillId,
+  prefix: string,
+  subprojectName: string,
+): string {
+  return `/${skill} ${prefix.trim()} ${subprojectName.trim()}`
+}
+
 export function canCopyGrillTaskCommand(record: TaskRecord): boolean {
-  return record.status_group !== "done" && !isConcern(record)
+  return canCopySkillTaskCommand(record, "koma-grill")
 }
 
 export function formatGrillTaskCommand(taskId: string, title: string): string {
-  return `/koma-grill ${formatTaskIdAndTitle(taskId, title)}`
+  return formatSkillTaskCommand("koma-grill", taskId, title)
 }
 
 export function formatGrillProjectCommand(prefix: string): string {
-  return `/koma-grill ${prefix.trim()}`
+  return formatSkillProjectCommand("koma-grill", prefix)
 }
 
 export function formatGrillSubprojectCommand(prefix: string, subprojectName: string): string {
-  return `/koma-grill ${prefix.trim()} ${subprojectName.trim()}`
+  return formatSkillSubprojectCommand("koma-grill", prefix, subprojectName)
 }

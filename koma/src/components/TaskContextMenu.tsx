@@ -6,9 +6,9 @@ import { useNewTaskLauncher } from "../newTaskLauncher"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
-  canCopyGrillTaskCommand,
+  canCopySkillTaskCommand,
   findStatusIdByGroup,
-  formatGrillTaskCommand,
+  formatSkillTaskCommand,
   formatTaskIdAndTitle,
 } from "../taskUtils"
 import { useToast } from "../toast"
@@ -156,23 +156,54 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
               strings.taskMenu.copyIdAndTitleFailedTitle,
             ),
         },
-        ...(canCopyGrillTaskCommand(record)
-          ? [
+      ],
+    },
+    ...(canCopySkillTaskCommand(record, "koma-grill")
+      ? [
+          {
+            id: "agent-commands",
+            items: [
               {
                 id: "copy-grill-command",
                 label: strings.taskMenu.copyGrillCommand,
                 icon: <Copy className="size-3.5" aria-hidden="true" />,
                 onSelect: () =>
                   copyText(
-                    formatGrillTaskCommand(record.task.id, record.task.title),
+                    formatSkillTaskCommand("koma-grill", record.task.id, record.task.title),
                     strings.taskMenu.copiedGrillCommandTitle,
                     strings.taskMenu.copyGrillCommandFailedTitle,
                   ),
               },
-            ]
-          : []),
-      ],
-    },
+              ...(canCopySkillTaskCommand(record, "koma-work")
+                ? [
+                    {
+                      id: "copy-work-command",
+                      label: strings.taskMenu.copyWorkCommand,
+                      icon: <Copy className="size-3.5" aria-hidden="true" />,
+                      onSelect: () =>
+                        copyText(
+                          formatSkillTaskCommand("koma-work", record.task.id, record.task.title),
+                          strings.taskMenu.copiedWorkCommandTitle,
+                          strings.taskMenu.copyWorkCommandFailedTitle,
+                        ),
+                    },
+                  ]
+                : []),
+              {
+                id: "copy-cycle-command",
+                label: strings.taskMenu.copyCycleCommand,
+                icon: <Copy className="size-3.5" aria-hidden="true" />,
+                onSelect: () =>
+                  copyText(
+                    formatSkillTaskCommand("koma-cycle", record.task.id, record.task.title),
+                    strings.taskMenu.copiedCycleCommandTitle,
+                    strings.taskMenu.copyCycleCommandFailedTitle,
+                  ),
+              },
+            ],
+          },
+        ]
+      : []),
   ]
 
   return <ContextMenu x={target.x} y={target.y} groups={groups} onClose={onClose} />

@@ -19,6 +19,7 @@ import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { DetectedVersion } from "./bindings/DetectedVersion"
 import type { AgentsMdPreview } from "./bindings/AgentsMdPreview"
 import type { AgentsMdStatus } from "./bindings/AgentsMdStatus"
+import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
 import type { SkillTargetId } from "./bindings/SkillTargetId"
 import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
@@ -352,33 +353,49 @@ export async function getBundledSkillStatus(): Promise<BundledSkillOverview> {
   return invoke<BundledSkillOverview>("bundled_skill_status")
 }
 
-export async function installBundledSkill(target: SkillTargetId): Promise<SkillTargetStatus> {
+export async function installBundledSkill(
+  target: SkillTargetId,
+  skillId?: BundledSkillId | null,
+): Promise<SkillTargetStatus> {
   if (!isTauri()) {
-    return standInInstallBundledSkill(target)
+    return standInInstallBundledSkill(target, skillId ?? null)
   }
-  return invoke<SkillTargetStatus>("install_bundled_skill", { target })
+  return invoke<SkillTargetStatus>("install_bundled_skill", {
+    target,
+    skillId: skillId ?? null,
+  })
 }
 
-export async function updateOutdatedSkills(): Promise<BundledSkillOverview> {
+export async function updateOutdatedSkills(
+  skillId?: BundledSkillId | null,
+): Promise<BundledSkillOverview> {
   if (!isTauri()) {
-    return standInUpdateOutdatedSkills()
+    return standInUpdateOutdatedSkills(skillId ?? null)
   }
-  return invoke<BundledSkillOverview>("update_outdated_skills")
+  return invoke<BundledSkillOverview>("update_outdated_skills", {
+    skillId: skillId ?? null,
+  })
 }
 
-export async function restoreSkillBackup(target: SkillTargetId): Promise<SkillTargetStatus> {
+export async function restoreSkillBackup(
+  target: SkillTargetId,
+  skillId: BundledSkillId,
+): Promise<SkillTargetStatus> {
   if (!isTauri()) {
-    return standInRestoreSkillBackup(target)
+    return standInRestoreSkillBackup(target, skillId)
   }
-  return invoke<SkillTargetStatus>("restore_skill_backup", { target })
+  return invoke<SkillTargetStatus>("restore_skill_backup", { target, skillId })
 }
 
-export async function openSkillBackup(target: SkillTargetId): Promise<void> {
+export async function openSkillBackup(
+  target: SkillTargetId,
+  skillId: BundledSkillId,
+): Promise<void> {
   if (!isTauri()) {
-    console.info(`Open skill backup for ${target}`)
+    console.info(`Open skill backup for ${skillId} in ${target}`)
     return
   }
-  await invoke<void>("open_skill_backup", { target })
+  await invoke<void>("open_skill_backup", { target, skillId })
 }
 
 /** Writes Koma's section; `agentNotes`, when given, first becomes the project's agent notes. */
