@@ -3,7 +3,9 @@ import type { BackdropMode } from "./BackdropMode";
 import type { BoardViewPrefs } from "./BoardViewPrefs";
 import type { CommandCenterSection } from "./CommandCenterSection";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
+import type { DesktopNotificationMode } from "./DesktopNotificationMode";
 import type { GlobalTaxonomy } from "./GlobalTaxonomy";
+import type { NotificationCorner } from "./NotificationCorner";
 import type { ProjectSort } from "./ProjectSort";
 import type { SidebarActivityScope } from "./SidebarActivityScope";
 import type { StatusGroup } from "./StatusGroup";
@@ -136,6 +138,34 @@ start_with_windows: boolean,
  * Global-only: pass `--minimized` when launching via Windows startup so Koma starts in the tray.
  */
 start_minimized_to_tray: boolean, 
+/**
+ * Desktop notification delivery style (`custom`, `native`, or `off`).
+ */
+desktop_notification_mode: DesktopNotificationMode, 
+/**
+ * Corner anchoring the custom stacking desktop notification overlay.
+ */
+notification_corner: NotificationCorner, 
+/**
+ * Show the 2 px countdown rail on timed toast cards.
+ */
+notification_show_countdown: boolean, 
+/**
+ * Play a subtle Web Audio chime when a toast appears.
+ */
+notification_sound: boolean, 
+/**
+ * Show the title-bar Notifications bell and keep missed/in-app alert history.
+ */
+notification_keep_history: boolean, 
+/**
+ * Notify when a sync divergence is detected while Koma is unfocused.
+ */
+notify_sync_divergence: boolean, 
+/**
+ * Notify when a task enters Review while Koma is unfocused.
+ */
+notify_review_ready: boolean, 
 /**
  * Statuses, types and labels every project inherits (KOMA-061).
  */

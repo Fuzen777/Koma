@@ -6,6 +6,21 @@
   --fui-sig-fill-hover: var(--color-accent-fill-hover);
   --fui-sig-text: var(--color-accent);
   --fui-on-sig: var(--color-on-accent);
+  --fui-sig-soft: var(--color-accent-soft);
+  --fui-sig-border: var(--color-accent-border);
+  --fui-error: var(--color-danger);
+  --fui-error-soft: var(--color-danger-soft);
+  --fui-error-border: var(--color-danger-border);
+  --fui-warning: var(--color-warning);
+  --fui-warning-soft: var(--color-warning-soft);
+  --fui-warning-border: var(--color-warning-border);
+  --fui-success: var(--color-success);
+  --fui-success-soft: var(--color-success-soft);
+  --fui-success-border: var(--color-success-border);
+  --fui-scrim: var(--color-backdrop);
+  --fui-tooltip-bg: light-dark(#2b2b2b, #404040);
+  --fui-tooltip-fg: light-dark(#ffffff, #f5f5f5);
+  --fui-tooltip-fg-soft: light-dark(rgb(255 255 255 / 0.75), #c4c4c4);
   --fui-surface: light-dark(#ffffff, #171717);
   --fui-page: light-dark(#f3f3f3, #111111);
   --fui-control: light-dark(#ebebeb, #262626);
@@ -17,25 +32,37 @@
   --fui-fg: var(--color-fg);
   --fui-fg-secondary: var(--color-fg-secondary);
   --fui-fg-muted: var(--color-fg-muted);
+  --fui-title-bar-height: 2.75rem;
 }
 
 /* The title bar's buttons sit on the window's backdrop, so they lighten it as the app's own controls do instead of
    covering it. Its height is Tailwind's `11`, which the task drawer starts under (`top-11`). */
 .fui-title-bar {
-  --fui-title-bar-height: 2.75rem;
   --fui-control: var(--color-input);
   --fui-caption-hover: var(--color-input);
   --fui-caption-pressed: var(--color-input-hover);
 }
-.fui-theme-button {
+.fui-theme-button,
+.fui-notif-bell {
   width: 1.75rem;
   height: 1.75rem;
   margin-right: 0.25rem;
   border-radius: var(--radius-md);
 }
-.fui-theme-button svg {
+.fui-theme-button svg,
+.fui-notif-bell svg {
   width: 1rem;
   height: 1rem;
+}
+
+/* Transparent desktop toast overlay window (`?window=fuzen-toasts`). */
+:root[data-window="fuzen-toasts"],
+:root[data-window="fuzen-toasts"] body,
+:root[data-window="fuzen-toasts"] #root {
+  height: auto;
+  min-height: 0;
+  background: transparent !important;
+  overflow: hidden;
 }
 
 @theme {

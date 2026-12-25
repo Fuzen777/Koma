@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { motion } from "motion/react"
+import { NotificationBell } from "@fuzen/ui/react"
 import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
@@ -33,6 +34,11 @@ interface WindowTitleBarProps<TabId extends string> {
   onNewTask: () => void
   onOpenSearch: () => void
   onSetTheme: (mode: ThemeMode) => void
+  notifications?: {
+    unreadCount: number
+    open: boolean
+    onClick: () => void
+  }
 }
 
 export function WindowTitleBar<TabId extends string>({
@@ -46,6 +52,7 @@ export function WindowTitleBar<TabId extends string>({
   onNewTask,
   onOpenSearch,
   onSetTheme,
+  notifications,
 }: WindowTitleBarProps<TabId>) {
   const sidebarToggleLabel = sidebarCollapsed
     ? strings.sidebar.expand
@@ -157,6 +164,14 @@ export function WindowTitleBar<TabId extends string>({
       }
       right={
         <>
+          {notifications ? (
+            <NotificationBell
+              unreadCount={notifications.unreadCount}
+              open={notifications.open}
+              onClick={notifications.onClick}
+              label={strings.notifications.bellLabel}
+            />
+          ) : null}
           <ThemeButton theme={themeMode} onChange={onSetTheme} />
           <button
             type="button"

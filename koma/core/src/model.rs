@@ -1645,6 +1645,29 @@ pub struct CommandCenterSection {
     pub limit: Option<u32>,
 }
 
+/// Desktop notification delivery style (`Settings → Notifications`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DesktopNotificationMode {
+    #[default]
+    Custom,
+    Native,
+    Off,
+}
+
+/// Screen corner anchoring the custom stacking desktop notification overlay.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum NotificationCorner {
+    #[default]
+    Br,
+    Tr,
+    Bl,
+    Tl,
+}
+
 /// Global application settings stored in SQLite (`app_settings`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1756,6 +1779,27 @@ pub struct AppSettings {
     /// Global-only: pass `--minimized` when launching via Windows startup so Koma starts in the tray.
     #[serde(default = "default_true")]
     pub start_minimized_to_tray: bool,
+    /// Desktop notification delivery style (`custom`, `native`, or `off`).
+    #[serde(default)]
+    pub desktop_notification_mode: DesktopNotificationMode,
+    /// Corner anchoring the custom stacking desktop notification overlay.
+    #[serde(default)]
+    pub notification_corner: NotificationCorner,
+    /// Show the 2 px countdown rail on timed toast cards.
+    #[serde(default = "default_true")]
+    pub notification_show_countdown: bool,
+    /// Play a subtle Web Audio chime when a toast appears.
+    #[serde(default)]
+    pub notification_sound: bool,
+    /// Show the title-bar Notifications bell and keep missed/in-app alert history.
+    #[serde(default = "default_true")]
+    pub notification_keep_history: bool,
+    /// Notify when a sync divergence is detected while Koma is unfocused.
+    #[serde(default = "default_true")]
+    pub notify_sync_divergence: bool,
+    /// Notify when a task enters Review while Koma is unfocused.
+    #[serde(default = "default_true")]
+    pub notify_review_ready: bool,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1860,6 +1904,13 @@ impl Default for AppSettings {
             minimize_to_tray_on_close: true,
             start_with_windows: false,
             start_minimized_to_tray: true,
+            desktop_notification_mode: DesktopNotificationMode::default(),
+            notification_corner: NotificationCorner::default(),
+            notification_show_countdown: true,
+            notification_sound: false,
+            notification_keep_history: true,
+            notify_sync_divergence: true,
+            notify_review_ready: true,
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,

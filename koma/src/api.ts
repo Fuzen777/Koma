@@ -137,6 +137,7 @@ export const EVENT_TASKS_CHANGED = "koma://tasks-changed"
 export const EVENT_DIVERGENCE_CHANGED = "koma://divergence-changed"
 export const EVENT_PROJECTS_CHANGED = "koma://projects-changed"
 export const EVENT_TRAY_NEW_TASK = "koma://tray-new-task"
+export const EVENT_THEME_CHANGED = "koma://theme-changed"
 
 export interface KomaEventHandlers {
   onTasksChanged?: (event: WatchEvent) => void
@@ -218,6 +219,21 @@ export async function saveSettings(settings: AppSettings): Promise<AppSettings> 
   const [saved, effective] = await invoke<[AppSettings, BackdropMode]>("save_settings", { settings })
   document.documentElement.dataset.backdrop = effective
   return saved
+}
+
+export async function sendTestNotification(): Promise<void> {
+  if (!isTauri()) return
+  await invoke("send_test_notification")
+}
+
+export async function onThemeChanged(
+  handler: (theme: import("./bindings/ThemeMode").ThemeMode) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {}
+  const { listen } = await import("@tauri-apps/api/event")
+  return listen<import("./bindings/ThemeMode").ThemeMode>(EVENT_THEME_CHANGED, (event) => {
+    handler(event.payload)
+  })
 }
 
 export async function listProjectsSummary(): Promise<ProjectSummary[]> {

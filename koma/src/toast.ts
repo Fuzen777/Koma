@@ -1,4 +1,5 @@
-import { createContext, useContext } from "react"
+import { useCallback, useMemo } from "react"
+import { useToast as useFuzenToast } from "@fuzen/ui/react"
 
 export type ToastTone = "info" | "success" | "warning" | "error"
 
@@ -15,25 +16,54 @@ export interface ToastInput {
   action?: ToastAction
 }
 
-export interface ToastItem extends ToastInput {
-  id: string
-  durationMs: number
-}
+/**
+ * Thin adapter over `@fuzen/ui`'s single `ToastProvider` stack so existing
+ * `useToast().pushToast(...)` callers stay unchanged.
+ */
+export function useToast() {
+  const fuzen = useFuzenToast()
 
-export interface ToastContextValue {
-  toasts: ToastItem[]
-  pushToast: (input: ToastInput) => string
-  dismissToast: (id: string) => void
-  pauseTimers: () => void
-  resumeTimers: () => void
-}
+  const pushToast = useCallback(
+    (input: ToastInput): string => {
+      const id = fuzen.show({
+        tone: input.tone,
+        title: input.title,
+        message: input.message,
+        ttlMs: input.durationMs,
+        action: input.action
+          ? {
+              label: input.action.label,
+              onClick: input.action.onClick,
+            }
+          : undefined,
+      })
+      return String(id)
+    },
+    [fuzen],
+  )
 
-export const ToastContext = createContext<ToastContextValue | null>(null)
+  const dismissToast = useCallback(
+    (id: string) => {
+      const numeric = Number(id)
+      if (Number.isFinite(numeric)) {
+        fuzen.dismiss(numeric)
+      }
+    },
+    [fuzen],
+  )
 
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext)
-  if (!ctx) {
-    throw new Error("useToast must be used within ToastProvider")
-  }
-  return ctx
+  return useMemo(
+    () => ({
+      pushToast,
+      dismissToast,
+      recordMissed: fuzen.recordMissed,
+      history: fuzen.history,
+      unreadCount: fuzen.unreadCount,
+      markRead: fuzen.markRead,
+      markAllRead: fuzen.markAllRead,
+      removeHistory: fuzen.removeHistory,
+      clearHistory: fuzen.clearHistory,
+    }),
+    [dismissToast, fuzen, pushToast],
+  )
 }

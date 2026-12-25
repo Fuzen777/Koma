@@ -1,8 +1,9 @@
-//! Bridges `koma-core` filesystem watcher notifications to Tauri v2 frontend events.
+//! Bridges `koma-core` filesystem watcher notifications to Tauri v2 frontend events and desktop alerts.
 
-use koma_core::model::WatchEvent;
+use koma_core::model::{StatusGroup, WatchEvent};
 use koma_core::watcher::WatchCallback;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_fuzen_notifications::NotificationTone;
 
 pub const EVENT_TASKS_CHANGED: &str = "koma://tasks-changed";
 pub const EVENT_DIVERGENCE_CHANGED: &str = "koma://divergence-changed";
@@ -20,7 +21,46 @@ pub fn emit_watch_event(app: &AppHandle, event: &WatchEvent) {
     if event.projects_changed {
         let _ = app.emit(EVENT_PROJECTS_CHANGED, event);
     }
+    emit_desktop_alerts(app, event);
     crate::tray::refresh_tray_status(app);
+}
+
+fn emit_desktop_alerts(app: &AppHandle, event: &WatchEvent) {
+    let Some(state) = app.try_state::<crate::commands::AppState>() else {
+        return;
+    };
+    let settings = state.engine.get_settings().unwrap_or_default();
+    if event.has_divergence && settings.notify_sync_divergence {
+        crate::notifications::notify_desktop(
+            app,
+            &settings,
+            NotificationTone::Warning,
+            "Sync Divergence Detected",
+            "Task files changed on disk and need sync review.",
+            None,
+            Some("divergence"),
+        );
+    }
+    if settings.notify_review_ready {
+        for task_id in &event.task_ids {
+            if let Ok(record) = state
+                .engine
+                .get_task(task_id, Some(event.project_uid.as_str()))
+                && record.status_group == StatusGroup::Review
+            {
+                let target_id = format!("task:{}", record.task.id);
+                crate::notifications::notify_desktop(
+                    app,
+                    &settings,
+                    NotificationTone::Info,
+                    format!("Ready for Review: {}", record.task.id),
+                    record.task.title,
+                    Some((target_id.as_str(), record.project_name.as_str())),
+                    Some("review"),
+                );
+            }
+        }
+    }
 }
 
 /// Builds a thread-safe `WatchCallback` bound to Tauri's `AppHandle`.

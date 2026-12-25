@@ -4,6 +4,7 @@ mod autostart;
 mod cli_path;
 mod commands;
 mod events;
+mod notifications;
 mod tray;
 
 use std::sync::atomic::Ordering;
@@ -16,10 +17,12 @@ use koma_core::engine::Engine;
 use koma_core::model::BackdropMode;
 use koma_core::watcher::WorkspaceWatcher;
 use tauri::{Manager, WebviewWindow, WindowEvent};
+use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
 use tauri_plugin_window_state::StateFlags;
 
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 const DB_FILE_NAME: &str = "koma.db";
+const NOTIFICATION_ICON_PNG: &[u8] = include_bytes!("../icons/128x128.png");
 
 fn show_main_window_if_still_hidden(window: WebviewWindow) {
     thread::spawn(move || {
@@ -32,6 +35,10 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let identifier = context.config().identifier.clone();
+    tauri_plugin_fuzen_notifications::aumid::set_process_aumid(&identifier);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !autostart::has_minimized_arg(&args) {
@@ -41,12 +48,20 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .with_denylist(&[tauri_plugin_fuzen_notifications::OVERLAY_LABEL])
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        // Shared desktop notification overlay coordinated across Fuzen apps.
+        .plugin(
+            tauri_plugin_fuzen_notifications::Builder::new()
+                .app_identity(notifications::app_identity())
+                .build(),
+        )
         .on_window_event(|window, event| {
             if window.label() == "main"
                 && let WindowEvent::CloseRequested { api, .. } = event
@@ -69,6 +84,8 @@ pub fn run() {
                 ) {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    app.fuzen_clear_notifications();
                 }
             }
         })
@@ -76,6 +93,14 @@ pub fn run() {
             let started_minimized = autostart::has_minimized_arg(std::env::args());
             let build = BuildKind::current();
             let data_dir = resolve_data_dir(build)?;
+            let icon_file = data_dir.join("notification-icon.png");
+            let _ = tauri_plugin_fuzen_notifications::aumid::register_windows_aumid(
+                &app.config().identifier,
+                notifications::APP_NAME,
+                &icon_file,
+                NOTIFICATION_ICON_PNG,
+                notifications::APP_NAME,
+            );
             let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);
             let _ = engine.scan_watched_roots_and_register();
 
@@ -88,6 +113,7 @@ pub fn run() {
             let settings = engine.get_settings()?;
             commands::apply_theme(&window, settings.theme);
             let applied = commands::apply_backdrop(&window, BackdropMode::Off, settings.backdrop);
+            notifications::sync_notification_config(app.handle(), &settings);
 
             app.manage(commands::Backdrop(Mutex::new(applied)));
             app.manage(commands::AppState {
@@ -205,7 +231,8 @@ pub fn run() {
             commands::sync_status_all,
             commands::resolve_task_sync,
             commands::resolve_project_sync,
+            notifications::send_test_notification,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Koma desktop application");
 }

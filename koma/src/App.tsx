@@ -31,7 +31,9 @@ import { Sidebar } from "./components/Sidebar"
 import { TaskDrawer } from "./components/TaskDrawer"
 import { ProjectIcon, SubprojectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
-import { ToastProvider } from "./components/ToastStack"
+import { NotificationHistoryDrawer } from "@fuzen/ui/react"
+import { watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
+import { NotificationProvider } from "./components/NotificationProvider"
 import { WindowTitleBar } from "./components/WindowTitleBar"
 import {
   canGoBack,
@@ -435,7 +437,17 @@ function KomaShell() {
   } | null>(null)
   const lastProjectUidRef = useRef<string | null>(null)
   const updateTask = useUpdateTask()
-  const { pushToast } = useToast()
+  const {
+    pushToast,
+    recordMissed,
+    history: notifHistory,
+    unreadCount: notifUnreadCount,
+    markRead: markNotifRead,
+    markAllRead: markAllNotifsRead,
+    removeHistory: removeNotifHistory,
+    clearHistory: clearNotifHistory,
+  } = useToast()
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
 
   const { data: unorderedProjects = [], isSuccess: projectsLoaded } = useProjects()
   useGithubAutoSync(unorderedProjects)
@@ -1032,7 +1044,7 @@ function KomaShell() {
         modalSession !== null ||
         onboardingStep !== null ||
         cardPopover !== null,
-      overlayOpen: drawerTarget !== null,
+      overlayOpen: drawerTarget !== null || notifDrawerOpen,
       hasCardTarget: () => {
         const active = getActiveTaskTarget(allTasks)
         return {
@@ -1041,7 +1053,7 @@ function KomaShell() {
         }
       },
     }),
-    [allTasks, cardPopover, drawerTarget, modalSession, onboardingStep, paletteSession],
+    [allTasks, cardPopover, drawerTarget, modalSession, notifDrawerOpen, onboardingStep, paletteSession],
   )
 
   useGlobalShortcuts(shortcutHandlers, resolvedKeybinds, shortcutOptions)
@@ -1257,6 +1269,30 @@ function KomaShell() {
       })
   }, [scanRoots, pushToast])
 
+  const keepHistory = settings?.notification_keep_history ?? true
+
+  useEffect(() => {
+    const stopOpened = watchOpenedNotifications((target) => {
+      if (target?.id.startsWith("task:")) {
+        handleOpenTaskById(target.id.slice(5), null)
+      }
+    })
+    const stopMissed = watchMissedNotifications((notification) => {
+      recordMissed({
+        tone: notification.tone ?? "info",
+        title: notification.title,
+        message: notification.message,
+        detail: notification.detail,
+        app: notification.app,
+        target: notification.target,
+      })
+    })
+    return () => {
+      stopOpened()
+      stopMissed()
+    }
+  }, [handleOpenTaskById, recordMissed])
+
   return (
     <TaskHoverProvider tasks={allTasks} projects={projects}>
       <DoneGateHost />
@@ -1312,6 +1348,15 @@ function KomaShell() {
           onNewTask={openNewTask}
           onOpenSearch={openCommandPalette}
           onSetTheme={handleSetTheme}
+          notifications={
+            keepHistory
+              ? {
+                  unreadCount: notifUnreadCount,
+                  open: notifDrawerOpen,
+                  onClick: () => setNotifDrawerOpen((open) => !open),
+                }
+              : undefined
+          }
         />
 
         <div className="flex min-h-0 flex-1">
@@ -1564,6 +1609,25 @@ function KomaShell() {
             />
           ) : null}
         </AnimatePresence>
+        {keepHistory ? (
+          <NotificationHistoryDrawer
+            open={notifDrawerOpen}
+            entries={notifHistory}
+            titleBarHeight="2.75rem"
+            title={strings.notifications.bellLabel}
+            onClose={() => setNotifDrawerOpen(false)}
+            onSelect={(entry) => {
+              markNotifRead(entry.id)
+              if (entry.target?.id.startsWith("task:")) {
+                handleOpenTaskById(entry.target.id.slice(5), null)
+              }
+              setNotifDrawerOpen(false)
+            }}
+            onRemove={removeNotifHistory}
+            onMarkAllRead={markAllNotifsRead}
+            onClearAll={clearNotifHistory}
+          />
+        ) : null}
       </div>
       </NewTaskLauncherContext.Provider>
     </TaskHoverProvider>
@@ -1572,8 +1636,8 @@ function KomaShell() {
 
 export function App() {
   return (
-    <ToastProvider>
+    <NotificationProvider>
       <KomaShell />
-    </ToastProvider>
+    </NotificationProvider>
   )
 }

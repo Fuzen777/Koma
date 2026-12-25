@@ -35,7 +35,7 @@ use koma_core::skills::{BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::task_files::TaskFilePreview;
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
-use tauri::State;
+use tauri::{Emitter, Manager, State};
 
 /// Serializable IPC error returned when any Tauri command fails.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -167,6 +167,15 @@ pub fn save_settings(
     state.engine.save_settings(&settings)?;
     *effective = apply_backdrop(&window, *effective, settings.backdrop);
     apply_theme(&window, settings.theme);
+    crate::notifications::sync_notification_config(&app, &settings);
+    if let Some(overlay) = app.get_webview_window(tauri_plugin_fuzen_notifications::OVERLAY_LABEL) {
+        apply_theme(&overlay, settings.theme);
+        let _ = app.emit_to(
+            tauri_plugin_fuzen_notifications::OVERLAY_LABEL,
+            crate::notifications::THEME_CHANGED_EVENT,
+            settings.theme,
+        );
+    }
     state.refresh_watches();
     crate::tray::sync_tray(&app, &state.engine, &tray_runtime, settings.tray_enabled).map_err(
         |message| CommandError {

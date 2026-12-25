@@ -161,6 +161,8 @@ pub fn sync_tray(
                 let _ = app.emit(crate::events::EVENT_TRAY_NEW_TASK, ());
             }
             MENU_QUIT => {
+                use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
+                app.fuzen_clear_notifications();
                 app.state::<TrayRuntime>()
                     .quit_requested
                     .store(true, Ordering::SeqCst);

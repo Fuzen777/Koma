@@ -1,9 +1,12 @@
 import { useState } from "react"
 import { Sparkles } from "lucide-react"
+import { playNotificationChime } from "@fuzen/ui/core"
 import { WhatsNewAboutRow } from "@fuzen/ui/react"
-import { formatApiError } from "../api"
+import { formatApiError, sendTestNotification } from "../api"
 import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
+import type { DesktopNotificationMode } from "../bindings/DesktopNotificationMode"
+import type { NotificationCorner } from "../bindings/NotificationCorner"
 import { AgentsMdCard } from "../components/AgentsMdCard"
 import { AppearanceControls } from "../components/AppearanceControls"
 import { BundledSkillCard } from "../components/BundledSkillCard"
@@ -269,6 +272,149 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
                 {strings.settings.startMinimizedToTrayHint}
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          {strings.notifications.heading}
+        </h3>
+        <div className="mt-2.5 flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-fg">{strings.notifications.desktopModeLabel}</span>
+            <p className="text-[11px] text-fg-muted">{strings.notifications.desktopModeHint}</p>
+            <div className="mt-1 inline-flex w-fit items-center gap-0.5 rounded-lg border border-line bg-input p-0.5">
+              {(["custom", "native", "off"] as const satisfies readonly DesktopNotificationMode[]).map(
+                (mode) => {
+                  const active = (settings.desktop_notification_mode ?? "custom") === mode
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void savePreference({ desktop_notification_mode: mode })}
+                      className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        active ? "bg-active text-fg" : "text-fg-secondary hover:text-fg"
+                      }`}
+                    >
+                      {strings.notifications.modes[mode]}
+                    </button>
+                  )
+                },
+              )}
+            </div>
+          </div>
+
+          {(settings.desktop_notification_mode ?? "custom") === "custom" ? (
+            <div className="flex flex-col gap-2.5 border-t border-line pt-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-fg">{strings.notifications.cornerLabel}</span>
+                <div className="mt-1 inline-flex w-fit items-center gap-0.5 rounded-lg border border-line bg-input p-0.5">
+                  {(["br", "tr", "bl", "tl"] as const satisfies readonly NotificationCorner[]).map(
+                    (corner) => {
+                      const active = (settings.notification_corner ?? "br") === corner
+                      return (
+                        <button
+                          key={corner}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => void savePreference({ notification_corner: corner })}
+                          className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                            active ? "bg-active text-fg" : "text-fg-secondary hover:text-fg"
+                          }`}
+                        >
+                          {strings.notifications.corners[corner]}
+                        </button>
+                      )
+                    },
+                  )}
+                </div>
+              </div>
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                <input
+                  type="checkbox"
+                  checked={settings.notification_show_countdown ?? true}
+                  onChange={(event) =>
+                    void savePreference({ notification_show_countdown: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.notifications.showCountdownLabel}</span>
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                  <input
+                    type="checkbox"
+                    checked={settings.notification_sound ?? false}
+                    onChange={(event) =>
+                      void savePreference({ notification_sound: event.target.checked })
+                    }
+                    className="size-3.5 rounded border-line accent-accent"
+                  />
+                  <span>{strings.notifications.soundLabel}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => playNotificationChime("info")}
+                  className="h-6 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  {strings.notifications.testSound}
+                </button>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                  <input
+                    type="checkbox"
+                    checked={settings.notification_keep_history ?? true}
+                    onChange={(event) =>
+                      void savePreference({ notification_keep_history: event.target.checked })
+                    }
+                    className="size-3.5 rounded border-line accent-accent"
+                  />
+                  <span>{strings.notifications.keepHistoryLabel}</span>
+                </label>
+                <p className="text-[11px] text-fg-muted">{strings.notifications.keepHistoryHint}</p>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <span className="text-xs font-medium text-fg-secondary">
+              {strings.notifications.eventsHeading}
+            </span>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+              <input
+                type="checkbox"
+                checked={settings.notify_sync_divergence ?? true}
+                onChange={(event) =>
+                  void savePreference({ notify_sync_divergence: event.target.checked })
+                }
+                className="size-3.5 rounded border-line accent-accent"
+              />
+              <span>{strings.notifications.syncDivergenceLabel}</span>
+            </label>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+              <input
+                type="checkbox"
+                checked={settings.notify_review_ready ?? true}
+                onChange={(event) =>
+                  void savePreference({ notify_review_ready: event.target.checked })
+                }
+                className="size-3.5 rounded border-line accent-accent"
+              />
+              <span>{strings.notifications.reviewReadyLabel}</span>
+            </label>
+          </div>
+
+          <div className="flex justify-end border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={() => void sendTestNotification()}
+              className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+            >
+              {strings.notifications.sendTest}
+            </button>
           </div>
         </div>
       </div>
