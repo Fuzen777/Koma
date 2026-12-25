@@ -73,7 +73,12 @@ import { NewTaskLauncherContext, resolveFollowUpTemplateId } from "./newTaskLaun
 import { shouldAutoOpenOnboarding, type OnboardingStep } from "./onboarding"
 import { getProjectColor, projectColorStyle } from "./projectColor"
 import { tintedBadgeStyle } from "./taxonomyColors"
-import { arrangeProjects, moveProjectUid, orderProjects } from "./projectOrder"
+import {
+  arrangeProjects,
+  canMoveProjectPair,
+  moveProjectUid,
+  orderProjects,
+} from "./projectOrder"
 import {
   formatNewTaskShortcutLabel,
   resolveKeybinds,
@@ -509,6 +514,7 @@ function KomaShell() {
   // The sidebar and the Projects page follow the chosen sort, with pinned projects on top;
   // pickers and search keep the manual order.
   const projectSort = settings?.project_sort ?? "manual"
+  const projectSortExcludePinned = settings?.project_sort_exclude_pinned ?? true
   const sidebarActivityScope = settings?.sidebar_activity_scope ?? "all"
   const sidebarHideEmptyProjects = settings?.sidebar_hide_empty_projects ?? true
   const pinnedProjectUids = useMemo(
@@ -521,8 +527,15 @@ function KomaShell() {
         savedOrder: settings?.project_order,
         sort: projectSort,
         pinned: pinnedProjectUids,
+        excludePinned: projectSortExcludePinned,
       }),
-    [unorderedProjects, settings?.project_order, projectSort, pinnedProjectUids],
+    [
+      unorderedProjects,
+      settings?.project_order,
+      projectSort,
+      pinnedProjectUids,
+      projectSortExcludePinned,
+    ],
   )
   const visibleArrangedProjects = useMemo(
     () => arrangedProjects.filter((proj) => !proj.is_archived),
@@ -536,6 +549,7 @@ function KomaShell() {
         pinned: pinnedProjectUids,
         scope: sidebarActivityScope,
         hideEmpty: sidebarHideEmptyProjects,
+        excludePinned: projectSortExcludePinned,
       }),
     [
       visibleArrangedProjects,
@@ -544,6 +558,7 @@ function KomaShell() {
       pinnedProjectUids,
       sidebarActivityScope,
       sidebarHideEmptyProjects,
+      projectSortExcludePinned,
     ],
   )
   const toggleProjectPinned = useCallback(
@@ -559,6 +574,10 @@ function KomaShell() {
     (sort: ProjectSort) => patchSettings.mutate({ project_sort: sort }),
     [patchSettings],
   )
+  const setProjectSortExcludePinned = useCallback(
+    (exclude: boolean) => patchSettings.mutate({ project_sort_exclude_pinned: exclude }),
+    [patchSettings],
+  )
   const setSidebarActivityScope = useCallback(
     (scope: SidebarActivityScope) => patchSettings.mutate({ sidebar_activity_scope: scope }),
     [patchSettings],
@@ -571,6 +590,7 @@ function KomaShell() {
     () =>
       patchSettings.mutate({
         project_sort: "manual",
+        project_sort_exclude_pinned: true,
         sidebar_activity_scope: "all",
         sidebar_hide_empty_projects: true,
       }),
@@ -1229,7 +1249,17 @@ function KomaShell() {
   }, [contextTitle])
 
   const handleReorderProjects = useCallback(
-    (activeUid: string, overUid: string) => {
+    (activeUid: string, overUid: string, scope: SidebarActivityScope = "all") => {
+      if (
+        !canMoveProjectPair(activeUid, overUid, {
+          sort: projectSort,
+          scope,
+          pinned: pinnedProjectUids,
+          excludePinned: projectSortExcludePinned,
+        })
+      ) {
+        return
+      }
       const nextOrder = moveProjectUid(
         projects.map((proj) => proj.uid),
         activeUid,
@@ -1247,7 +1277,14 @@ function KomaShell() {
           }),
       })
     },
-    [projects, reorderProjects, pushToast],
+    [
+      projects,
+      reorderProjects,
+      pushToast,
+      projectSort,
+      pinnedProjectUids,
+      projectSortExcludePinned,
+    ],
   )
 
   const handleRescanProjects = useCallback(() => {
@@ -1371,10 +1408,12 @@ function KomaShell() {
             totalProjectCount={visibleProjects.length}
             pinnedProjectUids={pinnedProjectUids}
             projectSort={projectSort}
+            excludePinnedFromSort={projectSortExcludePinned}
             activityScope={sidebarActivityScope}
             hideEmptyProjects={sidebarHideEmptyProjects}
             onTogglePinned={toggleProjectPinned}
             onSetProjectSort={setProjectSort}
+            onSetExcludePinnedFromSort={setProjectSortExcludePinned}
             onSetActivityScope={setSidebarActivityScope}
             onSetHideEmptyProjects={setSidebarHideEmptyProjects}
             onResetSortFilter={resetSidebarSortFilter}
@@ -1392,7 +1431,9 @@ function KomaShell() {
             onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
             onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
             onRescanProjects={handleRescanProjects}
-            onReorderProjects={handleReorderProjects}
+            onReorderProjects={(activeUid, overUid) =>
+              handleReorderProjects(activeUid, overUid, sidebarActivityScope)
+            }
             onArchiveProject={(project) => handleArchiveProject(project, true)}
             onNewTaskInProject={openNewTaskInProject}
             onOpenProjectSettings={(uid, section) =>
@@ -1443,12 +1484,16 @@ function KomaShell() {
                   projects={arrangedProjects}
                   pinnedProjectUids={pinnedProjectUids}
                   projectSort={projectSort}
+                  excludePinnedFromSort={projectSortExcludePinned}
                   onTogglePinned={toggleProjectPinned}
                   onSetProjectSort={setProjectSort}
+                  onSetExcludePinnedFromSort={setProjectSortExcludePinned}
                   onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
                   onNewTask={openNewTaskInProject}
                   onConfigure={(uid) => setNav((prev) => selectProjectSettingsRoute(prev, uid))}
-                  onReorderProjects={handleReorderProjects}
+                  onReorderProjects={(activeUid, overUid) =>
+                    handleReorderProjects(activeUid, overUid, "all")
+                  }
                   onSetArchived={handleArchiveProject}
                   onOpenGlobal={() => setNav((prev) => selectTopLevelRoute(prev, "global-settings"))}
                 />

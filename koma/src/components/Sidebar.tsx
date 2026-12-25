@@ -57,7 +57,7 @@ import {
 } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
-import { canDragReorderSidebarProjects } from "../projectOrder"
+import { canDragReorderProject } from "../projectOrder"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon, SubprojectIcon } from "./ProjectIcon"
 import { SidebarProjectFilterPopover } from "./SidebarProjectFilterPopover"
@@ -93,10 +93,12 @@ interface SidebarProps {
   /** Projects kept at the top; a line separates them from the rest. */
   pinnedProjectUids: ReadonlyArray<string>
   projectSort: ProjectSort
+  excludePinnedFromSort: boolean
   activityScope: SidebarActivityScope
   hideEmptyProjects: boolean
   onTogglePinned: (projectUid: string) => void
   onSetProjectSort: (sort: ProjectSort) => void
+  onSetExcludePinnedFromSort: (exclude: boolean) => void
   onSetActivityScope: (scope: SidebarActivityScope) => void
   onSetHideEmptyProjects: (hide: boolean) => void
   onResetSortFilter: () => void
@@ -178,6 +180,7 @@ function SidebarProjectButton({
   active,
   activeSubproject,
   collapsed,
+  draggable,
   subprojectsOpen,
   onToggleSubprojects,
   onSelect,
@@ -189,6 +192,7 @@ function SidebarProjectButton({
   active: boolean
   activeSubproject: string | null
   collapsed: boolean
+  draggable: boolean
   subprojectsOpen: boolean
   onToggleSubprojects: () => void
   onSelect: () => void
@@ -202,7 +206,7 @@ function SidebarProjectButton({
   const roundFileIcons = settings?.sidebar_round_file_icons ?? true
   const { data: outstanding = [] } = useOutstandingChecks()
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
-  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
+  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid, !draggable)
   const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   const projectColor = getProjectColor(project.config)
@@ -387,10 +391,12 @@ export function Sidebar({
   onReorderProjects,
   pinnedProjectUids,
   projectSort,
+  excludePinnedFromSort,
   activityScope,
   hideEmptyProjects,
   onTogglePinned,
   onSetProjectSort,
+  onSetExcludePinnedFromSort,
   onSetActivityScope,
   onSetHideEmptyProjects,
   onResetSortFilter,
@@ -775,9 +781,11 @@ export function Sidebar({
               </h2>
               <SidebarProjectFilterPopover
                 projectSort={projectSort}
+                excludePinned={excludePinnedFromSort}
                 activityScope={activityScope}
                 hideEmptyProjects={hideEmptyProjects}
                 onSetProjectSort={onSetProjectSort}
+                onSetExcludePinned={onSetExcludePinnedFromSort}
                 onSetActivityScope={onSetActivityScope}
                 onSetHideEmptyProjects={onSetHideEmptyProjects}
                 onReset={onResetSortFilter}
@@ -822,37 +830,59 @@ export function Sidebar({
               )
             ) : null}
 
-            <SortableList
-              itemIds={projects.map((project) => project.uid)}
-              withKeyboard={false}
-              disabled={!canDragReorderSidebarProjects(projectSort, activityScope)}
-              onReorder={onReorderProjects}
-            >
-              {projects.map((project, index) => (
-                <Fragment key={project.uid}>
-                  {index > 0 &&
-                  pinnedProjectUids.includes(projects[index - 1].uid) &&
-                  !pinnedProjectUids.includes(project.uid) ? (
-                    <div aria-hidden="true" className="mx-2 my-1 border-t border-line" />
-                  ) : null}
-                  <SidebarProjectButton
-                    key={project.uid}
-                    project={project}
-                    active={isProjectActive(route, project.uid)}
-                    activeSubproject={activeSubprojectOf(route, project.uid)}
-                    collapsed={collapsed}
-                    subprojectsOpen={!collapsedProjectUids.includes(project.uid)}
-                    onToggleSubprojects={() => onToggleProjectSubprojects(project.uid)}
-                    onSelect={() => onSelectProject(project.uid)}
-                    onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
-                    onOpenMenu={(point) => setProjectMenu({ project, subproject: null, ...point })}
-                    onOpenSubprojectMenu={(subproject, point) =>
-                      setProjectMenu({ project, subproject, ...point })
-                    }
-                  />
-                </Fragment>
-              ))}
-            </SortableList>
+            {(() => {
+              const draggableProjectIds = projects
+                .filter((project) =>
+                  canDragReorderProject(project.uid, {
+                    sort: projectSort,
+                    scope: activityScope,
+                    pinned: pinnedProjectUids,
+                    excludePinned: excludePinnedFromSort,
+                  }),
+                )
+                .map((project) => project.uid)
+              return (
+                <SortableList
+                  itemIds={draggableProjectIds}
+                  withKeyboard={false}
+                  disabled={draggableProjectIds.length < 2}
+                  onReorder={onReorderProjects}
+                >
+                  {projects.map((project, index) => (
+                    <Fragment key={project.uid}>
+                      {index > 0 &&
+                      pinnedProjectUids.includes(projects[index - 1].uid) &&
+                      !pinnedProjectUids.includes(project.uid) ? (
+                        <div aria-hidden="true" className="mx-2 my-1 border-t border-line" />
+                      ) : null}
+                      <SidebarProjectButton
+                        key={project.uid}
+                        project={project}
+                        active={isProjectActive(route, project.uid)}
+                        activeSubproject={activeSubprojectOf(route, project.uid)}
+                        collapsed={collapsed}
+                        draggable={canDragReorderProject(project.uid, {
+                          sort: projectSort,
+                          scope: activityScope,
+                          pinned: pinnedProjectUids,
+                          excludePinned: excludePinnedFromSort,
+                        })}
+                        subprojectsOpen={!collapsedProjectUids.includes(project.uid)}
+                        onToggleSubprojects={() => onToggleProjectSubprojects(project.uid)}
+                        onSelect={() => onSelectProject(project.uid)}
+                        onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
+                        onOpenMenu={(point) =>
+                          setProjectMenu({ project, subproject: null, ...point })
+                        }
+                        onOpenSubprojectMenu={(subproject, point) =>
+                          setProjectMenu({ project, subproject, ...point })
+                        }
+                      />
+                    </Fragment>
+                  ))}
+                </SortableList>
+              )
+            })()}
           </div>
         </div>
       </div>

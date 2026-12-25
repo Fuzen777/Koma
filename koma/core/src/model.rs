@@ -1723,6 +1723,9 @@ pub struct AppSettings {
     /// How the sidebar and the Projects page order projects.
     #[serde(default)]
     pub project_sort: ProjectSort,
+    /// Global-only: keep pinned projects in manual order while sorting unpinned projects.
+    #[serde(default = "default_true")]
+    pub project_sort_exclude_pinned: bool,
     /// Global-only: status-group scope for sidebar project activity sorting and filtering.
     #[serde(default)]
     pub sidebar_activity_scope: SidebarActivityScope,
@@ -1890,6 +1893,7 @@ impl Default for AppSettings {
             whats_new_auto_open: true,
             hide_empty_triage_column: true,
             project_sort: ProjectSort::default(),
+            project_sort_exclude_pinned: true,
             sidebar_activity_scope: SidebarActivityScope::default(),
             sidebar_hide_empty_projects: true,
             board_type_view_projects: Vec::new(),
@@ -2656,6 +2660,23 @@ mod tests {
         let encoded = serde_json::to_string(&unclipped).expect("serialize");
         let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
         assert!(!decoded.sidebar_round_file_icons);
+    }
+
+    #[test]
+    fn project_sort_exclude_pinned_defaults_true_and_round_trips() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#,
+        )
+        .expect("deserialize legacy AppSettings without project_sort_exclude_pinned");
+        assert!(legacy.project_sort_exclude_pinned);
+
+        let sort_all = AppSettings {
+            project_sort_exclude_pinned: false,
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&sort_all).expect("serialize");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert!(!decoded.project_sort_exclude_pinned);
     }
 
     #[test]

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import {
   arrangeProjects,
+  canDragReorderProject,
   canDragReorderSidebarProjects,
+  canMoveProjectPair,
   isSidebarSortFilterActive,
   moveProjectUid,
   orderProjects,
@@ -173,5 +175,104 @@ describe("arrangeProjects", () => {
     expect(canDragReorderSidebarProjects("last_activity", "all")).toBe(false)
     expect(canDragReorderSidebarProjects("alphabetical", "all")).toBe(false)
     expect(canDragReorderSidebarProjects("manual", "pending")).toBe(false)
+  })
+
+  it("keeps pinned projects in manual order when excludePinned is true while sorting unpinned", () => {
+    const arrangedAlpha = arrangeProjects(incoming, {
+      savedOrder: ["a", "c", "d", "b"],
+      sort: "alphabetical",
+      pinned: ["a", "c"],
+      excludePinned: true,
+    })
+    expect(arrangedAlpha.map((p) => p.uid)).toEqual(["a", "c", "b", "d"])
+
+    const arrangedActivity = arrangeProjects(incoming, {
+      savedOrder: ["b", "a", "d", "c"],
+      sort: "last_activity",
+      pinned: ["b", "a"],
+      excludePinned: true,
+    })
+    expect(arrangedActivity.map((p) => p.uid)).toEqual(["b", "a", "c", "d"])
+
+    const sortedWithPinned = arrangeProjects(incoming, {
+      savedOrder: ["a", "c", "d", "b"],
+      sort: "alphabetical",
+      pinned: ["a", "c"],
+      excludePinned: false,
+    })
+    expect(sortedWithPinned.map((p) => p.uid)).toEqual(["c", "a", "b", "d"])
+  })
+
+  it("still filters pinned projects by scope and hideEmpty while keeping manual order", () => {
+    const kept = arrangeProjects(incoming, {
+      savedOrder: ["b", "a", "c", "d"],
+      sort: "last_activity",
+      pinned: ["b", "a", "c"],
+      scope: "triage",
+      hideEmpty: false,
+      excludePinned: true,
+    })
+    expect(kept.map((p) => p.uid)).toEqual(["a", "c", "b", "d"])
+
+    const hidden = arrangeProjects(incoming, {
+      savedOrder: ["b", "a", "c", "d"],
+      sort: "last_activity",
+      pinned: ["b", "a", "c"],
+      scope: "triage",
+      hideEmpty: true,
+      excludePinned: true,
+    })
+    expect(hidden.map((p) => p.uid)).toEqual(["a", "c"])
+  })
+
+  it("allows pinned-only drag reordering under non-manual sort when excludePinned is true", () => {
+    expect(
+      canDragReorderProject("p1", {
+        sort: "alphabetical",
+        scope: "all",
+        pinned: ["p1", "p2"],
+        excludePinned: true,
+      }),
+    ).toBe(true)
+    expect(
+      canDragReorderProject("u1", {
+        sort: "alphabetical",
+        scope: "all",
+        pinned: ["p1", "p2"],
+        excludePinned: true,
+      }),
+    ).toBe(false)
+    expect(
+      canDragReorderProject("p1", {
+        sort: "alphabetical",
+        scope: "triage",
+        pinned: ["p1", "p2"],
+        excludePinned: true,
+      }),
+    ).toBe(false)
+    expect(
+      canMoveProjectPair("p1", "p2", {
+        sort: "last_activity",
+        scope: "all",
+        pinned: ["p1", "p2"],
+        excludePinned: true,
+      }),
+    ).toBe(true)
+    expect(
+      canMoveProjectPair("p1", "u1", {
+        sort: "last_activity",
+        scope: "all",
+        pinned: ["p1", "p2"],
+        excludePinned: true,
+      }),
+    ).toBe(false)
+    expect(
+      canMoveProjectPair("p1", "p2", {
+        sort: "last_activity",
+        scope: "all",
+        pinned: ["p1", "p2"],
+        excludePinned: false,
+      }),
+    ).toBe(false)
   })
 })

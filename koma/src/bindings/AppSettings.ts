@@ -68,6 +68,10 @@ top_pinned_projects: Array<string>,
  */
 project_sort: ProjectSort, 
 /**
+ * Global-only: keep pinned projects in manual order while sorting unpinned projects.
+ */
+project_sort_exclude_pinned: boolean, 
+/**
  * Global-only: status-group scope for sidebar project activity sorting and filtering.
  */
 sidebar_activity_scope: SidebarActivityScope, 

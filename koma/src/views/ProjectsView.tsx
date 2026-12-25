@@ -22,6 +22,7 @@ import { ProjectSourceActions } from "../components/ProjectSourceActions"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
 import { getProjectColor } from "../projectColor"
+import { canDragReorderProject } from "../projectOrder"
 import { useProjectSources } from "../projectSources"
 import {
   getNonEmptyGroups,
@@ -49,8 +50,10 @@ interface ProjectsViewProps {
   onOpenGlobal: () => void
   pinnedProjectUids: ReadonlyArray<string>
   projectSort: ProjectSort
+  excludePinnedFromSort: boolean
   onTogglePinned: (projectUid: string) => void
   onSetProjectSort: (sort: ProjectSort) => void
+  onSetExcludePinnedFromSort: (exclude: boolean) => void
 }
 
 type ProjectsTab = "active" | "archive"
@@ -256,7 +259,7 @@ function ActiveProjectTile({
   /** False while the page follows a sort: the drag handle hides. */
   draggable: boolean
 }) {
-  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
+  const { rowProps, handleProps, isDragging } = useSortableRow(project.uid, !draggable)
   return (
     <div
       {...rowProps}
@@ -396,8 +399,10 @@ export function ProjectsView({
   onOpenGlobal,
   pinnedProjectUids,
   projectSort,
+  excludePinnedFromSort,
   onTogglePinned,
   onSetProjectSort,
+  onSetExcludePinnedFromSort,
 }: ProjectsViewProps) {
   const [tab, setTab] = useState<ProjectsTab>("active")
   const activeProjects = projects.filter((proj) => !proj.is_archived)
@@ -465,17 +470,40 @@ export function ProjectsView({
           onChange={setTab}
           className="text-xs"
         />
-        <SegmentedControl
-          label={strings.projectSort.label}
-          options={[
-            { value: "manual" as const, label: strings.projectSort.manual },
-            { value: "last_activity" as const, label: strings.projectSort.lastActivity },
-            { value: "alphabetical" as const, label: strings.projectSort.alphabetical },
-          ]}
-          value={projectSort}
-          onChange={onSetProjectSort}
-          className="text-xs text-fg-muted"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            label={strings.projectSort.label}
+            options={[
+              { value: "manual" as const, label: strings.projectSort.manual },
+              { value: "last_activity" as const, label: strings.projectSort.lastActivity },
+              { value: "alphabetical" as const, label: strings.projectSort.alphabetical },
+            ]}
+            value={projectSort}
+            onChange={onSetProjectSort}
+            className="text-xs text-fg-muted"
+          />
+          <label
+            data-tooltip={
+              projectSort === "manual"
+                ? strings.projectSort.excludePinnedManualHint
+                : strings.projectSort.excludePinnedHint
+            }
+            className={`flex items-center gap-2 text-xs ${
+              projectSort === "manual"
+                ? "cursor-not-allowed text-fg-muted opacity-60"
+                : "cursor-pointer text-fg-secondary hover:text-fg"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={excludePinnedFromSort}
+              disabled={projectSort === "manual"}
+              onChange={(event) => onSetExcludePinnedFromSort(event.target.checked)}
+              className="size-3.5 rounded border-line accent-accent"
+            />
+            <span>{strings.projectSort.excludePinned}</span>
+          </label>
+        </div>
       </div>
 
       {tab === "active" ? (
@@ -503,29 +531,46 @@ export function ProjectsView({
                 {strings.globalSettings.open}
               </span>
             </button>
-            <SortableList
-              itemIds={activeProjects.map((proj) => proj.uid)}
-              withKeyboard
-              layout="grid"
-              disabled={projectSort !== "manual"}
-              onReorder={onReorderProjects}
-            >
-              {activeProjects.map((proj) => (
-                <ActiveProjectTile
-                  key={proj.uid}
-                  project={proj}
-                  lastActivity={proj.last_activity ?? undefined}
-                  roundFileIcons={roundFileIcons}
-                  onOpenBoard={() => onOpenBoard(proj.uid)}
-                  onNewTask={() => onNewTask(proj.uid)}
-                  onConfigure={() => onConfigure(proj.uid)}
-                  onArchive={() => onSetArchived(proj, true)}
-                  pinned={pinnedProjectUids.includes(proj.uid)}
-                  onTogglePinned={() => onTogglePinned(proj.uid)}
-                  draggable={projectSort === "manual"}
-                />
-              ))}
-            </SortableList>
+            {(() => {
+              const draggableProjectIds = activeProjects
+                .filter((proj) =>
+                  canDragReorderProject(proj.uid, {
+                    sort: projectSort,
+                    pinned: pinnedProjectUids,
+                    excludePinned: excludePinnedFromSort,
+                  }),
+                )
+                .map((proj) => proj.uid)
+              return (
+                <SortableList
+                  itemIds={draggableProjectIds}
+                  withKeyboard
+                  layout="grid"
+                  disabled={draggableProjectIds.length < 2}
+                  onReorder={onReorderProjects}
+                >
+                  {activeProjects.map((proj) => (
+                    <ActiveProjectTile
+                      key={proj.uid}
+                      project={proj}
+                      lastActivity={proj.last_activity ?? undefined}
+                      roundFileIcons={roundFileIcons}
+                      onOpenBoard={() => onOpenBoard(proj.uid)}
+                      onNewTask={() => onNewTask(proj.uid)}
+                      onConfigure={() => onConfigure(proj.uid)}
+                      onArchive={() => onSetArchived(proj, true)}
+                      pinned={pinnedProjectUids.includes(proj.uid)}
+                      onTogglePinned={() => onTogglePinned(proj.uid)}
+                      draggable={canDragReorderProject(proj.uid, {
+                        sort: projectSort,
+                        pinned: pinnedProjectUids,
+                        excludePinned: excludePinnedFromSort,
+                      })}
+                    />
+                  ))}
+                </SortableList>
+              )
+            })()}
           </div>
         )
       ) : archivedProjects.length === 0 ? (

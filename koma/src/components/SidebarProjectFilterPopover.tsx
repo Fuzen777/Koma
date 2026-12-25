@@ -28,9 +28,11 @@ function sortLabel(sort: ProjectSort): string {
 
 interface SidebarProjectFilterPopoverProps {
   projectSort: ProjectSort
+  excludePinned: boolean
   activityScope: SidebarActivityScope
   hideEmptyProjects: boolean
   onSetProjectSort: (sort: ProjectSort) => void
+  onSetExcludePinned: (exclude: boolean) => void
   onSetActivityScope: (scope: SidebarActivityScope) => void
   onSetHideEmptyProjects: (hide: boolean) => void
   onReset: () => void
@@ -39,9 +41,11 @@ interface SidebarProjectFilterPopoverProps {
 /** Compact sidebar header trigger opening the Sort & Filter popover for projects. */
 export function SidebarProjectFilterPopover({
   projectSort,
+  excludePinned,
   activityScope,
   hideEmptyProjects,
   onSetProjectSort,
+  onSetExcludePinned,
   onSetActivityScope,
   onSetHideEmptyProjects,
   onReset,
@@ -52,7 +56,8 @@ export function SidebarProjectFilterPopover({
   const panelRef = useRef<HTMLDivElement | null>(null)
 
   const activeIndicator = isSidebarSortFilterActive(projectSort, activityScope)
-  const canReset = projectSort !== "manual" || activityScope !== "all" || !hideEmptyProjects
+  const canReset =
+    projectSort !== "manual" || activityScope !== "all" || !hideEmptyProjects || !excludePinned
   const tooltip = activeIndicator
     ? `${strings.projectSort.sortAndFilter} (${sortLabel(projectSort)} · ${strings.projectSort.scopes[activityScope]})`
     : strings.projectSort.sortAndFilter
@@ -186,6 +191,29 @@ export function SidebarProjectFilterPopover({
                           </button>
                         )
                       })}
+                    </div>
+                    <div className="mt-2">
+                      <label
+                        className={`flex items-center gap-2 text-xs ${
+                          projectSort === "manual"
+                            ? "cursor-not-allowed text-fg-muted opacity-60"
+                            : "cursor-pointer text-fg"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={excludePinned}
+                          disabled={projectSort === "manual"}
+                          onChange={(event) => onSetExcludePinned(event.target.checked)}
+                          className="size-3.5 rounded border-line accent-accent"
+                        />
+                        <span>{strings.projectSort.excludePinned}</span>
+                      </label>
+                      {projectSort === "manual" ? (
+                        <p className="mt-1 text-[11px] text-fg-muted">
+                          {strings.projectSort.excludePinnedManualHint}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 

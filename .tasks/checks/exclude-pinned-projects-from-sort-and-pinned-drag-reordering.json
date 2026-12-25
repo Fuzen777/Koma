@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "exclude-pinned-projects-from-sort-and-pinned-drag-reordering",
+  "title": "Exclude Pinned Projects from Sort and Pinned Drag Reordering",
+  "steps": "1. Pin 2+ projects in a custom manual order.\n2. Open the Sidebar Sort & Filter popover and confirm Exclude Pinned is checked and dimmed while Sort By is Manual.\n3. Switch Sort By to Last Activity or Alphabetical (in either Sidebar or All Projects) and confirm pinned projects stay in manual order while unpinned projects sort.\n4. Drag-reorder the pinned projects in both Sidebar and All Projects while unpinned projects stay locked.\n5. Apply an Activity Filter (e.g. Triage) with Hide Empty on and confirm empty pinned projects still hide while matching pinned projects remain in manual order.\n6. Uncheck Exclude Pinned to confirm pinned projects sort too, then click Reset to confirm it returns to checked.",
+  "expected": "Exclude Pinned defaults checked, stays dimmed under Manual sort, keeps pinned projects in manual order and drag-reorderable among themselves under Last Activity/Alphabetical across Sidebar and All Projects while sorting unpinned projects, still applies Activity Filter + Hide Empty to pinned projects, and Reset restores checked state.",
+  "tasks": [
+    "KOMA-160"
+  ],
+  "runs": [
+    {
+      "id": "bcab212c-d94c-4ecb-8b06-3b4e421995b0",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (including project_sort_exclude_pinned_defaults_true_and_round_trips and projectOrder Vitest tests).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T19:44:41Z"
+    }
+  ],
+  "created_at": "2026-12-25T19:44:41Z",
+  "updated_at": "2026-12-25T19:44:41Z"
+}

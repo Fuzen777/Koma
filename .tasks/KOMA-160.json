@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-160",
+  "aliases": [],
+  "title": "Exclude Pinned Projects from Sort",
+  "description": "",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f26c260e-490e-4d5a-a990-2c52d849e39d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Sort Only Exemption**: When `Exclude Pinned` is enabled, pinned projects keep their manual order (ignoring `Last Activity` and `Alphabetical` sort) while unpinned projects are sorted by the selected `project_sort`. Activity scope filtering (`Open`, `Triage`, `Pending`, `Active`, `Review`) and `Hide Empty Projects` still apply consistently to pinned projects (matching pinned projects stay in manual order, followed by empty pinned projects in manual order unless hidden by `Hide Empty`).\n2. **Pinned-Only Drag Reordering Under Non-Manual Sort**: When `Exclude Pinned` is enabled and `Activity Filter` is `All`, pinned projects remain drag-reorderable among themselves even while `project_sort` is `Last Activity` or `Alphabetical` (both in the Sidebar and on the All Projects page). Unpinned projects stay non-draggable under non-manual sort, and dropping a pinned project onto an unpinned target is ignored.\n3. **Global Setting, Default ON, Shared Scope**: Add a global-only `AppSettings` boolean `project_sort_exclude_pinned` (default `true`, `#[serde(default = \"default_true\")]`) shared by both Sidebar (`sidebarProjects`) and All Projects (`arrangedProjects`). Surface it as an `Exclude Pinned` checkbox right under the `Sort By` options in `SidebarProjectFilterPopover.tsx` (dimmed with a brief hint when `Sort By` is `Manual`, matching `Hide Empty Projects`), reset back to `true` by `Reset`, and show a matching compact toggle beside the Sort control on `ProjectsView.tsx`.\n\n**Current state**: `koma/src/projectOrder.ts` (`arrangeProjects`, lines 94–156) currently runs `sortBucket` on both `pinnedProjects` and `unpinnedProjects`, and `canDragReorderSidebarProjects` (lines 60–65) disables all dragging whenever `sort !== \"manual\"` or `scope !== \"all\"`. Both `Sidebar` and `ProjectsView` read `settings.project_sort` and `settings.top_pinned_projects` via `koma/src/App.tsx` (lines 511–579).\n\n**Assumed, not discussed**: Reordering pinned projects updates `settings.project_order` cleanly among the pinned UIDs without disturbing unpinned relative order; `isSidebarSortFilterActive` does not light up the filter indicator dot solely because `Exclude Pinned` is at its default `true` while `Sort By` is `Manual`.\n\n**Effort (`s`)**: Small cross-stack change across `AppSettings` (`model.rs` + regenerated `ts-rs` bindings + `standIns.ts`), `projectOrder.ts` + tests, `SidebarProjectFilterPopover.tsx`, `Sidebar.tsx`, `ProjectsView.tsx`, `App.tsx`, and `strings.ts`.",
+      "created_at": "2026-12-25T19:09:48Z",
+      "updated_at": "2026-12-25T19:09:48Z"
+    },
+    {
+      "id": "80d31883-aae5-4a44-b652-42d5cbd5986c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added global-only `project_sort_exclude_pinned` (default `true`) on `AppSettings` and regenerated `AppSettings.ts`, updated `arrangeProjects` and added `canDragReorderProject` / `canMoveProjectPair` in `projectOrder.ts` so pinned projects stay in manual order and drag-reorderable among themselves under non-manual sort when `Activity Filter` is `All` (while still applying activity scope and `Hide Empty Projects`), added the **Exclude Pinned** checkbox in both `SidebarProjectFilterPopover.tsx` (dimmed under Manual sort, reset by **Reset**) and `ProjectsView.tsx`, wired `Sidebar.tsx` and `App.tsx`, updated `standIns.ts`, `strings.ts`, and `FEATURES.md`, and bumped patch version `0.1.148` → `0.1.149`.\n- **Verification**: `Scripts\\Check.cmd` passed with zero warnings/errors (including `project_sort_exclude_pinned_defaults_true_and_round_trips` and 13 `projectOrder` Vitest tests, 52 files / 269 total). Created manual visual check `exclude-pinned-projects-from-sort-and-pinned-drag-reordering` with agent evidence; moved to `review`.",
+      "created_at": "2026-12-25T19:44:41Z",
+      "updated_at": "2026-12-25T19:44:41Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "subproject": "sidebar",
+  "created_version": "0.1.145",
+  "review_since": "2026-12-25T19:44:41Z",
+  "changelog_entry": "**Exclude Pinned from Sort** - Keep pinned projects in manual order and drag-reorderable while sorting unpinned projects, with an Exclude Pinned toggle shared between the sidebar and All Projects.",
+  "changelog_icon": "pin",
+  "created_at": "2026-12-25T12:22:08Z",
+  "updated_at": "2026-12-25T19:44:41Z",
+  "closed_at": null
+}

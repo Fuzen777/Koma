@@ -65,6 +65,49 @@ export function canDragReorderSidebarProjects(
   return sort === "manual" && scope === "all"
 }
 
+/** True when a single project can be dragged under the current sort/filter settings. */
+export function canDragReorderProject(
+  projectUid: string,
+  options: {
+    sort: ProjectSort
+    scope?: SidebarActivityScope
+    pinned: ReadonlyArray<string>
+    excludePinned: boolean
+  },
+): boolean {
+  if ((options.scope ?? "all") !== "all") {
+    return false
+  }
+  if (options.sort === "manual") {
+    return true
+  }
+  return options.excludePinned && options.pinned.includes(projectUid)
+}
+
+/** True when dropping `activeUid` onto `overUid` is permitted under the current sort/filter settings. */
+export function canMoveProjectPair(
+  activeUid: string,
+  overUid: string,
+  options: {
+    sort: ProjectSort
+    scope?: SidebarActivityScope
+    pinned: ReadonlyArray<string>
+    excludePinned: boolean
+  },
+): boolean {
+  if ((options.scope ?? "all") !== "all") {
+    return false
+  }
+  if (options.sort === "manual") {
+    return true
+  }
+  return (
+    options.excludePinned &&
+    options.pinned.includes(activeUid) &&
+    options.pinned.includes(overUid)
+  )
+}
+
 /**
  * Applies the user's saved project order. Projects missing from it (newly added) keep their
  * incoming order after the ordered ones; stale IDs in the saved order are ignored.
@@ -99,11 +142,13 @@ export function arrangeProjects(
     pinned: ReadonlyArray<string> | undefined
     scope?: SidebarActivityScope
     hideEmpty?: boolean
+    excludePinned?: boolean
   },
 ): ProjectSummary[] {
   const sort: ProjectSort = options.sort ?? "manual"
   const scope: SidebarActivityScope = options.scope ?? "all"
   const hideEmpty = options.hideEmpty ?? false
+  const excludePinned = options.excludePinned ?? false
   const manual = orderProjects(projects, options.savedOrder)
   const manualRank = new Map(manual.map((project, index) => [project.uid, index]))
 
@@ -135,23 +180,26 @@ export function arrangeProjects(
     return rankA - rankB
   }
 
-  const sortBucket = (bucket: ProjectSummary[]): ProjectSummary[] => {
+  const sortBucket = (bucket: ProjectSummary[], keepManualOrder: boolean): ProjectSummary[] => {
     if (scope === "all") {
-      return [...bucket].sort(compareItems)
+      return keepManualOrder ? [...bucket] : [...bucket].sort(compareItems)
     }
     const matching = bucket.filter((project) => getScopeTaskCount(project, scope) > 0)
     const empty = bucket.filter((project) => getScopeTaskCount(project, scope) === 0)
-    const sortedMatching = [...matching].sort(compareItems)
+    const sortedMatching = keepManualOrder ? [...matching] : [...matching].sort(compareItems)
     if (hideEmpty) {
       return sortedMatching
     }
-    return [...sortedMatching, ...[...empty].sort(compareFallback)]
+    return [
+      ...sortedMatching,
+      ...(keepManualOrder ? [...empty] : [...empty].sort(compareFallback)),
+    ]
   }
 
   const pinned = new Set(options.pinned ?? [])
   const pinnedProjects = manual.filter((project) => pinned.has(project.uid))
   const unpinnedProjects = manual.filter((project) => !pinned.has(project.uid))
-  return [...sortBucket(pinnedProjects), ...sortBucket(unpinnedProjects)]
+  return [...sortBucket(pinnedProjects, excludePinned), ...sortBucket(unpinnedProjects, false)]
 }
 
 /** Moves `activeUid` to the position of `overUid` and returns the full new UID order. */

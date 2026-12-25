@@ -196,6 +196,7 @@ function initialSettings(): AppSettings {
     whats_new_auto_open: true,
     hide_empty_triage_column: true,
     project_sort: "manual",
+    project_sort_exclude_pinned: true,
     sidebar_activity_scope: "all",
     sidebar_hide_empty_projects: true,
     board_type_view_projects: [],
