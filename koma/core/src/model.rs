@@ -1322,6 +1322,24 @@ pub enum ProjectSort {
     Manual,
     /// Most recently changed task first.
     LastActivity,
+    /// Project name A–Z (case-insensitive).
+    Alphabetical,
+}
+
+/// Status-group scope used by the sidebar project activity sort and filter popover.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SidebarActivityScope {
+    /// All tasks for `last_activity`; never hides projects.
+    #[default]
+    All,
+    /// Non-Done, non-Parked non-concern tasks.
+    Open,
+    Triage,
+    Pending,
+    Active,
+    Review,
 }
 
 /// App color theme: follow Windows, or force dark or light.
@@ -1564,6 +1582,12 @@ pub struct AppSettings {
     /// How the sidebar and the Projects page order projects.
     #[serde(default)]
     pub project_sort: ProjectSort,
+    /// Global-only: status-group scope for sidebar project activity sorting and filtering.
+    #[serde(default)]
+    pub sidebar_activity_scope: SidebarActivityScope,
+    /// Global-only: hide projects with zero tasks in the active non-`All` sidebar scope.
+    #[serde(default = "default_true")]
+    pub sidebar_hide_empty_projects: bool,
     /// Project UIDs whose board is grouped by type instead of status (a personal view choice).
     #[serde(default)]
     pub board_type_view_projects: Vec<String>,
@@ -1701,6 +1725,8 @@ impl Default for AppSettings {
             whats_new_auto_open: true,
             hide_empty_triage_column: true,
             project_sort: ProjectSort::default(),
+            sidebar_activity_scope: SidebarActivityScope::default(),
+            sidebar_hide_empty_projects: true,
             board_type_view_projects: Vec::new(),
             board_column_widths: BTreeMap::new(),
             board_views: BTreeMap::new(),
@@ -1761,6 +1787,8 @@ pub struct ProjectSummary {
     pub open_count: u32,
     pub review_count: u32,
     pub triage_count: u32,
+    #[serde(default)]
+    pub pending_count: u32,
     pub active_count: u32,
     /// Unblocked Triage/Pending non-concern tasks labeled `agent-ready`.
     #[serde(default)]
@@ -1773,6 +1801,21 @@ pub struct ProjectSummary {
     pub subproject_counts: Vec<SubprojectCounts>,
     /// Latest `updated_at` among the project's tasks, if it has any.
     pub last_activity: Option<String>,
+    /// Latest `updated_at` among open (non-Done, non-Parked) non-concern tasks.
+    #[serde(default)]
+    pub open_last_activity: Option<String>,
+    /// Latest `updated_at` among Triage non-concern tasks.
+    #[serde(default)]
+    pub triage_last_activity: Option<String>,
+    /// Latest `updated_at` among Pending non-concern tasks.
+    #[serde(default)]
+    pub pending_last_activity: Option<String>,
+    /// Latest `updated_at` among Active non-concern tasks.
+    #[serde(default)]
+    pub active_last_activity: Option<String>,
+    /// Latest `updated_at` among Review non-concern tasks.
+    #[serde(default)]
+    pub review_last_activity: Option<String>,
     /// How the project follows the global configuration on this PC.
     pub inheritance: InheritanceState,
 }

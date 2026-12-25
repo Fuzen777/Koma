@@ -2576,10 +2576,26 @@ impl Engine {
         let mut open_count = 0_u32;
         let mut review_count = 0_u32;
         let mut triage_count = 0_u32;
+        let mut pending_count = 0_u32;
         let mut active_count = 0_u32;
         let mut agent_ready_count = 0_u32;
         let mut agent_unready_count = 0_u32;
         let mut divergence_count = 0_u32;
+        let mut open_last_activity: Option<String> = None;
+        let mut triage_last_activity: Option<String> = None;
+        let mut pending_last_activity: Option<String> = None;
+        let mut active_last_activity: Option<String> = None;
+        let mut review_last_activity: Option<String> = None;
+        let record_latest_timestamp = |slot: &mut Option<String>, candidate: &str| {
+            let parse = |v: &str| chrono::DateTime::parse_from_rfc3339(v).ok();
+            let replace = match slot.as_deref() {
+                None => true,
+                Some(current) => parse(candidate) > parse(current),
+            };
+            if replace {
+                *slot = Some(candidate.to_string());
+            }
+        };
         let mut subproject_counts: Vec<SubprojectCounts> = project
             .config
             .subprojects
@@ -2641,15 +2657,26 @@ impl Engine {
                     StatusGroup::Triage => {
                         open_count += 1;
                         triage_count += 1;
+                        record_latest_timestamp(&mut open_last_activity, &row.task.updated_at);
+                        record_latest_timestamp(&mut triage_last_activity, &row.task.updated_at);
                     }
-                    StatusGroup::Pending => open_count += 1,
+                    StatusGroup::Pending => {
+                        open_count += 1;
+                        pending_count += 1;
+                        record_latest_timestamp(&mut open_last_activity, &row.task.updated_at);
+                        record_latest_timestamp(&mut pending_last_activity, &row.task.updated_at);
+                    }
                     StatusGroup::Active => {
                         open_count += 1;
                         active_count += 1;
+                        record_latest_timestamp(&mut open_last_activity, &row.task.updated_at);
+                        record_latest_timestamp(&mut active_last_activity, &row.task.updated_at);
                     }
                     StatusGroup::Review => {
                         open_count += 1;
                         review_count += 1;
+                        record_latest_timestamp(&mut open_last_activity, &row.task.updated_at);
+                        record_latest_timestamp(&mut review_last_activity, &row.task.updated_at);
                     }
                     StatusGroup::Done | StatusGroup::Parked => {}
                 }
@@ -2702,6 +2729,7 @@ impl Engine {
             open_count,
             review_count,
             triage_count,
+            pending_count,
             active_count,
             agent_ready_count,
             agent_unready_count,
@@ -2714,6 +2742,11 @@ impl Engine {
                     let parse = |v: &str| chrono::DateTime::parse_from_rfc3339(v).ok();
                     parse(a).cmp(&parse(b))
                 }),
+            open_last_activity,
+            triage_last_activity,
+            pending_last_activity,
+            active_last_activity,
+            review_last_activity,
         })
     }
 }
@@ -4723,5 +4756,95 @@ mod tests {
             .unwrap();
         assert_eq!(summary_after.agent_ready_count, 2);
         assert_eq!(summary_after.agent_unready_count, 1);
+    }
+
+    #[test]
+    fn project_summary_tracks_pending_count_and_scoped_last_activity() {
+        let dir = TempDir::new().unwrap();
+        let db = dir.path().join("koma.db");
+        let proj_dir = dir.path().join("scoped");
+        let engine = Engine::open(&db).unwrap();
+        let project = engine.init_project(&proj_dir, "Scoped", "SCP").unwrap();
+
+        let make = |title: &str, status: &str, task_type: &str, ts: &str| {
+            let mut created = engine
+                .create_task(CreateTaskInput {
+                    project_uid: project.uid.clone(),
+                    title: title.to_string(),
+                    status: Some(status.to_string()),
+                    task_type: Some(task_type.to_string()),
+                    ..Default::default()
+                })
+                .unwrap();
+            let row = engine
+                .db
+                .list_project_tasks(&project.uid)
+                .unwrap()
+                .into_iter()
+                .find(|r| r.task.id == created.task.id)
+                .unwrap();
+            created.task.updated_at = ts.to_string();
+            let payload_json = serde_json::to_string(&created.task).unwrap();
+            engine
+                .db
+                .upsert_task(&UpsertTaskParams {
+                    internal_uid: &row.internal_uid,
+                    project_uid: &project.uid,
+                    status_group: row.status_group,
+                    task: &created.task,
+                    payload_json: &payload_json,
+                    db_hash: &row.db_hash,
+                    last_synced_hash: row.last_synced_hash.as_deref(),
+                    last_synced_branch: row.last_synced_branch.as_deref(),
+                    disk_hash: row.disk_hash.as_deref(),
+                    disk_path: row.disk_path.as_deref(),
+                    sync_state: row.sync_state,
+                })
+                .unwrap();
+        };
+
+        make("Triage task", "triage", "task", "2026-01-01T10:00:00Z");
+        make("Pending task", "pending", "task", "2026-01-02T10:00:00Z");
+        make("Active task", "current", "task", "2026-01-03T10:00:00Z");
+        make("Review task", "review", "task", "2026-01-04T10:00:00Z");
+        make("Done task", "done", "task", "2026-01-05T10:00:00Z");
+        make("Concern task", "triage", "concern", "2026-01-06T10:00:00Z");
+
+        let summary = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == project.uid)
+            .unwrap();
+
+        assert_eq!(summary.open_count, 4);
+        assert_eq!(summary.triage_count, 1);
+        assert_eq!(summary.pending_count, 1);
+        assert_eq!(summary.active_count, 1);
+        assert_eq!(summary.review_count, 1);
+        assert_eq!(
+            summary.last_activity.as_deref(),
+            Some("2026-01-06T10:00:00Z")
+        );
+        assert_eq!(
+            summary.open_last_activity.as_deref(),
+            Some("2026-01-04T10:00:00Z")
+        );
+        assert_eq!(
+            summary.triage_last_activity.as_deref(),
+            Some("2026-01-01T10:00:00Z")
+        );
+        assert_eq!(
+            summary.pending_last_activity.as_deref(),
+            Some("2026-01-02T10:00:00Z")
+        );
+        assert_eq!(
+            summary.active_last_activity.as_deref(),
+            Some("2026-01-03T10:00:00Z")
+        );
+        assert_eq!(
+            summary.review_last_activity.as_deref(),
+            Some("2026-01-04T10:00:00Z")
+        );
     }
 }

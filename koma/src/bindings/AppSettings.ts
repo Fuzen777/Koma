@@ -5,6 +5,7 @@ import type { CommandCenterSection } from "./CommandCenterSection";
 import type { CustomBoardColumn } from "./CustomBoardColumn";
 import type { GlobalTaxonomy } from "./GlobalTaxonomy";
 import type { ProjectSort } from "./ProjectSort";
+import type { SidebarActivityScope } from "./SidebarActivityScope";
 import type { StatusGroup } from "./StatusGroup";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
@@ -64,6 +65,14 @@ top_pinned_projects: Array<string>,
  * How the sidebar and the Projects page order projects.
  */
 project_sort: ProjectSort, 
+/**
+ * Global-only: status-group scope for sidebar project activity sorting and filtering.
+ */
+sidebar_activity_scope: SidebarActivityScope, 
+/**
+ * Global-only: hide projects with zero tasks in the active non-`All` sidebar scope.
+ */
+sidebar_hide_empty_projects: boolean, 
 /**
  * Project UIDs whose board is grouped by type instead of status (a personal view choice).
  */

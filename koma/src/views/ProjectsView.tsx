@@ -452,6 +452,7 @@ export function ProjectsView({
           options={[
             { value: "manual" as const, label: strings.projectSort.manual },
             { value: "last_activity" as const, label: strings.projectSort.lastActivity },
+            { value: "alphabetical" as const, label: strings.projectSort.alphabetical },
           ]}
           value={projectSort}
           onChange={onSetProjectSort}

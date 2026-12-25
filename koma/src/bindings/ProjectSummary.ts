@@ -10,7 +10,7 @@ export type ProjectSummary = { uid: string, path: string, name: string, prefix: 
 /**
  * Hidden from navigation and "all projects" listings; still readable when named explicitly.
  */
-is_archived: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, active_count: number, 
+is_archived: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, pending_count: number, active_count: number, 
 /**
  * Unblocked Triage/Pending non-concern tasks labeled `agent-ready`.
  */
@@ -27,6 +27,26 @@ subproject_counts: Array<SubprojectCounts>,
  * Latest `updated_at` among the project's tasks, if it has any.
  */
 last_activity: string | null, 
+/**
+ * Latest `updated_at` among open (non-Done, non-Parked) non-concern tasks.
+ */
+open_last_activity: string | null, 
+/**
+ * Latest `updated_at` among Triage non-concern tasks.
+ */
+triage_last_activity: string | null, 
+/**
+ * Latest `updated_at` among Pending non-concern tasks.
+ */
+pending_last_activity: string | null, 
+/**
+ * Latest `updated_at` among Active non-concern tasks.
+ */
+active_last_activity: string | null, 
+/**
+ * Latest `updated_at` among Review non-concern tasks.
+ */
+review_last_activity: string | null, 
 /**
  * How the project follows the global configuration on this PC.
  */

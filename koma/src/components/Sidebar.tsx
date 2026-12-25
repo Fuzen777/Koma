@@ -9,7 +9,6 @@ import {
   Copy,
   FileText,
   FolderOpen,
-  History,
   LayoutDashboard,
   LayoutGrid,
   PackagePlus,
@@ -26,6 +25,7 @@ import {
 import { formatApiError, openProjectFolder } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { COLLAPSE_MOTION, MOTION_SPRING } from "../motion"
 import {
@@ -58,8 +58,10 @@ import {
 } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
+import { canDragReorderSidebarProjects } from "../projectOrder"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon } from "./ProjectIcon"
+import { SidebarProjectFilterPopover } from "./SidebarProjectFilterPopover"
 import {
   PROJECT_COLORS,
   getProjectColor,
@@ -77,6 +79,7 @@ interface SidebarProps {
   onToggleProjectSubprojects: (projectUid: string) => void
   route: Route
   projects: ProjectSummary[]
+  totalProjectCount: number
   totalReviewCount: number
   isRescanning: boolean
   onOpenSearch: () => void
@@ -91,8 +94,13 @@ interface SidebarProps {
   /** Projects kept at the top; a line separates them from the rest. */
   pinnedProjectUids: ReadonlyArray<string>
   projectSort: ProjectSort
+  activityScope: SidebarActivityScope
+  hideEmptyProjects: boolean
   onTogglePinned: (projectUid: string) => void
   onSetProjectSort: (sort: ProjectSort) => void
+  onSetActivityScope: (scope: SidebarActivityScope) => void
+  onSetHideEmptyProjects: (hide: boolean) => void
+  onResetSortFilter: () => void
   onArchiveProject: (project: ProjectSummary) => void
   onNewTaskInProject: (projectUid: string, subprojectId?: string) => void
   onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
@@ -355,6 +363,7 @@ export function Sidebar({
   onToggleProjectSubprojects,
   route,
   projects,
+  totalProjectCount,
   totalReviewCount,
   isRescanning,
   onOpenSearch,
@@ -368,8 +377,13 @@ export function Sidebar({
   onReorderProjects,
   pinnedProjectUids,
   projectSort,
+  activityScope,
+  hideEmptyProjects,
   onTogglePinned,
   onSetProjectSort,
+  onSetActivityScope,
+  onSetHideEmptyProjects,
+  onResetSortFilter,
   onArchiveProject,
   onNewTaskInProject,
   onOpenProjectSettings,
@@ -704,22 +718,15 @@ export function Sidebar({
               <h2 className="flex h-6 min-w-0 flex-1 items-center px-2 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
                 {strings.sidebar.projectsHeading}
               </h2>
-              <button
-                type="button"
-                aria-pressed={projectSort === "last_activity"}
-                aria-label={strings.projectSort.sortByLastActivity}
-                title={strings.projectSort.sortByLastActivity}
-                onClick={() =>
-                  onSetProjectSort(projectSort === "last_activity" ? "manual" : "last_activity")
-                }
-                className={`flex size-6 items-center justify-center rounded transition-colors ${
-                  projectSort === "last_activity"
-                    ? "bg-active text-fg"
-                    : "text-fg-muted hover:bg-input hover:text-fg"
-                }`}
-              >
-                <History className="size-3.5" aria-hidden="true" />
-              </button>
+              <SidebarProjectFilterPopover
+                projectSort={projectSort}
+                activityScope={activityScope}
+                hideEmptyProjects={hideEmptyProjects}
+                onSetProjectSort={onSetProjectSort}
+                onSetActivityScope={onSetActivityScope}
+                onSetHideEmptyProjects={onSetHideEmptyProjects}
+                onReset={onResetSortFilter}
+              />
               <button
                 type="button"
                 onClick={onRescanProjects}
@@ -738,13 +745,32 @@ export function Sidebar({
 
           <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
             {projects.length === 0 && !collapsed ? (
-              <p className="px-2 py-2 text-xs text-fg-muted">{strings.sidebar.noProjects}</p>
+              totalProjectCount === 0 ? (
+                <p className="px-2 py-2 text-xs text-fg-muted">{strings.sidebar.noProjects}</p>
+              ) : (
+                <div className="flex flex-col items-start gap-2 px-2 py-3">
+                  <p className="text-xs text-fg-muted">
+                    {activityScope === "open"
+                      ? strings.sidebar.noMatchingOpenProjects
+                      : strings.sidebar.noMatchingProjects(
+                          strings.projectSort.scopes[activityScope],
+                        )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onResetSortFilter}
+                    className="rounded-md border border-line bg-input px-2 py-1 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  >
+                    {strings.sidebar.resetProjectFilter}
+                  </button>
+                </div>
+              )
             ) : null}
 
             <SortableList
               itemIds={projects.map((project) => project.uid)}
               withKeyboard={false}
-              disabled={projectSort !== "manual"}
+              disabled={!canDragReorderSidebarProjects(projectSort, activityScope)}
               onReorder={onReorderProjects}
             >
               {projects.map((project, index) => (

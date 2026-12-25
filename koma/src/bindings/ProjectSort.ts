@@ -3,4 +3,4 @@
 /**
  * How the sidebar and the Projects page order projects (pinned projects always come first).
  */
-export type ProjectSort = "manual" | "last_activity";
+export type ProjectSort = "manual" | "last_activity" | "alphabetical";

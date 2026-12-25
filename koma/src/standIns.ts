@@ -189,6 +189,8 @@ function initialSettings(): AppSettings {
     whats_new_auto_open: true,
     hide_empty_triage_column: true,
     project_sort: "manual",
+    sidebar_activity_scope: "all",
+    sidebar_hide_empty_projects: true,
     board_type_view_projects: [],
     board_column_widths: {},
     board_views: {},
@@ -248,12 +250,18 @@ function initialProjects(): ProjectSummary[] {
       open_count: 2,
       review_count: 1,
       triage_count: 1,
+      pending_count: 0,
       active_count: 0,
       agent_ready_count: 0,
       agent_unready_count: 0,
       divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
+    open_last_activity: null,
+    triage_last_activity: null,
+    pending_last_activity: null,
+    active_last_activity: null,
+    review_last_activity: null,
     },
     {
       uid: KOTO_UID,
@@ -269,12 +277,18 @@ function initialProjects(): ProjectSummary[] {
       open_count: 3,
       review_count: 1,
       triage_count: 1,
+      pending_count: 0,
       active_count: 1,
       agent_ready_count: 0,
       agent_unready_count: 0,
       divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
+    open_last_activity: null,
+    triage_last_activity: null,
+    pending_last_activity: null,
+    active_last_activity: null,
+    review_last_activity: null,
     },
     {
       uid: EMOD_UID,
@@ -290,12 +304,18 @@ function initialProjects(): ProjectSummary[] {
       open_count: 2,
       review_count: 0,
       triage_count: 1,
+      pending_count: 0,
       active_count: 1,
       agent_ready_count: 0,
       agent_unready_count: 0,
       divergence_count: 1,
       subproject_counts: [],
       last_activity: null,
+      open_last_activity: null,
+      triage_last_activity: null,
+      pending_last_activity: null,
+      active_last_activity: null,
+      review_last_activity: null,
     },
   ]
 }
@@ -687,6 +707,7 @@ function recalculateProjectCounts(): void {
     ).length
     proj.review_count = work.filter((t) => t.status_group === "review").length
     proj.triage_count = work.filter((t) => t.status_group === "triage").length
+    proj.pending_count = work.filter((t) => t.status_group === "pending").length
     proj.active_count = work.filter((t) => t.status_group === "active").length
     proj.agent_ready_count = actionable.filter(isStandInAgentReady).length
     proj.agent_unready_count = actionable.length - proj.agent_ready_count
@@ -709,11 +730,20 @@ function recalculateProjectCounts(): void {
         agent_unready: mineActionable.length - ready,
       }
     })
-    proj.last_activity = owned.reduce<string | null>(
-      (latest, t) =>
-        latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
-      null,
+    const latestUpdated = (items: TaskRecord[]): string | null =>
+      items.reduce<string | null>(
+        (latest, t) =>
+          latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
+        null,
+      )
+    proj.last_activity = latestUpdated(owned)
+    proj.open_last_activity = latestUpdated(
+      work.filter((t) => t.status_group !== "done" && t.status_group !== "parked"),
     )
+    proj.triage_last_activity = latestUpdated(work.filter((t) => t.status_group === "triage"))
+    proj.pending_last_activity = latestUpdated(work.filter((t) => t.status_group === "pending"))
+    proj.active_last_activity = latestUpdated(work.filter((t) => t.status_group === "active"))
+    proj.review_last_activity = latestUpdated(work.filter((t) => t.status_group === "review"))
   }
 }
 
@@ -796,12 +826,18 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     open_count: 0,
     review_count: 0,
     triage_count: 0,
+    pending_count: 0,
     active_count: 0,
     agent_ready_count: 0,
     agent_unready_count: 0,
     divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
+    open_last_activity: null,
+    triage_last_activity: null,
+    pending_last_activity: null,
+    active_last_activity: null,
+    review_last_activity: null,
   }
   store.projects.push(proj)
   return structuredClone(proj)

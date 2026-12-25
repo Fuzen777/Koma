@@ -9,6 +9,7 @@ import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
+import type { SidebarActivityScope } from "./bindings/SidebarActivityScope"
 import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { SubprojectDef } from "./bindings/SubprojectDef"
 import type { TaskRecord } from "./bindings/TaskRecord"
@@ -490,6 +491,8 @@ function KomaShell() {
   // The sidebar and the Projects page follow the chosen sort, with pinned projects on top;
   // pickers and search keep the manual order.
   const projectSort = settings?.project_sort ?? "manual"
+  const sidebarActivityScope = settings?.sidebar_activity_scope ?? "all"
+  const sidebarHideEmptyProjects = settings?.sidebar_hide_empty_projects ?? true
   const pinnedProjectUids = useMemo(
     () => settings?.top_pinned_projects ?? [],
     [settings?.top_pinned_projects],
@@ -507,6 +510,24 @@ function KomaShell() {
     () => arrangedProjects.filter((proj) => !proj.is_archived),
     [arrangedProjects],
   )
+  const sidebarProjects = useMemo(
+    () =>
+      arrangeProjects(visibleArrangedProjects, {
+        savedOrder: settings?.project_order,
+        sort: projectSort,
+        pinned: pinnedProjectUids,
+        scope: sidebarActivityScope,
+        hideEmpty: sidebarHideEmptyProjects,
+      }),
+    [
+      visibleArrangedProjects,
+      settings?.project_order,
+      projectSort,
+      pinnedProjectUids,
+      sidebarActivityScope,
+      sidebarHideEmptyProjects,
+    ],
+  )
   const toggleProjectPinned = useCallback(
     (projectUid: string) =>
       patchSettings.mutate({
@@ -518,6 +539,23 @@ function KomaShell() {
   )
   const setProjectSort = useCallback(
     (sort: ProjectSort) => patchSettings.mutate({ project_sort: sort }),
+    [patchSettings],
+  )
+  const setSidebarActivityScope = useCallback(
+    (scope: SidebarActivityScope) => patchSettings.mutate({ sidebar_activity_scope: scope }),
+    [patchSettings],
+  )
+  const setSidebarHideEmptyProjects = useCallback(
+    (hide: boolean) => patchSettings.mutate({ sidebar_hide_empty_projects: hide }),
+    [patchSettings],
+  )
+  const resetSidebarSortFilter = useCallback(
+    () =>
+      patchSettings.mutate({
+        project_sort: "manual",
+        sidebar_activity_scope: "all",
+        sidebar_hide_empty_projects: true,
+      }),
     [patchSettings],
   )
   const sidebarCollapsed = settings?.sidebar_collapsed ?? false
@@ -857,13 +895,13 @@ function KomaShell() {
 
   const openProjectAtSlot = useCallback(
     (index: number) => {
-      const target = visibleArrangedProjects[index]
+      const target = sidebarProjects[index]
       if (!target) {
         return
       }
       setNav((prev) => selectProjectRoute(prev, target.uid))
     },
-    [setNav, visibleArrangedProjects],
+    [setNav, sidebarProjects],
   )
 
   const shortcutHandlers = useMemo<ShortcutHandlers>(() => {
@@ -1278,11 +1316,17 @@ function KomaShell() {
             collapsedProjectUids={collapsedProjectUids}
             onToggleProjectSubprojects={toggleProjectSubprojectsCollapsed}
             route={nav.route}
-            projects={visibleArrangedProjects}
+            projects={sidebarProjects}
+            totalProjectCount={visibleProjects.length}
             pinnedProjectUids={pinnedProjectUids}
             projectSort={projectSort}
+            activityScope={sidebarActivityScope}
+            hideEmptyProjects={sidebarHideEmptyProjects}
             onTogglePinned={toggleProjectPinned}
             onSetProjectSort={setProjectSort}
+            onSetActivityScope={setSidebarActivityScope}
+            onSetHideEmptyProjects={setSidebarHideEmptyProjects}
+            onResetSortFilter={resetSidebarSortFilter}
             totalReviewCount={totalReviewCount}
             isRescanning={scanRoots.isPending}
             onOpenSearch={openCommandPalette}
