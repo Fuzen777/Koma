@@ -111,6 +111,10 @@ sidebar_badge_groups: Array<StatusGroup>,
  */
 sidebar_show_agent_ready_badge: boolean, 
 /**
+ * Global-only: apply soft 4 px rounded corners to custom file icons in the sidebar.
+ */
+sidebar_round_file_icons: boolean, 
+/**
  * Whether the sidebar rail is collapsed to icon-only mode.
  */
 sidebar_collapsed: boolean, 

@@ -13,39 +13,62 @@ export function ProjectIcon({
   config,
   projectUid,
   className = "size-4",
+  slotClassName,
+  roundedFileIcon = false,
   muted = false,
 }: {
   config: Pick<ProjectConfig, "icon" | "color"> | undefined
   projectUid?: string
   className?: string
+  /** Centers Lucide icons inside a fixed slot while letting custom file icons fill it. */
+  slotClassName?: string
+  /** Applies soft 4 px rounded corners to custom file icons. */
+  roundedFileIcon?: boolean
   /** Leaves an uncolored Lucide icon in Text Muted (sidebar rows that are not selected). */
   muted?: boolean
 }) {
   const icon = config?.icon
   const fileIcon = isFileIcon(icon)
   const { data: resolved } = useProjectFileIcon(projectUid, fileIcon ? icon : null)
+  const radiusClass = roundedFileIcon ? "rounded-[4px]" : ""
 
   if (fileIcon && resolved?.exists && resolved.data_url) {
-    return (
+    const img = (
       <img
         src={resolved.data_url}
         alt=""
         aria-hidden="true"
         draggable={false}
-        className={`shrink-0 object-contain ${className}`}
+        className={`shrink-0 object-contain ${radiusClass} ${slotClassName ? "size-full" : className}`}
       />
     )
+    if (slotClassName) {
+      return (
+        <span className={`inline-flex shrink-0 items-center justify-center ${slotClassName}`}>
+          {img}
+        </span>
+      )
+    }
+    return img
   }
 
   const Icon = (!fileIcon && icon && LUCIDE_ICONS[icon]) || FolderGit2
   const color = getProjectColor(config)
-  return (
+  const glyph = (
     <Icon
       className={`shrink-0 ${className} ${color ? "" : muted ? "text-fg-muted" : "text-fg"}`}
       style={color ? { color } : undefined}
       aria-hidden="true"
     />
   )
+  if (slotClassName) {
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center ${slotClassName}`}>
+        {glyph}
+      </span>
+    )
+  }
+  return glyph
 }
 
 /**
@@ -56,34 +79,57 @@ export function SubprojectIcon({
   projectUid,
   subproject,
   className = "size-3.5",
+  slotClassName,
+  roundedFileIcon = false,
   muted = false,
 }: {
   projectUid?: string
   subproject: Pick<SubprojectDef, "icon"> | undefined
   className?: string
+  /** Centers Lucide icons inside a fixed slot while letting custom file icons fill it. */
+  slotClassName?: string
+  /** Applies soft 4 px rounded corners to custom file icons. */
+  roundedFileIcon?: boolean
   muted?: boolean
 }) {
   const icon = subproject?.icon
   const fileIcon = isFileIcon(icon)
   const { data: resolved } = useProjectFileIcon(projectUid, fileIcon ? icon : null)
+  const radiusClass = roundedFileIcon ? "rounded-[4px]" : ""
 
   if (fileIcon && resolved?.exists && resolved.data_url) {
-    return (
+    const img = (
       <img
         src={resolved.data_url}
         alt=""
         aria-hidden="true"
         draggable={false}
-        className={`shrink-0 object-contain ${className}`}
+        className={`shrink-0 object-contain ${radiusClass} ${slotClassName ? "size-full" : className}`}
       />
     )
+    if (slotClassName) {
+      return (
+        <span className={`inline-flex shrink-0 items-center justify-center ${slotClassName}`}>
+          {img}
+        </span>
+      )
+    }
+    return img
   }
 
   const Icon = (!fileIcon && icon && LUCIDE_ICONS[icon]) || Boxes
-  return (
+  const glyph = (
     <Icon
       className={`shrink-0 ${className} ${muted ? "text-fg-muted" : "text-fg"}`}
       aria-hidden="true"
     />
   )
+  if (slotClassName) {
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center ${slotClassName}`}>
+        {glyph}
+      </span>
+    )
+  }
+  return glyph
 }

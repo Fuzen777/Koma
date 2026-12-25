@@ -1757,6 +1757,9 @@ pub struct AppSettings {
     /// Show the Agent Ready / Needs Grilling badge beside projects and subprojects in the sidebar.
     #[serde(default = "default_true")]
     pub sidebar_show_agent_ready_badge: bool,
+    /// Global-only: apply soft 4 px rounded corners to custom file icons in the sidebar.
+    #[serde(default = "default_true")]
+    pub sidebar_round_file_icons: bool,
     /// Whether the sidebar rail is collapsed to icon-only mode.
     #[serde(default)]
     pub sidebar_collapsed: bool,
@@ -1897,6 +1900,7 @@ impl Default for AppSettings {
             board_custom_layout: Vec::new(),
             sidebar_badge_groups: default_sidebar_badge_groups(),
             sidebar_show_agent_ready_badge: true,
+            sidebar_round_file_icons: true,
             sidebar_collapsed: false,
             sidebar_collapsed_projects: Vec::new(),
             sidebar_width: None,
@@ -2635,6 +2639,23 @@ mod tests {
         let encoded = serde_json::to_string(&hidden).expect("serialize");
         let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
         assert!(!decoded.sidebar_show_agent_ready_badge);
+    }
+
+    #[test]
+    fn sidebar_round_file_icons_defaults_true_and_round_trips() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#,
+        )
+        .expect("deserialize legacy AppSettings without sidebar_round_file_icons");
+        assert!(legacy.sidebar_round_file_icons);
+
+        let unclipped = AppSettings {
+            sidebar_round_file_icons: false,
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&unclipped).expect("serialize");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert!(!decoded.sidebar_round_file_icons);
     }
 
     #[test]

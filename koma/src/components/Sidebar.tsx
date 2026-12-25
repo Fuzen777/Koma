@@ -199,6 +199,7 @@ function SidebarProjectButton({
   const { data: settings } = useSettings()
   const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
   const showAgentReadyBadge = settings?.sidebar_show_agent_ready_badge ?? true
+  const roundFileIcons = settings?.sidebar_round_file_icons ?? true
   const { data: outstanding = [] } = useOutstandingChecks()
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
@@ -219,7 +220,7 @@ function SidebarProjectButton({
           aria-current={parentHighlighted ? "page" : undefined}
           title={`${project.name} (${project.prefix}) — ${project.path}`}
           style={parentHighlighted ? projectColorStyle(projectColor) : undefined}
-          className={`relative flex h-8 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
+          className={`relative flex h-9 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${
             collapsed
               ? "justify-center px-0"
               : `justify-between gap-2 pr-2.5 ${subprojects.length > 0 ? "pl-6" : "pl-2.5"}`
@@ -243,7 +244,13 @@ function SidebarProjectButton({
             />
           ) : null}
           <span className="flex min-w-0 items-center gap-2">
-            <ProjectIcon config={project.config} projectUid={project.uid} muted={!active && activeSubproject === null} />
+            <ProjectIcon
+              config={project.config}
+              projectUid={project.uid}
+              slotClassName="size-[22px]"
+              roundedFileIcon={roundFileIcons}
+              muted={!active && activeSubproject === null}
+            />
             {!collapsed ? <span className="truncate">{project.name}</span> : null}
           </span>
 
@@ -309,7 +316,7 @@ function SidebarProjectButton({
                     aria-current={isCurrent ? "page" : undefined}
                     title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
                     style={isCurrent ? projectColorStyle(projectColor) : undefined}
-                    className={`relative flex h-7 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
+                    className={`relative flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
                       isCurrent
                         ? projectColor
                           ? "koma-project-sidebar-active font-medium text-fg"
@@ -333,6 +340,8 @@ function SidebarProjectButton({
                         projectUid={project.uid}
                         subproject={sub}
                         className="size-3.5"
+                        slotClassName="size-[18px]"
+                        roundedFileIcon={roundFileIcons}
                         muted={!isCurrent}
                       />
                       <span className="truncate">{sub.name}</span>

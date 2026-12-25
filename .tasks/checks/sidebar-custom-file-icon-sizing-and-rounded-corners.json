@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "sidebar-custom-file-icon-sizing-and-rounded-corners",
+  "title": "Sidebar Custom File Icon Sizing and Rounded Corners",
+  "steps": "1. Open Koma with a mix of custom file-icon projects (e.g. Koma, Kotodama, Enshrouded) and Lucide-icon projects (e.g. General, Hodoku).\n2. Check that custom project icons render at 22 px in 36 px rows and subproject custom icons render at 18 px in 32 px rows.\n3. Verify project and subproject labels align vertically between custom file-icon and Lucide-icon rows, and chrome nav items (Command Center, All Projects, Templates, Settings) remain 16 px.\n4. Collapse the sidebar rail and confirm custom icons remain readable at 22 px inside the 56 px rail.\n5. Open Settings → Preferences → Sidebar Icons and toggle Round Custom File Icons off and back on; confirm sharp square icons switch between unclipped and soft 4 px rounded corners immediately.",
+  "expected": "Custom project and subproject file icons render crisply at 22 px / 18 px, Lucide icons stay 16 px / 14 px centered in matching slots so all names align vertically, chrome nav items remain 16 px, and toggling Round Custom File Icons immediately switches between soft 4 px rounded corners and unclipped corners.",
+  "tasks": [
+    "KOMA-158"
+  ],
+  "runs": [
+    {
+      "id": "522759cb-560c-4eff-bc2e-b727291b45c6",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo fmt, clippy -D warnings, cargo test --workspace including AppSettings sidebar_round_file_icons round-trip test, npm run check).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T19:30:10Z"
+    }
+  ],
+  "created_at": "2026-12-25T19:30:10Z",
+  "updated_at": "2026-12-25T19:30:10Z"
+}

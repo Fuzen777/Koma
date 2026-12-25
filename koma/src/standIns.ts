@@ -205,6 +205,7 @@ function initialSettings(): AppSettings {
     board_custom_layout: [],
     sidebar_badge_groups: ["review"],
     sidebar_show_agent_ready_badge: true,
+    sidebar_round_file_icons: true,
     sidebar_collapsed: false,
     sidebar_collapsed_projects: [],
     tray_enabled: false,
