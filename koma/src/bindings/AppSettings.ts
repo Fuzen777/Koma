@@ -96,6 +96,14 @@ board_custom_layout: Array<CustomBoardColumn>,
  */
 sidebar_badge_groups: Array<StatusGroup>, 
 /**
+ * Whether the sidebar rail is collapsed to icon-only mode.
+ */
+sidebar_collapsed: boolean, 
+/**
+ * Project UIDs whose subproject list is collapsed in the sidebar.
+ */
+sidebar_collapsed_projects: Array<string>, 
+/**
  * Statuses, types and labels every project inherits (KOMA-061).
  */
 global_taxonomy: GlobalTaxonomy, 

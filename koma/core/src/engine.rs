@@ -453,6 +453,9 @@ impl Engine {
             settings
                 .pinned_projects
                 .retain(|p| !p.eq_ignore_ascii_case(&proj.path));
+            settings
+                .sidebar_collapsed_projects
+                .retain(|uid| uid != &proj.uid);
             self.db.save_settings(&settings)?;
             return self.db.delete_project(&proj.uid);
         }

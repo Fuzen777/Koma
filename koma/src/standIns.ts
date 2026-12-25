@@ -194,6 +194,8 @@ function initialSettings(): AppSettings {
     archived_projects: [],
     board_custom_layout: [],
     sidebar_badge_groups: ["review"],
+    sidebar_collapsed: false,
+    sidebar_collapsed_projects: [],
     global_taxonomy: standInBuiltinTaxonomy(),
     global_fingerprint_history: [],
     new_task_shortcut: "ctrl+shift+n",

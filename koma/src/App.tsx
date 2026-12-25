@@ -358,7 +358,6 @@ function ProjectWorkspace({
 }
 
 function KomaShell() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [rawNav, setNavState] = useState(createInitialNavigationState)
   // Every navigation goes through here so Back and Forward can retrace it.
   const setNav = useCallback(
@@ -512,6 +511,30 @@ function KomaShell() {
   const setProjectSort = useCallback(
     (sort: ProjectSort) => patchSettings.mutate({ project_sort: sort }),
     [patchSettings],
+  )
+  const sidebarCollapsed = settings?.sidebar_collapsed ?? false
+  const collapsedProjectUids = useMemo(
+    () => settings?.sidebar_collapsed_projects ?? [],
+    [settings?.sidebar_collapsed_projects],
+  )
+  const toggleSidebarCollapsed = useCallback(() => {
+    if (!settings) {
+      return
+    }
+    patchSettings.mutate({ sidebar_collapsed: !sidebarCollapsed })
+  }, [patchSettings, settings, sidebarCollapsed])
+  const toggleProjectSubprojectsCollapsed = useCallback(
+    (projectUid: string) => {
+      if (!settings) {
+        return
+      }
+      patchSettings.mutate({
+        sidebar_collapsed_projects: collapsedProjectUids.includes(projectUid)
+          ? collapsedProjectUids.filter((uid) => uid !== projectUid)
+          : [...collapsedProjectUids, projectUid],
+      })
+    },
+    [patchSettings, settings, collapsedProjectUids],
   )
   const setProjectArchived = useSetProjectArchived()
   // Archived projects stay reachable from the Projects page and by direct links only.
@@ -1211,7 +1234,7 @@ function KomaShell() {
                 }
               : null
           }
-          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          onToggleSidebar={toggleSidebarCollapsed}
           history={{
             canGoBack: canGoBack(nav),
             canGoForward: canGoForward(nav),
@@ -1226,6 +1249,8 @@ function KomaShell() {
         <div className="flex min-h-0 flex-1">
           <Sidebar
             collapsed={sidebarCollapsed}
+            collapsedProjectUids={collapsedProjectUids}
+            onToggleProjectSubprojects={toggleProjectSubprojectsCollapsed}
             route={nav.route}
             projects={visibleArrangedProjects}
             pinnedProjectUids={pinnedProjectUids}

@@ -1589,6 +1589,12 @@ pub struct AppSettings {
     /// Status groups that get a count badge beside every project in the sidebar (Review by default).
     #[serde(default = "default_sidebar_badge_groups")]
     pub sidebar_badge_groups: Vec<StatusGroup>,
+    /// Whether the sidebar rail is collapsed to icon-only mode.
+    #[serde(default)]
+    pub sidebar_collapsed: bool,
+    /// Project UIDs whose subproject list is collapsed in the sidebar.
+    #[serde(default)]
+    pub sidebar_collapsed_projects: Vec<String>,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1683,6 +1689,8 @@ impl Default for AppSettings {
             follow_up_template: None,
             board_custom_layout: Vec::new(),
             sidebar_badge_groups: default_sidebar_badge_groups(),
+            sidebar_collapsed: false,
+            sidebar_collapsed_projects: Vec::new(),
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
@@ -2266,6 +2274,29 @@ mod tests {
         assert_eq!(settings.whats_new_seen_version, "");
         assert!(settings.whats_new_auto_open);
         assert!(settings.hide_empty_triage_column);
+    }
+
+    #[test]
+    fn sidebar_collapse_settings_default_and_round_trip() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#,
+        )
+        .expect("deserialize legacy AppSettings without sidebar collapse fields");
+        assert!(!legacy.sidebar_collapsed);
+        assert!(legacy.sidebar_collapsed_projects.is_empty());
+
+        let configured = AppSettings {
+            sidebar_collapsed: true,
+            sidebar_collapsed_projects: vec!["proj-1".to_string()],
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&configured).expect("serialize");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert!(decoded.sidebar_collapsed);
+        assert_eq!(
+            decoded.sidebar_collapsed_projects,
+            vec!["proj-1".to_string()]
+        );
     }
 
     #[test]

@@ -51,6 +51,8 @@ import { SubprojectDialog } from "./SubprojectDialog"
 
 interface SidebarProps {
   collapsed: boolean
+  collapsedProjectUids: ReadonlyArray<string>
+  onToggleProjectSubprojects: (projectUid: string) => void
   route: Route
   projects: ProjectSummary[]
   totalReviewCount: number
@@ -147,6 +149,8 @@ function SidebarProjectButton({
   active,
   activeSubproject,
   collapsed,
+  subprojectsOpen,
+  onToggleSubprojects,
   onSelect,
   onSelectSubproject,
   onOpenMenu,
@@ -156,6 +160,8 @@ function SidebarProjectButton({
   active: boolean
   activeSubproject: string | null
   collapsed: boolean
+  subprojectsOpen: boolean
+  onToggleSubprojects: () => void
   onSelect: () => void
   onSelectSubproject: (subprojectId: string) => void
   onOpenMenu: (point: MenuPoint) => void
@@ -166,7 +172,6 @@ function SidebarProjectButton({
   const { data: outstanding = [] } = useOutstandingChecks()
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
-  const [subprojectsOpen, setSubprojectsOpen] = useState(true)
   const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   return (
@@ -229,7 +234,7 @@ function SidebarProjectButton({
               subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList
             }
             title={subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList}
-            onClick={() => setSubprojectsOpen((open) => !open)}
+            onClick={onToggleSubprojects}
             className="absolute left-1 flex size-5 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
           >
             <ChevronRight
@@ -297,6 +302,8 @@ function SidebarProjectButton({
 
 export function Sidebar({
   collapsed,
+  collapsedProjectUids,
+  onToggleProjectSubprojects,
   route,
   projects,
   totalReviewCount,
@@ -631,6 +638,8 @@ export function Sidebar({
                     active={isProjectActive(route, project.uid)}
                     activeSubproject={activeSubprojectOf(route, project.uid)}
                     collapsed={collapsed}
+                    subprojectsOpen={!collapsedProjectUids.includes(project.uid)}
+                    onToggleSubprojects={() => onToggleProjectSubprojects(project.uid)}
                     onSelect={() => onSelectProject(project.uid)}
                     onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
                     onOpenMenu={(point) => setProjectMenu({ project, subproject: null, ...point })}

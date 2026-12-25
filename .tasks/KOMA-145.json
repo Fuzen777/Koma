@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-145",
+  "aliases": [],
+  "title": "Remember Sidebar Collapse States",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "d593a172-6024-499b-8f5c-a73cd7afe7e7",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-23)\n\nAccepted without grilling (Already Clear).\n\n**Current state**: Overall sidebar rail collapse state is local React state in `koma/src/App.tsx` (`const [sidebarCollapsed, setSidebarCollapsed] = useState(false)`), and each project row's subproject expand/collapse state is local state in `koma/src/components/Sidebar.tsx` (`const [subprojectsOpen, setSubprojectsOpen] = useState(true)`). Both reset on reload or app restart.\n\n**Assumed, not discussed**:\n- Add two **global-only** fields to `AppSettings` in `koma/core/src/model.rs` (exported to `koma/src/bindings/` via `ts-rs`, mirrored in `koma/src/standIns.ts`, and persisted via `usePatchSettings` / `update_settings`):\n  - `sidebar_collapsed: bool` (`#[serde(default)]`, default `false`) — persists the overall sidebar rail toggle in `App.tsx`.\n  - `sidebar_collapsed_projects: Vec<String>` (`#[serde(default)]`, default `[]`) — stores project UIDs whose subproject list is collapsed in `Sidebar.tsx`, so projects with subprojects remain expanded by default until explicitly collapsed.\n- Unknown or removed project UIDs in `sidebar_collapsed_projects` are harmlessly ignored on render (and may be pruned on project removal/cleanup).\n- Renamed from \"Remember sidebar states (collapsed/expanded entries)\" to \"Remember Sidebar Collapse States\" for cleaner Title Case.\n- Update `FEATURES.md` if sidebar persistence is user-visible enough to note; keep UI text in `koma/src/strings.ts`.\n\n**Effort (`xs`)**: Two global `AppSettings` fields, regenerated `ts-rs` bindings, `standIns.ts` defaults, and wiring existing toggle callbacks in `App.tsx` and `Sidebar.tsx`.",
+      "created_at": "2026-12-23T22:43:00Z",
+      "updated_at": "2026-12-23T22:43:00Z"
+    },
+    {
+      "id": "10e0a1a7-7324-4172-8ee3-db6055a91526",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added global-only `sidebar_collapsed` and `sidebar_collapsed_projects` fields to `AppSettings` (exported via `ts-rs`, mirrored in `standIns.ts`), pruned removed project UIDs inside `Engine::remove_project`, and wired `App.tsx` and `Sidebar.tsx` to persist both the sidebar rail toggle and each project's subproject collapse chevron via `usePatchSettings`. Updated `FEATURES.md` and bumped version to `0.1.129`.\n- **Verification**: `cargo fmt --all`, `Scripts\\Check.cmd` (clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 217 passed / 1 ignored including `sidebar_collapse_settings_default_and_round_trip`, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 50 files / 239 passed), and `npm --prefix koma run build` (`1.96s`). Manual check created for real-app restart verification.\n- **Decided autonomously**: Pruned removed project UIDs from `sidebar_collapsed_projects` inside `Engine::remove_project`, and guarded the toggle callbacks until `settings` finishes loading so early clicks never race against initial hydration.",
+      "created_at": "2026-12-25T01:29:42Z",
+      "updated_at": "2026-12-25T01:29:42Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "created_version": "0.1.126",
+  "review_since": "2026-12-25T01:29:42Z",
+  "changelog_entry": "**Sidebar Collapse Persistence** - Remembers whether the sidebar rail and each project's subproject list are collapsed across restarts.",
+  "created_at": "2026-12-23T22:23:59Z",
+  "updated_at": "2026-12-25T01:29:42Z",
+  "closed_at": null
+}
