@@ -9,7 +9,7 @@ description: >-
   aren't agent-ready yet", or "clarify KOMA-123". Do NOT use for ad-hoc feature
   requests not tracked in Koma (use clarify), standalone plan or architecture
   interviews outside Koma (use grill-me), plain task listings, or implementing
-  tasks that are already agent-ready.
+  tasks that are already agent-ready (use koma-work).
 ---
 
 # Koma Grill
@@ -26,7 +26,7 @@ Refine unready Koma backlog tasks (`Triage` and `Pending` without `agent-ready`)
 
 Optional arguments may name a project or prefix, a subproject, or one or more task IDs (e.g., `/koma-grill`, `/koma-grill Tsundoku`, `/koma-grill KOMA-042 KOMA-045`).
 
-1. Call `koma_prime` first to load valid status IDs/groups, labels, subprojects, and `agent_notes`.
+1. Call `koma_prime` first to load valid status IDs/groups, labels, subprojects, structured `template_headings`, and `agent_notes`.
 2. If specific task ID(s) were passed, fetch them via `koma_get_task(ids: [...])` and work directly on those (keeping the passed order unless tasks share design decisions and belong in a tight cluster). If any already carries `agent-ready`, confirm whether the user wants to re-grill it.
 3. Otherwise use the named project or `koma_prime`'s `active_project`. If `active_project` is `null` (for example, when invoked from a parent workspace root) and no project or task ID was passed, call `koma_list_projects`, show non-archived projects with open counts, and ask which project to grill before fetching tasks.
 
@@ -80,7 +80,7 @@ Open each turn with a one-line progress header (`X of N — ID: Title`, noting `
    - **Labels**: Use `add_labels: ["agent-ready"]` (and `remove_labels` if needed) — never pass `labels`, which replaces the entire label list. Add `quick-win` (when `xs`/`s` and self-contained) or `breaking-change` when appropriate.
    - **Status promotion**: If the task is in the `triage` status group and passes the Agent-Ready Gate, set `status` to the project's `pending`-group status ID (from `koma_prime`, typically `"pending"`). Leave `Pending` tasks in `Pending`.
    - **Effort**: Set `effort` (`xs` | `s` | `m` | `l` | `xl`) and explain the sizing briefly in the comment.
-   - **Links, splits, and parking**: Update `related` or `blocked_by` when dependencies surface. Only create split follow-up tasks (`koma_create_task`) or park a task (`status: "parked"`, `add_labels: ["later"|"maybe"|"conditional"]`, `why_deferred`, `trigger`) after explicit user approval.
+   - **Links, splits, and parking**: Update `related` or `blocked_by` when dependencies surface. Only create split follow-up tasks (`koma_create_task`) or park a task (`status: "parked"`, `add_labels: ["later"|"maybe"|"conditional"]`, `why_deferred`, `trigger`) after explicit user approval. When creating split follow-up tasks via `koma_create_task`, use the expected Markdown headings for that task type from `koma_prime`'s `template_headings` (or `koma_list_templates`), since any other headings are shown under `## Notes`.
 3. On the first save, also apply any uncontested *Already Clear* tasks piggybacked onto Turn 1 (using the *Already Clear* comment template) and move any contested one into the grilling queue. Report in 1–2 lines what was saved (including any title rename and *Already Clear* saves), then move directly to the next queued task until done or the user stops.
 
 ## Comment Template

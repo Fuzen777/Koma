@@ -1275,7 +1275,7 @@ pub fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "koma_prime",
-            "description": "Return compact project context (valid status IDs/labels/groups, valid task types, subprojects, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI.",
+            "description": "Return compact project context (valid status IDs/labels/groups, valid task types, structured template headings, subprojects, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1417,7 +1417,7 @@ pub fn tool_definitions() -> Vec<Value> {
                 "properties": {
                     "title": { "type": "string", "description": "Concise task title." },
                     "project": { "type": "string", "description": "Target project UID, name, or prefix (defaults to CWD project)." },
-                    "description": { "type": "string", "description": "Markdown task description." },
+                    "description": { "type": "string", "description": "Markdown task description. For types with a structured template (see active_project.template_headings in koma_prime or koma_list_templates), use those expected headings (plus optional ## Notes); any other headings are shown under Notes in the app and return structure_warnings." },
                     "type": { "type": "string", "description": "Task type ID or label (e.g. feature, bug, improvement)." },
                     "status": { "type": "string", "description": "Initial status ID or label (e.g. pending, current, or In Progress)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Priority rating 1..=10 (10 = Highest)." },
@@ -1445,7 +1445,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "title": { "type": "string" },
-                    "description": { "type": "string" },
+                    "description": { "type": "string", "description": "Markdown task description. For types with a structured template (see active_project.template_headings in koma_prime or koma_list_templates), use those expected headings (plus optional ## Notes); any other headings are shown under Notes in the app and return structure_warnings." },
                     "type": { "type": "string", "description": "Task type ID or label." },
                     "status": { "type": "string", "description": "Status ID or label (e.g. current, In Progress, in_progress, review)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
@@ -2254,6 +2254,46 @@ mod tests {
         assert_eq!(prime["active_project"]["prefix"], "KOTO");
         assert!(prime["active_project"]["statuses"].is_array());
         assert!(prime["active_project"]["types"].is_array());
+        let template_headings = prime["active_project"]["template_headings"]
+            .as_array()
+            .expect("template_headings on active_project");
+        let improvement = template_headings
+            .iter()
+            .find(|entry| entry["template"] == "improvement")
+            .expect("improvement template headings");
+        assert_eq!(
+            improvement["headings"],
+            json!(["## Current", "## Proposed"])
+        );
+        for non_structured in ["task", "chore", "docs"] {
+            assert!(
+                template_headings
+                    .iter()
+                    .all(|entry| entry["template"] != non_structured),
+                "non-structured template {non_structured} should be omitted"
+            );
+        }
+        assert!(
+            prime["projects"][0].get("template_headings").is_none(),
+            "projects[] summary must stay compact without template_headings"
+        );
+        let (_, prime_text) =
+            crate::prime::build_prime(&engine, &proj, None).expect("build_prime text");
+        assert!(prime_text.contains("Structured Template Headings"));
+        assert!(prime_text.contains("- improvement: ## Current, ## Proposed"));
+
+        let defs = tool_definitions();
+        for tool_name in ["koma_create_task", "koma_update_task"] {
+            let def = defs
+                .iter()
+                .find(|d| d["name"] == tool_name)
+                .expect("tool def");
+            let desc_doc = def["inputSchema"]["properties"]["description"]["description"]
+                .as_str()
+                .expect("description schema doc");
+            assert!(desc_doc.contains("template_headings"));
+            assert!(desc_doc.contains("Notes"));
+        }
         let mcp_tools: Vec<String> =
             serde_json::from_value(prime["mcp_tools"].clone()).expect("mcp_tools");
         assert_eq!(

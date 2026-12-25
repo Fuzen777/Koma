@@ -16,6 +16,17 @@ pub struct PrimeStatusEntry {
     pub group: StatusGroup,
 }
 
+/// Expected Markdown headings for a template that enforces its structure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PrimeTemplateHeadings {
+    pub template: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_type: Option<String>,
+    pub headings: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_empty_headers: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PrimeProjectEntry {
     pub uid: String,
@@ -26,6 +37,8 @@ pub struct PrimeProjectEntry {
     pub triage_count: u32,
     pub divergence_count: u32,
     pub types: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub template_headings: Vec<PrimeTemplateHeadings>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub subprojects: Vec<SubprojectDef>,
     pub statuses: Vec<PrimeStatusEntry>,
@@ -59,6 +72,24 @@ pub fn build_prime(
     let active_entry = active_summary.as_ref().map(|summary| {
         let mut statuses = summary.config.statuses.clone();
         statuses.sort_by_key(|s| s.order);
+        let template_headings = engine
+            .list_templates(Some(&summary.uid))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(crate::template_structure::is_structured)
+            .map(|template| {
+                let headings = crate::template_structure::template_sections(&template)
+                    .into_iter()
+                    .map(|section| section.heading)
+                    .collect();
+                PrimeTemplateHeadings {
+                    template: template.id,
+                    task_type: template.default_type,
+                    headings,
+                    allow_empty_headers: template.allow_empty_headers,
+                }
+            })
+            .collect();
         PrimeProjectEntry {
             uid: summary.uid.clone(),
             name: summary.name.clone(),
@@ -68,6 +99,7 @@ pub fn build_prime(
             triage_count: summary.triage_count,
             divergence_count: summary.divergence_count,
             types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
+            template_headings,
             subprojects: summary
                 .config
                 .subprojects
@@ -101,6 +133,22 @@ pub fn build_prime(
             active.divergence_count
         ));
         text.push_str(&format!("Valid Types: {}\n", active.types.join(", ")));
+        if !active.template_headings.is_empty() {
+            text.push_str("Structured Template Headings (other headings go under ## Notes):\n");
+            for entry in &active.template_headings {
+                let optional = if entry.allow_empty_headers {
+                    " (empty sections optional)"
+                } else {
+                    ""
+                };
+                text.push_str(&format!(
+                    "- {}: {}{}\n",
+                    entry.template,
+                    entry.headings.join(", "),
+                    optional
+                ));
+            }
+        }
         if !active.subprojects.is_empty() {
             text.push_str("Subprojects (set with --subproject / `subproject`):\n");
             for sub in &active.subprojects {

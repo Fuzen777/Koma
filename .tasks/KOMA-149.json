@@ -5,7 +5,7 @@
   "title": "MCP: Tell Agents Which Template Headings to Use Before Creating a Task",
   "description": "## Current\n\nAgents can create a task with the wrong headings for its type and only find out from `structure_warnings`, after the task is saved. The text then shows under Notes in the app.\n\n- `koma_create_task` and `koma_update_task` never mention template headings. Only `koma_list_templates` does.\n- `koma_prime`, which agents call first, lists the task types but not their headings.\n- The `koma-grill` skill creates split tasks without mentioning templates.\n\nSeen on 2026-12-24: four Improvement tasks (@TSUN-180, @TCC-018, @KOMA-148, @MDBB-046) were created with the Feature headings, then corrected.\n\n## Proposed\n\n- **`koma_prime`**: for the active or named project, list the headings of each template that enforces its structure (for example, Improvement: Current, Proposed). Keep it short, since this answer is already long.\n- **`koma_create_task` and `koma_update_task`**: say in the `description` field that these headings are expected, that anything else goes under Notes, and where to find them.\n- **`koma-grill` skill**: add the same reminder to the step that creates split tasks.\n\n## Notes\n\n- The tool descriptions, `koma_prime` and the warnings are in `koma/core/src/mcp_core.rs`, `prime.rs` and `template_structure.rs`. The skill's source is `koma/core/skills/koma-grill/SKILL.md`; the installed copy in `~/.claude/skills` differs slightly.\n- Out of scope: refusing to save a task whose headings don't match.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -25,12 +25,22 @@
       "body": "## Design Decisions (2026-12-24)\n\nFuzen approved this as ready to build, with the scope in the description.\n\n**Current state**: `koma_list_templates` already returns each template's `sections` and `enforce_structure`, so `koma_prime` can reuse them. `structure_warnings` stays as the check after saving.\n\n**Assumed, not discussed**:\n- `koma_prime` lists headings only for templates that enforce their structure (today Feature, Bug, Improvement, Concern and Idea), and only for the active or named project, not for every project in its answer.\n- The CLI's `koma prime` gets the same information if it shares the same code.\n- Before changing the `koma-grill` skill, compare the source with the installed copy: their description lines differ.\n\n**Effort (`s`)**: One added field, a few description lines and a skill line, plus a test.",
       "created_at": "2026-12-24T05:29:19Z",
       "updated_at": "2026-12-24T05:29:19Z"
+    },
+    {
+      "id": "4abe0cb5-c560-4973-9f13-457e4b886c4e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `PrimeTemplateHeadings` and `active_project.template_headings` (structured templates only; omitted from `projects[]` summaries) in `koma/core/src/prime.rs` along with concise `Structured Template Headings` Markdown output shared by CLI `koma prime`, updated `koma_prime` / `koma_create_task` / `koma_update_task` description docs in `koma/core/src/mcp_core.rs` with unit assertions, updated bundled `koma/core/skills/koma-grill/SKILL.md` (aligned line 11 with installed copy, mentioned `template_headings` in priming and split-task creation), updated `FEATURES.md`, and bumped version to `0.1.136`.\n- **Verification**: `cargo fmt --all` and `Scripts\\Check.cmd` (clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 222 passed / 1 ignored including the new `koma_prime` / `build_prime` / `tool_definitions` assertions, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 249 passed). No manual check required — moved directly to `Done`.\n- **Decided autonomously**: Kept `template_headings` strictly on `active_project` (not `projects[]`) and included `allow_empty_headers` when `true` so agents know which structured sections are optional. Rebuilding portable via `Scripts\\Koma - Build-Portable.cmd` will publish the updated `koma` CLI/MCP binary.",
+      "created_at": "2026-12-25T02:09:12Z",
+      "updated_at": "2026-12-25T02:09:12Z"
     }
   ],
   "effort": "s",
   "template": "improvement",
   "created_version": "0.1.126",
+  "done_version": "0.1.136",
+  "changelog_entry": "**Template Headings in Agent Priming** - Includes expected structured template headings in koma_prime / koma prime, documents them on koma_create_task and koma_update_task, and reminds /koma-grill to use them on split tasks.",
   "created_at": "2026-12-24T05:28:44Z",
-  "updated_at": "2026-12-24T05:29:19Z",
-  "closed_at": null
+  "updated_at": "2026-12-25T02:09:12Z",
+  "closed_at": "2026-12-25T02:09:12Z"
 }
