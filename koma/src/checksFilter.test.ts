@@ -277,7 +277,53 @@ describe("checksFilter", () => {
       status: "failed",
       tasks: "all",
       groupBy: "tasks",
+      hasUntestedOnly: false,
     })
     expect(loadChecksFilter("proj-b")).toEqual(base)
+  })
+
+  it("filters by Has Untested Items and searches inside structured sections", () => {
+    const base = createDefaultChecksFilter()
+    const withUntested = makeCheck("c-untested", { title: "Skills Suite", lastResult: "passed" })
+    withUntested.check.sections = {
+      main: [{ header: "Target Rows", items: [{ id: "m-1", text: "Expand row", expected: "Shows 3 skills" }] }],
+      sub: [{ header: "Edge", items: [{ id: "s-1", text: "Narrow width" }] }],
+    }
+    withUntested.check.runs = [
+      {
+        id: "r1",
+        result: "passed",
+        evidence: "",
+        author: "Fuzen",
+        author_type: "human",
+        ran_at: "2026-12-25T10:00:00Z",
+        item_results: [
+          { item_id: "m-1", tier: "main", header: "Target Rows", text: "Expand row", status: "passed" },
+          { item_id: "s-1", tier: "sub", header: "Edge", text: "Narrow width", status: "untested" },
+        ],
+      },
+    ]
+
+    const fullyCovered = makeCheck("c-full", { title: "Mentions", lastResult: "passed" })
+    fullyCovered.check.runs = [
+      {
+        id: "r2",
+        result: "passed",
+        evidence: "",
+        author: "Fuzen",
+        author_type: "human",
+        ran_at: "2026-12-25T10:00:00Z",
+        item_results: [{ item_id: "m-1", tier: "main", text: "Sort matches", status: "passed" }],
+      },
+    ]
+
+    expect(hasActiveChecksFilter({ ...base, hasUntestedOnly: true })).toBe(true)
+    expect(
+      [withUntested, fullyCovered]
+        .filter((c) => matchesChecksFilter(c, { ...base, hasUntestedOnly: true }, taskIndex))
+        .map((c) => c.check.id),
+    ).toEqual(["c-untested"])
+    expect(matchesChecksFilter(withUntested, { ...base, search: "shows 3 skills" }, taskIndex)).toBe(true)
+    expect(matchesChecksFilter(withUntested, { ...base, search: "narrow width" }, taskIndex)).toBe(true)
   })
 })

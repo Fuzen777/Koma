@@ -438,6 +438,7 @@ async function passesDoneGate(
       return {
         id: status.check_id,
         title: status.title,
+        sections: check?.sections ?? null,
         steps: check?.steps ?? "",
         expected: check?.expected ?? "",
       }

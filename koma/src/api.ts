@@ -12,6 +12,7 @@ import type { GhStatus } from "./bindings/GhStatus"
 import type { GithubSyncReport } from "./bindings/GithubSyncReport"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { CreateCheckInput } from "./bindings/CreateCheckInput"
+import type { UpdateCheckInput } from "./bindings/UpdateCheckInput"
 import type { ImportChecksResult } from "./bindings/ImportChecksResult"
 import type { OutstandingCheck } from "./bindings/OutstandingCheck"
 import type { RecordRunInput } from "./bindings/RecordRunInput"
@@ -77,6 +78,7 @@ import {
   standInSaveReleaseDraft,
   standInUpdatePublishedRelease,
   standInCreateCheck,
+  standInUpdateCheck,
   standInGithubPostComment,
   standInGithubPublish,
   standInDeleteCheck,
@@ -674,6 +676,17 @@ export async function createCheck(projectUid: string, input: CreateCheckInput): 
     return standInCreateCheck(projectUid, input)
   }
   return invoke<Check>("create_check", { projectUid, input })
+}
+
+export async function updateCheck(
+  projectUid: string,
+  checkId: string,
+  input: UpdateCheckInput,
+): Promise<Check> {
+  if (!isTauri()) {
+    return standInUpdateCheck(projectUid, checkId, input)
+  }
+  return invoke<Check>("update_check", { projectUid, checkId, input })
 }
 
 export async function deleteCheck(projectUid: string, checkId: string): Promise<void> {

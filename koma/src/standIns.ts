@@ -1,11 +1,18 @@
 import type { Check } from "./bindings/Check"
+import type { CheckRunItemResult } from "./bindings/CheckRunItemResult"
 import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
 import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
 import type { ResolvedFileIcon } from "./bindings/ResolvedFileIcon"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { CreateCheckInput } from "./bindings/CreateCheckInput"
+import type { UpdateCheckInput } from "./bindings/UpdateCheckInput"
 import type { OutstandingCheck } from "./bindings/OutstandingCheck"
 import type { RecordRunInput } from "./bindings/RecordRunInput"
+import {
+  flattenSectionItems,
+  normalizeCheckSections,
+  parseLegacyStepLines,
+} from "./checkStructure"
 import type { ChangelogPreview } from "./bindings/ChangelogPreview"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
 import type { PublishReleaseInput } from "./bindings/PublishReleaseInput"
@@ -2606,8 +2613,142 @@ export function standInResolveProjectSync(
 
 // Manual checks (preview only): kept in memory per project, with the same outstanding rule as the core.
 const standInChecks: Record<string, Check[]> = {}
+let standInChecksSeeded = false
+
+function ensureStandInChecksSeeded(): void {
+  if (standInChecksSeeded) {
+    return
+  }
+  standInChecksSeeded = true
+  const firstProj = store.projects[0]
+  if (!firstProj) {
+    return
+  }
+  const projectTasks = store.tasks.filter((row) => row.project_uid === firstProj.uid)
+  const reviewTask = projectTasks.find((row) => row.status_group === "review") ?? projectTasks[0]
+  const doneTask = projectTasks.find((row) => row.status_group === "done")
+  const now = nowIso()
+
+  standInChecks[firstProj.uid] = [
+    {
+      schema_version: 1,
+      id: "split-inbox-structured-checks",
+      title: "Split Inbox Workspace and Tri-State Runner",
+      sections: {
+        main: [
+          {
+            header: "Core Runner Flow",
+            items: [
+              {
+                id: "m-1",
+                text: "Click a check item to mark it Passed, then right-click another row to mark it Failed.",
+                expected: "Inline failure note input appears and auto-focuses without opening a browser menu.",
+              },
+              {
+                id: "m-2",
+                text: "Click Pass All Main and confirm the derived run result updates to Passed.",
+                expected: "Main progress bar fills green even while Sub stays collapsed.",
+              },
+            ],
+          },
+        ],
+        sub: [
+          {
+            header: "Edge Cases",
+            items: [
+              {
+                id: "s-1",
+                text: "Toggle Has Untested Items in the left rail and verify filtering.",
+                expected: "Only checks whose last human run left items untested remain visible.",
+              },
+            ],
+          },
+        ],
+      },
+      steps: "",
+      expected: "",
+      tasks: reviewTask ? [reviewTask.task.id] : [],
+      runs: [
+        {
+          id: crypto.randomUUID(),
+          result: "passed",
+          evidence: "All automated core and frontend tests passed.",
+          author: "Gemini",
+          author_type: "agent",
+          ran_at: now,
+        },
+      ],
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      schema_version: 1,
+      id: "legacy-auto-grow-preview",
+      title: "Auto-Grow Multi-Line Text Boxes",
+      steps: "1. Focus a multi-line box.\n2. Paste 30+ lines to exceed 45% viewport height.\n3. Blur and verify resting height.",
+      expected: "Expands up to 45vh while focused and collapses cleanly on blur.",
+      tasks: reviewTask ? [reviewTask.task.id] : [],
+      runs: [
+        {
+          id: crypto.randomUUID(),
+          result: "partial",
+          evidence: "Hook unit tests passed; live desktop check pending.",
+          author: "Gemini",
+          author_type: "agent",
+          ran_at: now,
+        },
+      ],
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      schema_version: 1,
+      id: "changelog-icons-verified-main-only",
+      title: "Changelog Entry Icons and Preview",
+      sections: {
+        main: [
+          {
+            items: [
+              { id: "m-1", text: "Pick a Lucide icon next to Changelog Entry." },
+              { id: "m-2", text: "Open Preview What's New and verify inline icon renders." },
+            ],
+          },
+        ],
+        sub: [
+          {
+            header: "Ledger Edge Cases",
+            items: [
+              { id: "s-1", text: "Confirm .tasks/ledger.md stays free of icon comments." },
+            ],
+          },
+        ],
+      },
+      steps: "",
+      expected: "",
+      tasks: doneTask ? [doneTask.task.id] : [],
+      runs: [
+        {
+          id: crypto.randomUUID(),
+          result: "passed",
+          evidence: "Main flow looks crisp; skipped ledger file check for now.",
+          author: "Fuzen",
+          author_type: "human",
+          ran_at: now,
+          item_results: [
+            { item_id: "m-1", tier: "main", text: "Pick a Lucide icon next to Changelog Entry.", status: "passed" },
+            { item_id: "m-2", tier: "main", text: "Open Preview What's New and verify inline icon renders.", status: "passed" },
+            { item_id: "s-1", tier: "sub", header: "Ledger Edge Cases", text: "Confirm .tasks/ledger.md stays free of icon comments.", status: "untested" },
+          ],
+        },
+      ],
+      created_at: now,
+      updated_at: now,
+    },
+  ]
+}
 
 function standInCheckList(projectUid: string): Check[] {
+  ensureStandInChecksSeeded()
   standInChecks[projectUid] ??= []
   return standInChecks[projectUid]
 }
@@ -2663,6 +2804,7 @@ export function standInCreateCheck(projectUid: string, input: CreateCheckInput):
     schema_version: 1,
     id,
     title: input.title.trim(),
+    sections: input.sections ? normalizeCheckSections(input.sections) : undefined,
     steps: input.steps ?? "",
     expected: input.expected ?? "",
     tasks: input.tasks ?? [],
@@ -2671,6 +2813,28 @@ export function standInCreateCheck(projectUid: string, input: CreateCheckInput):
     updated_at: now,
   }
   list.push(check)
+  return structuredClone(check)
+}
+
+export function standInUpdateCheck(
+  projectUid: string,
+  checkId: string,
+  input: UpdateCheckInput,
+): Check {
+  const check = standInFindCheck(projectUid, checkId)
+  if (input.title !== undefined && input.title.trim().length > 0) {
+    check.title = input.title.trim()
+  }
+  if (input.sections !== undefined) {
+    check.sections = normalizeCheckSections(input.sections)
+  }
+  if (input.steps !== undefined) {
+    check.steps = input.steps
+  }
+  if (input.expected !== undefined) {
+    check.expected = input.expected
+  }
+  check.updated_at = nowIso()
   return structuredClone(check)
 }
 
@@ -2708,6 +2872,48 @@ export function standInRecordCheckRun(
   const check = standInFindCheck(projectUid, checkId)
   const author = input.author || (input.author_type === "human" ? "Human" : "Agent")
   const now = nowIso()
+  const quickValidated = Boolean(input.quick_validated)
+  const providedById = new Map(
+    (input.item_results ?? []).map((item) => [item.item_id.trim().toLowerCase(), item]),
+  )
+
+  let itemResults: CheckRunItemResult[] = []
+  if (check.sections && (input.item_results || input.author_type === "human" || quickValidated)) {
+    itemResults = flattenSectionItems(check.sections).map(({ item, tier, header }) => {
+      const provided = providedById.get(item.id.toLowerCase())
+      const status = quickValidated ? "untested" : (provided?.status ?? "untested")
+      const note = quickValidated ? undefined : provided?.note?.trim() || undefined
+      return {
+        item_id: item.id,
+        tier,
+        header,
+        text: item.text,
+        expected: item.expected,
+        status,
+        note,
+      }
+    })
+  } else if (input.item_results && input.item_results.length > 0) {
+    itemResults = input.item_results
+      .filter((entry) => entry.item_id.trim() && entry.text?.trim())
+      .map((entry) => ({
+        item_id: entry.item_id.trim(),
+        tier: entry.tier ?? "main",
+        header: entry.header?.trim() || undefined,
+        text: entry.text!.trim(),
+        expected: entry.expected?.trim() || undefined,
+        status: quickValidated ? "untested" : entry.status,
+        note: quickValidated ? undefined : entry.note?.trim() || undefined,
+      }))
+  } else if (quickValidated) {
+    itemResults = parseLegacyStepLines(check.steps).map((text, idx) => ({
+      item_id: `legacy-${idx + 1}`,
+      tier: "main",
+      text,
+      status: "untested",
+    }))
+  }
+
   check.runs.push({
     id: crypto.randomUUID(),
     result: input.result,
@@ -2715,6 +2921,8 @@ export function standInRecordCheckRun(
     author,
     author_type: input.author_type,
     ran_at: now,
+    item_results: itemResults.length > 0 ? itemResults : undefined,
+    quick_validated: quickValidated || undefined,
   })
   check.updated_at = now
 
@@ -2727,7 +2935,15 @@ export function standInRecordCheckRun(
       proj?.config.statuses.find((s) => s.id === targetStatus)?.group ?? "pending"
     const resultLabel =
       input.result === "passed" ? "Passed" : input.result === "failed" ? "Failed" : "Partial"
-    const body = sentBackComment("Sent Back by Check", check.title, resultLabel, input.evidence)
+    const baseBody = sentBackComment("Sent Back by Check", check.title, resultLabel, input.evidence)
+    const failedLines = itemResults
+      .filter((item) => item.status === "failed")
+      .map((item) => {
+        const tierLabel = item.tier === "main" ? "Main" : "Sub"
+        return item.note ? `- [${tierLabel}] ${item.text} — ${item.note}` : `- [${tierLabel}] ${item.text}`
+      })
+    const body =
+      failedLines.length > 0 ? `${baseBody}\n\n**Failed items:**\n${failedLines.join("\n")}` : baseBody
     for (const taskId of input.send_back_tasks) {
       const row = findStandInTask(taskId, projectUid)
       row.task.status = targetStatus

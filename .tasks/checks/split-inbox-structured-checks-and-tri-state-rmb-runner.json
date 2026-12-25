@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "split-inbox-structured-checks-and-tri-state-rmb-runner",
+  "title": "Split Inbox Structured Checks and Tri-State RMB Runner",
+  "steps": "1. Open a project's Checks tab in Dark and Light themes and inspect the Split Inbox left rail (Waiting on You, Library, search, Has Untested Items toggle, status/tasks filters, and Group By).\n2. Hover the split Target/GitBranch coverage pills, color-coded Bot agent pills, CircleDashed untested counts, and FileText legacy v1 badges to confirm styled tooltips appear with exact details.\n3. On a structured check in the Run tab: left-click an item to toggle Passed, right-click (RMB) another item row to toggle Failed and enter an inline note, verify right-clicking inside the note input keeps normal text-field behavior, and test Pass All Main and Reset Ticks.\n4. Expand Sub · Edge Cases, leave at least one Sub item untested while passing all Main items, and confirm the derived result is Passed and clears Review while Recording preserves untested items in History.\n5. Switch to the Edit tab, add a subheader/item, move an item between Main and Sub, save, and confirm the prior History run snapshot still reflects the original item text.\n6. Test a Legacy v1 check's auto-checklist and 1-click Convert to Structured button.\n7. Open a task with linked checks in the Task Drawer, confirm icon badges and RunCheckModal (Run / History / Edit) match, and verify Done Gate Mark Done & Validate Checks records a Quick Validated run with items marked Untested.",
+  "expected": "1. Left rail shows scannable icon pills (Target/GitBranch split coverage, color-coded Bot only with hover tooltip, CircleDashed untested count, FileText legacy badge) and Has Untested Items filters accurately. 2. Right pane switches cleanly between Run, History, and Edit with zero modals; left-click passes, Fail button or RMB anywhere on a row toggles Failed and focuses the inline note without opening a browser context menu. 3. Passing all Main items derives Passed and clears Review while keeping skipped Sub items logged as Untested in History; editing a check later leaves past snapshots untouched. 4. Legacy checks render numbered steps interactively and Convert to Structured saves them cleanly. 5. Task Drawer launches RunCheckModal with matching tabs and icons, and Done Gate quick-validation marks skipped items Untested.",
+  "tasks": [
+    "KOMA-164"
+  ],
+  "runs": [
+    {
+      "id": "350bac68-0ab3-451e-885f-376dab2cd8a0",
+      "result": "passed",
+      "evidence": "v0.1.152 passed cargo fmt --all --check, clippy -D warnings, cargo test --workspace (2 koma-cli, 9 cli_and_mcp including cli_structured_check_add_and_update, 254 passed / 1 ignored koma-core including structured snapshot & legacy quick-validate tests, 6 koma-lib), tsc -b, eslint --max-warnings 0, Vitest (54 files / 280 passed including checkStructure.test.ts, checksFilter.test.ts, agentSetup.test.ts, taskReference.test.ts), and Vite production build (1.66s). Live desktop visuals and RMB interaction await human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T21:12:55Z"
+    }
+  ],
+  "created_at": "2026-12-25T21:12:55Z",
+  "updated_at": "2026-12-25T21:12:55Z"
+}

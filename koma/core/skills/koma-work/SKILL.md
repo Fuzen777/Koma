@@ -22,7 +22,7 @@ Invoking this skill grants pre-authorized permission to plan internally and impl
 
 ## Agent Compatibility
 
-- **Koma tools**: Prefer Koma MCP (`koma_prime`, `koma_list_projects`, `koma_ready_tasks`, `koma_list_tasks`, `koma_get_task`, `koma_update_task`, `koma_create_task`, `koma_list_checks`, `koma_create_check`, `koma_link_check`, `koma_record_check_run`). Fall back to the `koma` CLI (`koma prime`, `koma projects list --json`, `koma ready --json`, `koma list --json`, `koma show <ID> --json`, `koma update`, `koma comment`, `koma create`) only when MCP is unavailable.
+- **Koma tools**: Prefer Koma MCP (`koma_prime`, `koma_list_projects`, `koma_ready_tasks`, `koma_list_tasks`, `koma_get_task`, `koma_update_task`, `koma_create_task`, `koma_list_checks`, `koma_create_check`, `koma_update_check`, `koma_link_check`, `koma_record_check_run`). Fall back to the `koma` CLI (`koma prime`, `koma projects list --json`, `koma ready --json`, `koma list --json`, `koma show <ID> --json`, `koma update`, `koma comment`, `koma create`) only when MCP is unavailable.
 - **`AskUserQuestion`**: Use your harness's interactive option picker when asking a startup question; fall back to numbered plain-text questions when none exists.
 - **`AGENTS.md` / `CLAUDE.md`**: Treat as interchangeable project instruction files.
 - **Commits**: Follow the repository's commit convention (`AGENTS.md` / recent `git log`), defaulting to `[TYPE] - [Short Title] | [brief description]` (or `Routine Update` for doc/routine-only commits), with no co-author trailers, no `--no-verify`, no `--amend`, and no force-push.
@@ -67,7 +67,7 @@ Re-query Koma at the start of every iteration instead of freezing a static upfro
 2. **Retry Circuit Breaker**: Cap fix attempts on the same root build, lint, or test failure at **2 focused diagnostic passes**. If it still fails — or hits an environment/tooling block you cannot resolve (such as a missing SDK or a pre-existing broken test suite) — defer via Step 4 rather than looping or shipping broken code.
 3. **Verification**:
    - Run the project's tests, linter, and typecheck/build with hard timeout ceilings (per `AGENTS.md`) so stalled processes fail loudly.
-   - Follow `AGENTS.md`'s check rule: never create a manual check for something you can verify yourself. If human, visual, hardware, or in-game verification is genuinely required (or a linked manual check already exists), create or link it (`koma_create_check` / `koma_link_check`) and record your automated evidence via `koma_record_check_run`.
+   - Follow `AGENTS.md`'s check rule: never create a manual check for something you can verify yourself. If human, visual, hardware, or in-game verification is genuinely required (or a linked manual check already exists), create or update it using structured `sections` (`main` core items + optional `sub` edge cases, with optional subheaders and inline `expected`) via `koma_create_check` / `koma_update_check` / `koma_link_check` and record your automated evidence via `koma_record_check_run`.
 
 ## Step 4: Defer a Load-Bearing Blocker
 

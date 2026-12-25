@@ -1,6 +1,7 @@
 import type { CheckResult } from "./bindings/CheckResult"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import { flattenSectionItems, hasUntestedItemsInLatestHumanRun } from "./checkStructure"
 
 export type CheckStatusBucket = CheckResult | "none"
 export type CheckStatusFilter = "all" | "not_passed" | CheckStatusBucket
@@ -15,6 +16,7 @@ export interface ChecksFilterState {
   status: CheckStatusFilter
   tasks: CheckTasksFilter
   groupBy: ChecksGroupBy
+  hasUntestedOnly: boolean
 }
 
 export type ChecksGroup =
@@ -44,6 +46,7 @@ export function createDefaultChecksFilter(): ChecksFilterState {
     status: "all",
     tasks: "all",
     groupBy: "none",
+    hasUntestedOnly: false,
   }
 }
 
@@ -57,7 +60,12 @@ export function saveChecksFilter(projectUid: string, state: ChecksFilterState): 
 }
 
 export function hasActiveChecksFilter(state: ChecksFilterState): boolean {
-  return state.search.trim().length > 0 || state.status !== "all" || state.tasks !== "all"
+  return (
+    state.search.trim().length > 0 ||
+    state.status !== "all" ||
+    state.tasks !== "all" ||
+    state.hasUntestedOnly
+  )
 }
 
 export function checkStatusBucket(summary: CheckSummary): CheckStatusBucket {
@@ -121,12 +129,27 @@ export function matchesChecksFilter(
     }
   }
 
+  if (filter.hasUntestedOnly && !hasUntestedItemsInLatestHumanRun(summary)) {
+    return false
+  }
+
   const query = filter.search.trim().toLowerCase()
   if (!query) {
     return true
   }
   const { check } = summary
   const haystacks = [check.title, check.id, check.steps, check.expected]
+  if (check.sections) {
+    for (const { header, item } of flattenSectionItems(check.sections)) {
+      if (header) {
+        haystacks.push(header)
+      }
+      haystacks.push(item.text)
+      if (item.expected) {
+        haystacks.push(item.expected)
+      }
+    }
+  }
   for (const taskId of check.tasks) {
     haystacks.push(taskId)
     const linked = taskIndex.get(taskId.toLowerCase())

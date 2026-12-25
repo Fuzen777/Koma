@@ -11,6 +11,7 @@ export const MCP_SAFE_TOOLS = [
   "koma_add_comment",
   "koma_list_checks",
   "koma_create_check",
+  "koma_update_check",
   "koma_link_check",
   "koma_record_check_run",
   "koma_changelog",

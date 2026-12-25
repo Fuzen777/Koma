@@ -1,3 +1,5 @@
+import type { CheckSections } from "./bindings/CheckSections"
+
 /**
  * Review gate: moving a task to Done while a linked manual check has no human Passed run asks
  * first. It never blocks; the host component (mounted once in App) shows the question, and can
@@ -6,6 +8,7 @@
 export interface DoneGateCheck {
   id: string
   title: string
+  sections?: CheckSections | null
   steps: string
   expected: string
 }

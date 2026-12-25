@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
+  Check,
   ChevronDown,
   ChevronRight,
+  CircleDashed,
+  FileText,
   FlaskConical,
   Import,
-  Play,
   Plus,
   Search,
   Trash2,
   X,
 } from "lucide-react"
-import { createCheck, deleteCheck, formatApiError, importTestingMd } from "../api"
+import { deleteCheck, formatApiError, importTestingMd } from "../api"
+import type { CheckItemStatus } from "../bindings/CheckItemStatus"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -30,12 +33,22 @@ import {
   type ChecksGroupBy,
 } from "../checksFilter"
 import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
-import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
-import { CheckDetailsBody } from "../components/CheckDetailsBody"
-import { CheckResultBadge } from "../components/CheckRunForm"
-import { ExpandingIconButton } from "../components/ExpandingIconButton"
-import { MarkdownBody } from "../components/MarkdownBody"
-import { RunCheckModal } from "../components/RunCheckModal"
+import {
+  computeCheckCoverage,
+  computeRunCoverage,
+  getEffectiveSections,
+  latestAgentRun,
+  latestHumanRunWithItems,
+} from "../checkStructure"
+import {
+  AgentResultIconPill,
+  HumanResultIconPill,
+  SplitCoveragePill,
+  UntestedCountPill,
+} from "../components/CheckBadges"
+import { CheckEditorPane } from "../components/CheckEditorPane"
+import { CheckHistoryList } from "../components/CheckHistoryList"
+import { CheckRunnerPane } from "../components/CheckRunnerPane"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { useCheckMutation, useChecks } from "../queries"
@@ -43,11 +56,10 @@ import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
 
-const fieldClass =
-  "rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
+type WorkspaceTab = "run" | "history" | "edit"
 
 const selectClass =
-  "h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
+  "h-7 flex-1 min-w-0 rounded-md border border-line bg-input px-2 text-[11px] text-fg-secondary"
 
 const STATUS_GROUP_META: Record<CheckStatusBucket, { label: string; pillClass: string }> = {
   failed: {
@@ -97,7 +109,11 @@ function groupPresentation(group: ChecksGroup): { label: string; pillClass: stri
   return { label: strings.checks.allChecksHeading, pillClass: "" }
 }
 
-/** A project's manual checks library: filters, groups, last result, Run, and run history. */
+/**
+ * Option B — Split Inbox Workspace for a project's manual checks library.
+ * Left rail holds search, filters (including `Has Untested Items`), grouping, and icon-scannable
+ * rows; right pane runs checks live, inspects immutable walk-back history, or edits structure.
+ */
 export function ChecksView({
   project,
   tasks,
@@ -112,17 +128,18 @@ export function ChecksView({
   const { data: checks = [] } = useChecks(project.uid)
   const mutation = useCheckMutation()
   const { pushToast } = useToast()
-  const [expanded, setExpanded] = useState<string | null>(null)
-  const [runningCheckId, setRunningCheckId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
-  const [composing, setComposing] = useState(false)
-  const [title, setTitle] = useState("")
-  const [steps, setSteps] = useState("")
-  const [expected, setExpected] = useState("")
+
   const [filters, setFiltersState] = useState<ChecksFilterState>(() =>
     loadChecksFilter(project.uid),
   )
+  const [selectedCheckId, setSelectedCheckId] = useState<string | null>(null)
+  const [tab, setTab] = useState<WorkspaceTab>("run")
+  const [composing, setComposing] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+  const [liveStatesByCheck, setLiveStatesByCheck] = useState<
+    Record<string, Record<string, CheckItemStatus>>
+  >({})
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -140,7 +157,8 @@ export function ChecksView({
     })
   }
 
-  const clearFilters = () => updateFilters({ search: "", status: "all", tasks: "all" })
+  const clearFilters = () =>
+    updateFilters({ search: "", status: "all", tasks: "all", hasUntestedOnly: false })
 
   const toggleGroupCollapsed = (groupKey: string) => {
     setCollapsedGroups((prev) => {
@@ -156,21 +174,6 @@ export function ChecksView({
 
   const fail = (error: unknown) =>
     pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    try {
-      await mutation.mutateAsync({
-        run: () => createCheck(project.uid, { title, steps, expected }),
-      })
-      setTitle("")
-      setSteps("")
-      setExpected("")
-      setComposing(false)
-    } catch (error) {
-      fail(error)
-    }
-  }
 
   const importFile = async () => {
     try {
@@ -188,70 +191,153 @@ export function ChecksView({
 
   const taskIndex = useMemo(() => buildTaskIndex(tasks), [tasks])
   const taskRecord = (id: string) => taskIndex.get(id.toLowerCase())
-  const taskButton = (id: string) => {
-    const record = taskRecord(id)
-    return (
-      <TaskReference
-        key={id}
-        as="button"
-        type="button"
-        taskId={id}
-        projectUid={project.uid}
-        record={record}
-        onClick={() => record && onSelectTask(record)}
-        className="shrink-0 font-mono whitespace-nowrap text-fg-secondary hover:underline"
-      >
-        <TaskId id={id} />
-      </TaskReference>
-    )
-  }
-  const openTaskById = (id: string) => {
-    const record = taskRecord(id)
-    if (record) {
-      onSelectTask(record)
-    }
-  }
-  const runningSummary = runningCheckId
-    ? checks.find((item) => item.check.id === runningCheckId)
-    : undefined
 
-  const outstanding = (summary: CheckSummary) => summary.outstanding_for.length > 0
-  const waiting = useMemo(() => checks.filter(outstanding), [checks])
   const groups = useMemo(
     () => filterAndGroupChecks(checks, tasks, filters),
     [checks, tasks, filters],
   )
-  const filteredCount = groups.reduce((sum, group) => sum + group.items.length, 0)
+  const flatFiltered = useMemo(() => groups.flatMap((g) => g.items), [groups])
   const filteredActive = hasActiveChecksFilter(filters)
+  const waitingFiltered = useMemo(
+    () => flatFiltered.filter((s) => s.outstanding_for.length > 0),
+    [flatFiltered],
+  )
+  const libraryFiltered = useMemo(
+    () => flatFiltered.filter((s) => s.outstanding_for.length === 0),
+    [flatFiltered],
+  )
 
-  const renderCheckListCard = (items: ReadonlyArray<CheckSummary>) => (
-    <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
-      {items.map((summary) => {
-        const { check } = summary
-        return (
-          <CheckRow
-            key={check.id}
-            summary={summary}
-            expanded={expanded === check.id}
-            onToggleExpand={() => setExpanded(expanded === check.id ? null : check.id)}
-            onRun={() => setRunningCheckId(check.id)}
-            onDelete={() => setDeleteTarget(summary)}
-            onOpenTask={openTaskById}
-            taskButton={taskButton}
-          />
-        )
-      })}
-    </ul>
+  const activeSummary = useMemo(() => {
+    if (composing) {
+      return null
+    }
+    if (selectedCheckId) {
+      const match = flatFiltered.find((s) => s.check.id === selectedCheckId)
+      if (match) {
+        return match
+      }
+      const inAll = checks.find((s) => s.check.id === selectedCheckId)
+      if (inAll && !filteredActive) {
+        return inAll
+      }
+    }
+    return flatFiltered[0] ?? null
+  }, [composing, selectedCheckId, flatFiltered, checks, filteredActive])
+
+  const selectCheck = (id: string) => {
+    setComposing(false)
+    setSelectedCheckId(id)
+  }
+
+  const handleRecorded = (checkId: string, move: "none" | "done" | "back") => {
+    setLiveStatesByCheck((prev) => {
+      const next = { ...prev }
+      delete next[checkId]
+      return next
+    })
+    if (move === "done") {
+      const nextWaiting = checks.find(
+        (s) => s.check.id !== checkId && s.outstanding_for.length > 0,
+      )
+      if (nextWaiting) {
+        setSelectedCheckId(nextWaiting.check.id)
+      }
+    }
+  }
+
+  const renderQueueRow = (summary: CheckSummary) => {
+    const { check } = summary
+    const isWaiting = summary.outstanding_for.length > 0
+    const isSelected = !composing && activeSummary?.check.id === check.id
+    const effective = getEffectiveSections(check)
+    const liveTicks = liveStatesByCheck[check.id]
+    const hasLiveTicks =
+      liveTicks && Object.values(liveTicks).some((status) => status !== "untested")
+    const lastHumanItems = latestHumanRunWithItems(check)
+    const lastAgent = latestAgentRun(check)
+
+    const coverage =
+      !isWaiting && lastHumanItems && !hasLiveTicks
+        ? computeRunCoverage(lastHumanItems)
+        : computeCheckCoverage(effective.sections, liveTicks ?? {})
+    const untestedLast =
+      !isWaiting && lastHumanItems && coverage && !hasLiveTicks ? coverage.untested : 0
+    const firstTaskId = isWaiting ? summary.outstanding_for[0] : check.tasks[0]
+    const extraTaskCount = (isWaiting ? summary.outstanding_for.length : check.tasks.length) - 1
+
+    return (
+      <li key={check.id}>
+        <button
+          type="button"
+          onClick={() => selectCheck(check.id)}
+          className={`flex w-full flex-col gap-2 rounded-lg border p-2.5 text-left transition-colors ${
+            isSelected
+              ? "border-accent-border bg-accent-soft"
+              : "border-line bg-card hover:border-line-strong"
+          }`}
+        >
+          <span className="line-clamp-2 text-xs leading-snug font-medium text-fg">
+            {check.title}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {firstTaskId ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-accent">
+                <TaskId id={firstTaskId} />
+                {extraTaskCount > 0 ? (
+                  <span className="text-fg-muted">+{extraTaskCount}</span>
+                ) : null}
+              </span>
+            ) : null}
+            {!isWaiting && lastHumanItems ? (
+              <HumanResultIconPill
+                result={lastHumanItems.result}
+                tooltip={strings.checks.humanRunTooltip(
+                  lastHumanItems.result === "passed"
+                    ? strings.checks.passed
+                    : lastHumanItems.result === "failed"
+                      ? strings.checks.failed
+                      : strings.checks.partial,
+                  lastHumanItems.author,
+                  formatShortDate(lastHumanItems.ran_at),
+                )}
+              />
+            ) : null}
+            {coverage ? (
+              <SplitCoveragePill
+                coverage={coverage}
+                isLegacy={effective.isLegacy && (!lastHumanItems || Boolean(hasLiveTicks))}
+              />
+            ) : null}
+            <span className="ml-auto inline-flex items-center gap-1">
+              {untestedLast > 0 ? <UntestedCountPill count={untestedLast} /> : null}
+              {isWaiting && lastAgent ? (
+                <AgentResultIconPill
+                  result={lastAgent.result}
+                  author={lastAgent.author}
+                  date={formatShortDate(lastAgent.ran_at)}
+                />
+              ) : null}
+            </span>
+          </div>
+        </button>
+      </li>
+    )
+  }
+
+  const activeIsOutstanding = Boolean(activeSummary && activeSummary.outstanding_for.length > 0)
+  const activeIsLegacy = Boolean(
+    activeSummary && getEffectiveSections(activeSummary.check).isLegacy,
   )
 
   return (
-    <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-4 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {checks.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+    <div className="flex min-h-0 flex-1 overflow-hidden border-t border-line">
+      {/* Left Queue Rail */}
+      <aside className="flex w-80 shrink-0 min-h-0 flex-col border-r border-line bg-surface">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2.5">
+          <div className="flex items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
               <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
+                className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-fg-muted"
                 aria-hidden="true"
               />
               <input
@@ -261,10 +347,50 @@ export function ChecksView({
                 onChange={(event) => updateFilters({ search: event.target.value })}
                 aria-label={strings.checks.searchPlaceholder}
                 placeholder={strings.checks.searchPlaceholder}
-                className="h-8 w-48 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+                className="h-7 w-full rounded-md border border-line bg-input pr-2 pl-7 text-xs text-fg placeholder:text-fg-muted"
               />
             </div>
+            <button
+              type="button"
+              data-tooltip={strings.checks.importTesting}
+              aria-label={strings.checks.importTesting}
+              onClick={() => void importFile()}
+              className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-input text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            >
+              <Import className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-tooltip={strings.checks.newCheck}
+              aria-label={strings.checks.newCheck}
+              onClick={() => {
+                setComposing(true)
+                setTab("edit")
+              }}
+              className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-fill text-on-accent transition-colors hover:bg-accent-fill-hover"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
 
+          <button
+            type="button"
+            aria-pressed={filters.hasUntestedOnly}
+            onClick={() => updateFilters({ hasUntestedOnly: !filters.hasUntestedOnly })}
+            className={`koma-pressable flex h-7 w-full items-center justify-between rounded-md border px-2 text-[11px] font-medium transition-colors ${
+              filters.hasUntestedOnly
+                ? "border-warning-border bg-warning-soft text-warning"
+                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <CircleDashed className="size-3 shrink-0" aria-hidden="true" />
+              <span>{strings.checks.hasUntestedItems}</span>
+            </span>
+            <span>{filters.hasUntestedOnly ? "On" : "Off"}</span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
             <select
               aria-label={strings.checks.statusFilterLabel}
               value={filters.status}
@@ -280,13 +406,10 @@ export function ChecksView({
               <option value="none">{strings.checks.neverRun}</option>
               <option value="passed">{strings.checks.passed}</option>
             </select>
-
             <select
               aria-label={strings.checks.tasksFilterLabel}
               value={filters.tasks}
-              onChange={(event) =>
-                updateFilters({ tasks: event.target.value as CheckTasksFilter })
-              }
+              onChange={(event) => updateFilters({ tasks: event.target.value as CheckTasksFilter })}
               className={selectClass}
             >
               <option value="all">{strings.checks.allTasks}</option>
@@ -295,7 +418,9 @@ export function ChecksView({
               <option value="done">{strings.checks.doneTasks}</option>
               <option value="unlinked">{strings.checks.unlinkedTasks}</option>
             </select>
+          </div>
 
+          <div className="flex items-center justify-between gap-2">
             <SegmentedControl<ChecksGroupBy>
               label={strings.checks.groupByLabel}
               hideLabel
@@ -307,206 +432,265 @@ export function ChecksView({
               value={filters.groupBy}
               onChange={(groupBy) => updateFilters({ groupBy })}
             />
-
             {filteredActive ? (
-              <>
-                <ExpandingIconButton
-                  actionId="clearFilters"
-                  label={strings.actions.clearFilters}
-                  tone="ghost"
-                  onClick={clearFilters}
-                />
-                <span className="tabular-nums text-xs text-fg-muted">
-                  {filteredCount} {strings.checks.showingOf} {checks.length}
-                </span>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void importFile()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-          >
-            <Import className="size-3.5" aria-hidden="true" />
-            <span>{strings.checks.importTesting}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setComposing(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>{strings.checks.newCheck}</span>
-          </button>
-        </div>
-      </div>
-
-      {composing ? (
-        <form
-          onSubmit={(event) => void submit(event)}
-          className="flex max-w-2xl flex-col gap-2 rounded-xl border border-line bg-card p-4"
-        >
-          <input
-            type="text"
-            autoFocus
-            required
-            aria-label={strings.checks.titleLabel}
-            placeholder={strings.checks.titlePlaceholder}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            className={`h-8 ${fieldClass}`}
-          />
-          <AutoGrowTextarea
-            rows={3}
-            aria-label={strings.checks.stepsLabel}
-            placeholder={strings.checks.stepsLabel}
-            value={steps}
-            onChange={(event) => setSteps(event.target.value)}
-            className={`resize-y ${fieldClass}`}
-          />
-          <AutoGrowTextarea
-            rows={2}
-            aria-label={strings.checks.expectedLabel}
-            placeholder={strings.checks.expectedLabel}
-            value={expected}
-            onChange={(event) => setExpected(event.target.value)}
-            className={`resize-y ${fieldClass}`}
-          />
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setComposing(false)}
-              className="h-8 rounded-lg px-3 text-sm font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
-            >
-              {strings.actions.cancel}
-            </button>
-            <button
-              type="submit"
-              disabled={!title.trim()}
-              className="h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-            >
-              {strings.checks.createCheck}
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {checks.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <FlaskConical className="size-8 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">{strings.checks.emptyTitle}</h2>
-          <p className="text-xs text-fg-secondary">{strings.checks.emptyBody}</p>
-        </div>
-      ) : (
-        <>
-          {!filteredActive && waiting.length > 0 ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
-                <FlaskConical className="size-4 text-warning" aria-hidden="true" />
-                {strings.checks.waitingHeading}
-                <span className="tabular-nums rounded-full border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] leading-none font-medium text-warning">
-                  {waiting.length}
-                </span>
-              </h2>
-              <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(22rem,1fr))]">
-                {waiting.map((summary) => (
-                  <WaitingCheckCard
-                    key={summary.check.id}
-                    summary={summary}
-                    taskRecord={taskRecord}
-                    taskButton={taskButton}
-                    onRun={() => setRunningCheckId(summary.check.id)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {filteredCount === 0 ? (
-            <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-              <FlaskConical className="size-8 text-fg-muted" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-fg">{strings.checks.noMatchesTitle}</h2>
-              <p className="text-xs text-fg-secondary">{strings.checks.noMatchesBody}</p>
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                className="inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
               >
-                <X className="size-3.5" aria-hidden="true" />
+                <X className="size-3" aria-hidden="true" />
+                <span>{strings.actions.clearFilters}</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5">
+          {checks.length === 0 ? (
+            <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-card p-4">
+              <FlaskConical className="size-6 text-fg-muted" aria-hidden="true" />
+              <h2 className="text-xs font-semibold text-fg">{strings.checks.emptyTitle}</h2>
+              <p className="text-[11px] leading-relaxed text-fg-secondary">
+                {strings.checks.emptyBody}
+              </p>
+            </div>
+          ) : flatFiltered.length === 0 ? (
+            <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-card p-4">
+              <FlaskConical className="size-6 text-fg-muted" aria-hidden="true" />
+              <h2 className="text-xs font-semibold text-fg">{strings.checks.noMatchesTitle}</h2>
+              <p className="text-[11px] text-fg-secondary">{strings.checks.noMatchesBody}</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary hover:border-line-strong hover:text-fg"
+              >
+                <X className="size-3" aria-hidden="true" />
                 <span>{strings.actions.clearFilters}</span>
               </button>
             </div>
           ) : filters.groupBy === "none" ? (
-            <section className="flex flex-col gap-2">
-              {!filteredActive && waiting.length > 0 ? (
-                <h2 className="text-sm font-semibold text-fg">{strings.checks.allChecksHeading}</h2>
+            <>
+              {waitingFiltered.length > 0 ? (
+                <section className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between px-1 text-[11px] font-semibold tracking-wider text-warning uppercase">
+                    <span>{strings.checks.waitingHeading}</span>
+                    <span className="tabular-nums">{waitingFiltered.length}</span>
+                  </div>
+                  <ul className="flex flex-col gap-1.5">{waitingFiltered.map(renderQueueRow)}</ul>
+                </section>
               ) : null}
-              {renderCheckListCard(groups[0].items)}
-            </section>
+              {libraryFiltered.length > 0 ? (
+                <section className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+                    <span>{strings.checks.libraryHeading}</span>
+                    <span className="tabular-nums">{libraryFiltered.length}</span>
+                  </div>
+                  <ul className="flex flex-col gap-1.5">{libraryFiltered.map(renderQueueRow)}</ul>
+                </section>
+              ) : null}
+            </>
           ) : (
-            <div className="flex flex-col gap-4">
-              {groups.map((group) => {
-                const groupKey = `${group.kind}:${group.key}`
-                const collapsed = collapsedGroups.has(groupKey)
-                const { label, pillClass } = groupPresentation(group)
-                return (
-                  <section key={groupKey} className="flex flex-col gap-2">
-                    <button
-                      type="button"
-                      aria-expanded={!collapsed}
-                      onClick={() => toggleGroupCollapsed(groupKey)}
-                      className="flex w-fit items-center gap-2 rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-input"
+            groups.map((group) => {
+              const groupKey = `${group.kind}:${group.key}`
+              const collapsed = collapsedGroups.has(groupKey)
+              const { label, pillClass } = groupPresentation(group)
+              return (
+                <section key={groupKey} className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    onClick={() => toggleGroupCollapsed(groupKey)}
+                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors hover:bg-input"
+                  >
+                    {collapsed ? (
+                      <ChevronRight className="size-3.5 text-fg-muted" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5 text-fg-muted" aria-hidden="true" />
+                    )}
+                    <span
+                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium ${pillClass}`}
                     >
-                      {collapsed ? (
-                        <ChevronRight className="size-3.5 text-fg-muted" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="size-3.5 text-fg-muted" aria-hidden="true" />
-                      )}
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${pillClass}`}
-                      >
-                        {label}
-                      </span>
-                      <span className="tabular-nums rounded-full border border-line bg-input px-1.5 py-0.5 text-[11px] leading-none font-medium text-fg-secondary">
-                        {group.items.length}
-                      </span>
-                    </button>
-                    {!collapsed ? renderCheckListCard(group.items) : null}
-                  </section>
-                )
-              })}
-            </div>
+                      {label}
+                    </span>
+                    <span className="tabular-nums ml-auto text-[11px] text-fg-muted">
+                      {group.items.length}
+                    </span>
+                  </button>
+                  {!collapsed ? (
+                    <ul className="flex flex-col gap-1.5">{group.items.map(renderQueueRow)}</ul>
+                  ) : null}
+                </section>
+              )
+            })
           )}
-        </>
-      )}
+        </div>
+      </aside>
 
-      {runningSummary ? (
-        <RunCheckModal
-          key={runningSummary.check.id}
-          projectUid={project.uid}
-          summary={runningSummary}
-          gatedTaskIds={runningSummary.outstanding_for}
-          gatedTasks={runningSummary.outstanding_for.map((id) => {
-            const record = taskRecord(id)
-            return {
-              id,
-              title: record?.task.title,
-              reviewSince: record?.task.review_since,
-            }
-          })}
-          otherOutstanding={otherOutstandingChecksFromSummaries(
-            runningSummary.check.id,
-            runningSummary.outstanding_for,
-            checks,
-            (id) => taskRecord(id)?.task.id ?? id,
-          )}
-          onOpenTask={openTaskById}
-          onClose={() => setRunningCheckId(null)}
-        />
-      ) : null}
+      {/* Right Live Workspace Pane */}
+      <section className="flex min-h-0 flex-1 flex-col bg-bg">
+        {composing ? (
+          <>
+            <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
+                <FlaskConical className="size-4 text-accent" aria-hidden="true" />
+                <span>{strings.checks.createCheck}</span>
+              </h2>
+            </header>
+            <CheckEditorPane
+              key="create-check"
+              projectUid={project.uid}
+              mode="create"
+              onCancel={() => {
+                setComposing(false)
+                setTab("run")
+              }}
+              onSaved={(saved) => {
+                setComposing(false)
+                setSelectedCheckId(saved.id)
+                setTab("run")
+              }}
+            />
+          </>
+        ) : !activeSummary ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+            <FlaskConical className="size-8 text-fg-muted" aria-hidden="true" />
+            <p className="text-xs text-fg-muted">{strings.checks.selectCheckEmpty}</p>
+          </div>
+        ) : (
+          <>
+            <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FlaskConical
+                    className={`size-4 shrink-0 ${
+                      activeIsOutstanding ? "text-warning" : "text-success"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <h2 className="min-w-0 truncate text-sm font-semibold text-fg">
+                    {activeSummary.check.title}
+                  </h2>
+                  {activeIsOutstanding ? (
+                    <span className="inline-flex h-5 shrink-0 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning">
+                      {strings.checks.needsTesting}
+                    </span>
+                  ) : (
+                    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-success-border bg-success-soft px-1.5 text-[11px] leading-none font-medium text-success">
+                      <Check className="size-2.5 shrink-0" aria-hidden="true" />
+                      <span>{strings.checks.verifiedBadge}</span>
+                    </span>
+                  )}
+                  {activeIsLegacy ? (
+                    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] leading-none font-medium text-fg-secondary">
+                      <FileText className="size-3 shrink-0" aria-hidden="true" />
+                      <span>{strings.checks.legacyBadge}</span>
+                    </span>
+                  ) : null}
+                </div>
+
+                {activeSummary.check.tasks.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {activeSummary.check.tasks.map((id) => {
+                      const record = taskRecord(id)
+                      const isGated = activeSummary.outstanding_for.includes(id)
+                      return (
+                        <span key={id} className="inline-flex min-w-0 items-center gap-1.5">
+                          <TaskReference
+                            as="button"
+                            type="button"
+                            taskId={id}
+                            projectUid={project.uid}
+                            record={record}
+                            onClick={() => record && onSelectTask(record)}
+                            className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-accent hover:underline"
+                          >
+                            <TaskId id={id} />
+                          </TaskReference>
+                          {record ? (
+                            <span className="max-w-xs truncate text-fg-secondary">
+                              {record.task.title}
+                            </span>
+                          ) : null}
+                          {isGated && record?.task.review_since ? (
+                            <span className="tabular-nums text-[11px] text-fg-muted">
+                              {strings.checks.inReviewSince}{" "}
+                              {formatShortDate(record.task.review_since)}
+                            </span>
+                          ) : null}
+                        </span>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[11px]">
+                  {(["run", "history", "edit"] as const).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setTab(item)}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        tab === item ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
+                      }`}
+                    >
+                      {item === "run"
+                        ? strings.checks.tabRun
+                        : item === "history"
+                          ? `${strings.checks.tabHistory} (${activeSummary.check.runs.length})`
+                          : strings.checks.tabEdit}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  data-tooltip={strings.checks.deleteCheck}
+                  aria-label={strings.checks.deleteCheck}
+                  onClick={() => setDeleteTarget(activeSummary)}
+                  className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-input text-fg-muted transition-colors hover:border-danger-border hover:text-danger"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </header>
+
+            {tab === "run" ? (
+              <CheckRunnerPane
+                key={activeSummary.check.id}
+                projectUid={project.uid}
+                summary={activeSummary}
+                gatedTaskIds={activeSummary.outstanding_for}
+                otherOutstanding={otherOutstandingChecksFromSummaries(
+                  activeSummary.check.id,
+                  activeSummary.outstanding_for,
+                  checks,
+                  (id) => taskRecord(id)?.task.id ?? id,
+                )}
+                onLiveStatesChange={(states) =>
+                  setLiveStatesByCheck((prev) => ({
+                    ...prev,
+                    [activeSummary.check.id]: states,
+                  }))
+                }
+                onRecorded={(move) => handleRecorded(activeSummary.check.id, move)}
+              />
+            ) : tab === "history" ? (
+              <div className="koma-scroll flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+                <CheckHistoryList check={activeSummary.check} />
+              </div>
+            ) : (
+              <CheckEditorPane
+                key={`edit-${activeSummary.check.id}`}
+                projectUid={project.uid}
+                mode="edit"
+                check={activeSummary.check}
+                onSaved={() => setTab("run")}
+              />
+            )}
+          </>
+        )}
+      </section>
 
       {deleteTarget ? (
         <DeleteCheckDialog
@@ -518,6 +702,11 @@ export function ChecksView({
             setDeleteTarget(null)
             void mutation
               .mutateAsync({ run: () => deleteCheck(project.uid, target.check.id) })
+              .then(() => {
+                if (selectedCheckId === target.check.id) {
+                  setSelectedCheckId(null)
+                }
+              })
               .catch(fail)
           }}
         />
@@ -593,166 +782,5 @@ function DeleteCheckDialog({
       </div>
     </div>,
     document.body,
-  )
-}
-
-/** One expandable row in the checks list with last result, Run modal trigger, and history. */
-function CheckRow({
-  summary,
-  expanded,
-  onToggleExpand,
-  onRun,
-  onDelete,
-  onOpenTask,
-  taskButton,
-}: {
-  summary: CheckSummary
-  expanded: boolean
-  onToggleExpand: () => void
-  onRun: () => void
-  onDelete: () => void
-  onOpenTask: (id: string) => void
-  taskButton: (id: string) => ReactNode
-}) {
-  const { check } = summary
-  const isOutstanding = summary.outstanding_for.length > 0
-
-  return (
-    <li className="flex flex-col gap-2 px-3 py-2.5">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={check.title}
-          onClick={onToggleExpand}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        >
-          {expanded ? (
-            <ChevronDown className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-          )}
-          <span className="truncate text-[13px] font-medium text-fg">{check.title}</span>
-          {isOutstanding ? (
-            <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning">
-              <FlaskConical className="size-2.5" aria-hidden="true" />
-              {strings.checks.needsTesting}
-            </span>
-          ) : null}
-        </button>
-        <CheckResultBadge result={summary.last_run?.result} />
-        {summary.last_run ? (
-          <span className="tabular-nums shrink-0 text-xs text-fg-muted">
-            {formatShortDate(summary.last_run.ran_at)} · {summary.last_run.author}
-          </span>
-        ) : null}
-        <button
-          type="button"
-          onClick={onRun}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-        >
-          <Play className="size-3" aria-hidden="true" />
-          <span>{strings.checks.run}</span>
-        </button>
-      </div>
-
-      {expanded ? (
-        <div className="flex flex-col gap-2 pl-5">
-          <CheckDetailsBody
-            check={check}
-            onOpenTask={onOpenTask}
-            linkedTasksSlot={
-              check.tasks.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
-                  <span>{strings.checks.linkedTasks}:</span>
-                  {check.tasks.map(taskButton)}
-                </div>
-              ) : null
-            }
-          />
-          <button
-            type="button"
-            onClick={onDelete}
-            className="inline-flex h-7 w-fit items-center gap-1 rounded px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-danger"
-          >
-            <Trash2 className="size-3" aria-hidden="true" />
-            <span>{strings.checks.deleteCheck}</span>
-          </button>
-        </div>
-      ) : null}
-    </li>
-  )
-}
-
-/** A check waiting on the user: what to test, the tasks it holds in Review, and Run. */
-function WaitingCheckCard({
-  summary,
-  taskRecord,
-  taskButton,
-  onRun,
-}: {
-  summary: CheckSummary
-  taskRecord: (id: string) => TaskRecord | undefined
-  taskButton: (id: string) => ReactNode
-  onRun: () => void
-}) {
-  const { check } = summary
-  const agentRun = [...check.runs].reverse().find((run) => run.author_type === "agent")
-  return (
-    <li className="flex flex-col gap-2.5 rounded-xl border border-warning-border bg-card p-4">
-      <div className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 text-sm font-medium text-fg">{check.title}</span>
-        <button
-          type="button"
-          onClick={onRun}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-        >
-          <Play className="size-3" aria-hidden="true" />
-          <span>{strings.checks.run}</span>
-        </button>
-      </div>
-      <ul className="flex flex-col gap-1">
-        {summary.outstanding_for.map((id) => {
-          const record = taskRecord(id)
-          return (
-            <li key={id} className="flex min-w-0 items-baseline gap-2 text-xs">
-              {taskButton(id)}
-              <span className="min-w-0 truncate text-fg-secondary">{record?.task.title}</span>
-              {record?.task.review_since ? (
-                <span className="tabular-nums ml-auto shrink-0 text-fg-muted">
-                  {strings.checks.inReviewSince} {formatShortDate(record.task.review_since)}
-                </span>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-      {check.steps.trim() ? (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-fg-muted">{strings.checks.stepsLabel}</span>
-          <MarkdownBody content={check.steps} className="text-xs text-fg-secondary" />
-        </div>
-      ) : null}
-      {check.expected.trim() ? (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-fg-muted">{strings.checks.expectedLabel}</span>
-          <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
-        </div>
-      ) : null}
-      {agentRun ? (
-        <div className="flex flex-col gap-0.5 border-t border-line pt-2">
-          <span className="flex items-center gap-2 text-[11px] font-medium text-fg-muted">
-            {strings.checks.latestAgentRun}
-            <CheckResultBadge result={agentRun.result} />
-            <span className="tabular-nums">
-              {formatShortDate(agentRun.ran_at)} · {agentRun.author}
-            </span>
-          </span>
-          {agentRun.evidence ? (
-            <p className="text-xs text-fg-secondary select-text">{agentRun.evidence}</p>
-          ) : null}
-        </div>
-      ) : null}
-    </li>
   )
 }

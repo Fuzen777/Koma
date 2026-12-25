@@ -1,58 +1,86 @@
-import { useState, type ReactNode } from "react"
-import { ChevronDown, ChevronRight } from "lucide-react"
+import { type ReactNode } from "react"
 import type { Check } from "../bindings/Check"
+import { hasStructuredItems, latestAgentRun } from "../checkStructure"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
-import { CheckResultBadge } from "./CheckRunForm"
+import { AgentResultIconPill, TierIcon } from "./CheckBadges"
+import { CheckHistoryList } from "./CheckHistoryList"
 import { MarkdownBody } from "./MarkdownBody"
 
 interface CheckDetailsBodyProps {
   check: Check
-  /** Optional override for `check.steps` (used by `RunCheckModal`'s ephemeral checklist scratchpad). */
-  stepsContent?: string
-  onToggleStepsChecklist?: (nextMarkdown: string) => void
-  /** Extra badge or pill shown on the right of the Steps heading (e.g. checked progress). */
-  stepsHeaderExtra?: ReactNode
   linkedTasksSlot?: ReactNode
   showLatestAgentRun?: boolean
-  collapsibleHistory?: boolean
   onOpenTask?: (idOrAlias: string) => void
 }
 
 /**
- * Shared read-only check details block rendered inside expandable `TaskChecksSection` rows,
- * `ChecksView`'s library rows, and `RunCheckModal`.
+ * Shared read-only check details block used inside expandable `TaskChecksSection` rows.
+ * Renders structured `Main` / `Sub` tiers when present (with `Target` / `GitBranch` icons) or
+ * falls back to legacy Markdown, paired with immutable `CheckHistoryList`.
  */
 export function CheckDetailsBody({
   check,
-  stepsContent,
-  onToggleStepsChecklist,
-  stepsHeaderExtra,
   linkedTasksSlot,
   showLatestAgentRun = false,
-  collapsibleHistory = false,
   onOpenTask,
 }: CheckDetailsBodyProps) {
-  const [historyOpen, setHistoryOpen] = useState(!collapsibleHistory)
-  const effectiveSteps = stepsContent ?? check.steps
-  const agentRun = showLatestAgentRun
-    ? [...check.runs].reverse().find((run) => run.author_type === "agent")
-    : undefined
-  const reversedRuns = check.runs.length > 0 ? [...check.runs].reverse() : []
+  const isStructured = hasStructuredItems(check.sections) && Boolean(check.sections)
+  const agentRun = showLatestAgentRun ? latestAgentRun(check) : null
 
   return (
     <div className="flex flex-col gap-3">
-      {effectiveSteps.trim() ? (
+      {isStructured && check.sections ? (
+        <div className="flex flex-col gap-2">
+          {(["main", "sub"] as const).map((tier) => {
+            const groups = check.sections![tier]
+            if (groups.length === 0) {
+              return null
+            }
+            const isMain = tier === "main"
+            return (
+              <div
+                key={tier}
+                className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-2.5"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-secondary">
+                  <span className={isMain ? "text-accent" : "text-fg-muted"}>
+                    <TierIcon tier={tier} className="size-3" />
+                  </span>
+                  <span>
+                    {isMain ? strings.checks.mainTierHeading : strings.checks.subTierHeading}
+                  </span>
+                </div>
+                {groups.map((group, groupIndex) => (
+                  <div key={`${tier}-${groupIndex}`} className="flex flex-col gap-1">
+                    {group.header ? (
+                      <span className="text-[11px] font-medium text-fg-muted uppercase">
+                        {group.header}
+                      </span>
+                    ) : null}
+                    <ul className="flex flex-col gap-1 pl-1">
+                      {group.items.map((item) => (
+                        <li key={item.id} className="text-xs text-fg">
+                          <span>• {item.text}</span>
+                          {item.expected ? (
+                            <span className="ml-1.5 text-[11px] text-fg-secondary">
+                              — {item.expected}
+                            </span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
+        </div>
+      ) : check.steps.trim() ? (
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-fg-muted">
-              {strings.checks.stepsLabel}
-            </span>
-            {stepsHeaderExtra}
-          </div>
+          <span className="text-[11px] font-medium text-fg-muted">{strings.checks.stepsLabel}</span>
           <MarkdownBody
-            content={effectiveSteps}
-            onToggleChecklist={onToggleStepsChecklist}
+            content={check.steps}
             onOpenTask={onOpenTask}
             className="text-xs text-fg-secondary"
           />
@@ -75,59 +103,30 @@ export function CheckDetailsBody({
       {linkedTasksSlot}
 
       {agentRun ? (
-        <div className="flex flex-col gap-0.5 rounded-lg border border-line bg-surface px-3 py-2">
-          <span className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-fg-muted">
-            <span>{strings.checks.latestAgentRun}</span>
-            <CheckResultBadge result={agentRun.result} />
-            <span className="tabular-nums">
-              {formatShortDate(agentRun.ran_at)} · {agentRun.author}
+        <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <AgentResultIconPill
+              result={agentRun.result}
+              author={agentRun.author}
+              date={formatShortDate(agentRun.ran_at)}
+            />
+            <span className="font-medium text-fg">{agentRun.author}</span>
+            <span className="tabular-nums text-[11px] text-fg-muted">
+              {formatShortDate(agentRun.ran_at)}
             </span>
-          </span>
+          </div>
           {agentRun.evidence ? (
             <p className="text-xs text-fg-secondary select-text">{agentRun.evidence}</p>
           ) : null}
         </div>
       ) : null}
 
-      {reversedRuns.length > 0 ? (
+      {check.runs.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          {collapsibleHistory ? (
-            <button
-              type="button"
-              aria-expanded={historyOpen}
-              onClick={() => setHistoryOpen((prev) => !prev)}
-              className="flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
-            >
-              {historyOpen ? (
-                <ChevronDown className="size-3" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="size-3" aria-hidden="true" />
-              )}
-              <span>
-                {strings.checks.runHistoryHeading} ({reversedRuns.length})
-              </span>
-            </button>
-          ) : (
-            <span className="text-[11px] font-medium text-fg-muted">
-              {strings.checks.runHistoryHeading}
-            </span>
-          )}
-          {historyOpen ? (
-            <ul className="flex flex-col gap-1.5">
-              {reversedRuns.map((run) => (
-                <li key={run.id} className="flex flex-wrap items-baseline gap-2 text-xs">
-                  <CheckResultBadge result={run.result} />
-                  <span className="tabular-nums text-fg-muted">
-                    {formatShortDate(run.ran_at)} · {run.author}
-                    {run.author_type === "agent" ? ` (${strings.checks.agentRun})` : ""}
-                  </span>
-                  {run.evidence ? (
-                    <span className="text-fg-secondary select-text">{run.evidence}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <span className="text-[11px] font-medium text-fg-muted">
+            {strings.checks.runHistoryHeading} ({check.runs.length})
+          </span>
+          <CheckHistoryList check={check} defaultExpandLatestHuman={false} />
         </div>
       ) : null}
     </div>

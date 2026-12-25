@@ -188,7 +188,7 @@ pub fn build_prime(
     text.push_str("1. Prefer MCP when connected (`koma_prime`, `koma_ready_tasks`), and fall back to CLI (`koma ready --json`) otherwise.\n");
     text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use MCP tools or `koma update` / `koma comment`.\n");
     text.push_str("3. Record progress in agent comments (`koma_update_task` with `comment`, or `koma_add_comment` / `koma comment`) instead of mutating task descriptions.\n");
-    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores) plus optional kebab-case Lucide `changelog_icon` (e.g. `app-window`); create manual checks with `koma_create_check` (and initial `run` evidence when applicable).\n");
+    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores) plus optional kebab-case Lucide `changelog_icon` (e.g. `app-window`); create structured manual checks with `koma_create_check` (`sections: { main, sub }` with optional subheaders & inline `expected`, plus initial `run` evidence) and revise them with `koma_update_check`.\n");
 
     let payload = PrimePayload {
         active_project: active_entry,
@@ -197,7 +197,7 @@ pub fn build_prime(
             "Inspect unblocked tasks with `koma_ready_tasks` (or `koma ready --json`).",
             "Fetch full task context and `@ID-###` mentions with `koma_get_task` (or `koma show <ID> --json`).",
             "Update tasks and log agent notes in one call via `koma_update_task` with `comment` (or `koma_add_comment` / `koma comment`).",
-            "Create manual checks and record initial agent evidence in one call via `koma_create_check` with `run`.",
+            "Create structured manual checks (`sections.main` / `sections.sub` with optional subheaders & inline `expected`) and initial agent evidence via `koma_create_check` (revise with `koma_update_check`).",
             "Verify branch consistency anytime with `koma_sync_status` (or `koma sync-status --json`).",
         ],
         mcp_tools: MCP_TOOL_NAMES.to_vec(),

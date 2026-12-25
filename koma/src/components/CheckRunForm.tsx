@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
+import { CircleDashed, FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
+import type { RecordRunItemInput } from "../bindings/RecordRunItemInput"
 import { formatApiError, getTaskDetail, recordCheckRun } from "../api"
 import { appendUncheckedToEvidence } from "../checkChecklist"
 import {
@@ -14,21 +15,20 @@ import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../qu
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
-import { projectNotificationTarget, taskNotificationTarget } from "../notificationTargets"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { SegmentedControl } from "./SegmentedControl"
 
 const secondaryButton =
-  "relative h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+  "koma-pressable relative h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 const primaryButton =
-  "relative h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+  "koma-pressable relative h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+const dangerButton =
+  "koma-pressable relative h-7 rounded bg-danger-fill px-2.5 text-xs font-medium text-on-danger transition-colors hover:bg-danger-fill-hover disabled:opacity-50"
 
 /**
- * Records a human run of a check: result and evidence. When the check gates tasks in Review,
- * Record & Mark Done only marks a task Done when all of its linked checks have passed (silently
- * skipping tasks that still have outstanding checks or a non-passing run), and shows a badge beside
- * the button when other checks remain. Record & Send Back moves gated tasks to the project's New
- * Task Status with the run as a comment.
+ * Records a human run of a check: result, optional evidence summary, and optional per-item
+ * snapshot results. When the check gates tasks in Review, Record & Mark Done only marks a task
+ * Done when all of its linked checks have passed (silently skipping tasks with remaining checks).
  */
 export function CheckRunForm({
   projectUid,
@@ -36,9 +36,17 @@ export function CheckRunForm({
   gatedTaskIds = [],
   otherOutstanding,
   uncheckedSteps,
+  controlledResult,
+  onResultChange,
+  isResultOverride = false,
+  untestedCount = 0,
+  itemResults,
+  onResetTicks,
   onBusyChange,
   variant = "card",
+  onCancel,
   onDone,
+  onRecorded,
 }: {
   projectUid: string
   checkId: string
@@ -46,14 +54,28 @@ export function CheckRunForm({
   gatedTaskIds?: ReadonlyArray<string>
   /** Remaining outstanding checks on gated tasks, for the badge beside Record & Mark Done. */
   otherOutstanding?: OtherOutstandingChecks
-  /** Unchecked checklist step labels from `RunCheckModal`'s scratchpad. */
+  /** Unchecked checklist step labels (optional fallback button). */
   uncheckedSteps?: ReadonlyArray<string>
+  /** Optional controlled result driven by the structured runner. */
+  controlledResult?: CheckResult
+  onResultChange?: (next: CheckResult) => void
+  /** Whether the controlled result was manually overridden. */
+  isResultOverride?: boolean
+  /** Count of untested items in the current structured run. */
+  untestedCount?: number
+  /** Per-item snapshot results sent to `record_check_run`. */
+  itemResults?: ReadonlyArray<RecordRunItemInput>
+  /** Optional Reset Ticks action rendered on the left of the footer action row. */
+  onResetTicks?: () => void
   /** Notified when recording starts or finishes so enclosing modals can lock dismissal. */
   onBusyChange?: (busy: boolean) => void
   variant?: "card" | "footer"
-  onDone: () => void
+  /** Optional Cancel button callback (omitted inside the persistent Split Inbox pane). */
+  onCancel?: () => void
+  onDone?: () => void
+  onRecorded?: (move: CheckRunMove) => void
 }) {
-  const [result, setResult] = useState<CheckResult>("passed")
+  const [internalResult, setInternalResult] = useState<CheckResult>("passed")
   const [evidence, setEvidence] = useState("")
   const [inFlight, setInFlight] = useState<CheckRunMove | null>(null)
   const mutation = useCheckMutation()
@@ -63,6 +85,8 @@ export function CheckRunForm({
   const { pushToast } = useToast()
   const config = projects.find((project) => project.uid === projectUid)?.config
   const author = settings?.comment_author_name ?? ""
+  const result = controlledResult ?? internalResult
+  const setResult = onResultChange ?? setInternalResult
 
   const fail = (error: unknown) =>
     pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
@@ -80,7 +104,6 @@ export function CheckRunForm({
     }
     const moved: string[] = []
     for (const taskId of gatedTaskIds) {
-      // Re-check fresh details after recording the run; skip silently if anything is still outstanding.
       const detail = await getTaskDetail(taskId, projectUid)
       if (detail.record.status_group === "done" || !allTaskChecksPassed(detail.checks)) {
         continue
@@ -108,24 +131,22 @@ export function CheckRunForm({
             evidence,
             author,
             author_type: "human",
-            send_back_tasks: move === "back" && gatedTaskIds.length > 0 ? [...gatedTaskIds] : undefined,
+            item_results: itemResults ? [...itemResults] : undefined,
+            send_back_tasks:
+              move === "back" && gatedTaskIds.length > 0 ? [...gatedTaskIds] : undefined,
           }),
       })
       const moved = await moveGatedTasks(move)
       if (moved.length > 0) {
-        const projectName = projects.find((project) => project.uid === projectUid)?.name ?? ""
         pushToast({
           tone: "success",
           title: move === "done" ? strings.checks.movedDoneTitle : strings.checks.sentBackTitle,
           message: moved.join(", "),
-          detail: projectName || undefined,
-          target:
-            moved.length === 1
-              ? taskNotificationTarget(moved[0], projectName, projectUid)
-              : projectNotificationTarget(projectUid, projectName),
         })
       }
-      onDone()
+      setEvidence("")
+      onRecorded?.(move)
+      onDone?.()
     } catch (error) {
       fail(error)
     } finally {
@@ -134,8 +155,6 @@ export function CheckRunForm({
     }
   }
 
-  // Alone, Record Run is the main action. Beside the moves, the result picks the main one, and
-  // Partial, which can lean either way, leaves all three equal.
   const suggested = suggestedMove(result)
   const primary: CheckRunMove | null =
     gatedTaskIds.length === 0 ? "none" : suggested === "none" ? null : suggested
@@ -149,23 +168,30 @@ export function CheckRunForm({
     partialReadyPrefix: strings.checks.partialDoneTooltipReady,
     partialSkippedPrefix: strings.checks.partialDoneTooltipSkipped,
   })
-  const button = (move: CheckRunMove, label: string) => (
-    <button
-      key={move}
-      type="button"
-      disabled={inFlight !== null}
-      onClick={() => void save(move)}
-      className={move === primary ? primaryButton : secondaryButton}
-    >
-      <span className={inFlight === move ? "invisible" : undefined}>{label}</span>
-      {inFlight === move ? (
-        <LoaderCircle className="absolute inset-0 m-auto size-3.5 animate-spin" aria-hidden="true" />
-      ) : null}
-    </button>
-  )
+  const button = (move: CheckRunMove, label: string) => {
+    const cls =
+      move === primary ? (move === "back" ? dangerButton : primaryButton) : secondaryButton
+    return (
+      <button
+        key={move}
+        type="button"
+        disabled={inFlight !== null}
+        onClick={() => void save(move)}
+        className={cls}
+      >
+        <span className={inFlight === move ? "invisible" : undefined}>{label}</span>
+        {inFlight === move ? (
+          <LoaderCircle
+            className="absolute inset-0 m-auto size-3.5 animate-spin"
+            aria-hidden="true"
+          />
+        ) : null}
+      </button>
+    )
+  }
 
   const canInsertUnchecked =
-    (result === "partial" || result === "failed") && (uncheckedSteps?.length ?? 0) > 0
+    !itemResults && (result === "partial" || result === "failed") && (uncheckedSteps?.length ?? 0) > 0
 
   return (
     <div
@@ -202,30 +228,52 @@ export function CheckRunForm({
           value={result}
           onChange={setResult}
         />
-        {canInsertUnchecked ? (
-          <button
-            type="button"
-            disabled={inFlight !== null}
-            onClick={() =>
-              setEvidence((prev) =>
-                appendUncheckedToEvidence(
-                  prev,
-                  uncheckedSteps!,
-                  strings.checks.uncheckedStepsHeading,
-                ),
-              )
-            }
-            className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-          >
-            <ListChecks className="size-3.5" aria-hidden="true" />
-            <span>{strings.checks.insertUnchecked}</span>
-          </button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
+          {itemResults ? (
+            <>
+              <span>
+                {isResultOverride
+                  ? strings.checks.manualOverrideHint
+                  : strings.checks.autoDerivedHint}
+              </span>
+              {untestedCount > 0 ? (
+                <span
+                  data-tooltip={strings.checks.untestedItemsCountTooltip(untestedCount)}
+                  className="tabular-nums inline-flex h-5 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
+                >
+                  <CircleDashed className="size-3 shrink-0" aria-hidden="true" />
+                  <span>{untestedCount}</span>
+                </span>
+              ) : null}
+            </>
+          ) : canInsertUnchecked ? (
+            <button
+              type="button"
+              disabled={inFlight !== null}
+              onClick={() =>
+                setEvidence((prev) =>
+                  appendUncheckedToEvidence(
+                    prev,
+                    uncheckedSteps!,
+                    strings.checks.uncheckedStepsHeading,
+                  ),
+                )
+              }
+              className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+            >
+              <ListChecks className="size-3.5" aria-hidden="true" />
+              <span>{strings.checks.insertUnchecked}</span>
+            </button>
+          ) : null}
+        </div>
       </div>
+
       <AutoGrowTextarea
-        rows={2}
+        rows={1}
         aria-label={strings.checks.evidenceLabel}
-        placeholder={strings.checks.evidencePlaceholder}
+        placeholder={
+          itemResults ? strings.checks.evidenceSummaryPlaceholder : strings.checks.evidencePlaceholder
+        }
         value={evidence}
         onChange={(event) => setEvidence(event.target.value)}
         onKeyDown={(event) => {
@@ -237,17 +285,33 @@ export function CheckRunForm({
         }}
         className="resize-y rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
       />
+
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] text-fg-muted">{strings.checks.evidenceShortcutHint}</span>
+        <div className="flex items-center gap-2.5">
+          {onResetTicks ? (
+            <button
+              type="button"
+              disabled={inFlight !== null}
+              onClick={onResetTicks}
+              className="text-[11px] font-medium text-fg-muted transition-colors hover:text-fg hover:underline disabled:opacity-50"
+            >
+              {strings.checks.resetTicks}
+            </button>
+          ) : null}
+          <span className="text-[11px] text-fg-muted">{strings.checks.evidenceShortcutHint}</span>
+        </div>
+
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={inFlight !== null}
-            onClick={onDone}
-            className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
-          >
-            {strings.actions.cancel}
-          </button>
+          {onCancel ? (
+            <button
+              type="button"
+              disabled={inFlight !== null}
+              onClick={onCancel}
+              className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+            >
+              {strings.actions.cancel}
+            </button>
+          ) : null}
           {gatedTaskIds.length > 0
             ? [
                 button("none", strings.checks.recordRun),
@@ -256,7 +320,7 @@ export function CheckRunForm({
                   {button("done", strings.checks.recordAndMarkDone)}
                   {doneBadge ? (
                     <span
-                      title={doneBadge.tooltip}
+                      data-tooltip={doneBadge.tooltip}
                       aria-label={doneBadge.tooltip}
                       className="tabular-nums inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
                     >

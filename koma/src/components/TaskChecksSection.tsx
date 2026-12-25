@@ -4,11 +4,25 @@ import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { otherOutstandingChecksFromTaskChecks } from "../checkRunActions"
+import {
+  computeCheckCoverage,
+  computeRunCoverage,
+  getEffectiveSections,
+  latestAgentRun,
+  latestHumanRun,
+  latestHumanRunWithItems,
+} from "../checkStructure"
 import { useCheckMutation, useChecks } from "../queries"
 import { strings } from "../strings"
+import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
+import {
+  AgentResultIconPill,
+  HumanResultIconPill,
+  SplitCoveragePill,
+  UntestedCountPill,
+} from "./CheckBadges"
 import { CheckDetailsBody } from "./CheckDetailsBody"
-import { CheckResultBadge } from "./CheckRunForm"
 import { RunCheckModal } from "./RunCheckModal"
 
 /** Drawer section: expandable manual checks this task needs before Done, with Run, Link, and Unlink. */
@@ -91,6 +105,17 @@ export function TaskChecksSection({
           {checks.map((check) => {
             const isExpanded = expandedIds.has(check.check_id)
             const summary = library.find((item) => item.check.id === check.check_id)
+            const model = summary?.check
+            const effective = model ? getEffectiveSections(model) : null
+            const lastHumanItems = model ? latestHumanRunWithItems(model) : null
+            const lastHuman = model ? latestHumanRun(model) : null
+            const lastAgent = model ? latestAgentRun(model) : null
+            const coverage = lastHumanItems
+              ? computeRunCoverage(lastHumanItems)
+              : effective
+                ? computeCheckCoverage(effective.sections, {})
+                : null
+
             return (
               <li key={check.check_id} className="flex flex-col gap-2 px-3 py-2">
                 <div className="flex items-center gap-2">
@@ -106,18 +131,46 @@ export function TaskChecksSection({
                       <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                     )}
                     <FlaskConical
-                      className={`size-3.5 shrink-0 ${check.outstanding ? "text-warning" : "text-fg-muted"}`}
+                      className={`size-3.5 shrink-0 ${
+                        check.outstanding ? "text-warning" : "text-fg-muted"
+                      }`}
                       aria-hidden="true"
                     />
                     <span className="min-w-0 flex-1 truncate text-xs text-fg">{check.title}</span>
                   </button>
-                  {check.outstanding ? (
-                    <span className="shrink-0 text-[11px] font-medium text-warning">
-                      {strings.checks.needsTesting}
-                    </span>
-                  ) : (
-                    <CheckResultBadge result={check.last_run?.result} />
-                  )}
+
+                  {coverage ? (
+                    <SplitCoveragePill
+                      coverage={coverage}
+                      isLegacy={Boolean(effective?.isLegacy && !lastHumanItems)}
+                    />
+                  ) : null}
+
+                  {lastHumanItems && coverage && coverage.untested > 0 ? (
+                    <UntestedCountPill count={coverage.untested} />
+                  ) : null}
+
+                  {check.outstanding && lastAgent ? (
+                    <AgentResultIconPill
+                      result={lastAgent.result}
+                      author={lastAgent.author}
+                      date={formatShortDate(lastAgent.ran_at)}
+                    />
+                  ) : !check.outstanding && lastHuman ? (
+                    <HumanResultIconPill
+                      result={lastHuman.result}
+                      tooltip={strings.checks.humanRunTooltip(
+                        lastHuman.result === "passed"
+                          ? strings.checks.passed
+                          : lastHuman.result === "failed"
+                            ? strings.checks.failed
+                            : strings.checks.partial,
+                        lastHuman.author,
+                        formatShortDate(lastHuman.ran_at),
+                      )}
+                    />
+                  ) : null}
+
                   <button
                     type="button"
                     onClick={(event) => {
@@ -132,7 +185,7 @@ export function TaskChecksSection({
                   <button
                     type="button"
                     aria-label={strings.checks.unlink}
-                    title={strings.checks.unlink}
+                    data-tooltip={strings.checks.unlink}
                     onClick={(event) => {
                       event.stopPropagation()
                       setLinked(check.check_id, false)

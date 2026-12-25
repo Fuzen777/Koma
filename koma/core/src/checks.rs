@@ -33,7 +33,105 @@ pub enum CheckResult {
     Partial,
 }
 
-/// One run of a check: who ran it, the result and the evidence.
+/// First-class tier of an item inside a structured check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CheckTier {
+    Main,
+    Sub,
+}
+
+/// Execution state of one item during a check run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CheckItemStatus {
+    Untested,
+    Passed,
+    Failed,
+}
+
+/// One repeatable verification step inside a structured check group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CheckItem {
+    #[serde(default)]
+    pub id: String,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected: Option<String>,
+}
+
+/// An optional subheader grouping items inside a `main` or `sub` tier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CheckGroup {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub header: Option<String>,
+    #[serde(default)]
+    pub items: Vec<CheckItem>,
+}
+
+/// Enforced two-tier hierarchy (`main` core items + optional `sub` edge cases).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CheckSections {
+    #[serde(default)]
+    pub main: Vec<CheckGroup>,
+    #[serde(default)]
+    pub sub: Vec<CheckGroup>,
+}
+
+/// Immutable per-item snapshot recorded inside a `CheckRun`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CheckRunItemResult {
+    pub item_id: String,
+    pub tier: CheckTier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub header: Option<String>,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected: Option<String>,
+    pub status: CheckItemStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+/// Caller-supplied outcome for a single item when recording a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RecordRunItemInput {
+    pub item_id: String,
+    #[serde(default)]
+    #[ts(optional)]
+    pub tier: Option<CheckTier>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub header: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub text: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub expected: Option<String>,
+    pub status: CheckItemStatus,
+    #[serde(default)]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// One run of a check: who ran it, the result, the evidence, and optional item snapshots.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CheckRun {
@@ -44,6 +142,12 @@ pub struct CheckRun {
     pub author: String,
     pub author_type: AuthorType,
     pub ran_at: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<CheckRunItemResult>>", optional)]
+    pub item_results: Vec<CheckRunItemResult>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[ts(as = "Option<bool>", optional)]
+    pub quick_validated: bool,
 }
 
 /// A repeatable manual check stored at `.tasks/checks/<id>.json`.
@@ -53,10 +157,14 @@ pub struct Check {
     pub schema_version: u32,
     pub id: String,
     pub title: String,
-    /// What to do, in Markdown.
+    /// Structured two-tier hierarchy (`main` and `sub` groups with optional subheaders).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sections: Option<CheckSections>,
+    /// Legacy freeform Markdown steps (kept for backwards compatibility with v1 checks).
     #[serde(default)]
     pub steps: String,
-    /// What should happen.
+    /// Legacy or shared expected outcome Markdown.
     #[serde(default)]
     pub expected: String,
     /// Task IDs that need this check before Done.
@@ -108,6 +216,9 @@ pub struct CreateCheckInput {
     pub title: String,
     #[serde(default)]
     #[ts(optional)]
+    pub sections: Option<CheckSections>,
+    #[serde(default)]
+    #[ts(optional)]
     pub steps: Option<String>,
     #[serde(default)]
     #[ts(optional)]
@@ -117,13 +228,16 @@ pub struct CreateCheckInput {
     pub tasks: Option<Vec<String>>,
 }
 
-/// Partial update of a check's text; omitted fields stay.
+/// Partial update of a check's text or structure; omitted fields stay.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct UpdateCheckInput {
     #[serde(default)]
     #[ts(optional)]
     pub title: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub sections: Option<CheckSections>,
     #[serde(default)]
     #[ts(optional)]
     pub steps: Option<String>,
@@ -141,6 +255,14 @@ pub struct RecordRunInput {
     pub evidence: String,
     pub author: String,
     pub author_type: AuthorType,
+    /// Optional per-item outcomes snapshotted into the run history.
+    #[serde(default)]
+    #[ts(optional)]
+    pub item_results: Option<Vec<RecordRunItemInput>>,
+    /// True when recorded via the Done Gate quick-validation shortcut (items saved as Untested).
+    #[serde(default)]
+    #[ts(optional)]
+    pub quick_validated: Option<bool>,
     /// Optional task IDs to send back to the project's New Task Status atomically with this run
     /// (stripping `agent-ready` and appending a Sent Back by Check comment).
     #[serde(default)]
@@ -187,6 +309,251 @@ fn same_id(a: &str, b: &str) -> bool {
         (Ok(x), Ok(y)) => x == y,
         _ => a.eq_ignore_ascii_case(b),
     }
+}
+
+fn trim_non_empty(value: Option<String>) -> Option<String> {
+    value
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn normalize_group_list(
+    groups: Vec<CheckGroup>,
+    prefix: &str,
+    next_index: &mut usize,
+    used_ids: &mut HashSet<String>,
+) -> Vec<CheckGroup> {
+    let mut normalized = Vec::new();
+    for group in groups {
+        let header = trim_non_empty(group.header);
+        let mut items = Vec::new();
+        for item in group.items {
+            let text = item.text.trim().to_string();
+            if text.is_empty() {
+                continue;
+            }
+            let expected = trim_non_empty(item.expected);
+            let candidate = item.id.trim();
+            let id = if !candidate.is_empty() && used_ids.insert(candidate.to_lowercase()) {
+                candidate.to_string()
+            } else {
+                loop {
+                    let generated = format!("{prefix}-{}", *next_index);
+                    *next_index += 1;
+                    if used_ids.insert(generated.to_lowercase()) {
+                        break generated;
+                    }
+                }
+            };
+            items.push(CheckItem { id, text, expected });
+        }
+        if !items.is_empty() {
+            normalized.push(CheckGroup { header, items });
+        }
+    }
+    normalized
+}
+
+/// Validates and normalizes structured check sections (trimming text, dropping empty items/groups,
+/// and assigning stable unique IDs where missing or duplicated).
+pub fn normalize_sections(sections: CheckSections) -> KomaResult<CheckSections> {
+    let mut used_ids = HashSet::new();
+    let mut main_idx = 1;
+    let mut sub_idx = 1;
+    let main = normalize_group_list(sections.main, "m", &mut main_idx, &mut used_ids);
+    let sub = normalize_group_list(sections.sub, "s", &mut sub_idx, &mut used_ids);
+    if main.is_empty() && sub.is_empty() {
+        return Err(KomaError::Validation(
+            "Structured check must include at least one item".to_string(),
+        ));
+    }
+    Ok(CheckSections { main, sub })
+}
+
+/// Extracts checkable step lines from legacy freeform Markdown outside fenced code blocks.
+pub fn parse_legacy_step_lines(steps: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    let mut active_fence: Option<(char, usize)> = None;
+
+    for raw in steps.lines() {
+        let trimmed = raw.trim_start();
+        if let Some(first @ ('`' | '~')) = trimmed.chars().next() {
+            let count = trimmed.chars().take_while(|c| *c == first).count();
+            if count >= 3 {
+                match active_fence {
+                    None => active_fence = Some((first, count)),
+                    Some((ch, len)) if ch == first && count >= len => active_fence = None,
+                    _ => {}
+                }
+                continue;
+            }
+        }
+        if active_fence.is_some() {
+            continue;
+        }
+        let line = trimmed.trim_end();
+        if line.is_empty() {
+            continue;
+        }
+        let extracted = strip_list_prefix(line);
+        if let Some(text) = extracted {
+            let cleaned = text.trim();
+            if !cleaned.is_empty() {
+                items.push(cleaned.to_string());
+            }
+        }
+    }
+
+    if items.is_empty() {
+        let fallback = steps.trim();
+        if !fallback.is_empty() {
+            items.push(fallback.to_string());
+        }
+    }
+    items
+}
+
+fn strip_list_prefix(line: &str) -> Option<&str> {
+    // GFM task list or bullet item: `- [ ] ...`, `- [x] ...`, `- ...`, `* ...`, `+ ...`
+    if let Some(rest) = line
+        .strip_prefix("- ")
+        .or_else(|| line.strip_prefix("* "))
+        .or_else(|| line.strip_prefix("+ "))
+    {
+        if let Some(after_box) = rest
+            .strip_prefix("[ ] ")
+            .or_else(|| rest.strip_prefix("[x] "))
+            .or_else(|| rest.strip_prefix("[X] "))
+        {
+            return Some(after_box);
+        }
+        if matches!(rest.trim(), "[ ]" | "[x]" | "[X]") {
+            return None;
+        }
+        return Some(rest);
+    }
+    // Numbered list item: `1. ...`, `1) ...` (optionally with `[ ]` box)
+    let digit_count = line.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digit_count > 0 {
+        let rest = &line[digit_count..];
+        if let Some(after_num) = rest.strip_prefix(". ").or_else(|| rest.strip_prefix(") ")) {
+            if let Some(after_box) = after_num
+                .strip_prefix("[ ] ")
+                .or_else(|| after_num.strip_prefix("[x] "))
+                .or_else(|| after_num.strip_prefix("[X] "))
+            {
+                return Some(after_box);
+            }
+            return Some(after_num);
+        }
+    }
+    None
+}
+
+fn build_run_item_snapshots(
+    check: &Check,
+    input: &RecordRunInput,
+    quick_validated: bool,
+) -> Vec<CheckRunItemResult> {
+    let mut by_id: HashMap<String, &RecordRunItemInput> = HashMap::new();
+    if let Some(entries) = input.item_results.as_deref() {
+        for entry in entries {
+            let key = entry.item_id.trim().to_lowercase();
+            if !key.is_empty() {
+                by_id.insert(key, entry);
+            }
+        }
+    }
+
+    if let Some(sections) = check.sections.as_ref() {
+        let should_snapshot = input.item_results.is_some()
+            || input.author_type == AuthorType::Human
+            || quick_validated;
+        if !should_snapshot {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for (tier, groups) in [
+            (CheckTier::Main, &sections.main),
+            (CheckTier::Sub, &sections.sub),
+        ] {
+            for group in groups {
+                for item in &group.items {
+                    let provided = by_id.get(&item.id.to_lowercase()).copied();
+                    let status = if quick_validated {
+                        CheckItemStatus::Untested
+                    } else {
+                        provided
+                            .map(|p| p.status)
+                            .unwrap_or(CheckItemStatus::Untested)
+                    };
+                    let note = if quick_validated {
+                        None
+                    } else {
+                        provided.and_then(|p| trim_non_empty(p.note.clone()))
+                    };
+                    out.push(CheckRunItemResult {
+                        item_id: item.id.clone(),
+                        tier,
+                        header: group.header.clone(),
+                        text: item.text.clone(),
+                        expected: item.expected.clone(),
+                        status,
+                        note,
+                    });
+                }
+            }
+        }
+        return out;
+    }
+
+    if let Some(entries) = input.item_results.as_deref() {
+        return entries
+            .iter()
+            .filter_map(|entry| {
+                let item_id = entry.item_id.trim();
+                let text = trim_non_empty(entry.text.clone()).unwrap_or_default();
+                if item_id.is_empty() || text.is_empty() {
+                    return None;
+                }
+                Some(CheckRunItemResult {
+                    item_id: item_id.to_string(),
+                    tier: entry.tier.unwrap_or(CheckTier::Main),
+                    header: trim_non_empty(entry.header.clone()),
+                    text,
+                    expected: trim_non_empty(entry.expected.clone()),
+                    status: if quick_validated {
+                        CheckItemStatus::Untested
+                    } else {
+                        entry.status
+                    },
+                    note: if quick_validated {
+                        None
+                    } else {
+                        trim_non_empty(entry.note.clone())
+                    },
+                })
+            })
+            .collect();
+    }
+
+    if quick_validated {
+        return parse_legacy_step_lines(&check.steps)
+            .into_iter()
+            .enumerate()
+            .map(|(idx, text)| CheckRunItemResult {
+                item_id: format!("legacy-{}", idx + 1),
+                tier: CheckTier::Main,
+                header: None,
+                text,
+                expected: None,
+                status: CheckItemStatus::Untested,
+                note: None,
+            })
+            .collect();
+    }
+
+    Vec::new()
 }
 
 /// Reads every check in a project, sorted by title. Unreadable files are skipped.
@@ -358,10 +725,12 @@ impl Engine {
                 tasks.push(record.task.id);
             }
         }
+        let sections = input.sections.map(normalize_sections).transpose()?;
         let check = Check {
             schema_version: CHECK_SCHEMA_VERSION,
             id,
             title,
+            sections,
             steps: input.steps.unwrap_or_default(),
             expected: input.expected.unwrap_or_default(),
             tasks,
@@ -386,6 +755,9 @@ impl Engine {
             .filter(|t| !t.is_empty())
         {
             check.title = title;
+        }
+        if let Some(sections) = input.sections {
+            check.sections = Some(normalize_sections(sections)?);
         }
         if let Some(steps) = input.steps {
             check.steps = steps;
@@ -443,15 +815,20 @@ impl Engine {
             author.to_string()
         };
         let evidence = input.evidence.trim().to_string();
+        let quick_validated = input.quick_validated.unwrap_or(false);
+        let item_results = build_run_item_snapshots(&check, &input, quick_validated);
         let now = now_rfc3339();
-        check.runs.push(CheckRun {
+        let recorded_run = CheckRun {
             id: Uuid::new_v4().to_string(),
             result: input.result,
             evidence: evidence.clone(),
             author: resolved_author.clone(),
             author_type: input.author_type,
             ran_at: now.clone(),
-        });
+            item_results,
+            quick_validated,
+        };
+        check.runs.push(recorded_run.clone());
         check.updated_at = now;
         write_check(&root, &check)?;
         if let Some(task_ids) = input.send_back_tasks.as_deref()
@@ -460,7 +837,7 @@ impl Engine {
             self.send_back_tasks_from_check(
                 project_uid,
                 &check,
-                &input,
+                &recorded_run,
                 &resolved_author,
                 task_ids,
             )?;
@@ -472,7 +849,7 @@ impl Engine {
         &self,
         project_uid: &str,
         check: &Check,
-        input: &RecordRunInput,
+        recorded_run: &CheckRun,
         author: &str,
         task_ids: &[String],
     ) -> KomaResult<()> {
@@ -483,24 +860,47 @@ impl Engine {
         let (resolved_status, resolved_group) =
             resolve_status_def(&project.config, &default_status)?;
 
-        let result_label = match input.result {
+        let result_label = match recorded_run.result {
             CheckResult::Passed => "Passed",
             CheckResult::Partial => "Partial",
             CheckResult::Failed => "Failed",
         };
-        let lead = format!("**Sent Back by Check:** {} ({result_label})", check.title);
-        let evidence = input.evidence.trim();
-        let comment_body = if evidence.is_empty() {
-            lead
+        let mut sections_out = vec![format!(
+            "**Sent Back by Check:** {} ({result_label})",
+            check.title
+        )];
+        let evidence = recorded_run.evidence.trim();
+        if !evidence.is_empty() {
+            sections_out.push(evidence.to_string());
+        }
+        let failed_items: Vec<String> = recorded_run
+            .item_results
+            .iter()
+            .filter(|item| item.status == CheckItemStatus::Failed)
+            .map(|item| {
+                let tier_label = match item.tier {
+                    CheckTier::Main => "Main",
+                    CheckTier::Sub => "Sub",
+                };
+                match item.note.as_deref() {
+                    Some(note) if !note.trim().is_empty() => {
+                        format!("- [{tier_label}] {} — {}", item.text, note.trim())
+                    }
+                    _ => format!("- [{tier_label}] {}", item.text),
+                }
+            })
+            .collect();
+        if !failed_items.is_empty() {
+            sections_out.push(format!("**Failed items:**\n{}", failed_items.join("\n")));
+        }
+        let comment_body = sections_out.join("\n\n");
+        let comment_author = if author.eq_ignore_ascii_case("human")
+            && recorded_run.author_type == AuthorType::Human
+        {
+            "human".to_string()
         } else {
-            format!("{lead}\n\n{evidence}")
+            author.to_string()
         };
-        let comment_author =
-            if author.eq_ignore_ascii_case("human") && input.author_type == AuthorType::Human {
-                "human".to_string()
-            } else {
-                author.to_string()
-            };
 
         let mut seen: Vec<String> = Vec::new();
         for task_id in task_ids {
@@ -544,7 +944,7 @@ impl Engine {
             task.comments.push(Comment {
                 id: Uuid::new_v4().to_string(),
                 author: comment_author.clone(),
-                author_type: input.author_type,
+                author_type: recorded_run.author_type,
                 body: comment_body.clone(),
                 created_at: now.clone(),
                 updated_at: now.clone(),
@@ -600,6 +1000,7 @@ impl Engine {
                 project_uid,
                 CreateCheckInput {
                     title: area.to_string(),
+                    sections: None,
                     steps: Some(steps.to_string()),
                     expected: None,
                     tasks: Some(tasks),
@@ -619,6 +1020,8 @@ impl Engine {
                         evidence: format!("Imported from TESTING.md ({version}): {status}"),
                         author: "TESTING.md".to_string(),
                         author_type: AuthorType::Agent,
+                        item_results: None,
+                        quick_validated: None,
                         send_back_tasks: None,
                     },
                 )?;
@@ -725,6 +1128,8 @@ mod tests {
                     evidence: "Synthetic drop passed".to_string(),
                     author: "Claude".to_string(),
                     author_type: AuthorType::Agent,
+                    item_results: None,
+                    quick_validated: None,
                     send_back_tasks: None,
                 },
             )
@@ -741,6 +1146,8 @@ mod tests {
                     evidence: "Firefox, Chrome and Edge".to_string(),
                     author: String::new(),
                     author_type: AuthorType::Human,
+                    item_results: None,
+                    quick_validated: None,
                     send_back_tasks: None,
                 },
             )
@@ -845,6 +1252,8 @@ mod tests {
                     evidence: "Agent check only".to_string(),
                     author: "Gemini".to_string(),
                     author_type: AuthorType::Agent,
+                    item_results: None,
+                    quick_validated: None,
                     send_back_tasks: None,
                 },
             )
@@ -865,6 +1274,8 @@ mod tests {
                     evidence: "Needs another design pass".to_string(),
                     author: "Fuzen".to_string(),
                     author_type: AuthorType::Human,
+                    item_results: None,
+                    quick_validated: None,
                     send_back_tasks: Some(vec![
                         with_label.task.id.clone(),
                         without_label.task.id.clone(),
@@ -887,5 +1298,289 @@ mod tests {
             assert_eq!(on_disk.status, "pending");
             assert_eq!(on_disk.labels, vec!["quick-win".to_string()]);
         }
+    }
+
+    #[test]
+    fn structured_checks_snapshot_runs_immutably_and_clear_on_main_only_pass() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("Koma");
+        let engine = Engine::open_in_memory().unwrap();
+        let koma = engine.init_project(&root, "Koma", "KOMA").unwrap();
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: koma.uid.clone(),
+                title: "Verify structured checks".to_string(),
+                status: Some("review".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        // Empty structured sections are rejected.
+        let err = engine
+            .create_check(
+                &koma.uid,
+                CreateCheckInput {
+                    title: "Empty".to_string(),
+                    sections: Some(CheckSections {
+                        main: vec![CheckGroup {
+                            header: Some("   ".to_string()),
+                            items: vec![CheckItem {
+                                id: String::new(),
+                                text: "   ".to_string(),
+                                expected: None,
+                            }],
+                        }],
+                        sub: vec![],
+                    }),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert!(err.to_string().contains("at least one item"));
+
+        // Normalization assigns deterministic unique IDs and drops blank groups.
+        let check = engine
+            .create_check(
+                &koma.uid,
+                CreateCheckInput {
+                    title: "Split Inbox Check".to_string(),
+                    sections: Some(CheckSections {
+                        main: vec![CheckGroup {
+                            header: Some(" Core Flow ".to_string()),
+                            items: vec![
+                                CheckItem {
+                                    id: "custom-a".to_string(),
+                                    text: " Click row ".to_string(),
+                                    expected: Some(" Toggles passed ".to_string()),
+                                },
+                                CheckItem {
+                                    id: "custom-a".to_string(), // duplicate -> gets auto ID
+                                    text: "Right-click row".to_string(),
+                                    expected: None,
+                                },
+                            ],
+                        }],
+                        sub: vec![CheckGroup {
+                            header: Some("Edge Cases".to_string()),
+                            items: vec![CheckItem {
+                                id: String::new(),
+                                text: "Resize narrow".to_string(),
+                                expected: Some("No overlap".to_string()),
+                            }],
+                        }],
+                    }),
+                    tasks: Some(vec![task.task.id.clone()]),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let secs = check.sections.as_ref().unwrap();
+        assert_eq!(secs.main[0].header.as_deref(), Some("Core Flow"));
+        assert_eq!(secs.main[0].items[0].id, "custom-a");
+        assert_eq!(secs.main[0].items[0].text, "Click row");
+        assert_eq!(
+            secs.main[0].items[0].expected.as_deref(),
+            Some("Toggles passed")
+        );
+        assert_eq!(secs.main[0].items[1].id, "m-1");
+        assert_eq!(secs.sub[0].items[0].id, "s-1");
+
+        // Record a Failed run with a per-item note and send_back_tasks.
+        let after_fail = engine
+            .record_check_run(
+                &koma.uid,
+                &check.id,
+                RecordRunInput {
+                    result: CheckResult::Failed,
+                    evidence: "One chord misfired.".to_string(),
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    item_results: Some(vec![
+                        RecordRunItemInput {
+                            item_id: "custom-a".to_string(),
+                            status: CheckItemStatus::Passed,
+                            tier: None,
+                            header: None,
+                            text: None,
+                            expected: None,
+                            note: None,
+                        },
+                        RecordRunItemInput {
+                            item_id: "m-1".to_string(),
+                            status: CheckItemStatus::Failed,
+                            tier: None,
+                            header: None,
+                            text: None,
+                            expected: None,
+                            note: Some("Context menu still opened".to_string()),
+                        },
+                    ]),
+                    quick_validated: None,
+                    send_back_tasks: Some(vec![task.task.id.clone()]),
+                },
+            )
+            .unwrap();
+        let fail_run = &after_fail.runs[0];
+        assert_eq!(fail_run.item_results.len(), 3);
+        assert_eq!(fail_run.item_results[0].status, CheckItemStatus::Passed);
+        assert_eq!(fail_run.item_results[1].status, CheckItemStatus::Failed);
+        assert_eq!(
+            fail_run.item_results[1].note.as_deref(),
+            Some("Context menu still opened")
+        );
+        assert_eq!(fail_run.item_results[2].status, CheckItemStatus::Untested);
+        let bounced = engine.get_task(&task.task.id, Some(&koma.uid)).unwrap();
+        assert!(
+            bounced
+                .task
+                .comments
+                .last()
+                .unwrap()
+                .body
+                .contains("- [Main] Right-click row — Context menu still opened")
+        );
+
+        // Editing the check later does NOT mutate the historical run snapshot.
+        engine
+            .update_check(
+                &koma.uid,
+                &check.id,
+                UpdateCheckInput {
+                    sections: Some(CheckSections {
+                        main: vec![CheckGroup {
+                            header: None,
+                            items: vec![CheckItem {
+                                id: "m-new".to_string(),
+                                text: "Completely rewritten step".to_string(),
+                                expected: None,
+                            }],
+                        }],
+                        sub: vec![CheckGroup {
+                            header: None,
+                            items: vec![CheckItem {
+                                id: "s-new".to_string(),
+                                text: "Skipped edge case".to_string(),
+                                expected: None,
+                            }],
+                        }],
+                    }),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let reloaded = engine.list_checks(&koma.uid).unwrap();
+        assert_eq!(
+            reloaded[0].check.runs[0].item_results[1].text,
+            "Right-click row"
+        );
+
+        // Move back to review and record a Main-only Passed run -> clears outstanding_for while keeping Sub Untested.
+        engine
+            .update_task(
+                &task.task.id,
+                Some(&koma.uid),
+                UpdateTaskInput {
+                    status: Some("review".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let after_pass = engine
+            .record_check_run(
+                &koma.uid,
+                &check.id,
+                RecordRunInput {
+                    result: CheckResult::Passed,
+                    evidence: String::new(),
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    item_results: Some(vec![RecordRunItemInput {
+                        item_id: "m-new".to_string(),
+                        status: CheckItemStatus::Passed,
+                        tier: None,
+                        header: None,
+                        text: None,
+                        expected: None,
+                        note: None,
+                    }]),
+                    quick_validated: None,
+                    send_back_tasks: None,
+                },
+            )
+            .unwrap();
+        let pass_run = after_pass.runs.last().unwrap();
+        assert_eq!(pass_run.item_results[0].status, CheckItemStatus::Passed);
+        assert_eq!(pass_run.item_results[1].status, CheckItemStatus::Untested);
+        assert!(
+            engine.list_checks(&koma.uid).unwrap()[0]
+                .outstanding_for
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn legacy_v1_check_deserializes_and_quick_validate_marks_items_untested() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("Koma");
+        let engine = Engine::open_in_memory().unwrap();
+        let koma = engine.init_project(&root, "Koma", "KOMA").unwrap();
+
+        let checks_folder = root.join(".tasks/checks");
+        fs::create_dir_all(&checks_folder).unwrap();
+        fs::write(
+            checks_folder.join("legacy-check.json"),
+            r#"{
+              "schema_version": 1,
+              "id": "legacy-check",
+              "title": "Legacy Check",
+              "steps": "1. Open settings.\n2. Toggle dark mode.",
+              "expected": "Theme switches cleanly.",
+              "tasks": [],
+              "runs": [
+                {
+                  "id": "r1",
+                  "result": "passed",
+                  "evidence": "Old run",
+                  "author": "Fuzen",
+                  "author_type": "human",
+                  "ran_at": "2026-12-01T00:00:00Z"
+                }
+              ],
+              "created_at": "2026-12-01T00:00:00Z",
+              "updated_at": "2026-12-01T00:00:00Z"
+            }"#,
+        )
+        .unwrap();
+
+        let list = engine.list_checks(&koma.uid).unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].check.sections.is_none());
+        assert!(list[0].check.runs[0].item_results.is_empty());
+        assert!(!list[0].check.runs[0].quick_validated);
+
+        let updated = engine
+            .record_check_run(
+                &koma.uid,
+                "legacy-check",
+                RecordRunInput {
+                    result: CheckResult::Passed,
+                    evidence: "Validated when marking the task Done.".to_string(),
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    item_results: None,
+                    quick_validated: Some(true),
+                    send_back_tasks: None,
+                },
+            )
+            .unwrap();
+        let latest = updated.runs.last().unwrap();
+        assert!(latest.quick_validated);
+        assert_eq!(latest.item_results.len(), 2);
+        assert_eq!(latest.item_results[0].text, "Open settings.");
+        assert_eq!(latest.item_results[0].status, CheckItemStatus::Untested);
+        assert_eq!(latest.item_results[1].text, "Toggle dark mode.");
+        assert_eq!(latest.item_results[1].status, CheckItemStatus::Untested);
     }
 }

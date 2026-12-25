@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::changelog::{ChangelogRange, ChangelogViewKind};
-use crate::checks::{CheckResult, CreateCheckInput, RecordRunInput};
+use crate::checks::{
+    CheckResult, CheckSections, CreateCheckInput, RecordRunInput, RecordRunItemInput,
+    UpdateCheckInput,
+};
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::model::{
@@ -38,6 +41,7 @@ pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_delete_task",
     "koma_list_checks",
     "koma_create_check",
+    "koma_update_check",
     "koma_link_check",
     "koma_record_check_run",
     "koma_changelog",
@@ -543,6 +547,8 @@ struct InitialCheckRunArgs {
     evidence: String,
     #[serde(default)]
     author: Option<String>,
+    #[serde(default)]
+    item_results: Option<Vec<RecordRunItemInput>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -551,6 +557,8 @@ struct CreateCheckArgs {
     #[serde(default)]
     project: Option<String>,
     #[serde(default)]
+    sections: Option<CheckSections>,
+    #[serde(default)]
     steps: Option<String>,
     #[serde(default)]
     expected: Option<String>,
@@ -558,6 +566,21 @@ struct CreateCheckArgs {
     tasks: Option<Vec<String>>,
     #[serde(default)]
     run: Option<InitialCheckRunArgs>,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateCheckArgs {
+    check: String,
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    sections: Option<CheckSections>,
+    #[serde(default)]
+    steps: Option<String>,
+    #[serde(default)]
+    expected: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -580,6 +603,8 @@ struct RecordRunArgs {
     project: Option<String>,
     #[serde(default)]
     author: Option<String>,
+    #[serde(default)]
+    item_results: Option<Vec<RecordRunItemInput>>,
 }
 
 /// Resolves a project for project-scoped tools: the named one, or the CWD project.
@@ -1047,6 +1072,7 @@ fn dispatch_tool(
                 &project,
                 CreateCheckInput {
                     title: args.title,
+                    sections: args.sections,
                     steps: args.steps,
                     expected: args.expected,
                     tasks: args.tasks,
@@ -1061,12 +1087,29 @@ fn dispatch_tool(
                         evidence: run.evidence,
                         author: run.author.unwrap_or_default(),
                         author_type: AuthorType::Agent,
+                        item_results: run.item_results,
+                        quick_validated: None,
                         send_back_tasks: None,
                     },
                 )?
             } else {
                 check
             };
+            Ok(serde_json::to_value(check)?)
+        }
+        "koma_update_check" => {
+            let args: UpdateCheckArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let check = engine.update_check(
+                &project,
+                &args.check,
+                UpdateCheckInput {
+                    title: args.title,
+                    sections: args.sections,
+                    steps: args.steps,
+                    expected: args.expected,
+                },
+            )?;
             Ok(serde_json::to_value(check)?)
         }
         "koma_link_check" => {
@@ -1086,6 +1129,8 @@ fn dispatch_tool(
                     evidence: args.evidence,
                     author: args.author.unwrap_or_default(),
                     author_type: AuthorType::Agent,
+                    item_results: args.item_results,
+                    quick_validated: None,
                     send_back_tasks: None,
                 },
             )?;
@@ -1541,7 +1586,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_checks",
-            "description": "List the project's manual checks (things a person verifies in the real app), each with {check: {id, title, steps, expected, tasks, runs}, last_run, outstanding_for}. outstanding_for lists linked tasks in Review still waiting for a human Passed run.",
+            "description": "List the project's manual checks (things a person verifies in the real app), each with {check: {id, title, sections?, steps, expected, tasks, runs}, last_run, outstanding_for}. Runs may carry immutable item_results snapshots (passed/failed/untested) and quick_validated. outstanding_for lists linked tasks in Review still waiting for a human Passed run.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1553,15 +1598,70 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_check",
-            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Use it for anything only a person or a real environment can verify. Returns the check.",
+            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Prefer structured sections ({ main: [{ header?, items: [{ id?, text, expected? }] }], sub: [...] }) so humans can check off items one by one and leave edge cases optional; legacy steps/expected remain supported. Returns the check.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
                 "properties": {
                     "title": { "type": "string", "description": "Short Title Case name, e.g. Browser Drop From Firefox." },
-                    "steps": { "type": "string", "description": "What to do, in Markdown." },
-                    "expected": { "type": "string", "description": "What should happen." },
+                    "sections": {
+                        "type": "object",
+                        "properties": {
+                            "main": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["items"],
+                                    "properties": {
+                                        "header": { "type": "string" },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": ["text"],
+                                                "properties": {
+                                                    "id": { "type": "string" },
+                                                    "text": { "type": "string" },
+                                                    "expected": { "type": "string" }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            },
+                            "sub": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["items"],
+                                    "properties": {
+                                        "header": { "type": "string" },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": ["text"],
+                                                "properties": {
+                                                    "id": { "type": "string" },
+                                                    "text": { "type": "string" },
+                                                    "expected": { "type": "string" }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "additionalProperties": false,
+                        "description": "Structured Main (core flow) and Sub (optional edge cases) groups with optional subheaders and per-item expected text."
+                    },
+                    "steps": { "type": "string", "description": "Legacy freeform Markdown steps (optional when sections is provided)." },
+                    "expected": { "type": "string", "description": "Legacy or shared expected outcome Markdown." },
                     "tasks": { "type": "array", "items": { "type": "string" }, "description": "Task IDs that need this check." },
                     "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
                     "run": {
@@ -1570,11 +1670,95 @@ pub fn tool_definitions() -> Vec<Value> {
                         "properties": {
                             "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
                             "evidence": { "type": "string", "description": "What was run and what it showed." },
-                            "author": { "type": "string", "description": "Your name, e.g. Claude, Codex, or Gemini." }
+                            "author": { "type": "string", "description": "Your name, e.g. Claude, Codex, or Gemini." },
+                            "item_results": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["item_id", "status"],
+                                    "properties": {
+                                        "item_id": { "type": "string" },
+                                        "status": { "type": "string", "enum": ["untested", "passed", "failed"] },
+                                        "note": { "type": "string" }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
                         },
                         "additionalProperties": false,
                         "description": "Optional initial agent run to record immediately after creating the check."
                     }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_update_check",
+            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged. Returns the updated check.",
+            "annotations": local_write_annotations(true),
+            "inputSchema": {
+                "type": "object",
+                "required": ["check"],
+                "properties": {
+                    "check": { "type": "string", "description": "Check ID." },
+                    "title": { "type": "string" },
+                    "sections": {
+                        "type": "object",
+                        "properties": {
+                            "main": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["items"],
+                                    "properties": {
+                                        "header": { "type": "string" },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": ["text"],
+                                                "properties": {
+                                                    "id": { "type": "string" },
+                                                    "text": { "type": "string" },
+                                                    "expected": { "type": "string" }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            },
+                            "sub": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["items"],
+                                    "properties": {
+                                        "header": { "type": "string" },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": ["text"],
+                                                "properties": {
+                                                    "id": { "type": "string" },
+                                                    "text": { "type": "string" },
+                                                    "expected": { "type": "string" }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "steps": { "type": "string" },
+                    "expected": { "type": "string" },
+                    "project": { "type": "string", "description": "Optional project scope." }
                 },
                 "additionalProperties": false
             }
@@ -1597,7 +1781,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_record_check_run",
-            "description": "Record automated evidence for a check (e.g. a synthetic test passed). Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns the check.",
+            "description": "Record automated evidence for a check (e.g. a synthetic test passed), optionally including per-item item_results snapshots. Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns the check.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1607,6 +1791,20 @@ pub fn tool_definitions() -> Vec<Value> {
                     "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
                     "evidence": { "type": "string", "description": "What was run and what it showed." },
                     "author": { "type": "string", "description": "Your name, e.g. Claude." },
+                    "item_results": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["item_id", "status"],
+                            "properties": {
+                                "item_id": { "type": "string" },
+                                "status": { "type": "string", "enum": ["untested", "passed", "failed"] },
+                                "note": { "type": "string" }
+                            },
+                            "additionalProperties": false
+                        },
+                        "description": "Optional per-item statuses (untested, passed, failed) with optional failure note."
+                    },
                     "project": { "type": "string", "description": "Optional project scope." }
                 },
                 "additionalProperties": false
@@ -2343,19 +2541,67 @@ mod tests {
             json!({
                 "title": "Verify MCP Compound",
                 "tasks": ["KOTO-001"],
+                "sections": {
+                    "main": [
+                        {
+                            "header": "Core",
+                            "items": [
+                                { "id": "m-core", "text": "Open view", "expected": "Loads cleanly" }
+                            ]
+                        }
+                    ],
+                    "sub": [
+                        {
+                            "items": [
+                                { "text": "Check narrow viewport" }
+                            ]
+                        }
+                    ]
+                },
                 "run": {
                     "result": "partial",
                     "evidence": "Unit tests passed.",
-                    "author": "Gemini"
+                    "author": "Gemini",
+                    "item_results": [
+                        { "item_id": "m-core", "status": "passed" }
+                    ]
                 }
             }),
         ));
         assert_eq!(check["tasks"], json!(["KOTO-001"]));
+        assert_eq!(check["sections"]["main"][0]["items"][0]["id"], "m-core");
         assert_eq!(check["runs"].as_array().unwrap().len(), 1);
         assert_eq!(check["runs"][0]["author"], "Gemini");
         assert_eq!(check["runs"][0]["author_type"], "agent");
         assert_eq!(check["runs"][0]["result"], "partial");
         assert_eq!(check["runs"][0]["evidence"], "Unit tests passed.");
+        assert_eq!(check["runs"][0]["item_results"][0]["status"], "passed");
+        assert_eq!(check["runs"][0]["item_results"][1]["status"], "untested");
+
+        let updated_check = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_check",
+            json!({
+                "check": check["id"].as_str().unwrap(),
+                "title": "Verify MCP Compound Updated",
+                "sections": {
+                    "main": [
+                        {
+                            "items": [
+                                { "id": "m-core", "text": "Open updated view" }
+                            ]
+                        }
+                    ],
+                    "sub": []
+                }
+            }),
+        ));
+        assert_eq!(updated_check["title"], "Verify MCP Compound Updated");
+        assert_eq!(
+            updated_check["runs"][0]["item_results"][0]["text"],
+            "Open view"
+        );
     }
 
     #[test]

@@ -342,7 +342,7 @@ fn mcp_stdio_round_trip() {
     assert_eq!(responses[1]["id"], 2);
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        24
+        25
     );
 
     let ready_text = responses[3]["result"]["content"][0]["text"]
@@ -485,7 +485,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(|t| t.get("name").and_then(Value::as_str))
         .collect();
-    assert_eq!(tool_names.len(), 22);
+    assert_eq!(tool_names.len(), 23);
     assert!(!tool_names.contains(&"koma_delete_task"));
     assert!(!tool_names.contains(&"koma_move_task"));
 
@@ -501,7 +501,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    assert_eq!(prime_tools.len(), 22);
+    assert_eq!(prime_tools.len(), 23);
     assert!(!prime_tools.contains(&"koma_delete_task"));
     assert!(!prime_tools.contains(&"koma_move_task"));
 
@@ -1032,4 +1032,70 @@ fn cli_comment_and_file_commands_link_and_detach_comment_files() {
     );
     assert_eq!(after_rm.as_array().unwrap().len(), 3);
     assert!(proj.join("docs/spec.md").is_file());
+}
+
+#[test]
+fn cli_structured_check_add_and_update() {
+    let dir = TempDir::new().expect("tempdir");
+    let data_dir = dir.path().join("data");
+    let proj = dir.path().join("proj");
+    std::fs::create_dir_all(&proj).expect("create proj dir");
+    run_koma(
+        &data_dir,
+        &proj,
+        &["init", "--name", "CheckProj", "--prefix", "CHK", "--json"],
+    );
+
+    let added = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "check",
+            "add",
+            "Verify Split Inbox",
+            "--main",
+            "Open Checks tab",
+            "--main",
+            "Right-click row to fail",
+            "--sub",
+            "Resize window narrow",
+            "--json",
+        ],
+    );
+    let check_id = added["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        added["sections"]["main"][0]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        added["sections"]["sub"][0]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let updated = run_koma(
+        &data_dir,
+        &proj,
+        &[
+            "check",
+            "update",
+            &check_id,
+            "--title",
+            "Verify Split Inbox v2",
+            "--sections-json",
+            r#"{"main":[{"header":"Core","items":[{"id":"m1","text":"Tick main item","expected":"Clears review"}]}],"sub":[]}"#,
+            "--json",
+        ],
+    );
+    assert_eq!(updated["title"], "Verify Split Inbox v2");
+    assert_eq!(updated["sections"]["main"][0]["header"], "Core");
+    assert_eq!(
+        updated["sections"]["main"][0]["items"][0]["expected"],
+        "Clears review"
+    );
 }

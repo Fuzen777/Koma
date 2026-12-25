@@ -8,7 +8,10 @@ use std::process;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use koma_core::agents_md::AgentsMdAction;
 use koma_core::changelog::ChangelogRange;
-use koma_core::checks::{CheckResult, CreateCheckInput, RecordRunInput};
+use koma_core::checks::{
+    CheckGroup, CheckItem, CheckResult, CheckSections, CreateCheckInput, RecordRunInput,
+    UpdateCheckInput,
+};
 use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
@@ -504,15 +507,47 @@ enum CheckAction {
     Add {
         /// Short Title Case name.
         title: String,
-        /// What to do.
+        /// Legacy freeform Markdown steps.
         #[arg(long)]
         steps: Option<String>,
-        /// What should happen.
+        /// Legacy or shared expected outcome.
         #[arg(long)]
         expected: Option<String>,
+        /// Structured Main/Sub sections JSON (`{"main":[...],"sub":[...]}`).
+        #[arg(long = "sections-json")]
+        sections_json: Option<String>,
+        /// Add a Main item (repeatable).
+        #[arg(long = "main")]
+        main: Vec<String>,
+        /// Add a Sub item (repeatable).
+        #[arg(long = "sub")]
+        sub: Vec<String>,
         /// Task IDs that need this check (repeatable or comma-separated).
         #[arg(long = "task", value_delimiter = ',')]
         tasks: Vec<String>,
+    },
+    /// Update an existing check's title, structure, or legacy fields.
+    Update {
+        /// Check ID.
+        check: String,
+        /// Updated Title Case name.
+        #[arg(long)]
+        title: Option<String>,
+        /// Updated legacy freeform Markdown steps.
+        #[arg(long)]
+        steps: Option<String>,
+        /// Updated legacy or shared expected outcome.
+        #[arg(long)]
+        expected: Option<String>,
+        /// Updated structured Main/Sub sections JSON (`{"main":[...],"sub":[...]}`).
+        #[arg(long = "sections-json")]
+        sections_json: Option<String>,
+        /// Replace Main items (repeatable).
+        #[arg(long = "main")]
+        main: Vec<String>,
+        /// Replace Sub items (repeatable).
+        #[arg(long = "sub")]
+        sub: Vec<String>,
     },
     /// Link a task to a check.
     Link { check: String, task: String },
@@ -981,6 +1016,55 @@ fn clean_list(items: Vec<String>) -> Vec<String> {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .collect()
+}
+
+fn parse_cli_check_sections(
+    sections_json: Option<&str>,
+    main: Vec<String>,
+    sub: Vec<String>,
+) -> KomaResult<Option<CheckSections>> {
+    if let Some(raw) = sections_json {
+        let parsed: CheckSections = serde_json::from_str(raw)
+            .map_err(|e| KomaError::Validation(format!("Invalid --sections-json: {e}")))?;
+        return Ok(Some(parsed));
+    }
+    let main_items: Vec<CheckItem> = clean_list(main)
+        .into_iter()
+        .map(|text| CheckItem {
+            id: String::new(),
+            text,
+            expected: None,
+        })
+        .collect();
+    let sub_items: Vec<CheckItem> = clean_list(sub)
+        .into_iter()
+        .map(|text| CheckItem {
+            id: String::new(),
+            text,
+            expected: None,
+        })
+        .collect();
+    if main_items.is_empty() && sub_items.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(CheckSections {
+        main: if main_items.is_empty() {
+            Vec::new()
+        } else {
+            vec![CheckGroup {
+                header: None,
+                items: main_items,
+            }]
+        },
+        sub: if sub_items.is_empty() {
+            Vec::new()
+        } else {
+            vec![CheckGroup {
+                header: None,
+                items: sub_items,
+            }]
+        },
+    }))
 }
 
 fn format_projects_human(projects: &[ProjectSummary]) -> String {
@@ -1744,18 +1828,46 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     title,
                     steps,
                     expected,
+                    sections_json,
+                    main,
+                    sub,
                     tasks,
                 } => {
+                    let sections = parse_cli_check_sections(sections_json.as_deref(), main, sub)?;
                     let check = engine.create_check(
                         &project,
                         CreateCheckInput {
                             title,
+                            sections,
                             steps,
                             expected,
                             tasks: Some(clean_list(tasks)),
                         },
                     )?;
                     let human = format!("Added check {} — {}", check.id, check.title);
+                    RenderedOutput::from_data(check, human)
+                }
+                CheckAction::Update {
+                    check,
+                    title,
+                    steps,
+                    expected,
+                    sections_json,
+                    main,
+                    sub,
+                } => {
+                    let sections = parse_cli_check_sections(sections_json.as_deref(), main, sub)?;
+                    let check = engine.update_check(
+                        &project,
+                        &check,
+                        UpdateCheckInput {
+                            title,
+                            sections,
+                            steps,
+                            expected,
+                        },
+                    )?;
+                    let human = format!("Updated check {} — {}", check.id, check.title);
                     RenderedOutput::from_data(check, human)
                 }
                 CheckAction::Link { check, task } => {
@@ -1792,6 +1904,8 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                             evidence,
                             author: author.unwrap_or_default(),
                             author_type: AuthorType::Agent,
+                            item_results: None,
+                            quick_validated: None,
                             send_back_tasks: None,
                         },
                     )?;
