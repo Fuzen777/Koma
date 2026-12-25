@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react"
 import { AnimatePresence, motion } from "motion/react"
 import {
   type LucideIcon,
@@ -84,6 +91,7 @@ interface SidebarProps {
   onOpenSearch: () => void
   onSelectCommandCenter: () => void
   onSelectProjects: () => void
+  onSelectGlobalSettings: () => void
   onSelectProject: (projectUid: string) => void
   onSelectSubproject: (projectUid: string, subprojectId: string) => void
   onSelectTemplates: () => void
@@ -115,25 +123,30 @@ type MenuPoint = { x: number; y: number }
 /** A top-level sidebar destination (Command Center, All Projects): icon, label, current marker. */
 function SidebarNavItem({
   label,
+  tooltip,
   icon: Icon,
   active,
   collapsed,
   onClick,
+  onContextMenu,
   badge,
 }: {
   label: string
+  tooltip?: string
   icon: LucideIcon
   active: boolean
   collapsed: boolean
   onClick: () => void
+  onContextMenu?: (event: ReactMouseEvent<HTMLButtonElement>) => void
   badge?: ReactNode
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={onContextMenu}
       aria-current={active ? "page" : undefined}
-      title={label}
+      title={tooltip ?? label}
       className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
         collapsed ? "justify-center px-0" : "justify-between px-2.5"
       } ${active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input hover:text-fg"}`}
@@ -383,6 +396,7 @@ export function Sidebar({
   onOpenSearch,
   onSelectCommandCenter,
   onSelectProjects,
+  onSelectGlobalSettings,
   onSelectProject,
   onSelectSubproject,
   onSelectTemplates,
@@ -766,10 +780,15 @@ export function Sidebar({
           />
           <SidebarNavItem
             label={strings.sidebar.allProjects}
+            tooltip={strings.sidebar.allProjectsTooltip}
             icon={LayoutGrid}
             active={isProjectsPage}
             collapsed={collapsed}
             onClick={onSelectProjects}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              onSelectGlobalSettings()
+            }}
           />
         </nav>
 

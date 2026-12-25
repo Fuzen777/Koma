@@ -1424,6 +1424,9 @@ function KomaShell() {
               setNav((prev) => selectTopLevelRoute(prev, "command-center"))
             }
             onSelectProjects={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+            onSelectGlobalSettings={() =>
+              setNav((prev) => selectTopLevelRoute(prev, "global-settings"))
+            }
             onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
             onSelectSubproject={(uid, subId) =>
               setNav((prev) => selectSubprojectRoute(prev, uid, subId))

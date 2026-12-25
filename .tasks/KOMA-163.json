@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-163",
+  "aliases": [],
+  "title": "Visually Separate Pinned Projects in All Projects",
+  "description": "",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-160"
+  ],
+  "comments": [
+    {
+      "id": "7e3ab04a-12fc-4dcf-b52b-99aa0c458e25",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Dedicated Pinned & Projects Sections (Option A)**: In `koma/src/views/ProjectsView.tsx` (`Active` tab), when at least one active project is pinned, split the grid into two clearly labeled sections: a `Pinned` header (pin icon + uppercase label + count) over the pinned project tiles grid, a subtle horizontal divider (`border-t border-line`), and a `Projects` header (uppercase label + count) over the unpinned project tiles grid. Show a subtle pin indicator on pinned tiles. When zero projects are pinned, omit the Pinned section/divider and render the clean single grid.\n2. **Global Defaults Moved to Header + Direct Sidebar Right-Click Shortcut**: Remove the dashed `Global Defaults` tile from the project card grid and place it as a secondary header button beside `Rescan All` in `ProjectsView.tsx` (keeping the `Globe` icon and label). Also add a right-click (`onContextMenu`, preventing default browser menu) handler directly on the `All Projects` sidebar nav item in `koma/src/components/Sidebar.tsx` that navigates straight to `global-settings` with no context menu, and mention the right-click shortcut in its tooltip.\n3. **Drag-Reordering Harmony (`KOMA-160`)**: Keep `SortableList` working cleanly across the `Pinned` and `Projects` sections (pinned tiles reorder among pinned tiles even under non-manual sort when `Exclude Pinned` is enabled; unpinned tiles reorder only in `Manual` sort).\n\n**Current state**: `koma/src/views/ProjectsView.tsx` (lines 473–511) places `Global Defaults`, pinned projects, and unpinned projects in one flat `SortableList` grid, and `Sidebar.tsx` (`SidebarNavItem` for `All Projects`, lines 753–759) has only a left-click `onSelectProjects` handler.\n\n**Assumed, not discussed**: Archive tab stays a single flat grid (archived projects aren't split by pinned); when every active project is pinned, omit the empty `Projects` section and divider.\n\n**Effort (`s`)**: Small UI change across `ProjectsView.tsx`, `Sidebar.tsx`, `App.tsx` (passing `onSelectGlobalSettings` to `Sidebar`), `strings.ts`, and tests.",
+      "created_at": "2026-12-25T19:24:31Z",
+      "updated_at": "2026-12-25T19:24:31Z"
+    },
+    {
+      "id": "f1486bed-df5d-4cb5-81c5-5674c43e5935",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Split `ProjectsView.tsx`'s Active tab into dedicated **Pinned** and **Projects** sections with counts, subtle tile pin badges, and a divider whenever any active project is pinned (omitting empty sections/dividers, keeping Archive flat, and preserving pinned-only drag reordering under non-manual sort when **Exclude Pinned** is enabled), moved **Global Defaults** from the grid into a header button beside **Rescan All**, added direct right-click navigation from the sidebar's **All Projects** item straight to Global Configuration (with tooltip hint and no context menu), updated `strings.ts` and `FEATURES.md`, and bumped patch version `0.1.149` → `0.1.150`.\n- **Verification**: `Scripts\\Check.cmd` passed with zero warnings/errors (all Rust/CLI tests, `tsc`, `eslint`, and 52 Vitest files / 269 tests). Created manual visual check `all-projects-pinned-section-separation-and-global-defaults-shortcuts` with agent evidence; moved to `review`.",
+      "created_at": "2026-12-25T19:48:49Z",
+      "updated_at": "2026-12-25T19:48:49Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.145",
+  "review_since": "2026-12-25T19:48:49Z",
+  "changelog_entry": "**Pinned Section on All Projects & Global Defaults Shortcut** - Separate pinned projects into their own headed section on All Projects, move Global Defaults to the page header, and jump straight to it by right-clicking All Projects in the sidebar.",
+  "changelog_icon": "pin",
+  "created_at": "2026-12-25T19:09:30Z",
+  "updated_at": "2026-12-25T19:48:49Z",
+  "closed_at": null
+}

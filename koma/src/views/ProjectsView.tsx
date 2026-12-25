@@ -142,6 +142,7 @@ function ProjectTileCard({
   lastActivity,
   roundFileIcons,
   dragHandle,
+  headerTrailing,
   onOpenBoard,
   actions,
   footerEnd,
@@ -150,6 +151,7 @@ function ProjectTileCard({
   lastActivity: string | undefined
   roundFileIcons: boolean
   dragHandle?: ReactNode
+  headerTrailing?: ReactNode
   onOpenBoard?: () => void
   actions: TileAction[]
   footerEnd?: ReactNode
@@ -196,6 +198,7 @@ function ProjectTileCard({
             {heading}
           </div>
         )}
+        {headerTrailing}
       </div>
 
       <ProjectGroupSummary project={project} hasTasks={lastActivity !== undefined} />
@@ -271,6 +274,16 @@ function ActiveProjectTile({
         lastActivity={lastActivity}
         roundFileIcons={roundFileIcons}
         onOpenBoard={onOpenBoard}
+        headerTrailing={
+          pinned ? (
+            <span
+              data-tooltip={strings.projectsPage.pinnedBadgeTooltip}
+              className="flex shrink-0 self-start text-accent"
+            >
+              <Pin className="size-3.5" aria-hidden="true" />
+            </span>
+          ) : undefined
+        }
         dragHandle={
           draggable ? (
             <button
@@ -441,18 +454,29 @@ export function ProjectsView({
       <ProjectSourceActions
           showWatchedFolder={false}
           leading={
-            <button
-              type="button"
-              disabled={scanRoots.isPending}
-              onClick={() => void scanRoots.mutateAsync()}
-              className={secondaryButtonClass}
-            >
-              <RefreshCw
-                className={`size-3.5 ${scanRoots.isPending ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-              <span>{strings.settings.rescanAll}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={scanRoots.isPending}
+                onClick={() => void scanRoots.mutateAsync()}
+                className={secondaryButtonClass}
+              >
+                <RefreshCw
+                  className={`size-3.5 ${scanRoots.isPending ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{strings.settings.rescanAll}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenGlobal}
+                data-tooltip={strings.globalSettings.tileBody}
+                className={secondaryButtonClass}
+              >
+                <Globe className="size-3.5" aria-hidden="true" />
+                <span>{strings.globalSettings.headerButton}</span>
+              </button>
+            </>
           }
         />
 
@@ -514,42 +538,23 @@ export function ProjectsView({
             <p className="text-xs text-fg-secondary">{strings.projectsPage.emptyBody}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
-            <button
-              type="button"
-              onClick={onOpenGlobal}
-              className="group flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-4 text-left transition-colors hover:border-accent"
-            >
-              <span className="flex items-center gap-2">
-                <Globe className="size-4 text-fg-muted group-hover:text-fg" aria-hidden="true" />
-                <span className="text-sm font-semibold text-fg">
-                  {strings.globalSettings.tileTitle}
-                </span>
-              </span>
-              <span className="text-xs text-fg-secondary">{strings.globalSettings.tileBody}</span>
-              <span className="mt-auto text-xs font-medium text-fg-muted group-hover:text-fg">
-                {strings.globalSettings.open}
-              </span>
-            </button>
-            {(() => {
-              const draggableProjectIds = activeProjects
-                .filter((proj) =>
-                  canDragReorderProject(proj.uid, {
-                    sort: projectSort,
-                    pinned: pinnedProjectUids,
-                    excludePinned: excludePinnedFromSort,
-                  }),
-                )
-                .map((proj) => proj.uid)
-              return (
+          (() => {
+            const pinnedSet = new Set(pinnedProjectUids)
+            const pinnedActive = activeProjects.filter((proj) => pinnedSet.has(proj.uid))
+            const unpinnedActive = activeProjects.filter((proj) => !pinnedSet.has(proj.uid))
+            const pinnedDraggable = projectSort === "manual" || excludePinnedFromSort
+            const unpinnedDraggable = projectSort === "manual"
+
+            const renderTileGrid = (list: ProjectSummary[], canDrag: boolean) => (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
                 <SortableList
-                  itemIds={draggableProjectIds}
+                  itemIds={list.map((proj) => proj.uid)}
                   withKeyboard
                   layout="grid"
-                  disabled={draggableProjectIds.length < 2}
+                  disabled={!canDrag || list.length < 2}
                   onReorder={onReorderProjects}
                 >
-                  {activeProjects.map((proj) => (
+                  {list.map((proj) => (
                     <ActiveProjectTile
                       key={proj.uid}
                       project={proj}
@@ -559,7 +564,7 @@ export function ProjectsView({
                       onNewTask={() => onNewTask(proj.uid)}
                       onConfigure={() => onConfigure(proj.uid)}
                       onArchive={() => onSetArchived(proj, true)}
-                      pinned={pinnedProjectUids.includes(proj.uid)}
+                      pinned={pinnedSet.has(proj.uid)}
                       onTogglePinned={() => onTogglePinned(proj.uid)}
                       draggable={canDragReorderProject(proj.uid, {
                         sort: projectSort,
@@ -569,9 +574,46 @@ export function ProjectsView({
                     />
                   ))}
                 </SortableList>
-              )
-            })()}
-          </div>
+              </div>
+            )
+
+            if (pinnedActive.length === 0) {
+              return renderTileGrid(unpinnedActive, unpinnedDraggable)
+            }
+
+            return (
+              <div className="flex flex-col gap-4">
+                <section className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <Pin className="size-3.5 text-fg-muted" aria-hidden="true" />
+                    <h2 className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                      {strings.projectsPage.pinnedSectionHeading}
+                    </h2>
+                    <span className="tabular-nums text-[11px] text-fg-muted">
+                      {pinnedActive.length}
+                    </span>
+                  </div>
+                  {renderTileGrid(pinnedActive, pinnedDraggable)}
+                </section>
+                {unpinnedActive.length > 0 ? (
+                  <>
+                    <div aria-hidden="true" className="border-t border-line" />
+                    <section className="flex flex-col gap-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <h2 className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                          {strings.projectsPage.unpinnedSectionHeading}
+                        </h2>
+                        <span className="tabular-nums text-[11px] text-fg-muted">
+                          {unpinnedActive.length}
+                        </span>
+                      </div>
+                      {renderTileGrid(unpinnedActive, unpinnedDraggable)}
+                    </section>
+                  </>
+                ) : null}
+              </div>
+            )
+          })()
         )
       ) : archivedProjects.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-6 py-12 text-center">
