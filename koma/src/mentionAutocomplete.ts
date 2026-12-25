@@ -93,6 +93,50 @@ export function filterMentionCandidates(
   return scored.slice(0, limit).map((item) => item.record)
 }
 
+export const MAX_CURRENT_PROJECT_MENTIONS = 7
+export const MAX_OTHER_PROJECT_MENTIONS = 5
+
+export interface PartitionedMentionCandidates {
+  currentProject: TaskRecord[]
+  otherProjects: TaskRecord[]
+  /** Combined keyboard-navigation order: current project matches followed by other projects. */
+  all: TaskRecord[]
+}
+
+/**
+ * Partitions matching `@` mention candidates so current-project tasks appear first
+ * (up to `currentLimit`), followed by other projects (up to `otherLimit`).
+ * When `currentProjectUid` is unset, returns a single flat ranked list with no separator.
+ */
+export function partitionMentionCandidates(
+  tasks: ReadonlyArray<TaskRecord>,
+  query: string,
+  currentProjectUid?: string | null,
+  currentLimit: number = MAX_CURRENT_PROJECT_MENTIONS,
+  otherLimit: number = MAX_OTHER_PROJECT_MENTIONS,
+): PartitionedMentionCandidates {
+  if (!currentProjectUid) {
+    const all = filterMentionCandidates(tasks, query, currentLimit)
+    return { currentProject: [], otherProjects: all, all }
+  }
+  const inCurrent: TaskRecord[] = []
+  const inOther: TaskRecord[] = []
+  for (const record of tasks) {
+    if (record.project_uid === currentProjectUid) {
+      inCurrent.push(record)
+    } else {
+      inOther.push(record)
+    }
+  }
+  const currentProject = filterMentionCandidates(inCurrent, query, currentLimit)
+  const otherProjects = filterMentionCandidates(inOther, query, otherLimit)
+  return {
+    currentProject,
+    otherProjects,
+    all: [...currentProject, ...otherProjects],
+  }
+}
+
 /**
  * Replaces the active `@query` slice with `@ID-### ` and returns the updated text and cursor offset.
  */

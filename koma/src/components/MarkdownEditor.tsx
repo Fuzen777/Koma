@@ -32,8 +32,8 @@ import {
 } from "../markdownEditing"
 import {
   detectActiveMentionQuery,
-  filterMentionCandidates,
   insertMentionAtRange,
+  partitionMentionCandidates,
   type ActiveMentionMatch,
 } from "../mentionAutocomplete"
 import { strings } from "../strings"
@@ -45,6 +45,7 @@ interface MarkdownEditorProps {
   value: string
   onChange: (nextValue: string) => void
   allTasks?: ReadonlyArray<TaskRecord>
+  currentProjectUid?: string | null
   onOpenTask?: (idOrAlias: string) => void
   placeholder?: string
   rows?: number
@@ -189,6 +190,7 @@ export function MarkdownEditor({
   value,
   onChange,
   allTasks = [],
+  currentProjectUid = null,
   onOpenTask,
   placeholder = "",
   rows = 5,
@@ -237,10 +239,14 @@ export function MarkdownEditor({
   const isPopupOpen =
     activeMatch !== null && activeMatch.startIndex !== dismissedStartIndex
 
-  const candidates = useMemo(
-    () => (isPopupOpen ? filterMentionCandidates(allTasks, activeMatch.query, 7) : []),
-    [isPopupOpen, allTasks, activeMatch],
+  const partitioned = useMemo(
+    () =>
+      isPopupOpen
+        ? partitionMentionCandidates(allTasks, activeMatch.query, currentProjectUid)
+        : { currentProject: [], otherProjects: [], all: [] },
+    [isPopupOpen, allTasks, activeMatch, currentProjectUid],
   )
+  const candidates = partitioned.all
   const clampedHighlight =
     candidates.length > 0 ? Math.min(highlightedIndex, candidates.length - 1) : 0
 
@@ -585,15 +591,40 @@ export function MarkdownEditor({
               {strings.markdown.mentionNoMatches}
             </p>
           ) : (
-            candidates.map((candidate, index) => (
-              <TaskCandidateRow
-                key={candidate.internal_uid}
-                candidate={candidate}
-                active={index === clampedHighlight}
-                onPick={selectCandidate}
-                onHover={() => setHighlightedIndex(index)}
-              />
-            ))
+            <>
+              {partitioned.currentProject.map((candidate, index) => (
+                <TaskCandidateRow
+                  key={candidate.internal_uid}
+                  candidate={candidate}
+                  active={index === clampedHighlight}
+                  onPick={selectCandidate}
+                  onHover={() => setHighlightedIndex(index)}
+                />
+              ))}
+              {partitioned.currentProject.length > 0 && partitioned.otherProjects.length > 0 ? (
+                <div
+                  role="presentation"
+                  className="mx-2 my-1 flex items-center gap-2 select-none"
+                >
+                  <span className="text-[10px] font-medium tracking-wide text-fg-muted uppercase">
+                    {strings.markdown.mentionOtherProjects}
+                  </span>
+                  <span className="flex-1 border-t border-line" aria-hidden="true" />
+                </div>
+              ) : null}
+              {partitioned.otherProjects.map((candidate, offset) => {
+                const index = partitioned.currentProject.length + offset
+                return (
+                  <TaskCandidateRow
+                    key={candidate.internal_uid}
+                    candidate={candidate}
+                    active={index === clampedHighlight}
+                    onPick={selectCandidate}
+                    onHover={() => setHighlightedIndex(index)}
+                  />
+                )
+              })}
+            </>
           )}
         </div>
       ) : null}

@@ -703,6 +703,7 @@ export function NewTaskModal({
                     }
                     onSubmitShortcut={() => formRef.current?.requestSubmit()}
                     allTasks={allTasks}
+                    currentProjectUid={draft.projectUid}
                   />
                 ) : (
                   <MarkdownEditor
@@ -712,6 +713,7 @@ export function NewTaskModal({
                     }
                     onSubmitShortcut={() => formRef.current?.requestSubmit()}
                     allTasks={allTasks}
+                    currentProjectUid={draft.projectUid}
                     rows={5}
                     ariaLabel={strings.newTaskModal.descriptionLabel}
                     placeholder={strings.newTaskModal.descriptionPlaceholder}

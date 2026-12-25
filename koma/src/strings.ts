@@ -564,6 +564,7 @@ export const strings = {
     previewTab: "Preview",
     emptyMarkdown: "No content yet.",
     mentionNoMatches: "No matching tasks.",
+    mentionOtherProjects: "Other Projects",
     mentionHint: "Type @ to link any task across projects.",
     linkOpenHint: "Ctrl+Click to Open",
     toolbarLabel: "Markdown Formatting",

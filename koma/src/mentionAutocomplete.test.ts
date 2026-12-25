@@ -4,6 +4,7 @@ import {
   detectActiveMentionQuery,
   filterMentionCandidates,
   insertMentionAtRange,
+  partitionMentionCandidates,
 } from "./mentionAutocomplete"
 
 function makeCandidate(
@@ -72,5 +73,59 @@ describe("mentionAutocomplete", () => {
     const inserted = insertMentionAtRange("Linked to @tsu here", 10, 14, "TSUN-012")
     expect(inserted.text).toBe("Linked to @TSUN-012 here")
     expect(inserted.nextCaret).toBe(19)
+  })
+
+  it("prioritizes current project matches above other projects and preserves caps", () => {
+    const tasks = [
+      makeCandidate("KOTO-001", "Audio fix", "Kotodama", 3),
+      makeCandidate("KOTO-002", "Audio DSP", "Kotodama", 5),
+      makeCandidate("TSUN-001", "Audio queue", "Tsundoku", 10),
+      makeCandidate("TSUN-002", "Audio tab", "Tsundoku", 9),
+    ]
+
+    const result = partitionMentionCandidates(tasks, "audio", "proj-Kotodama")
+    expect(result.currentProject.map((t) => t.task.id)).toEqual(["KOTO-002", "KOTO-001"])
+    expect(result.otherProjects.map((t) => t.task.id)).toEqual(["TSUN-001", "TSUN-002"])
+    expect(result.all.map((t) => t.task.id)).toEqual([
+      "KOTO-002",
+      "KOTO-001",
+      "TSUN-001",
+      "TSUN-002",
+    ])
+
+    const manyTasks = [
+      ...Array.from({ length: 10 }, (_, i) =>
+        makeCandidate(`KOTO-${String(i + 1).padStart(3, "0")}`, "Task", "Kotodama", 5),
+      ),
+      ...Array.from({ length: 8 }, (_, i) =>
+        makeCandidate(`TSUN-${String(i + 1).padStart(3, "0")}`, "Task", "Tsundoku", 8),
+      ),
+    ]
+    const capped = partitionMentionCandidates(manyTasks, "", "proj-Kotodama")
+    expect(capped.currentProject).toHaveLength(7)
+    expect(capped.otherProjects).toHaveLength(5)
+    expect(capped.all).toHaveLength(12)
+  })
+
+  it("omits empty groups and keeps flat ordering without a current project", () => {
+    const tasks = [
+      makeCandidate("KOTO-001", "Unique alpha", "Kotodama", 5),
+      makeCandidate("TSUN-001", "Unique beta", "Tsundoku", 9),
+    ]
+
+    const crossOnly = partitionMentionCandidates(tasks, "TSUN", "proj-Kotodama")
+    expect(crossOnly.currentProject).toEqual([])
+    expect(crossOnly.otherProjects.map((t) => t.task.id)).toEqual(["TSUN-001"])
+    expect(crossOnly.all.map((t) => t.task.id)).toEqual(["TSUN-001"])
+
+    const currentOnly = partitionMentionCandidates(tasks, "alpha", "proj-Kotodama")
+    expect(currentOnly.currentProject.map((t) => t.task.id)).toEqual(["KOTO-001"])
+    expect(currentOnly.otherProjects).toEqual([])
+    expect(currentOnly.all.map((t) => t.task.id)).toEqual(["KOTO-001"])
+
+    const flat = partitionMentionCandidates(tasks, "", null)
+    expect(flat.currentProject).toEqual([])
+    expect(flat.otherProjects.map((t) => t.task.id)).toEqual(["TSUN-001", "KOTO-001"])
+    expect(flat.all.map((t) => t.task.id)).toEqual(["TSUN-001", "KOTO-001"])
   })
 })

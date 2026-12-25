@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "mention-autocomplete-prioritizes-current-project",
+  "title": "@ Mention Autocomplete Prioritizes Current Project",
+  "steps": "1. Open a task in the Task Drawer (description and comment editors) and type `@` to open mention autocomplete.\n2. Type a query matching tasks in both the current project and another project; confirm current-project matches appear first above an Other Projects separator.\n3. Navigate across the separator with ArrowDown / ArrowUp and pick a task with Enter or Tab.\n4. Type another project's prefix (e.g. `@TSUN`) and confirm no leading separator appears; type a query matching only the current project and confirm no trailing separator appears.\n5. Repeat in New Task and switch the Project selector to confirm the prioritized project updates live.",
+  "expected": "Current-project matches appear first (up to 7), followed by an Other Projects separator and cross-project matches (up to 5). The separator hides when either group is empty. ArrowUp/ArrowDown/Enter/Tab smoothly skip the non-interactive separator and insert the highlighted task ID.",
+  "tasks": [
+    "KOMA-147"
+  ],
+  "runs": [
+    {
+      "id": "1100e9f0-f5f5-4d56-8491-9cc2a7f516b6",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo fmt --check, clippy -D warnings, koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 218 passed / 1 ignored, koma-lib 1 passed, tsc -b, eslint --max-warnings 0, Vitest 51 files / 245 passed including new partitionMentionCandidates tests) and npm --prefix koma run build succeeded in 2.79s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T01:38:21Z"
+    }
+  ],
+  "created_at": "2026-12-25T01:38:21Z",
+  "updated_at": "2026-12-25T01:38:21Z"
+}

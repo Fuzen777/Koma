@@ -943,6 +943,7 @@ function DrawerBody({
               onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
               onBlur={handleDescriptionBlur}
               allTasks={allTasks}
+              currentProjectUid={record.project_uid}
               onOpenTask={(id) => onOpenTask(id, null)}
             />
           ) : (
@@ -953,6 +954,7 @@ function DrawerBody({
               onFocus={() => setDescState((prev) => ({ ...prev, isFocused: true }))}
               onBlur={handleDescriptionBlur}
               allTasks={allTasks}
+              currentProjectUid={record.project_uid}
               onOpenTask={(id) => onOpenTask(id, null)}
               rows={7}
               ariaLabel={strings.taskDrawer.descriptionHeading}
@@ -1157,6 +1159,7 @@ function DrawerBody({
               value={commentBody}
               onChange={setCommentBody}
               allTasks={allTasks}
+              currentProjectUid={record.project_uid}
               onOpenTask={(id) => onOpenTask(id, null)}
               rows={3}
               ariaLabel={strings.taskDrawer.commentsHeading}

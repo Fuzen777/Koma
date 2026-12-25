@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-147",
+  "aliases": [],
+  "title": "Prioritize Current Project Tasks in @ Mention Autocomplete",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 7000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f3adb61f-ab39-4f95-a239-3c924bbe8e74",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\nAccepted without grilling (Already Clear).\n\n**Current state**: `filterMentionCandidates` in `koma/src/mentionAutocomplete.ts` ranks tasks across all projects in a single flat list, and `koma/src/components/MarkdownEditor.tsx` caps `@` mention suggestions at `7` without knowing the current project UID (`TaskPicker.tsx` already scopes to `scopeProjectUid` with an *All Projects* toggle).\n\n**Assumed, not discussed**:\n- Add optional `currentProjectUid?: string | null` to `MarkdownEditor` and pass it from `TaskDrawer.tsx`, `NewTaskModal.tsx`, and `StructuredDescriptionEditor.tsx` (omitted where there is no active project, e.g. global templates).\n- Partition matching candidates into **current project** first (up to `7` matches) followed by a subtle labeled non-interactive separator (*Other Projects*, string in `koma/src/strings.ts`) and **other projects** below (up to `5` matches, scrollable in the existing `max-h-56` popup), preserving existing relevance ranking within each group.\n- Omit the separator whenever either group is empty (e.g. typing `@TSUN` shows only matching other-project tasks with no leading divider; only current-project matches shows no trailing divider).\n- Keep `ArrowUp` / `ArrowDown` / `Enter` / `Tab` navigation seamless across both groups (skipping the non-interactive divider).\n- Leave `TaskPicker` (Parent / Blocked By / Related) untouched since it already scopes to the current project with an explicit *All Projects* toggle.\n- Renamed from \"When @ing a task, prioritize tasks from the current project, other projects appear below a separator.\" to \"Prioritize Current Project Tasks in @ Mention Autocomplete\" for cleaner Title Case.\n- Add unit tests in `koma/src/mentionAutocomplete.test.ts` covering current-project priority, separator presence/omission, and cross-project prefix queries.\n\n**Effort (`xs`)**: Small partitioning helper in `mentionAutocomplete.ts`, threading `currentProjectUid` into `MarkdownEditor` / `StructuredDescriptionEditor` callers, rendering a conditional divider in the popup, and unit tests.",
+      "created_at": "2026-12-25T00:31:35Z",
+      "updated_at": "2026-12-25T00:31:35Z"
+    },
+    {
+      "id": "509e2ea2-cec2-4f83-b0e9-33ad055bf37c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `partitionMentionCandidates` (default caps: 7 current project, 5 other projects) in `mentionAutocomplete.ts` with unit tests in `mentionAutocomplete.test.ts`, added `strings.markdown.mentionOtherProjects`, updated `MarkdownEditor.tsx` to accept `currentProjectUid` and render a conditional non-interactive Other Projects hairline divider while keeping keyboard navigation seamless across both groups, and threaded `currentProjectUid` through `StructuredDescriptionEditor.tsx`, `TaskDrawer.tsx` (description + comments), and `NewTaskModal.tsx` (`draft.projectUid`). Updated `FEATURES.md` and bumped version to `0.1.131`.\n- **Verification**: `Scripts\\Check.cmd` (cargo fmt, clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 218 passed / 1 ignored, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 245 passed) and `npm --prefix koma run build` (`2.79s`). Manual check created for live popup verification.\n- **Decided autonomously**: Kept `filterMentionCandidates` unchanged for backwards compatibility and delegated flat ranking to it when `currentProjectUid` is omitted.",
+      "created_at": "2026-12-25T01:38:22Z",
+      "updated_at": "2026-12-25T01:38:22Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "feature",
+  "created_version": "0.1.126",
+  "review_since": "2026-12-25T01:38:22Z",
+  "changelog_entry": "**Current-Project @ Mentions** - Prioritizes tasks from the current project at the top of @ mention autocomplete, with other projects shown below a separator.",
+  "created_at": "2026-12-24T03:21:33Z",
+  "updated_at": "2026-12-25T01:38:22Z",
+  "closed_at": null
+}

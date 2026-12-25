@@ -16,6 +16,7 @@ interface StructuredDescriptionEditorProps {
   value: string
   onChange: (nextValue: string) => void
   allTasks: ReadonlyArray<TaskRecord>
+  currentProjectUid?: string | null
   onOpenTask?: (idOrAlias: string) => void
   onFocus?: () => void
   onBlur?: () => void
@@ -43,6 +44,7 @@ export function StructuredDescriptionEditor({
   value,
   onChange,
   allTasks,
+  currentProjectUid = null,
   onOpenTask,
   onFocus,
   onBlur,
@@ -82,6 +84,7 @@ export function StructuredDescriptionEditor({
             onBlur={onBlur}
             onSubmitShortcut={onSubmitShortcut}
             allTasks={allTasks}
+            currentProjectUid={currentProjectUid}
             onOpenTask={onOpenTask}
             rows={3}
             ariaLabel={section.title}
@@ -99,6 +102,7 @@ export function StructuredDescriptionEditor({
           onBlur={onBlur}
           onSubmitShortcut={onSubmitShortcut}
           allTasks={allTasks}
+          currentProjectUid={currentProjectUid}
           onOpenTask={onOpenTask}
           rows={3}
           ariaLabel={strings.structuredDescription.notesLabel}
