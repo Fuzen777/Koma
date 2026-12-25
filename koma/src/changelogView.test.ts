@@ -4,8 +4,11 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import {
   buildPreviewReleases,
   buildRollupPrompt,
+  bumpSemver,
   groupChangelogTasks,
   isIncludedInChangelog,
+  pickLatestSemver,
+  suggestTargetVersion,
 } from "./changelogView"
 
 const CONFIG: ProjectConfig = {
@@ -197,5 +200,25 @@ describe("changelogView helpers", () => {
       label: "Changelog Tab",
       body: "Curate release notes in one place.",
     })
+  })
+
+  it("bumps SemVer versions and avoids double-bumping ahead-of-release versions", () => {
+    expect(bumpSemver("1.2.3", "patch")).toBe("1.2.4")
+    expect(bumpSemver("1.2.3", "minor")).toBe("1.3.0")
+    expect(bumpSemver("1.2.3", "major")).toBe("2.0.0")
+    expect(bumpSemver("v1.2", "patch")).toBe("1.2.1")
+    expect(bumpSemver("nightly", "minor")).toBeNull()
+
+    expect(pickLatestSemver([null, "0.1.9", "v0.1.12", "invalid"])).toBe("0.1.12")
+
+    expect(suggestTargetVersion("1.2.3", null, "patch")).toBe("1.2.4")
+    expect(suggestTargetVersion("1.2.3", "1.2.3", "minor")).toBe("1.3.0")
+    expect(suggestTargetVersion("1.3.0", "1.2.3", "minor")).toBe("1.3.0")
+    expect(suggestTargetVersion("1.3.0", "1.2.3", "patch")).toBe("1.2.4")
+    expect(suggestTargetVersion("1.3.0", "1.2.3", "major")).toBe("2.0.0")
+    expect(suggestTargetVersion("0.1.132", "0.1.120", "patch")).toBe("0.1.132")
+    expect(suggestTargetVersion("0.1.132", "0.1.120", "minor")).toBe("0.2.0")
+    expect(suggestTargetVersion(null, "1.0.0", "patch")).toBeNull()
+    expect(suggestTargetVersion("dev-build", "1.0.0", "major")).toBe("dev-build")
   })
 })

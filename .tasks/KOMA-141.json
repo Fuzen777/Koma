@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-141",
+  "aliases": [
+    "TSUN-160"
+  ],
+  "title": "Prefill Target Version",
+  "description": "## Current\n\n## Proposed\n\nSo if current version is 1.2.3, picking version as major would be 2.0.0, if minor, 1.3.3, if patch 1.3.4 ; update the greyed out hint - if left empty, the app will use that.\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "cfb0a820-2162-4361-b925-4ac91de0408b",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Standard SemVer bump math**:\n   - From a base version `X.Y.Z` (e.g. `1.2.3`):\n     - **Major** -> `(X + 1).0.0` (`2.0.0`)\n     - **Minor** -> `X.(Y + 1).0` (`1.3.0`)\n     - **Patch** -> `X.Y.(Z + 1)` (`1.2.4`)\n   - Confirmed standard SemVer (`1.3.3` / `1.3.4` in the original task note were typos).\n2. **Smart base version (no double-bumping)**:\n   - Compare `current_version` (from `project.config.version_source`) against the latest published release (highest published version across `.tasks/releases/` and `CHANGELOG.md` / `changelog_publishes`):\n     - If `current_version` is already strictly greater than the latest published release (e.g. `package.json` was already bumped to `1.3.0` while `1.2.3` was last published), use `current_version` directly when `effective_kind` matches its SemVer kind (minor -> `1.3.0`), and compute alternative kinds from the latest published base (`1.2.3` -> patch `1.2.4`, major `2.0.0`) so Koma never double-bumps.\n     - Otherwise (when `current_version` equals the latest published release, or no release has been published yet), bump `current_version` directly for the selected `kind`.\n   - When `version_source` is unset or non-SemVer, fall back cleanly to today's behavior (`\"Unreleased\"` / `\"0.1.0\"`).\n3. **Greyed-out placeholder & empty-input fallback**:\n   - Keep `targetVersionInput` empty (`\"\"`) by default in `ChangelogView.tsx` and render the computed version as the greyed-out placeholder; switching **Release Kind** (`Patch` | `Minor` | `Major`) updates the placeholder immediately.\n   - Compute the suggested target version in `koma-core` (`koma/core/src/releases.rs`, `release_workspace` + `publish_release`) so leaving `targetVersionInput` empty uses that exact computed version consistently across Save Draft, Copy Rollup Prompt, collapsible patch detection (`collapsible_patch_sections`), What's New preview, Publish, MCP, and CLI.\n\n**Current state**: `Engine::release_workspace` in `koma/core/src/releases.rs` (lines 530–549) currently falls back directly to `current_version` without bumping for `kind`, and `ChangelogView.tsx` (lines 284–286, 847–876) displays `workspace?.target_version ?? currentVersion ?? \"0.1.0\"` as the placeholder.\n\n**Assumed, not discussed**:\n- If a saved `draft.json` exists, respect its stored `version` and `kind` initially until the user types a version or switches `Release Kind`.\n- Publishing only writes `CHANGELOG.md` and `.tasks/releases/`; it does not edit `package.json` / `Cargo.toml`.\n- Mirror the same SemVer bump helper in `koma/src/standIns.ts`.\n- Title kept as *\"Prefill Target Version\"*.\n\n**Effort (`s`)**: Small focused change in `koma/core/src/releases.rs` (SemVer bump helper + smart base selection + Rust unit tests), `ChangelogView.tsx` placeholder/kind wiring, `standIns.ts` parity, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T21:55:10Z",
+      "updated_at": "2026-12-20T21:55:10Z"
+    },
+    {
+      "id": "0ba61083-2fef-433a-b180-962846477d59",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `bump_semver`, `suggest_target_version`, and `latest_published_version` in `koma/core/src/releases.rs`, updated `Engine::release_workspace` to resolve `effective_kind` before computing the smart suggested `target_version` (avoiding double-bumps when `current_version` is already ahead of the latest published release, while respecting saved drafts until kind changes), mirrored `parseSemverTriple` / `classifyReleaseKind` / `bumpSemver` / `pickLatestSemver` / `suggestTargetVersion` in `changelogView.ts` with Vitest tests, updated `standIns.ts` and `ChangelogView.tsx` so the blank Target Version placeholder updates immediately on Release Kind switches, updated `FEATURES.md`, and bumped version to `0.1.133`.\n- **Verification**: `cargo fmt --all`, `clippy -D warnings`, `cargo test --workspace` (`koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 220 passed / 1 ignored including both new SemVer/workspace tests, `koma-lib` 1 passed), `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 247 passed), and `npm --prefix koma run build` (`3.29s`). Fixed one `react-hooks/exhaustive-deps` warning by memoizing `publishedRecords` in `ChangelogView.tsx`. Manual check created for live Changelog walkthrough.\n- **Decided autonomously**: Exported `pickLatestSemver` and `compareSemverTriples` in `changelogView.ts` so `standIns.ts` and `ChangelogView.tsx` share deterministic SemVer tuple comparison without depending on `@fuzen/ui`'s version comparator sign behavior.",
+      "created_at": "2026-12-25T01:51:38Z",
+      "updated_at": "2026-12-25T01:51:38Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "subproject": "changelog",
+  "created_version": "0.3.0",
+  "review_since": "2026-12-25T01:51:38Z",
+  "changelog_entry": "**Suggested Release Version** - Automatically suggests the next Patch, Minor, or Major SemVer version as the Target Version placeholder (without double-bumping) and uses it when left blank.",
+  "created_at": "2026-12-20T21:39:26Z",
+  "updated_at": "2026-12-25T01:51:38Z",
+  "closed_at": null
+}

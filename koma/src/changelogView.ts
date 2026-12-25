@@ -256,3 +256,108 @@ export function buildPreviewReleases(
   const doc = `## ${safeVersion} - ${safeDate}\n\n${trimmedBody}\n`
   return parseChangelog(doc)
 }
+
+function normalizeVersionText(version: string): string {
+  return version.trim().replace(/^[vV]/, "")
+}
+
+/** Parses `X.Y` or `X.Y.Z` (optional `v` prefix and prerelease suffix) into `[major, minor, patch]`. */
+export function parseSemverTriple(version: string): [number, number, number] | null {
+  const bare = normalizeVersionText(version).split(/[-+]/, 1)[0] ?? ""
+  const parts = bare.split(".")
+  if (parts.length < 2) {
+    return null
+  }
+  const major = /^\d+$/.test(parts[0]) ? Number(parts[0]) : Number.NaN
+  const minor = /^\d+$/.test(parts[1]) ? Number(parts[1]) : Number.NaN
+  const patch =
+    parts.length >= 3 ? (/^\d+$/.test(parts[2]) ? Number(parts[2]) : Number.NaN) : 0
+  if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor) || !Number.isSafeInteger(patch)) {
+    return null
+  }
+  return [major, minor, patch]
+}
+
+function compareSemverTriples(
+  a: [number, number, number],
+  b: [number, number, number],
+): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+}
+
+/** Infers `patch` / `minor` / `major` from a SemVer string (defaults to `patch`). */
+export function classifyReleaseKind(version: string): ReleaseKind {
+  const parsed = parseSemverTriple(version)
+  if (!parsed) {
+    return "patch"
+  }
+  const [, minor, patch] = parsed
+  if (patch > 0) return "patch"
+  if (minor > 0) return "minor"
+  return "major"
+}
+
+/** Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`). */
+export function bumpSemver(version: string, kind: ReleaseKind): string | null {
+  const parsed = parseSemverTriple(version)
+  if (!parsed) {
+    return null
+  }
+  const [major, minor, patch] = parsed
+  switch (kind) {
+    case "major":
+      return `${major + 1}.0.0`
+    case "minor":
+      return `${major}.${minor + 1}.0`
+    case "patch":
+      return `${major}.${minor}.${patch + 1}`
+  }
+}
+
+/** Picks the highest valid SemVer version from a list of candidate version strings. */
+export function pickLatestSemver(
+  versions: ReadonlyArray<string | null | undefined>,
+): string | null {
+  let best: { text: string; triple: [number, number, number] } | null = null
+  for (const raw of versions) {
+    if (!raw) {
+      continue
+    }
+    const triple = parseSemverTriple(raw)
+    if (!triple) {
+      continue
+    }
+    if (!best || compareSemverTriples(triple, best.triple) > 0) {
+      best = { text: normalizeVersionText(raw), triple }
+    }
+  }
+  return best?.text ?? null
+}
+
+/**
+ * Suggests the target release version without double-bumping when `currentVersion` is already
+ * ahead of `latestPublished` for the chosen `kind`.
+ */
+export function suggestTargetVersion(
+  currentVersion: string | null | undefined,
+  latestPublished: string | null | undefined,
+  kind: ReleaseKind,
+): string | null {
+  const cur = currentVersion?.trim()
+  if (!cur) {
+    return null
+  }
+  const curTriple = parseSemverTriple(cur)
+  if (!curTriple) {
+    return cur
+  }
+  const pub = latestPublished?.trim()
+  const pubTriple = pub ? parseSemverTriple(pub) : null
+  if (pub && pubTriple && compareSemverTriples(curTriple, pubTriple) > 0) {
+    if (classifyReleaseKind(cur) === kind) {
+      return normalizeVersionText(cur)
+    }
+    return bumpSemver(pub, kind)
+  }
+  return bumpSemver(cur, kind)
+}

@@ -37,6 +37,7 @@ import type { AppSettings } from "./bindings/AppSettings"
 import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import { buildDeferralComment } from "./deferral"
+import { classifyReleaseKind, pickLatestSemver, suggestTargetVersion } from "./changelogView"
 import { isConcern } from "./concerns"
 import { sentBackComment } from "./checkRunActions"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
@@ -1923,8 +1924,23 @@ export function standInReleaseWorkspace(
   const proj = store.projects.find((p) => p.uid === projectUid)
   const draft = standInReleaseDrafts.get(projectUid) ?? null
   const published = [...(standInPublishedReleases.get(projectUid) ?? [])]
-  const resolvedVersion = targetVersion?.trim() || draft?.version || "0.4.2"
-  const resolvedKind = kind ?? draft?.kind ?? standInInferKind(resolvedVersion)
+  const currentVersion = "0.4.2"
+  const latestPublished = pickLatestSemver([
+    ...published.map((r) => r.version),
+    ...(proj?.config.changelog_publishes ?? []).map((p) => p.version),
+  ])
+  const explicitVersion = targetVersion?.trim() || null
+  const resolvedKind: ReleaseKind =
+    kind ??
+    (explicitVersion ? classifyReleaseKind(explicitVersion) : null) ??
+    draft?.kind ??
+    "patch"
+  const draftVersion = draft && (!kind || draft.kind === kind) ? draft.version : null
+  const resolvedVersion =
+    explicitVersion ??
+    draftVersion ??
+    suggestTargetVersion(currentVersion, latestPublished, resolvedKind) ??
+    currentVersion
   const unreleased = store.tasks
     .filter(
       (row) =>

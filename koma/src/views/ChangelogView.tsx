@@ -27,6 +27,8 @@ import {
   buildRollupPrompt,
   groupChangelogTasks,
   isIncludedInChangelog,
+  pickLatestSemver,
+  suggestTargetVersion,
   type ChangelogRangeMode,
 } from "../changelogView"
 import { MarkdownEditor } from "../components/MarkdownEditor"
@@ -284,13 +286,27 @@ export function ChangelogView({
     setDraftBody(wsSeedSource)
   }
 
-  const effectiveTargetVersion =
-    targetVersionInput.trim() || workspace?.target_version || currentVersion || "Unreleased"
   const effectiveKind: ReleaseKind = kindOverride ?? workspace?.kind ?? "patch"
   const changelogPath = workspace?.changelog_path ?? project.config.changelog_path ?? "CHANGELOG.md"
   const collapsibleSections = workspace?.collapsible_patch_sections ?? []
   const clusters = useMemo(() => workspace?.clusters ?? [], [workspace?.clusters])
-  const publishedRecords = workspace?.published ?? []
+  const publishedRecords = useMemo(() => workspace?.published ?? [], [workspace?.published])
+  const latestPublishedVersion = useMemo(
+    () =>
+      pickLatestSemver([
+        ...publishedRecords.map((r) => r.version),
+        ...(project.config.changelog_publishes ?? []).map((p) => p.version),
+      ]),
+    [publishedRecords, project.config.changelog_publishes],
+  )
+  const suggestedVersion =
+    workspace && (!kindOverride || workspace.kind === kindOverride)
+      ? workspace.target_version
+      : (suggestTargetVersion(currentVersion, latestPublishedVersion, effectiveKind) ??
+        workspace?.target_version ??
+        currentVersion ??
+        "Unreleased")
+  const effectiveTargetVersion = targetVersionInput.trim() || suggestedVersion
 
   const groups = useMemo(
     () =>
@@ -850,7 +866,9 @@ export function ChangelogView({
                   <input
                     type="text"
                     value={targetVersionInput}
-                    placeholder={workspace?.target_version ?? currentVersion ?? "0.1.0"}
+                    placeholder={
+                      suggestedVersion !== "Unreleased" ? suggestedVersion : (currentVersion ?? "0.1.0")
+                    }
                     onChange={(event) => {
                       setTargetVersionInput(event.target.value)
                       setConfirmCollapse(false)

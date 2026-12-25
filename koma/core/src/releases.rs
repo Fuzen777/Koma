@@ -13,8 +13,8 @@ use ts_rs::TS;
 
 use crate::changelog::{
     ChangelogItem, changelog_display_path, compare_versions, find_collapsible_patch_sections,
-    normalize_version, parse_semver_triple, project_version, render_section_body,
-    resolve_changelog_path, upsert_changelog_section,
+    list_changelog_sections, normalize_version, parse_semver_triple, project_version,
+    render_section_body, resolve_changelog_path, upsert_changelog_section,
 };
 use crate::db::StoredTask;
 use crate::engine::{Engine, now_rfc3339};
@@ -160,6 +160,66 @@ pub fn classify_release_kind(version: &str) -> ReleaseKind {
         Some((_, 0, 0)) => ReleaseKind::Major,
         _ => ReleaseKind::Patch,
     }
+}
+
+/// Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`).
+pub fn bump_semver(version: &str, kind: ReleaseKind) -> Option<String> {
+    let (major, minor, patch) = parse_semver_triple(version)?;
+    Some(match kind {
+        ReleaseKind::Major => format!("{}.0.0", major + 1),
+        ReleaseKind::Minor => format!("{}.{}.0", major, minor + 1),
+        ReleaseKind::Patch => format!("{}.{}.{}", major, minor, patch + 1),
+    })
+}
+
+/// Suggests the target release version without double-bumping when `current_version` is already
+/// ahead of `latest_published` for the chosen `kind`.
+pub fn suggest_target_version(
+    current_version: Option<&str>,
+    latest_published: Option<&str>,
+    kind: ReleaseKind,
+) -> Option<String> {
+    let cur = current_version.map(str::trim).filter(|v| !v.is_empty())?;
+    if parse_semver_triple(cur).is_none() {
+        return Some(cur.to_string());
+    }
+    if let Some(published) = latest_published
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && parse_semver_triple(v).is_some())
+        && compare_versions(cur, published) == Ordering::Greater
+    {
+        if classify_release_kind(cur) == kind {
+            return Some(normalize_version(cur).to_string());
+        }
+        return bump_semver(published, kind);
+    }
+    bump_semver(cur, kind)
+}
+
+/// Finds the highest published SemVer version across `.tasks/releases/`, `changelog_publishes`,
+/// and `CHANGELOG.md` headings.
+fn latest_published_version(
+    config: &ProjectConfig,
+    published: &[ReleaseRecord],
+    changelog_content: &str,
+) -> Option<String> {
+    let section_versions: Vec<String> = list_changelog_sections(changelog_content)
+        .into_iter()
+        .map(|s| s.version)
+        .collect();
+    published
+        .iter()
+        .map(|r| r.version.as_str())
+        .chain(
+            config
+                .changelog_publishes
+                .iter()
+                .filter_map(|p| p.version.as_deref()),
+        )
+        .chain(section_versions.iter().map(String::as_str))
+        .filter(|v| parse_semver_triple(v).is_some())
+        .max_by(|a, b| compare_versions(a, b))
+        .map(|v| normalize_version(v).to_string())
 }
 
 /// Strips a single accidental leading `## <version>` heading so stored bodies contain only sections.
@@ -526,26 +586,43 @@ impl Engine {
         let current_version = project_version(root, config);
         let draft = read_release_file(&draft_file_path(root))?;
         let published = list_published_releases(root)?;
-
-        let effective_version = target_version
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-            .map(str::to_string)
-            .or_else(|| draft.as_ref().map(|d| d.version.clone()))
-            .or_else(|| current_version.clone())
-            .unwrap_or_else(|| "Unreleased".to_string());
+        let changelog_file = resolve_changelog_path(root, config)?;
+        let existing_changelog = fs::read_to_string(&changelog_file).unwrap_or_default();
+        let latest_published = latest_published_version(config, &published, &existing_changelog);
+        let explicit_version = target_version.map(str::trim).filter(|v| !v.is_empty());
 
         let effective_kind = kind
+            .or_else(|| explicit_version.map(classify_release_kind))
+            .or_else(|| draft.as_ref().map(|d| d.kind))
             .or_else(|| {
-                draft
-                    .as_ref()
-                    .filter(|d| {
-                        normalize_version(&d.version)
-                            .eq_ignore_ascii_case(normalize_version(&effective_version))
-                    })
-                    .map(|d| d.kind)
+                let cur = current_version.as_deref()?;
+                let published_ver = latest_published.as_deref()?;
+                if parse_semver_triple(cur).is_some()
+                    && compare_versions(cur, published_ver) == Ordering::Greater
+                {
+                    Some(classify_release_kind(cur))
+                } else {
+                    None
+                }
             })
-            .unwrap_or_else(|| classify_release_kind(&effective_version));
+            .unwrap_or(ReleaseKind::Patch);
+
+        let draft_version = draft
+            .as_ref()
+            .filter(|d| kind.is_none_or(|k| k == d.kind))
+            .map(|d| d.version.clone());
+
+        let effective_version = explicit_version
+            .map(str::to_string)
+            .or(draft_version)
+            .or_else(|| {
+                suggest_target_version(
+                    current_version.as_deref(),
+                    latest_published.as_deref(),
+                    effective_kind,
+                )
+            })
+            .unwrap_or_else(|| "Unreleased".to_string());
 
         let cutoff = cutoff_for_kind(config, &published, effective_kind);
         let superseding_release_versions =
@@ -584,8 +661,6 @@ impl Engine {
 
         let seeded_markdown = render_section_body(config, &unreleased_tasks);
         let clusters = detect_merge_clusters(&unreleased_tasks, &all_rows, config);
-        let changelog_file = resolve_changelog_path(root, config)?;
-        let existing_changelog = fs::read_to_string(&changelog_file).unwrap_or_default();
         let collapsible_patch_sections = if effective_kind == ReleaseKind::Patch {
             Vec::new()
         } else {
@@ -1011,5 +1086,172 @@ mod tests {
         let sync = engine.scan_project_sync(&proj.uid).unwrap();
         assert!(sync.divergences.is_empty());
         assert!(sync.parse_warnings.is_empty());
+    }
+
+    #[test]
+    fn semver_bump_and_smart_suggestion_avoid_double_bumping() {
+        assert_eq!(
+            bump_semver("1.2.3", ReleaseKind::Patch).as_deref(),
+            Some("1.2.4")
+        );
+        assert_eq!(
+            bump_semver("1.2.3", ReleaseKind::Minor).as_deref(),
+            Some("1.3.0")
+        );
+        assert_eq!(
+            bump_semver("1.2.3", ReleaseKind::Major).as_deref(),
+            Some("2.0.0")
+        );
+        assert_eq!(
+            bump_semver("v1.2", ReleaseKind::Patch).as_deref(),
+            Some("1.2.1")
+        );
+        assert_eq!(bump_semver("nightly", ReleaseKind::Minor), None);
+
+        // No prior publish or equal to latest publish bumps current_version directly.
+        assert_eq!(
+            suggest_target_version(Some("1.2.3"), None, ReleaseKind::Patch).as_deref(),
+            Some("1.2.4")
+        );
+        assert_eq!(
+            suggest_target_version(Some("1.2.3"), Some("1.2.3"), ReleaseKind::Minor).as_deref(),
+            Some("1.3.0")
+        );
+
+        // Already bumped minor (1.3.0 > 1.2.3): no double bump on Minor, alternative kinds use 1.2.3.
+        assert_eq!(
+            suggest_target_version(Some("1.3.0"), Some("1.2.3"), ReleaseKind::Minor).as_deref(),
+            Some("1.3.0")
+        );
+        assert_eq!(
+            suggest_target_version(Some("1.3.0"), Some("1.2.3"), ReleaseKind::Patch).as_deref(),
+            Some("1.2.4")
+        );
+        assert_eq!(
+            suggest_target_version(Some("1.3.0"), Some("1.2.3"), ReleaseKind::Major).as_deref(),
+            Some("2.0.0")
+        );
+
+        // Already bumped dev patch (0.1.132 > 0.1.120).
+        assert_eq!(
+            suggest_target_version(Some("0.1.132"), Some("0.1.120"), ReleaseKind::Patch).as_deref(),
+            Some("0.1.132")
+        );
+        assert_eq!(
+            suggest_target_version(Some("0.1.132"), Some("0.1.120"), ReleaseKind::Minor).as_deref(),
+            Some("0.2.0")
+        );
+        assert_eq!(
+            suggest_target_version(Some("0.1.132"), Some("0.1.120"), ReleaseKind::Major).as_deref(),
+            Some("1.0.0")
+        );
+
+        // Unset or non-SemVer passthrough.
+        assert_eq!(suggest_target_version(None, None, ReleaseKind::Patch), None);
+        assert_eq!(
+            suggest_target_version(Some("dev-build"), Some("1.0.0"), ReleaseKind::Minor).as_deref(),
+            Some("dev-build")
+        );
+    }
+
+    #[test]
+    fn release_workspace_and_publish_use_suggested_version_and_respect_draft() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("App");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"app","version":"1.2.3"}"#,
+        )
+        .unwrap();
+
+        let engine = Engine::open_in_memory().unwrap();
+        let proj = engine.init_project(&root, "App", "APP").unwrap();
+        let mut config = proj.config.clone();
+        config.version_source = Some(crate::model::VersionSource {
+            path: "package.json".to_string(),
+            pattern: None,
+        });
+        engine.update_project_config(&proj.uid, config).unwrap();
+
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, Some(ReleaseKind::Patch))
+                .unwrap()
+                .target_version,
+            "1.2.4"
+        );
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, Some(ReleaseKind::Minor))
+                .unwrap()
+                .target_version,
+            "1.3.0"
+        );
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, Some(ReleaseKind::Major))
+                .unwrap()
+                .target_version,
+            "2.0.0"
+        );
+
+        // Saved draft keeps its version initially and updates when switching kind.
+        engine
+            .save_release_draft(
+                &proj.uid,
+                SaveReleaseDraftInput {
+                    version: "1.2.9".to_string(),
+                    kind: Some(ReleaseKind::Patch),
+                    markdown: "### Fixed\n\n- **Bug** - Fixed.".to_string(),
+                    source_task_ids: Some(vec![]),
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, None)
+                .unwrap()
+                .target_version,
+            "1.2.9"
+        );
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, Some(ReleaseKind::Minor))
+                .unwrap()
+                .target_version,
+            "1.3.0"
+        );
+
+        // Publishing with omitted version uses the suggested Minor version (1.3.0).
+        let published = engine
+            .publish_release(
+                &proj.uid,
+                PublishReleaseInput {
+                    version: None,
+                    kind: Some(ReleaseKind::Minor),
+                    markdown: Some("### Features\n\n- **New** - Shipped.".to_string()),
+                    source_task_ids: Some(vec![]),
+                },
+            )
+            .unwrap();
+        assert_eq!(published.release.version, "1.3.0");
+
+        // Bumping package.json to 1.4.0 after publishing 1.3.0 suggests 1.4.0 without double-bumping.
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"app","version":"1.4.0"}"#,
+        )
+        .unwrap();
+        let after_bump = engine.release_workspace(&proj.uid, None, None).unwrap();
+        assert_eq!(after_bump.kind, ReleaseKind::Minor);
+        assert_eq!(after_bump.target_version, "1.4.0");
+        assert_eq!(
+            engine
+                .release_workspace(&proj.uid, None, Some(ReleaseKind::Patch))
+                .unwrap()
+                .target_version,
+            "1.3.1"
+        );
     }
 }
