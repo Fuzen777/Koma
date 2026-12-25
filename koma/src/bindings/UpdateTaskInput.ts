@@ -26,6 +26,10 @@ subproject?: string | null,
  */
 changelog_entry?: string | null, 
 /**
+ * Changelog Lucide icon slug (kebab-case); `null` or empty clears it, omitted keeps it.
+ */
+changelog_icon?: string | null, 
+/**
  * Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
  */
 include_in_changelog?: boolean, };

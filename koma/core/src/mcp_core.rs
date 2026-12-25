@@ -431,6 +431,8 @@ struct CreateTaskArgs {
     #[serde(default)]
     changelog_entry: Option<String>,
     #[serde(default)]
+    changelog_icon: Option<String>,
+    #[serde(default)]
     include_in_changelog: Option<bool>,
 }
 
@@ -461,6 +463,8 @@ struct UpdateTaskArgs {
     subproject: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     changelog_entry: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    changelog_icon: Option<Option<String>>,
     #[serde(default)]
     include_in_changelog: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
@@ -864,6 +868,7 @@ fn dispatch_tool(
                 effort: args.effort,
                 subproject: args.subproject,
                 changelog_entry: args.changelog_entry,
+                changelog_icon: args.changelog_icon,
                 include_in_changelog: args.include_in_changelog,
             })?;
             let mut value = with_structure_warnings(engine, &created)?;
@@ -926,6 +931,7 @@ fn dispatch_tool(
                     effort: args.effort,
                     subproject: args.subproject,
                     changelog_entry: args.changelog_entry,
+                    changelog_icon: args.changelog_icon,
                     include_in_changelog: args.include_in_changelog,
                 },
             )?;
@@ -1429,6 +1435,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
                     "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." },
                     "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." },
+                    "changelog_icon": { "type": "string", "description": "Optional lowercase kebab-case Lucide icon name (e.g. 'app-window', 'eye-off') emitted as a trailing <!-- icon: <name> --> comment in user-facing CHANGELOG.md." },
                     "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (default true)." }
                 },
                 "additionalProperties": false
@@ -1458,6 +1465,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
                     "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
+                    "changelog_icon": { "type": ["string", "null"], "description": "Optional lowercase kebab-case Lucide icon name (e.g. 'app-window') emitted as <!-- icon: <name> --> in user-facing changelogs. null or empty string clears it." },
                     "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (false keeps it in the dev ledger only)." },
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
@@ -1637,7 +1645,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_save_release_draft",
-            "description": "Save a curated user-facing release rollup draft to .tasks/releases/draft.json for human review in Koma's Changelog tab. Pass section body ONLY (no '## X.Y.Z' heading). Write plain English per /user-docs: '**Label** - Definition' bullets under canonical @fuzen/ui headings (### Features, ### Improved, ### Fixed, ### Breaking, ### Upgrading, ### Known). Omit internal refactors, chores, code symbols, file paths, and task IDs unless a user must act on them. Leave markdown empty for purely internal patches.",
+            "description": "Save a curated user-facing release rollup draft to .tasks/releases/draft.json for human review in Koma's Changelog tab. Pass section body ONLY (no '## X.Y.Z' heading). Write plain English per /user-docs: '**Label** - Definition' bullets under canonical @fuzen/ui headings (### Features, ### Improved, ### Fixed, ### Breaking, ### Upgrading, ### Known), optionally preserving trailing <!-- icon: <name> --> comments for What's New. Omit internal refactors, chores, code symbols, file paths, and task IDs unless a user must act on them. Leave markdown empty for purely internal patches.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1654,7 +1662,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_publish_release",
-            "description": "Publish a release record to .tasks/releases/<version>.json and update the project's changelog file (CHANGELOG.md by default). Empty markdown on a Patch keeps CHANGELOG.md silent; Minor/Major collapses intermediate patch sections and marks superseded patch records while keeping .tasks/ledger.md uncollapsed. Ask the user before calling.",
+            "description": "Publish a release record to .tasks/releases/<version>.json and update the project's changelog file (CHANGELOG.md by default), preserving any trailing <!-- icon: <name> --> comments. Empty markdown on a Patch keeps CHANGELOG.md silent; Minor/Major collapses intermediate patch sections and marks superseded patch records while keeping .tasks/ledger.md uncollapsed. Ask the user before calling.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -2742,5 +2750,70 @@ mod tests {
         assert!(written.contains("## 0.2.0"));
         assert!(written.contains("**Rollups** - Curated notes."));
         assert!(!written.contains("Tweaked helper."));
+    }
+
+    #[test]
+    fn changelog_icon_mcp_round_trip() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("IconProj");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "IconProj", "ICON")
+            .expect("init");
+
+        let icon_created = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({
+                "title": "Icon feature",
+                "type": "feature",
+                "status": "done",
+                "changelog_entry": "**Icons** - Added entry icons.",
+                "changelog_icon": "Sparkles",
+                "include_in_changelog": true
+            }),
+        ));
+        let icon_task_id = icon_created["task"]["id"].as_str().unwrap().to_string();
+        assert_eq!(icon_created["task"]["changelog_icon"], "sparkles");
+
+        let ws_icon = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_release_workspace",
+            json!({ "version": "0.2.0", "kind": "minor" }),
+        ));
+        assert_eq!(ws_icon["unreleased_tasks"][0]["icon"], "sparkles");
+        assert!(
+            ws_icon["seeded_markdown"]
+                .as_str()
+                .unwrap()
+                .contains("<!-- icon: sparkles -->")
+        );
+
+        let cl = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_changelog",
+            json!({ "view": "changelog" }),
+        ));
+        assert_eq!(cl["items"][0]["icon"], "sparkles");
+        assert!(
+            cl["markdown"]
+                .as_str()
+                .unwrap()
+                .contains("<!-- icon: sparkles -->")
+        );
+
+        let cleared = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({
+                "id": icon_task_id,
+                "changelog_icon": null
+            }),
+        ));
+        assert!(cleared["task"].get("changelog_icon").is_none());
     }
 }

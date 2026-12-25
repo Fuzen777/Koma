@@ -562,6 +562,7 @@ fn row_to_item(row: &StoredTask) -> Option<ChangelogItem> {
         id: row.task.id.clone(),
         task_type: row.task.task_type.clone(),
         entry: entry.to_string(),
+        icon: row.task.changelog_icon.clone(),
         title: row.task.title.clone(),
         status_group: row.status_group,
         include_in_changelog: row.task.include_in_changelog,

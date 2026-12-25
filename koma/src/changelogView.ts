@@ -215,6 +215,7 @@ export function buildRollupPrompt(params: {
     "3. Write the **section body only** (no `## X.Y.Z` heading) using `/user-docs` formatting:",
     "   - Plain English, user-visible outcomes only (no refactors, chores, code symbols, file paths, or ticket IDs unless a user must act on them).",
     "   - Bullet format: `- **Label** - Definition` (bold label, space, hyphen, space, definition — never `**Label**: definition`).",
+    "   - Optional trailing `<!-- icon: <lucide-kebab-name> -->` comments attach inline What's New icons (hidden on GitHub Releases); preserve existing ones when merging.",
     "   - Canonical headings (omit empty ones): `### Features`, `### Improved`, `### Fixed`, `### Breaking`, `### Upgrading`, `### Known`.",
     "   - Leave markdown empty if the release is purely internal so What's New stays silent.",
     `4. Save the draft with \`koma_save_release_draft\` (version: "${targetVersion}", kind: "${kind}"). Do NOT publish yet — leave it for review in Koma's Changelog tab.`,
@@ -223,7 +224,8 @@ export function buildRollupPrompt(params: {
   if (unreleasedTasks.length > 0) {
     lines.push("", `Unreleased included tasks (${unreleasedTasks.length}):`)
     for (const item of unreleasedTasks) {
-      lines.push(`- ${item.id} [${item.task_type}]: ${item.entry}`)
+      const iconSuffix = item.icon ? ` [icon: ${item.icon}]` : ""
+      lines.push(`- ${item.id} [${item.task_type}]${iconSuffix}: ${item.entry}`)
     }
   }
   if (clusters.length > 0) {

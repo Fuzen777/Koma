@@ -489,6 +489,7 @@ export async function createTask(
     effort: input.effort,
     subproject: input.subproject,
     changelog_entry: input.changelog_entry,
+    changelog_icon: input.changelog_icon,
     include_in_changelog: input.include_in_changelog,
   }
   if (!isTauri()) {
@@ -517,6 +518,7 @@ export async function updateTask(
     effort: partial.effort,
     subproject: partial.subproject,
     changelog_entry: partial.changelog_entry,
+    changelog_icon: partial.changelog_icon,
     include_in_changelog: partial.include_in_changelog,
   }
   if (!isTauri()) {

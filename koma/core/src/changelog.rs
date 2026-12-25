@@ -96,6 +96,9 @@ pub struct ChangelogItem {
     pub id: String,
     pub task_type: String,
     pub entry: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon: Option<String>,
     pub title: String,
     pub status_group: StatusGroup,
     #[serde(default = "default_true")]
@@ -391,7 +394,17 @@ pub fn render_section_body(config: &ProjectConfig, items: &[ChangelogItem]) -> S
         out.push_str(&format!("### {}\n\n", category_heading(config, key)));
         for item in list {
             let entry = item.entry.trim().replace('\n', " ");
-            out.push_str(&format!("- {entry}\n"));
+            if let Some(icon) = item
+                .icon
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                && !entry.contains("<!-- icon:")
+            {
+                out.push_str(&format!("- {entry} <!-- icon: {icon} -->\n"));
+            } else {
+                out.push_str(&format!("- {entry}\n"));
+            }
         }
         out.push('\n');
     }
@@ -744,6 +757,7 @@ fn row_to_changelog_item(row: &StoredTask, fallback_to_title: bool) -> Option<Ch
         id: row.task.id.clone(),
         task_type: row.task.task_type.clone(),
         entry,
+        icon: row.task.changelog_icon.clone(),
         title: row.task.title.clone(),
         status_group: row.status_group,
         include_in_changelog: row.task.include_in_changelog,
@@ -1259,5 +1273,72 @@ Notes.
             read_version(temp.path(), &found.source).unwrap().as_deref(),
             Some("0.4.0")
         );
+    }
+
+    #[test]
+    fn changelog_icon_validation_and_emission_keep_ledger_plain() {
+        use crate::model::normalize_changelog_icon;
+
+        assert_eq!(
+            normalize_changelog_icon("  App-Window ").unwrap(),
+            Some("app-window".to_string())
+        );
+        assert_eq!(
+            normalize_changelog_icon("link-2").unwrap(),
+            Some("link-2".to_string())
+        );
+        assert_eq!(normalize_changelog_icon("   ").unwrap(), None);
+        for bad in ["bad_icon", "-leading", "trailing-", "a--b", "has space"] {
+            assert!(
+                normalize_changelog_icon(bad).is_err(),
+                "expected invalid slug: {bad}"
+            );
+        }
+
+        let dir = TempDir::new().unwrap();
+        let root = dir.path().join("proj");
+        let engine = Engine::open_in_memory().unwrap();
+        let project = engine.init_project(&root, "Icons", "ICN").unwrap();
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: project.uid.clone(),
+                title: "Add icon".to_string(),
+                status: Some("done".to_string()),
+                changelog_entry: Some("**Icons** - Added entry icons.".to_string()),
+                changelog_icon: Some("App-Window".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: project.uid.clone(),
+                title: "Already annotated".to_string(),
+                status: Some("done".to_string()),
+                changelog_entry: Some(
+                    "**Custom** - Kept inline icon. <!-- icon: shield -->".to_string(),
+                ),
+                changelog_icon: Some("eye-off".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        let preview = engine
+            .changelog_preview(&project.uid, ChangelogRange::default())
+            .unwrap();
+        assert!(
+            preview
+                .markdown
+                .contains("- **Icons** - Added entry icons. <!-- icon: app-window -->")
+        );
+        assert!(
+            preview
+                .markdown
+                .contains("- **Custom** - Kept inline icon. <!-- icon: shield -->")
+        );
+        assert!(!preview.markdown.contains("eye-off"));
+
+        let ledger = fs::read_to_string(root.join(".tasks/ledger.md")).unwrap();
+        assert!(!ledger.contains("<!-- icon: app-window -->"));
+        assert!(!ledger.contains("eye-off"));
     }
 }

@@ -184,6 +184,43 @@ export function insertChangelogEntry(
   return { text: next, from: labelStart, to: labelStart + label.length }
 }
 
+const TRAILING_ICON_COMMENT_RE = /\s*<!--\s*icon:\s*([a-z0-9-]+)\s*-->\s*$/i
+
+/** Returns the trailing changelog `<!-- icon: <name> -->` slug on the line containing `pos`, or `null`. */
+export function getChangelogLineIcon(text: string, pos: number): string | null {
+  const clamped = Math.max(0, Math.min(text.length, pos))
+  const lineStart = text.lastIndexOf("\n", clamped - 1) + 1
+  const rawEnd = text.indexOf("\n", clamped)
+  const lineEnd = rawEnd === -1 ? text.length : rawEnd
+  const line = text.slice(lineStart, lineEnd)
+  const match = TRAILING_ICON_COMMENT_RE.exec(line)
+  return match ? match[1].toLowerCase() : null
+}
+
+/** Appends, replaces, or removes a trailing `<!-- icon: <name> -->` comment on the line containing `from`. */
+export function setChangelogLineIcon(
+  text: string,
+  from: number,
+  _to: number,
+  icon: string | null,
+): TextTransformResult {
+  const clamped = Math.max(0, Math.min(text.length, from))
+  const lineStart = text.lastIndexOf("\n", clamped - 1) + 1
+  const rawEnd = text.indexOf("\n", clamped)
+  const lineEnd = rawEnd === -1 ? text.length : rawEnd
+  const line = text.slice(lineStart, lineEnd)
+  const stripped = line.replace(TRAILING_ICON_COMMENT_RE, "").trimEnd()
+  const cleanIcon = icon?.trim().toLowerCase() || null
+  const updated = cleanIcon
+    ? stripped.length > 0
+      ? `${stripped} <!-- icon: ${cleanIcon} -->`
+      : `<!-- icon: ${cleanIcon} -->`
+    : stripped
+  const next = text.slice(0, lineStart) + updated + text.slice(lineEnd)
+  const caret = lineStart + updated.length
+  return { text: next, from: caret, to: caret }
+}
+
 /**
  * Inserts a `### <category>` heading with clean blank-line separation for changelog drafts.
  */

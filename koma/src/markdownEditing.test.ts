@@ -3,6 +3,7 @@ import {
   addTableColumn,
   addTableRow,
   findBareUrlsInText,
+  getChangelogLineIcon,
   insertCalloutTemplate,
   insertChangelogCategory,
   insertChangelogEntry,
@@ -14,6 +15,7 @@ import {
   parseMarkdownTable,
   removeTableRow,
   serializeMarkdownTable,
+  setChangelogLineIcon,
   toggleChecklistItemAt,
   toggleInlineWrap,
   toggleLinePrefix,
@@ -101,6 +103,25 @@ describe("markdownEditing inline and line transforms", () => {
       from: 14,
       to: 14,
     })
+  })
+
+  it("extracts, appends, replaces, and clears trailing changelog icon comments", () => {
+    const line = "- **Icons** - Added icons."
+    expect(getChangelogLineIcon(line, 5)).toBeNull()
+
+    const appended = setChangelogLineIcon(line, 5, 5, "app-window")
+    expect(appended.text).toBe("- **Icons** - Added icons. <!-- icon: app-window -->")
+    expect(getChangelogLineIcon(appended.text, 5)).toBe("app-window")
+
+    const replaced = setChangelogLineIcon(appended.text, 5, 5, "Eye-Off")
+    expect(replaced.text).toBe("- **Icons** - Added icons. <!-- icon: eye-off -->")
+    expect(getChangelogLineIcon(replaced.text, 5)).toBe("eye-off")
+
+    const multi = `### Features\n${replaced.text}\n- **Other** - Plain.`
+    expect(getChangelogLineIcon(multi, 16)).toBe("eye-off")
+    expect(setChangelogLineIcon(multi, 16, 16, null).text).toBe(
+      "### Features\n- **Icons** - Added icons.\n- **Other** - Plain.",
+    )
   })
 })
 
@@ -190,6 +211,7 @@ describe("MarkdownEditor full-height click area", () => {
     expect(source).toMatch(/activeToolbarItems\.map[\s\S]*?tabIndex=\{-1\}/)
     expect(source).toMatch(/insertChangelogEntry[\s\S]*?tabIndex=\{-1\}|tabIndex=\{-1\}[\s\S]*?insertChangelogEntry/)
     expect(source).toMatch(/CHANGELOG_CATEGORY_BUTTONS\.map[\s\S]*?tabIndex=\{-1\}/)
+    expect(source).toMatch(/insertIcon[\s\S]*?tabIndex=\{-1\}|tabIndex=\{-1\}[\s\S]*?insertIcon/)
 
     const livePreviewSource = editorSources["./components/livePreviewExtension.ts"] ?? ""
     expect(livePreviewSource).toContain("input.tabIndex = -1")

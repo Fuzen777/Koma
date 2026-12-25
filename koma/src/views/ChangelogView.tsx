@@ -11,6 +11,7 @@ import {
   ScrollText,
   Search,
   Settings2,
+  Shapes,
   Sparkles,
   Trash2,
   X,
@@ -31,6 +32,8 @@ import {
   suggestTargetVersion,
   type ChangelogRangeMode,
 } from "../changelogView"
+import { resolveChangelogPreviewIcon } from "../changelogIconResolver"
+import { ChangelogIconGlyph, IconPicker } from "../components/IconPicker"
 import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
@@ -59,6 +62,58 @@ interface ChangelogViewProps {
   searchFocusTrigger?: number
   onSelectTask: (record: TaskRecord) => void
   onOpenProjectSettings: () => void
+}
+
+function InlineIconButton({
+  icon,
+  taskId,
+  onSelect,
+}: {
+  icon: string | null | undefined
+  taskId: string
+  onSelect: (next: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const label = icon
+    ? `${strings.changelog.iconLabel}: ${icon} (${taskId})`
+    : `${strings.changelog.chooseIcon} (${taskId})`
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        title={icon ?? strings.changelog.chooseIcon}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors ${
+          icon
+            ? "border-line bg-input text-fg hover:border-line-strong"
+            : "border-transparent bg-transparent text-fg-muted hover:border-line hover:bg-input hover:text-fg"
+        }`}
+      >
+        {icon ? (
+          <ChangelogIconGlyph name={icon} className="size-3.5" />
+        ) : (
+          <Shapes className="size-3.5" aria-hidden="true" />
+        )}
+      </button>
+      {open ? (
+        <IconPicker
+          mode="changelog"
+          selected={icon}
+          anchorRef={triggerRef}
+          onPick={(next) => {
+            setOpen(false)
+            onSelect(next)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  )
 }
 
 function InlineEntryInput({
@@ -356,6 +411,22 @@ export function ChangelogView({
         idOrAlias: record.task.id,
         projectUid: project.uid,
         input: { changelog_entry: entry },
+      })
+      .catch((error) => {
+        pushToast({
+          tone: "error",
+          title: strings.task.updateFailed,
+          message: formatApiError(error),
+        })
+      })
+  }
+
+  const patchTaskIcon = (record: TaskRecord, icon: string | null) => {
+    void updateTask
+      .mutateAsync({
+        idOrAlias: record.task.id,
+        projectUid: project.uid,
+        input: { changelog_icon: icon },
       })
       .catch((error) => {
         pushToast({
@@ -833,6 +904,11 @@ export function ChangelogView({
                                     {clusterLabel}
                                   </span>
                                 ) : null}
+                                <InlineIconButton
+                                  icon={rec.task.changelog_icon}
+                                  taskId={rec.task.id}
+                                  onSelect={(next) => patchTaskIcon(rec, next)}
+                                />
                                 <InlineEntryInput
                                   value={rec.task.changelog_entry ?? ""}
                                   placeholder={strings.changelog.missingEntryPlaceholder}
@@ -1078,6 +1154,7 @@ export function ChangelogView({
         currentVersion={previewState?.version ?? ""}
         previousVersion={null}
         releases={previewState?.releases ?? []}
+        resolveIcon={resolveChangelogPreviewIcon}
         manageTooltips={false}
         onClose={() => setPreviewState(null)}
       />

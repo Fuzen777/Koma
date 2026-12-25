@@ -4,4 +4,4 @@ import type { StatusGroup } from "./StatusGroup";
 /**
  * One task's line in the changelog or dev ledger.
  */
-export type ChangelogItem = { id: string, task_type: string, entry: string, title: string, status_group: StatusGroup, include_in_changelog: boolean, subproject?: string, labels?: Array<string>, done_version: string | null, closed_at: string | null, };
+export type ChangelogItem = { id: string, task_type: string, entry: string, icon?: string, title: string, status_group: StatusGroup, include_in_changelog: boolean, subproject?: string, labels?: Array<string>, done_version: string | null, closed_at: string | null, };

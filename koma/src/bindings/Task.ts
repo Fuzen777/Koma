@@ -48,6 +48,10 @@ review_since?: string,
  */
 changelog_entry?: string, 
 /**
+ * Optional Lucide icon slug (kebab-case, e.g. `app-window`) emitted as `<!-- icon: <name> -->` in user-facing changelogs.
+ */
+changelog_icon?: string, 
+/**
  * Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md` output.
  * Defaults to `true` and is omitted from JSON when `true` so existing task hashes stay untouched.
  */

@@ -1667,6 +1667,7 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
       comments: [],
       template: fromTemplate.templateId,
       changelog_entry: input.changelog_entry?.trim() || undefined,
+      changelog_icon: input.changelog_icon?.trim().toLowerCase() || undefined,
       include_in_changelog: input.include_in_changelog ?? true,
       created_at: now,
       updated_at: now,
@@ -1771,6 +1772,9 @@ export function standInUpdateTask(
   }
   if (input.changelog_entry !== undefined) {
     row.task.changelog_entry = input.changelog_entry?.trim() || undefined
+  }
+  if (input.changelog_icon !== undefined) {
+    row.task.changelog_icon = input.changelog_icon?.trim().toLowerCase() || undefined
   }
   if (input.include_in_changelog !== undefined) {
     row.task.include_in_changelog = input.include_in_changelog
@@ -1897,13 +1901,22 @@ function standInCategoryRank(key: string): number {
   return 4
 }
 
-function standInSectionBody(items: ReadonlyArray<{ task_type: string; entry: string; labels?: readonly string[] }>): string {
+function standInSectionBody(
+  items: ReadonlyArray<{
+    task_type: string
+    entry: string
+    icon?: string | null
+    labels?: readonly string[]
+  }>,
+): string {
   if (items.length === 0) return ""
   const grouped = new Map<string, string[]>()
   for (const item of items) {
     const key = standInCategoryKey(item.task_type, item.labels ?? [])
     const list = grouped.get(key) ?? []
-    list.push(item.entry.trim().replace(/\n/g, " "))
+    const entry = item.entry.trim().replace(/\n/g, " ")
+    const icon = item.icon?.trim().toLowerCase()
+    list.push(icon && !entry.includes("<!-- icon:") ? `${entry} <!-- icon: ${icon} -->` : entry)
     grouped.set(key, list)
   }
   return [...grouped.entries()]
@@ -1957,6 +1970,7 @@ export function standInChangelogPreview(projectUid: string, range: ChangelogRang
       id: row.task.id,
       task_type: row.task.type,
       entry: (row.task.changelog_entry ?? "").trim() || row.task.title,
+      icon: row.task.changelog_icon,
       title: row.task.title,
       status_group: row.status_group,
       include_in_changelog: row.task.include_in_changelog !== false,
@@ -2027,6 +2041,7 @@ export function standInReleaseWorkspace(
       id: row.task.id,
       task_type: row.task.type,
       entry: (row.task.changelog_entry ?? "").trim(),
+      icon: row.task.changelog_icon,
       title: row.task.title,
       status_group: row.status_group,
       include_in_changelog: true,

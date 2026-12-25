@@ -983,6 +983,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub changelog_entry: Option<String>,
+    /// Optional Lucide icon slug (kebab-case, e.g. `app-window`) emitted as `<!-- icon: <name> -->` in user-facing changelogs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub changelog_icon: Option<String>,
     /// Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md` output.
     /// Defaults to `true` and is omitted from JSON when `true` so existing task hashes stay untouched.
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -1030,6 +1034,7 @@ impl Default for Task {
             done_version: None,
             review_since: None,
             changelog_entry: None,
+            changelog_icon: None,
             include_in_changelog: true,
             github: None,
             github_comments: Vec::new(),
@@ -1084,8 +1089,36 @@ impl Task {
         for related_id in self.related.iter().chain(&self.not_duplicates) {
             parse_id(related_id)?;
         }
+        if let Some(ref icon) = self.changelog_icon
+            && normalize_changelog_icon(icon)?.as_deref() != Some(icon.as_str())
+        {
+            return Err(KomaError::Validation(format!(
+                "Invalid changelog_icon '{icon}': expected lowercase kebab-case Lucide icon name (e.g. 'app-window')"
+            )));
+        }
         Ok(())
     }
+}
+
+/// Normalizes and validates a changelog icon slug (`^[a-z0-9]+(?:-[a-z0-9]+)*$`).
+/// Empty or whitespace-only input returns `Ok(None)`.
+pub fn normalize_changelog_icon(raw: &str) -> KomaResult<Option<String>> {
+    let slug = raw.trim().to_ascii_lowercase();
+    if slug.is_empty() {
+        return Ok(None);
+    }
+    let valid = !slug.starts_with('-')
+        && !slug.ends_with('-')
+        && !slug.contains("--")
+        && slug
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    if !valid {
+        return Err(KomaError::Validation(format!(
+            "Invalid changelog_icon '{raw}': expected lowercase kebab-case Lucide icon name (e.g. 'app-window')"
+        )));
+    }
+    Ok(Some(slug))
 }
 
 /// Compact summary returned for hover preview cards and `@ID-###` links.
@@ -1189,6 +1222,9 @@ pub struct CreateTaskInput {
     pub changelog_entry: Option<String>,
     #[serde(default)]
     #[ts(optional)]
+    pub changelog_icon: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
     pub include_in_changelog: Option<bool>,
 }
 
@@ -1232,6 +1268,9 @@ pub struct UpdateTaskInput {
     /// Changelog line; `null` or empty clears it, omitted keeps it.
     #[ts(optional)]
     pub changelog_entry: Option<Option<String>>,
+    /// Changelog Lucide icon slug (kebab-case); `null` or empty clears it, omitted keeps it.
+    #[ts(optional)]
+    pub changelog_icon: Option<Option<String>>,
     /// Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
     #[ts(optional)]
     pub include_in_changelog: Option<bool>,
@@ -1261,6 +1300,8 @@ struct RawUpdateTaskInput {
     subproject: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
     changelog_entry: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    changelog_icon: Option<Option<String>>,
     #[serde(default)]
     include_in_changelog: Option<bool>,
 }
@@ -1286,6 +1327,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             effort: raw.effort,
             subproject: raw.subproject,
             changelog_entry: raw.changelog_entry,
+            changelog_icon: raw.changelog_icon,
             include_in_changelog: raw.include_in_changelog,
         })
     }

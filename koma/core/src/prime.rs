@@ -188,7 +188,7 @@ pub fn build_prime(
     text.push_str("1. Prefer MCP when connected (`koma_prime`, `koma_ready_tasks`), and fall back to CLI (`koma ready --json`) otherwise.\n");
     text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use MCP tools or `koma update` / `koma comment`.\n");
     text.push_str("3. Record progress in agent comments (`koma_update_task` with `comment`, or `koma_add_comment` / `koma comment`) instead of mutating task descriptions.\n");
-    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores); create manual checks with `koma_create_check` (and initial `run` evidence when applicable).\n");
+    text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores) plus optional kebab-case Lucide `changelog_icon` (e.g. `app-window`); create manual checks with `koma_create_check` (and initial `run` evidence when applicable).\n");
 
     let payload = PrimePayload {
         active_project: active_entry,

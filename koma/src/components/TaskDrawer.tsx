@@ -244,6 +244,7 @@ function DrawerBody({
     effort?: Effort | null
     subproject?: string | null
     changelog_entry?: string | null
+    changelog_icon?: string | null
     include_in_changelog?: boolean
     labels?: string[]
     parent?: string | null
@@ -1005,6 +1006,7 @@ function DrawerBody({
         <ChangelogEntryField
           task={task}
           onSave={(entry) => void saveField({ changelog_entry: entry })}
+          onSelectIcon={(icon) => void saveField({ changelog_icon: icon })}
           onToggleInclude={(include) => void saveField({ include_in_changelog: include })}
         />
 

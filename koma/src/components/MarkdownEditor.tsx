@@ -16,12 +16,14 @@ import {
   List,
   MessageSquareQuote,
   Quote,
+  Shapes,
   Strikethrough,
   Table2,
 } from "lucide-react"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { openExternalUrl } from "../api"
 import {
+  getChangelogLineIcon,
   insertCalloutTemplate,
   insertChangelogCategory,
   insertChangelogEntry,
@@ -29,6 +31,7 @@ import {
   insertLink,
   insertTableTemplate,
   normalizeExternalHref,
+  setChangelogLineIcon,
   toggleInlineWrap,
   toggleLinePrefix,
   type TextTransformResult,
@@ -40,6 +43,7 @@ import {
   type ActiveMentionMatch,
 } from "../mentionAutocomplete"
 import { strings } from "../strings"
+import { IconPicker } from "./IconPicker"
 import { MarkdownMentionScope } from "./MarkdownBody"
 import { TaskCandidateRow } from "./TaskCandidateRow"
 import { livePreviewField } from "./livePreviewExtension"
@@ -290,6 +294,8 @@ export function MarkdownEditor({
   const activeMatchRef = useRef<ActiveMentionMatch | null>(null)
   const isPopupOpenRef = useRef(false)
   const lastOpenedLinkAtRef = useRef(0)
+  const iconButtonRef = useRef<HTMLButtonElement | null>(null)
+  const [iconPickerOpen, setIconPickerOpen] = useState(false)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -655,6 +661,37 @@ export function MarkdownEditor({
                     {cat.label}
                   </button>
                 ))}
+                <span aria-hidden="true" className="mx-1 h-4 border-l border-line" />
+                <button
+                  ref={iconButtonRef}
+                  type="button"
+                  tabIndex={-1}
+                  title={strings.markdown.toolbar.insertIconHint}
+                  aria-label={strings.markdown.toolbar.insertIcon}
+                  aria-expanded={iconPickerOpen}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setIconPickerOpen((prev) => !prev)}
+                  className={`flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors ${
+                    iconPickerOpen
+                      ? "bg-active text-fg"
+                      : "text-fg-muted hover:bg-input hover:text-fg"
+                  }`}
+                >
+                  <Shapes className="size-3.5" aria-hidden="true" />
+                  <span>{strings.changelog.iconLabel}</span>
+                </button>
+                {iconPickerOpen ? (
+                  <IconPicker
+                    mode="changelog"
+                    selected={getChangelogLineIcon(value, caretIndex)}
+                    anchorRef={iconButtonRef}
+                    onPick={(icon) => {
+                      setIconPickerOpen(false)
+                      applyTransform((t, f, to) => setChangelogLineIcon(t, f, to, icon))
+                    }}
+                    onClose={() => setIconPickerOpen(false)}
+                  />
+                ) : null}
               </>
             ) : null}
           </div>

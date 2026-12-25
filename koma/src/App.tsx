@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { parseChangelog, releasesUpTo, type ChangelogRelease, type WhatsNewMode } from "@fuzen/ui/core"
 import { WhatsNewModal } from "@fuzen/ui/react"
+import changelogIcons from "virtual:fuzen-changelog-icons"
 import { formatApiError, openExternalUrl, showMainWindow } from "./api"
 import { VIEW_ENTER_MOTION } from "./motion"
 import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
@@ -1508,6 +1509,7 @@ function KomaShell() {
           currentVersion={appMeta?.version ?? ""}
           previousVersion={whatsNewState.previousVersion}
           releases={whatsNewState.releases}
+          icons={changelogIcons}
           manageTooltips={false}
           onClose={closeWhatsNew}
           onOpenHistory={openWhatsNewHistory}

@@ -638,6 +638,10 @@ struct CreateArgs {
     #[arg(long)]
     changelog_entry: Option<String>,
 
+    /// Optional lowercase kebab-case Lucide icon name for user-facing changelogs.
+    #[arg(long)]
+    changelog_icon: Option<String>,
+
     /// Include this task's changelog entry in user-facing CHANGELOG.md (default).
     #[arg(long, conflicts_with = "exclude_from_changelog")]
     include_in_changelog: bool,
@@ -693,6 +697,12 @@ struct UpdateArgs {
     /// Remove the changelog line, leaving the task out of the changelog.
     #[arg(long, conflicts_with = "changelog_entry")]
     clear_changelog_entry: bool,
+    /// Optional lowercase kebab-case Lucide icon name for user-facing changelogs.
+    #[arg(long)]
+    changelog_icon: Option<String>,
+    /// Remove the changelog icon.
+    #[arg(long, conflicts_with = "changelog_icon")]
+    clear_changelog_icon: bool,
     /// Include this task's changelog entry in user-facing CHANGELOG.md.
     #[arg(long, conflicts_with = "exclude_from_changelog")]
     include_in_changelog: bool,
@@ -1024,6 +1034,9 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if let Some(entry) = &task.changelog_entry {
         lines.push(format!("Changelog Entry: {entry}"));
     }
+    if let Some(icon) = &task.changelog_icon {
+        lines.push(format!("Changelog Icon: {icon}"));
+    }
     if let Some(link) = &task.github {
         lines.push(format!("GitHub: #{} {}", link.number, link.url));
     }
@@ -1320,6 +1333,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 effort: args.effort.as_deref().map(Effort::parse).transpose()?,
                 subproject: args.subproject,
                 changelog_entry: args.changelog_entry,
+                changelog_icon: args.changelog_icon,
                 include_in_changelog: if args.exclude_from_changelog {
                     Some(false)
                 } else if args.include_in_changelog {
@@ -1390,6 +1404,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         Some(None)
                     } else {
                         args.changelog_entry.map(Some)
+                    },
+                    changelog_icon: if args.clear_changelog_icon {
+                        Some(None)
+                    } else {
+                        args.changelog_icon.map(Some)
                     },
                     include_in_changelog: if args.exclude_from_changelog {
                         Some(false)

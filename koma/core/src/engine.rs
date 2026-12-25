@@ -1616,6 +1616,10 @@ impl Engine {
                 .changelog_entry
                 .map(|entry| entry.trim().to_string())
                 .filter(|entry| !entry.is_empty()),
+            changelog_icon: match input.changelog_icon {
+                Some(raw) => crate::model::normalize_changelog_icon(&raw)?,
+                None => None,
+            },
             include_in_changelog: input.include_in_changelog.unwrap_or(true),
             created_at: now.clone(),
             updated_at: now.clone(),
@@ -1907,6 +1911,12 @@ impl Engine {
             task.changelog_entry = entry
                 .map(|e| e.trim().to_string())
                 .filter(|e| !e.is_empty());
+        }
+        if let Some(icon_opt) = input.changelog_icon {
+            task.changelog_icon = match icon_opt {
+                Some(raw) => crate::model::normalize_changelog_icon(&raw)?,
+                None => None,
+            };
         }
         if let Some(include_in_changelog) = input.include_in_changelog {
             task.include_in_changelog = include_in_changelog;
