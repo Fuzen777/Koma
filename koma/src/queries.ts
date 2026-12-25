@@ -49,6 +49,7 @@ import {
   getAppChangelog,
   getAppMeta,
   getSettings,
+  isDevBuild,
   getTaskDetail,
   initProject,
   listProjectsSummary,
@@ -94,6 +95,7 @@ import { askDoneGate } from "./doneGate"
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
   appChangelog: ["appChangelog"] as const,
+  isDevBuild: ["isDevBuild"] as const,
   settings: ["settings"] as const,
   projects: ["projects"] as const,
   tasks: (filter?: Partial<TaskFilter>) => ["tasks", filter ?? {}] as const,
@@ -116,6 +118,14 @@ export function useAppChangelog() {
   return useQuery({
     queryKey: queryKeys.appChangelog,
     queryFn: getAppChangelog,
+    staleTime: Infinity,
+  })
+}
+
+export function useIsDevBuild() {
+  return useQuery({
+    queryKey: queryKeys.isDevBuild,
+    queryFn: isDevBuild,
     staleTime: Infinity,
   })
 }
@@ -967,7 +977,10 @@ export function useResolveProjectSync() {
   })
 }
 
-export function useKomaEventSync(onWatchEvent?: (event: WatchEvent) => void): void {
+export function useKomaEventSync(
+  onWatchEvent?: (event: WatchEvent) => void,
+  onTrayNewTask?: () => void,
+): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -997,6 +1010,7 @@ export function useKomaEventSync(onWatchEvent?: (event: WatchEvent) => void): vo
         void queryClient.invalidateQueries({ queryKey: ["templates"] })
         onWatchEvent?.(event)
       },
+      onTrayNewTask,
     }).then((unlisten) => {
       if (active) {
         cleanup = unlisten
@@ -1009,5 +1023,5 @@ export function useKomaEventSync(onWatchEvent?: (event: WatchEvent) => void): vo
       active = false
       cleanup()
     }
-  }, [queryClient, onWatchEvent])
+  }, [queryClient, onWatchEvent, onTrayNewTask])
 }

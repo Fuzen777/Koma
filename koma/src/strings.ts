@@ -1336,6 +1336,20 @@ export const strings = {
     commentAuthorNameLabel: "Your Comment Name",
     commentAuthorNameHint: "Shown as the author of comments you write. Leave empty to use Human.",
     preferencesSaveFailedTitle: "Could Not Save Preferences",
+    startupAndTrayHeading: "Startup & System Tray",
+    trayEnabledLabel: "System Tray Icon",
+    trayEnabledHint:
+      "Show a Koma icon in the Windows notification area for quick access and live review counts.",
+    minimizeToTrayLabel: "Minimize to Tray on Close",
+    minimizeToTrayHint:
+      "Hide Koma to the system tray when closing the window. Use Quit in the tray menu to exit.",
+    startWithWindowsLabel: "Start with Windows",
+    startWithWindowsHint: "Launch Koma automatically when you sign in to Windows.",
+    startWithWindowsDevHint:
+      "Startup registration is skipped in development builds so your installed Koma entry is not modified.",
+    startMinimizedToTrayLabel: "Start Minimized to Tray",
+    startMinimizedToTrayHint:
+      "Launch hidden in the system tray on Windows sign-in instead of opening the main window.",
     sidebarBadgesHeading: "Sidebar Badges",
     sidebarAgentReadyBadgeLabel: "Agent Ready",
     sidebarBadgesHint: "Count badges shown beside every project in the sidebar.",

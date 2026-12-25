@@ -1602,6 +1602,18 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sidebar_width: Option<u32>,
+    /// Global-only: show a Koma icon in the Windows notification area.
+    #[serde(default)]
+    pub tray_enabled: bool,
+    /// Global-only: hide the main window to the system tray on close while the tray icon is enabled.
+    #[serde(default = "default_true")]
+    pub minimize_to_tray_on_close: bool,
+    /// Global-only: launch Koma automatically when signing in to Windows (release builds only).
+    #[serde(default)]
+    pub start_with_windows: bool,
+    /// Global-only: pass `--minimized` when launching via Windows startup so Koma starts in the tray.
+    #[serde(default = "default_true")]
+    pub start_minimized_to_tray: bool,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1700,6 +1712,10 @@ impl Default for AppSettings {
             sidebar_collapsed: false,
             sidebar_collapsed_projects: Vec::new(),
             sidebar_width: None,
+            tray_enabled: false,
+            minimize_to_tray_on_close: true,
+            start_with_windows: false,
+            start_minimized_to_tray: true,
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,

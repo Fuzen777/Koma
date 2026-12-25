@@ -12,7 +12,7 @@ import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
 import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { OnboardingStep } from "../onboarding"
-import { useAppMeta, usePatchSettings, useSaveSettings, useSettings } from "../queries"
+import { useAppMeta, useIsDevBuild, usePatchSettings, useSaveSettings, useSettings } from "../queries"
 import { KOMA_APP_ICON_SVG } from "../whatsNew"
 import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
@@ -105,6 +105,7 @@ function SettingTextField({ label, hint, value, placeholder, onCommit }: Setting
 
 function PreferencesCard({ settings }: { settings: AppSettings }) {
   const saveSettings = useSaveSettings()
+  const { data: devBuild = false } = useIsDevBuild()
   const { pushToast } = useToast()
 
   // Preferences save as soon as they change; only failures are reported.
@@ -176,6 +177,100 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
           placeholder={strings.taskDrawer.authorHuman}
           onCommit={(next) => void savePreference({ comment_author_name: next })}
         />
+      </div>
+
+      <div className="mt-5 border-t border-line pt-4">
+        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          {strings.settings.startupAndTrayHeading}
+        </h3>
+        <div className="mt-2.5 flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-0.5">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                <input
+                  type="checkbox"
+                  checked={settings.tray_enabled}
+                  onChange={(event) =>
+                    void savePreference({ tray_enabled: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.settings.trayEnabledLabel}</span>
+              </label>
+              <p className="text-[11px] text-fg-muted">{strings.settings.trayEnabledHint}</p>
+            </div>
+            <div
+              className={`ml-6 flex flex-col gap-0.5 ${
+                settings.tray_enabled ? "" : "opacity-50"
+              }`}
+            >
+              <label
+                className={`flex w-fit items-center gap-2 text-xs text-fg ${
+                  settings.tray_enabled ? "cursor-pointer" : "cursor-not-allowed"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings.minimize_to_tray_on_close}
+                  disabled={!settings.tray_enabled}
+                  onChange={(event) =>
+                    void savePreference({ minimize_to_tray_on_close: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.settings.minimizeToTrayLabel}</span>
+              </label>
+              <p className="text-[11px] text-fg-muted">{strings.settings.minimizeToTrayHint}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-0.5">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                <input
+                  type="checkbox"
+                  checked={settings.start_with_windows}
+                  onChange={(event) =>
+                    void savePreference({ start_with_windows: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.settings.startWithWindowsLabel}</span>
+              </label>
+              <p className="text-[11px] text-fg-muted">{strings.settings.startWithWindowsHint}</p>
+              {devBuild ? (
+                <p className="text-[11px] text-fg-muted">
+                  {strings.settings.startWithWindowsDevHint}
+                </p>
+              ) : null}
+            </div>
+            <div
+              className={`ml-6 flex flex-col gap-0.5 ${
+                settings.start_with_windows ? "" : "opacity-50"
+              }`}
+            >
+              <label
+                className={`flex w-fit items-center gap-2 text-xs text-fg ${
+                  settings.start_with_windows ? "cursor-pointer" : "cursor-not-allowed"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings.start_minimized_to_tray}
+                  disabled={!settings.start_with_windows}
+                  onChange={(event) =>
+                    void savePreference({ start_minimized_to_tray: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.settings.startMinimizedToTrayLabel}</span>
+              </label>
+              <p className="text-[11px] text-fg-muted">
+                {strings.settings.startMinimizedToTrayHint}
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="mt-5 border-t border-line pt-4">

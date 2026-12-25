@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
-import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { ReviewChoice } from "./bindings/ReviewChoice"
@@ -128,11 +127,13 @@ import {
 export const EVENT_TASKS_CHANGED = "koma://tasks-changed"
 export const EVENT_DIVERGENCE_CHANGED = "koma://divergence-changed"
 export const EVENT_PROJECTS_CHANGED = "koma://projects-changed"
+export const EVENT_TRAY_NEW_TASK = "koma://tray-new-task"
 
 export interface KomaEventHandlers {
   onTasksChanged?: (event: WatchEvent) => void
   onDivergenceChanged?: (event: WatchEvent) => void
   onProjectsChanged?: (event: WatchEvent) => void
+  onTrayNewTask?: () => void
 }
 
 function isTauri(): boolean {
@@ -188,6 +189,10 @@ export async function getAppChangelog(): Promise<string> {
 
 export async function getEffectiveBackdrop(): Promise<BackdropMode> {
   return isTauri() ? invoke<BackdropMode>("effective_backdrop") : "off"
+}
+
+export async function isDevBuild(): Promise<boolean> {
+  return isTauri() ? invoke<boolean>("is_dev_build") : false
 }
 
 export async function getSettings(): Promise<AppSettings> {
@@ -989,6 +994,10 @@ export async function subscribeKomaEvents(
     const cb = handlers.onProjectsChanged
     unlisteners.push(await listen<WatchEvent>(EVENT_PROJECTS_CHANGED, (evt) => cb(evt.payload)))
   }
+  if (handlers.onTrayNewTask) {
+    const cb = handlers.onTrayNewTask
+    unlisteners.push(await listen<void>(EVENT_TRAY_NEW_TASK, () => cb()))
+  }
   return () => {
     for (const unlisten of unlisteners) {
       unlisten()
@@ -1020,5 +1029,5 @@ export async function showMainWindow(): Promise<void> {
   if (!isTauri()) {
     return
   }
-  await getCurrentWindow().show()
+  await invoke<void>("reveal_startup_window")
 }

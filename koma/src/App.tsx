@@ -718,7 +718,10 @@ function KomaShell() {
     [pushToast],
   )
 
-  useKomaEventSync(handleWatchEvent)
+  const openNewTaskRef = useRef<() => void>(() => {})
+  const handleTrayNewTask = useCallback(() => openNewTaskRef.current(), [])
+
+  useKomaEventSync(handleWatchEvent, handleTrayNewTask)
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
@@ -770,6 +773,9 @@ function KomaShell() {
   }, [])
 
   const openNewTask = useCallback(() => openNewTaskWithStatus(null), [openNewTaskWithStatus])
+  useEffect(() => {
+    openNewTaskRef.current = openNewTask
+  }, [openNewTask])
 
   const followUpTemplateSetting = settings?.follow_up_template
   const newTaskLauncher = useMemo(

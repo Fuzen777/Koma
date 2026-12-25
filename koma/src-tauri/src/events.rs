@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter};
 pub const EVENT_TASKS_CHANGED: &str = "koma://tasks-changed";
 pub const EVENT_DIVERGENCE_CHANGED: &str = "koma://divergence-changed";
 pub const EVENT_PROJECTS_CHANGED: &str = "koma://projects-changed";
+pub const EVENT_TRAY_NEW_TASK: &str = "koma://tray-new-task";
 
 /// Dispatches semantic Tauri events corresponding to a debounced `WatchEvent`.
 pub fn emit_watch_event(app: &AppHandle, event: &WatchEvent) {
@@ -19,6 +20,7 @@ pub fn emit_watch_event(app: &AppHandle, event: &WatchEvent) {
     if event.projects_changed {
         let _ = app.emit(EVENT_PROJECTS_CHANGED, event);
     }
+    crate::tray::refresh_tray_status(app);
 }
 
 /// Builds a thread-safe `WatchCallback` bound to Tauri's `AppHandle`.

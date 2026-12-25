@@ -1,9 +1,12 @@
 //! Thin Tauri v2 desktop shell exposing `koma-core` to the React UI.
 
+mod autostart;
 mod cli_path;
 mod commands;
 mod events;
+mod tray;
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -12,19 +15,11 @@ use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::engine::Engine;
 use koma_core::model::BackdropMode;
 use koma_core::watcher::WorkspaceWatcher;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{Manager, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 const DB_FILE_NAME: &str = "koma.db";
-
-fn focus_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
-}
 
 fn show_main_window_if_still_hidden(window: WebviewWindow) {
     thread::spawn(move || {
@@ -38,8 +33,10 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            focus_main_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !autostart::has_minimized_arg(&args) {
+                tray::focus_main_window(app);
+            }
         }))
         .plugin(
             tauri_plugin_window_state::Builder::new()
@@ -50,8 +47,35 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && let WindowEvent::CloseRequested { api, .. } = event
+            {
+                let app = window.app_handle();
+                let Some(runtime) = app.try_state::<tray::TrayRuntime>() else {
+                    return;
+                };
+                let Some(state) = app.try_state::<commands::AppState>() else {
+                    return;
+                };
+                let settings = state.engine.get_settings().unwrap_or_default();
+                let tray_active = app.tray_by_id(tray::TRAY_ID).is_some();
+                if tray::should_hide_on_close(
+                    tray_active,
+                    settings.tray_enabled,
+                    settings.minimize_to_tray_on_close,
+                    runtime.started_minimized,
+                    runtime.quit_requested.load(Ordering::SeqCst),
+                ) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(|app| {
-            let data_dir = resolve_data_dir(BuildKind::current())?;
+            let started_minimized = autostart::has_minimized_arg(std::env::args());
+            let build = BuildKind::current();
+            let data_dir = resolve_data_dir(build)?;
             let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);
             let _ = engine.scan_watched_roots_and_register();
 
@@ -70,14 +94,31 @@ pub fn run() {
                 engine,
                 watcher: Mutex::new(watcher),
             });
+            app.manage(tray::TrayRuntime::new(started_minimized));
 
-            show_main_window_if_still_hidden(window);
+            let app_state = app.state::<commands::AppState>();
+            let tray_runtime = app.state::<tray::TrayRuntime>();
+            let _ = tray::sync_tray(
+                app.handle(),
+                &app_state.engine,
+                &tray_runtime,
+                settings.tray_enabled || started_minimized,
+            );
+            if settings.start_with_windows {
+                let _ = autostart::sync_autostart(true, settings.start_minimized_to_tray, build);
+            }
+
+            if !started_minimized {
+                show_main_window_if_still_hidden(window);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_meta,
             commands::get_app_changelog,
             commands::effective_backdrop,
+            commands::is_dev_build,
+            commands::reveal_startup_window,
             commands::get_settings,
             commands::save_settings,
             commands::list_projects_summary,

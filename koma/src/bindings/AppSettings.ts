@@ -112,6 +112,22 @@ sidebar_collapsed_projects: Array<string>,
  */
 sidebar_width?: number, 
 /**
+ * Global-only: show a Koma icon in the Windows notification area.
+ */
+tray_enabled: boolean, 
+/**
+ * Global-only: hide the main window to the system tray on close while the tray icon is enabled.
+ */
+minimize_to_tray_on_close: boolean, 
+/**
+ * Global-only: launch Koma automatically when signing in to Windows (release builds only).
+ */
+start_with_windows: boolean, 
+/**
+ * Global-only: pass `--minimized` when launching via Windows startup so Koma starts in the tray.
+ */
+start_minimized_to_tray: boolean, 
+/**
  * Statuses, types and labels every project inherits (KOMA-061).
  */
 global_taxonomy: GlobalTaxonomy, 

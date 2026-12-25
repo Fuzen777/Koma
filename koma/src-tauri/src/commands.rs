@@ -131,17 +131,60 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, Com
 }
 
 #[tauri::command]
+pub fn is_dev_build() -> bool {
+    koma_core::config::BuildKind::current() == koma_core::config::BuildKind::Development
+}
+
+#[tauri::command]
+pub fn reveal_startup_window(
+    runtime: State<'_, crate::tray::TrayRuntime>,
+    window: tauri::WebviewWindow,
+) {
+    if !runtime.started_minimized
+        && !runtime
+            .initial_reveal_done
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
+    {
+        let _ = window.show();
+    }
+}
+
+#[tauri::command]
 pub fn save_settings(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     backdrop: State<'_, Backdrop>,
+    tray_runtime: State<'_, crate::tray::TrayRuntime>,
     window: tauri::WebviewWindow,
     settings: AppSettings,
 ) -> Result<(AppSettings, BackdropMode), CommandError> {
+    let previous = state.engine.get_settings().ok();
     let mut effective = backdrop.0.lock().unwrap_or_else(|error| error.into_inner());
     state.engine.save_settings(&settings)?;
     *effective = apply_backdrop(&window, *effective, settings.backdrop);
     apply_theme(&window, settings.theme);
     state.refresh_watches();
+    crate::tray::sync_tray(&app, &state.engine, &tray_runtime, settings.tray_enabled).map_err(
+        |message| CommandError {
+            code: "TRAY_FAILED".to_string(),
+            message,
+        },
+    )?;
+    let autostart_changed = previous.as_ref().is_none_or(|prev| {
+        prev.start_with_windows != settings.start_with_windows
+            || prev.start_minimized_to_tray != settings.start_minimized_to_tray
+    });
+    if autostart_changed {
+        crate::autostart::sync_autostart(
+            settings.start_with_windows,
+            settings.start_minimized_to_tray,
+            koma_core::config::BuildKind::current(),
+        )
+        .map_err(|message| CommandError {
+            code: "AUTOSTART_FAILED".to_string(),
+            message,
+        })?;
+    }
     Ok((settings, *effective))
 }
 
@@ -154,6 +197,7 @@ pub async fn list_projects_summary(
 
 #[tauri::command]
 pub async fn init_project(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     root_path: String,
     name: String,
@@ -163,38 +207,43 @@ pub async fn init_project(
         .engine
         .init_project(&PathBuf::from(root_path), &name, &prefix)?;
     state.refresh_watches();
+    crate::tray::refresh_tray_status(&app);
     Ok(summary)
 }
 
 #[tauri::command]
 pub async fn add_watched_root(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     root_path: String,
 ) -> Result<Vec<ProjectSummary>, CommandError> {
     let projects = state.engine.add_watched_root(&PathBuf::from(root_path))?;
     state.refresh_watches();
+    crate::tray::refresh_tray_status(&app);
     Ok(projects)
 }
 
 #[tauri::command]
 pub async fn pin_project(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     root_path: String,
 ) -> Result<ProjectSummary, CommandError> {
     let summary = state.engine.pin_project(&PathBuf::from(root_path))?;
     state.refresh_watches();
+    crate::tray::refresh_tray_status(&app);
     Ok(summary)
 }
 
 #[tauri::command]
 pub async fn remove_project(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
 ) -> Result<bool, CommandError> {
-    state
-        .engine
-        .remove_project(&project_uid)
-        .map_err(Into::into)
+    let removed = state.engine.remove_project(&project_uid)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(removed)
 }
 
 /// Koma's shipped statuses, types and labels, to tell built-in items from the user's own.
@@ -344,22 +393,24 @@ pub async fn write_agents_md(
 
 #[tauri::command]
 pub async fn set_project_archived(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     archived: bool,
 ) -> Result<ProjectSummary, CommandError> {
-    state
-        .engine
-        .set_project_archived(&project_uid, archived)
-        .map_err(Into::into)
+    let summary = state.engine.set_project_archived(&project_uid, archived)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(summary)
 }
 
 #[tauri::command]
 pub async fn scan_watched_roots(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<ProjectSummary>, CommandError> {
     let projects = state.engine.scan_watched_roots_and_register()?;
     state.refresh_watches();
+    crate::tray::refresh_tray_status(&app);
     Ok(projects)
 }
 
@@ -445,23 +496,28 @@ pub async fn get_task_detail(
 
 #[tauri::command]
 pub async fn create_task(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     input: CreateTaskInput,
 ) -> Result<TaskRecord, CommandError> {
-    state.engine.create_task(input).map_err(Into::into)
+    let task = state.engine.create_task(input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(task)
 }
 
 #[tauri::command]
 pub async fn update_task(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     id_or_alias: String,
     project_uid: Option<String>,
     input: UpdateTaskInput,
 ) -> Result<TaskRecord, CommandError> {
-    state
+    let task = state
         .engine
-        .update_task(&id_or_alias, project_uid.as_deref(), input)
-        .map_err(Into::into)
+        .update_task(&id_or_alias, project_uid.as_deref(), input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(task)
 }
 
 #[tauri::command]
@@ -500,19 +556,19 @@ pub async fn add_deferral_note(
 
 #[tauri::command]
 pub async fn delete_task(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     id_or_alias: String,
     project_uid: Option<String>,
     delete_files: Option<bool>,
 ) -> Result<(), CommandError> {
-    state
-        .engine
-        .delete_task_with_files(
-            &id_or_alias,
-            project_uid.as_deref(),
-            delete_files.unwrap_or(false),
-        )
-        .map_err(Into::into)
+    state.engine.delete_task_with_files(
+        &id_or_alias,
+        project_uid.as_deref(),
+        delete_files.unwrap_or(false),
+    )?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -533,13 +589,13 @@ pub async fn detect_github_repo(
 
 #[tauri::command]
 pub async fn github_sync(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
 ) -> Result<GithubSyncReport, CommandError> {
-    state
-        .engine
-        .github_sync(&SystemGh, &project_uid)
-        .map_err(Into::into)
+    let report = state.engine.github_sync(&SystemGh, &project_uid)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(report)
 }
 
 #[tauri::command]
@@ -584,77 +640,81 @@ pub async fn outstanding_checks(
 
 #[tauri::command]
 pub async fn create_check(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     input: CreateCheckInput,
 ) -> Result<Check, CommandError> {
-    state
-        .engine
-        .create_check(&project_uid, input)
-        .map_err(Into::into)
+    let check = state.engine.create_check(&project_uid, input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(check)
 }
 
 #[tauri::command]
 pub async fn update_check(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     check_id: String,
     input: UpdateCheckInput,
 ) -> Result<Check, CommandError> {
-    state
-        .engine
-        .update_check(&project_uid, &check_id, input)
-        .map_err(Into::into)
+    let check = state.engine.update_check(&project_uid, &check_id, input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(check)
 }
 
 #[tauri::command]
 pub async fn delete_check(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     check_id: String,
 ) -> Result<(), CommandError> {
-    state
-        .engine
-        .delete_check(&project_uid, &check_id)
-        .map_err(Into::into)
+    state.engine.delete_check(&project_uid, &check_id)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn link_check(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     check_id: String,
     task_id: String,
     linked: bool,
 ) -> Result<Check, CommandError> {
-    state
+    let check = state
         .engine
-        .link_check(&project_uid, &check_id, &task_id, linked)
-        .map_err(Into::into)
+        .link_check(&project_uid, &check_id, &task_id, linked)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(check)
 }
 
 #[tauri::command]
 pub async fn record_check_run(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     check_id: String,
     input: RecordRunInput,
 ) -> Result<Check, CommandError> {
-    state
+    let check = state
         .engine
-        .record_check_run(&project_uid, &check_id, input)
-        .map_err(Into::into)
+        .record_check_run(&project_uid, &check_id, input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(check)
 }
 
 #[tauri::command]
 pub async fn import_testing_md(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
 ) -> Result<ImportChecksResult, CommandError> {
-    state
-        .engine
-        .import_testing_md(&project_uid)
-        .map_err(Into::into)
+    let result = state.engine.import_testing_md(&project_uid)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -921,10 +981,13 @@ pub async fn open_project_folder(
 
 #[tauri::command]
 pub async fn move_task(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     input: MoveTaskInput,
 ) -> Result<MoveTaskResult, CommandError> {
-    state.engine.move_task(input).map_err(Into::into)
+    let result = state.engine.move_task(input)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -1004,27 +1067,29 @@ pub async fn sync_status_all(
 
 #[tauri::command]
 pub async fn resolve_task_sync(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     task_id: String,
     resolution: TaskSyncResolution,
 ) -> Result<ProjectSyncStatus, CommandError> {
-    state
+    let status = state
         .engine
-        .resolve_task_sync(&project_uid, &task_id, resolution)
-        .map_err(Into::into)
+        .resolve_task_sync(&project_uid, &task_id, resolution)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(status)
 }
 
 #[tauri::command]
 pub async fn resolve_project_sync(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
     direction: ProjectSyncDirection,
 ) -> Result<SyncResolutionSummary, CommandError> {
-    state
-        .engine
-        .resolve_project_sync(&project_uid, direction)
-        .map_err(Into::into)
+    let summary = state.engine.resolve_project_sync(&project_uid, direction)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(summary)
 }
 
 #[cfg(test)]
