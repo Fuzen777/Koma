@@ -27,8 +27,8 @@ serde_json.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 # Kept at the version of package.json's @fuzen/ui.
-tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.5.0" }
-tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.5.0" }
+tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.6.0" }
+tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.6.0" }
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
