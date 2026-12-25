@@ -5,6 +5,7 @@ import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import { isConcern } from "./concerns"
 
 export type { BoardGrouping }
 
@@ -700,4 +701,127 @@ export function isBoardColumnVisible(
     return true
   }
   return Boolean(column.revealOnDrag) && isDragging
+}
+
+export type OffBoardBucket = "done" | "parked" | "other" | "concern"
+
+export interface OffBoardMatch {
+  record: TaskRecord
+  bucket: OffBoardBucket
+}
+
+export interface OffBoardSummary {
+  matches: OffBoardMatch[]
+  counts: Record<OffBoardBucket, number>
+}
+
+const OFF_BOARD_BUCKET_ORDER: ReadonlyArray<OffBoardBucket> = [
+  "done",
+  "parked",
+  "other",
+  "concern",
+]
+
+function timestampMsOrZero(iso: string | null | undefined): number {
+  if (!iso) {
+    return 0
+  }
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? ms : 0
+}
+
+/**
+ * Classifies filtered project tasks that are not currently rendered in any board column:
+ * hidden Concerns (when Show Concerns is off), Done (when no Done column exists), Parked,
+ * and other unclaimed open tasks (such as Custom-board gaps or off-board statuses).
+ */
+export function collectOffBoardMatches(
+  filteredAllTasks: ReadonlyArray<TaskRecord>,
+  shownTaskUids: ReadonlySet<string>,
+  showConcerns: boolean,
+): OffBoardSummary {
+  const counts: Record<OffBoardBucket, number> = {
+    done: 0,
+    parked: 0,
+    other: 0,
+    concern: 0,
+  }
+  const matches: OffBoardMatch[] = []
+
+  for (const record of filteredAllTasks) {
+    if (shownTaskUids.has(record.internal_uid)) {
+      continue
+    }
+    let bucket: OffBoardBucket
+    if (!showConcerns && isConcern(record)) {
+      bucket = "concern"
+    } else if (record.status_group === "done") {
+      bucket = "done"
+    } else if (record.status_group === "parked") {
+      bucket = "parked"
+    } else {
+      bucket = "other"
+    }
+    counts[bucket] += 1
+    matches.push({ record, bucket })
+  }
+
+  matches.sort((a, b) => {
+    const bucketDiff =
+      OFF_BOARD_BUCKET_ORDER.indexOf(a.bucket) - OFF_BOARD_BUCKET_ORDER.indexOf(b.bucket)
+    if (bucketDiff !== 0) {
+      return bucketDiff
+    }
+    if (a.bucket === "done") {
+      return (
+        timestampMsOrZero(b.record.task.closed_at ?? b.record.task.updated_at) -
+          timestampMsOrZero(a.record.task.closed_at ?? a.record.task.updated_at) ||
+        a.record.task.id.localeCompare(b.record.task.id)
+      )
+    }
+    return (
+      b.record.task.priority - a.record.task.priority ||
+      timestampMsOrZero(b.record.task.updated_at) - timestampMsOrZero(a.record.task.updated_at) ||
+      a.record.task.created_at.localeCompare(b.record.task.created_at)
+    )
+  })
+
+  return { matches, counts }
+}
+
+export function formatOffBoardBreakdown(
+  counts: Record<OffBoardBucket, number>,
+  labels: {
+    done: string
+    parked: string
+    hidden: string
+    concernSingular: string
+    concernPlural: string
+  },
+): string {
+  const parts: string[] = []
+  if (counts.done > 0) {
+    parts.push(`${counts.done} ${labels.done}`)
+  }
+  if (counts.parked > 0) {
+    parts.push(`${counts.parked} ${labels.parked}`)
+  }
+  if (counts.other > 0) {
+    parts.push(`${counts.other} ${labels.hidden}`)
+  }
+  if (counts.concern > 0) {
+    parts.push(
+      `${counts.concern} ${counts.concern === 1 ? labels.concernSingular : labels.concernPlural}`,
+    )
+  }
+  return parts.join(" · ")
+}
+
+/** Bypasses the Done column recency/limit cutoff while a board filter is active. */
+export function resolveBoardDoneCutoff(
+  isFiltered: boolean,
+  doneBoardDays: number,
+  doneBoardLimit: number,
+): { days: number; limit: number } {
+  return isFiltered ? { days: 0, limit: 0 } : { days: doneBoardDays, limit: doneBoardLimit }
 }

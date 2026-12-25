@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "id": "board-off-board-filter-matches-and-done-cutoff-bypass",
+  "title": "Board Off-Board Filter Matches and Done Cutoff Bypass",
+  "sections": {
+    "main": [
+      {
+        "items": [
+          {
+            "id": "pill-counts",
+            "text": "On a Custom or Type board without a Done column, apply a search, Quick Win, Effort, or Subproject filter; confirm the amber N Off-Board (...) toolbar pill appears with accurate counts across Done, Parked, Hidden, and Concern buckets."
+          },
+          {
+            "id": "tray-rows-drawer",
+            "text": "Click the amber Off-Board pill; confirm the inline Off-Board Matches tray expands/collapses smoothly above the board columns with colored Status pill, Task ID (hover preview card), title, and optional subproject badge, and clicking a row opens the Task Drawer."
+          },
+          {
+            "id": "open-in-list",
+            "text": "Click Open in List in the tray header; confirm List view opens and renders every handed-off task (including Done, Parked, and Concerns) even though Include Done defaults to off."
+          },
+          {
+            "id": "done-cutoff-bypass",
+            "text": "On a Status board with a Done column, apply a filter matching an older Done task outside the cutoff window; confirm it appears directly in the Done column."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "items": [
+          {
+            "id": "clear-filters",
+            "text": "Click Clear Filters; confirm the Off-Board pill/tray disappears, the normal Done cutoff returns, and unfiltered Custom-board gaps still show N Tasks Not Shown."
+          },
+          {
+            "id": "concerns-toggle",
+            "text": "Toggle Show Concerns on while filtered; confirm open matching concerns leave the Off-Board Matches tray."
+          },
+          {
+            "id": "themes",
+            "text": "Check both Dark and Light themes to confirm the warning-token pill and tray contrast cleanly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-166"
+  ],
+  "runs": [
+    {
+      "id": "01325109-c3fe-4985-b33d-26791b1a4547",
+      "result": "passed",
+      "evidence": "Verified with Scripts\\Check.cmd (cargo fmt, clippy, cargo test --workspace, tsc -b, eslint --max-warnings 0, vitest including new off-board match and onlyTaskUids tests) and vite build. Visual tray, theme contrast, and interactive handoff await human check in app.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T23:37:26Z"
+    }
+  ],
+  "created_at": "2026-12-25T23:37:26Z",
+  "updated_at": "2026-12-25T23:37:26Z"
+}

@@ -44,6 +44,7 @@ import {
   hasActiveQuickWin,
   isTaskBlocked,
   QUICK_WIN_LABEL,
+  resolveListFiltersForOnlyUids,
   toggleQuickWinLabels,
   type ListFilterState,
   type ListSortField,
@@ -136,13 +137,17 @@ export function ProjectListView({
 
   const rows = useMemo(() => {
     const onlyUids = onlyTaskUids ? new Set(onlyTaskUids) : null
+    const effectiveFilters = resolveListFiltersForOnlyUids(filters, onlyTaskUids)
     const source = (onlyUids ? tasks.filter((t) => onlyUids.has(t.internal_uid)) : tasks).filter(
       (rec) => matchesSubprojectFilter(rec.task.subproject, effectiveSubprojectFilter),
     )
     if (headerSort) {
-      return filterAndSortListTasks(source, filters, headerSort)
+      return filterAndSortListTasks(source, effectiveFilters, headerSort)
     }
-    const filtered = filterAndSortListTasks(source, filters, { field: "id", direction: "asc" })
+    const filtered = filterAndSortListTasks(source, effectiveFilters, {
+      field: "id",
+      direction: "asc",
+    })
     const statusOrder = [...project.config.statuses]
       .sort((a, b) => a.order - b.order)
       .map((status) => status.id)

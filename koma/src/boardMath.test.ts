@@ -13,11 +13,14 @@ import {
   isBoardColumnVisible,
   resolveDropStatus,
   buildCustomBoard,
+  collectOffBoardMatches,
   defaultSubGroups,
+  formatOffBoardBreakdown,
   moveSubGroup,
   orderSubGroups,
   parseSubGroupDropId,
   reorderCustomColumnSubGroups,
+  resolveBoardDoneCutoff,
   resolveBoardDropTarget,
   resolveDropFields,
   resolveDropType,
@@ -444,5 +447,94 @@ describe("custom board", () => {
     const toggled = toggleCustomColumnSubGroupByType(layout, "PENDING")
     expect(toggled[0].sub_group_by_type).toBe(false)
     expect(toggled[1].sub_group_by_type).toBe(true)
+  })
+})
+
+describe("off-board filter matches", () => {
+  it("classifies Done, Parked, unclaimed open, and hidden Concern matches deterministically", () => {
+    const shown = task("KOTO-001", "pending", "pending", 1000)
+    const doneOld = {
+      ...task("KOTO-002", "done", "done", 2000),
+      task: {
+        ...task("KOTO-002", "done", "done", 2000).task,
+        closed_at: "2026-11-20T10:00:00Z",
+      },
+    }
+    const doneNew = {
+      ...task("KOTO-003", "done", "done", 3000),
+      task: {
+        ...task("KOTO-003", "done", "done", 3000).task,
+        closed_at: "2026-11-28T10:00:00Z",
+      },
+    }
+    const parked = task("KOTO-004", "parked", "parked", 4000)
+    const hiddenOpen = task("KOTO-005", "triage", "triage", 5000)
+    const openConcern = {
+      ...task("KOTO-006", "pending", "pending", 6000),
+      task: { ...task("KOTO-006", "pending", "pending", 6000).task, type: "concern" },
+    }
+    const doneConcern = {
+      ...task("KOTO-007", "done", "done", 7000),
+      task: {
+        ...task("KOTO-007", "done", "done", 7000).task,
+        type: "concern",
+        closed_at: "2026-11-25T10:00:00Z",
+      },
+    }
+
+    const all = [shown, doneOld, doneNew, parked, hiddenOpen, openConcern, doneConcern]
+    const shownUids = new Set([shown.internal_uid])
+
+    const summaryHiddenConcerns = collectOffBoardMatches(all, shownUids, false)
+    expect(summaryHiddenConcerns.counts).toEqual({
+      done: 2,
+      parked: 1,
+      other: 1,
+      concern: 2,
+    })
+    expect(summaryHiddenConcerns.matches.map((m) => [m.record.task.id, m.bucket])).toEqual([
+      ["KOTO-003", "done"],
+      ["KOTO-002", "done"],
+      ["KOTO-004", "parked"],
+      ["KOTO-005", "other"],
+      ["KOTO-006", "concern"],
+      ["KOTO-007", "concern"],
+    ])
+
+    const summaryShownConcerns = collectOffBoardMatches(
+      all,
+      new Set([shown.internal_uid, openConcern.internal_uid]),
+      true,
+    )
+    expect(summaryShownConcerns.counts).toEqual({
+      done: 3,
+      parked: 1,
+      other: 1,
+      concern: 0,
+    })
+  })
+
+  it("formats breakdown strings omitting zero buckets and handling Concern pluralization", () => {
+    const labels = {
+      done: "Done",
+      parked: "Parked",
+      hidden: "Hidden",
+      concernSingular: "Concern",
+      concernPlural: "Concerns",
+    }
+    expect(
+      formatOffBoardBreakdown({ done: 2, parked: 1, other: 0, concern: 1 }, labels),
+    ).toBe("2 Done · 1 Parked · 1 Concern")
+    expect(
+      formatOffBoardBreakdown({ done: 0, parked: 0, other: 3, concern: 2 }, labels),
+    ).toBe("3 Hidden · 2 Concerns")
+    expect(
+      formatOffBoardBreakdown({ done: 0, parked: 0, other: 0, concern: 0 }, labels),
+    ).toBe("")
+  })
+
+  it("bypasses Done column recency and count cutoff when filtered", () => {
+    expect(resolveBoardDoneCutoff(true, 14, 25)).toEqual({ days: 0, limit: 0 })
+    expect(resolveBoardDoneCutoff(false, 14, 25)).toEqual({ days: 14, limit: 25 })
   })
 })

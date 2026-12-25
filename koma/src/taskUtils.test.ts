@@ -20,6 +20,7 @@ import {
   formatTaskIdAndTitle,
   groupCommandCenterTasks,
   isTaskBlocked,
+  resolveListFiltersForOnlyUids,
   selectArchiveTasks,
 } from "./taskUtils"
 
@@ -309,5 +310,27 @@ describe("agent skill copy helpers", () => {
       expect(canCopySkillTaskCommand(doneReady, skill)).toBe(false)
       expect(canCopySkillTaskCommand(concernReady, skill)).toBe(false)
     }
+  })
+})
+
+describe("resolveListFiltersForOnlyUids", () => {
+  it("forces includeDone when handing off explicit task UIDs so Done, Parked, and Concern rows render", () => {
+    const defaults = createDefaultListFilter()
+    expect(resolveListFiltersForOnlyUids(defaults, null).includeDone).toBe(false)
+    expect(resolveListFiltersForOnlyUids(defaults, []).includeDone).toBe(false)
+
+    const handedOff = [
+      makeTaskRecord({ id: "KOMA-1", group: "done", status: "done" }),
+      makeTaskRecord({ id: "KOMA-2", group: "parked", status: "parked" }),
+      makeTaskRecord({ id: "KOMA-3", group: "pending", type: "concern" }),
+      makeTaskRecord({ id: "KOMA-4", group: "triage", status: "triage" }),
+    ]
+    const effective = resolveListFiltersForOnlyUids(
+      defaults,
+      handedOff.map((t) => t.internal_uid),
+    )
+    expect(effective.includeDone).toBe(true)
+    const rows = filterAndSortListTasks(handedOff, effective, { field: "id", direction: "asc" })
+    expect(rows.map((r) => r.task.id)).toEqual(["KOMA-1", "KOMA-2", "KOMA-3", "KOMA-4"])
   })
 })

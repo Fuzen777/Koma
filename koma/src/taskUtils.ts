@@ -107,6 +107,21 @@ export function createDefaultListFilter(): ListFilterState {
   }
 }
 
+/**
+ * When the List view is explicitly scoped via `onlyTaskUids` (for example from Board
+ * Off-Board Matches or Tasks Not Shown), ensure Done tasks are included even if the
+ * user's default `includeDone` toggle is off.
+ */
+export function resolveListFiltersForOnlyUids(
+  filters: ListFilterState,
+  onlyTaskUids: ReadonlyArray<string> | null | undefined,
+): ListFilterState {
+  if (onlyTaskUids && onlyTaskUids.length > 0) {
+    return filters.includeDone ? filters : { ...filters, includeDone: true }
+  }
+  return filters
+}
+
 export function hasActiveQuickWin(labels: ReadonlyArray<string>): boolean {
   return labels.some((label) => label.toLowerCase() === QUICK_WIN_LABEL)
 }

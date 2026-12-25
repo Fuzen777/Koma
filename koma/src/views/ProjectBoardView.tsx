@@ -34,6 +34,7 @@ import {
   Columns3,
   EyeOff,
   Layers,
+  List,
   Plus,
   Search,
   Tag,
@@ -49,10 +50,12 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import {
   applyOptimisticBoardReorder,
   buildCustomBoard,
+  collectOffBoardMatches,
   columnDropId,
   columnWidthKey,
   computeContainerReorder,
   defaultSubGroups,
+  formatOffBoardBreakdown,
   groupOpenTasksByType,
   isBoardColumnVisible,
   moveSubGroup,
@@ -61,6 +64,7 @@ import {
   parseColumnDropId,
   parseSubGroupDropId,
   reorderCustomColumnSubGroups,
+  resolveBoardDoneCutoff,
   resolveBoardDropTarget,
   resolveDropFields,
   sortColumnTasks,
@@ -80,11 +84,14 @@ import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
-import { SubprojectFilterSelect } from "../components/SubprojectControls"
+import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortControl } from "../components/SortControl"
+import { StatusPill } from "../components/StatusPill"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
+import { TaskId, TaskReference } from "../components/TaskReference"
+import { TypeBadge } from "../components/TypeBadge"
 import {
   queryKeys,
   usePatchSettings,
@@ -106,6 +113,7 @@ import { useSuppressTaskHover } from "../taskHover"
 import { SORT_KEYS, defaultDescending, isManualSort, sortTasks } from "../taskSort"
 import {
   filterBoardDoneTasks,
+  formatStatusLabel,
   getBoardColumns,
   hasActiveQuickWin,
   isTaskBlocked,
@@ -667,6 +675,7 @@ export function ProjectBoardView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [effortFilter, setEffortFilter] = useState<EffortFilterValue>(null)
+  const [offBoardTrayOpen, setOffBoardTrayOpen] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [activeSubGroup, setActiveSubGroup] = useState<{ id: string; label: string } | null>(null)
   const reducedMotion = useReducedMotion()
@@ -775,11 +784,11 @@ export function ProjectBoardView({
     effortFilter !== null ||
     effectiveSubprojectFilter !== null
 
-  const filteredTasks = useMemo(() => {
+  const filteredAllTasks = useMemo(() => {
     if (!isFiltered) {
-      return tasks
+      return allTasks
     }
-    return tasks.filter((rec) => {
+    return allTasks.filter((rec) => {
       if (quickWinOnly && !hasActiveQuickWin(rec.task.labels)) {
         return false
       }
@@ -791,7 +800,12 @@ export function ProjectBoardView({
       }
       return matchesTaskTextQuery(rec, search)
     })
-  }, [tasks, isFiltered, quickWinOnly, effortFilter, effectiveSubprojectFilter, search])
+  }, [allTasks, isFiltered, quickWinOnly, effortFilter, effectiveSubprojectFilter, search])
+
+  const filteredTasks = useMemo(
+    () => (showConcerns ? filteredAllTasks : filteredAllTasks.filter((rec) => !isConcern(rec))),
+    [filteredAllTasks, showConcerns],
+  )
 
   const subGroupDefs = useMemo(
     () =>
@@ -820,14 +834,15 @@ export function ProjectBoardView({
         collapseKey: collapseKeyOf(columnId, def.id),
       }))
     }
-    // Done keeps its closed-date cutoff order whatever the sort; other columns follow Sort By or their override.
+    // Done keeps its closed-date cutoff order whatever the sort; filtering bypasses the cutoff so older matches show in place.
+    const doneCutoff = resolveBoardDoneCutoff(isFiltered, doneBoardDays, doneBoardLimit)
     const withDoneCutoff = (
       column: BoardColumnDef,
       columnTasks: TaskRecord[],
       columnSort: SortPrefs,
     ) =>
       column.statusGroup === "done"
-        ? filterBoardDoneTasks(columnTasks, doneBoardDays, doneBoardLimit)
+        ? filterBoardDoneTasks(columnTasks, doneCutoff.days, doneCutoff.limit)
         : { visible: sortTasks(columnTasks, columnSort, blockerTasks), hiddenCount: 0 }
 
     const resolveSortForColumn = (column: BoardColumnDef) => {
@@ -930,6 +945,7 @@ export function ProjectBoardView({
     statusColumns,
     subGrouped,
     subGroupDefs,
+    isFiltered,
     doneBoardDays,
     doneBoardLimit,
     sort,
@@ -960,6 +976,32 @@ export function ProjectBoardView({
     }
     return map
   }, [renderedColumns])
+
+  const shownTaskUids = useMemo(() => {
+    const uids = new Set<string>()
+    for (const rendered of renderedColumns) {
+      for (const card of rendered.cards) {
+        uids.add(card.internal_uid)
+      }
+    }
+    return uids
+  }, [renderedColumns])
+
+  const offBoardSummary = useMemo(
+    () =>
+      isFiltered ? collectOffBoardMatches(filteredAllTasks, shownTaskUids, showConcerns) : null,
+    [isFiltered, filteredAllTasks, shownTaskUids, showConcerns],
+  )
+
+  const offBoardBreakdown = offBoardSummary
+    ? formatOffBoardBreakdown(offBoardSummary.counts, {
+        done: strings.board.offBoardBucketDone,
+        parked: strings.board.offBoardBucketParked,
+        hidden: strings.board.offBoardBucketHidden,
+        concernSingular: strings.board.offBoardBucketConcernSingular,
+        concernPlural: strings.board.offBoardBucketConcernPlural,
+      })
+    : ""
 
   const openNewTaskInColumn = (column: BoardColumnDef) => {
     if (column.axis === "status") {
@@ -1320,6 +1362,7 @@ export function ProjectBoardView({
                 setSearch("")
                 setQuickWinOnly(false)
                 setEffortFilter(null)
+                setOffBoardTrayOpen(false)
                 if (!inSubprojectFolder) {
                   onSubprojectFilterChange?.(null)
                 }
@@ -1327,7 +1370,7 @@ export function ProjectBoardView({
             />
           ) : null}
 
-          {hiddenTasks.length > 0 ? (
+          {!isFiltered && hiddenTasks.length > 0 ? (
             <button
               type="button"
               onClick={() => onShowHiddenTasks(hiddenTasks.map((t) => t.internal_uid))}
@@ -1342,10 +1385,102 @@ export function ProjectBoardView({
               </span>
             </button>
           ) : null}
+
+          {isFiltered && offBoardSummary && offBoardSummary.matches.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={offBoardTrayOpen}
+              data-tooltip={strings.board.offBoardTrayHeading}
+              onClick={() => setOffBoardTrayOpen((prev) => !prev)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-warning-border bg-warning-soft px-2.5 text-xs font-medium text-warning transition-opacity hover:opacity-90"
+            >
+              <ChevronRight
+                className={`size-3.5 shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                  offBoardTrayOpen ? "rotate-90" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <span className="tabular-nums">
+                {offBoardSummary.matches.length} {strings.board.offBoardSuffix}
+              </span>
+              {offBoardBreakdown ? (
+                <span className="opacity-80">({offBoardBreakdown})</span>
+              ) : null}
+            </button>
+          ) : null}
         </div>
 
         {boardNotice ? <p className="text-xs text-fg-muted">{boardNotice}</p> : null}
       </div>
+
+      <AnimatePresence initial={false}>
+        {isFiltered &&
+        offBoardTrayOpen &&
+        offBoardSummary &&
+        offBoardSummary.matches.length > 0 ? (
+          <motion.div
+            key="off-board-tray"
+            {...COLLAPSE_MOTION}
+            className="overflow-hidden"
+          >
+            <div className="rounded-xl border border-warning-border bg-surface p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="tabular-nums text-xs font-semibold text-warning">
+                  {strings.board.offBoardTrayHeading} ({offBoardSummary.matches.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onShowHiddenTasks(offBoardSummary.matches.map((match) => match.record.internal_uid))
+                  }
+                  className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg"
+                >
+                  <List className="size-3.5" aria-hidden="true" />
+                  <span>{strings.board.offBoardOpenInList}</span>
+                </button>
+              </div>
+              <div className="koma-scroll mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
+                {offBoardSummary.matches.map(({ record, bucket }) => (
+                  <TaskReference
+                    key={record.internal_uid}
+                    as="button"
+                    type="button"
+                    taskId={record.task.id}
+                    projectUid={record.project_uid}
+                    record={record}
+                    onClick={() => onSelectTask(record)}
+                    className="flex w-full items-center gap-2 rounded-lg border border-line bg-card px-2.5 py-1.5 text-left transition-colors hover:border-line-strong hover:bg-input"
+                  >
+                    <StatusPill
+                      label={formatStatusLabel(fullProject.config, record.task.status)}
+                      group={record.status_group}
+                      statusId={record.task.status}
+                      projectConfig={fullProject.config}
+                    />
+                    {bucket === "concern" ? (
+                      <TypeBadge typeId={record.task.type} projectConfig={fullProject.config} />
+                    ) : null}
+                    <TaskId
+                      id={record.task.id}
+                      className="shrink-0 font-mono text-[11px] font-medium text-fg-secondary"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-xs text-fg">
+                      {record.task.title}
+                    </span>
+                    {!inSubprojectFolder && record.task.subproject ? (
+                      <SubprojectBadge
+                        projectUid={project.uid}
+                        config={fullProject.config}
+                        subprojectId={record.task.subproject}
+                      />
+                    ) : null}
+                  </TaskReference>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {renderedColumns.length === 0 ? (
         <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
