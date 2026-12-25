@@ -1589,6 +1589,9 @@ pub struct AppSettings {
     /// Status groups that get a count badge beside every project in the sidebar (Review by default).
     #[serde(default = "default_sidebar_badge_groups")]
     pub sidebar_badge_groups: Vec<StatusGroup>,
+    /// Show the Agent Ready / Needs Grilling badge beside projects and subprojects in the sidebar.
+    #[serde(default = "default_true")]
+    pub sidebar_show_agent_ready_badge: bool,
     /// Whether the sidebar rail is collapsed to icon-only mode.
     #[serde(default)]
     pub sidebar_collapsed: bool,
@@ -1693,6 +1696,7 @@ impl Default for AppSettings {
             follow_up_template: None,
             board_custom_layout: Vec::new(),
             sidebar_badge_groups: default_sidebar_badge_groups(),
+            sidebar_show_agent_ready_badge: true,
             sidebar_collapsed: false,
             sidebar_collapsed_projects: Vec::new(),
             sidebar_width: None,
@@ -1742,6 +1746,12 @@ pub struct ProjectSummary {
     pub review_count: u32,
     pub triage_count: u32,
     pub active_count: u32,
+    /// Unblocked Triage/Pending non-concern tasks labeled `agent-ready`.
+    #[serde(default)]
+    pub agent_ready_count: u32,
+    /// Unblocked Triage/Pending non-concern tasks without `agent-ready`.
+    #[serde(default)]
+    pub agent_unready_count: u32,
     pub divergence_count: u32,
     /// Open-task counts for each of the project's subprojects, in the project's order.
     pub subproject_counts: Vec<SubprojectCounts>,
@@ -1761,6 +1771,10 @@ pub struct SubprojectCounts {
     pub pending: u32,
     pub active: u32,
     pub review: u32,
+    #[serde(default)]
+    pub agent_ready: u32,
+    #[serde(default)]
+    pub agent_unready: u32,
 }
 
 /// Full task record paired with mirror/project metadata.
@@ -2322,6 +2336,23 @@ mod tests {
         assert!(encoded.contains("sidebar_width"));
         let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
         assert_eq!(decoded.sidebar_width, Some(300));
+    }
+
+    #[test]
+    fn sidebar_show_agent_ready_badge_defaults_true_and_round_trips() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#,
+        )
+        .expect("deserialize legacy AppSettings without sidebar_show_agent_ready_badge");
+        assert!(legacy.sidebar_show_agent_ready_badge);
+
+        let hidden = AppSettings {
+            sidebar_show_agent_ready_badge: false,
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&hidden).expect("serialize");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert!(!decoded.sidebar_show_agent_ready_badge);
     }
 
     #[test]

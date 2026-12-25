@@ -10,7 +10,15 @@ export type ProjectSummary = { uid: string, path: string, name: string, prefix: 
 /**
  * Hidden from navigation and "all projects" listings; still readable when named explicitly.
  */
-is_archived: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, active_count: number, divergence_count: number, 
+is_archived: boolean, last_branch: string | null, config: ProjectConfig, open_count: number, review_count: number, triage_count: number, active_count: number, 
+/**
+ * Unblocked Triage/Pending non-concern tasks labeled `agent-ready`.
+ */
+agent_ready_count: number, 
+/**
+ * Unblocked Triage/Pending non-concern tasks without `agent-ready`.
+ */
+agent_unready_count: number, divergence_count: number, 
 /**
  * Open-task counts for each of the project's subprojects, in the project's order.
  */

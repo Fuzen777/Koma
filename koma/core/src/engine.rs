@@ -2577,6 +2577,8 @@ impl Engine {
         let mut review_count = 0_u32;
         let mut triage_count = 0_u32;
         let mut active_count = 0_u32;
+        let mut agent_ready_count = 0_u32;
+        let mut agent_unready_count = 0_u32;
         let mut divergence_count = 0_u32;
         let mut subproject_counts: Vec<SubprojectCounts> = project
             .config
@@ -2588,6 +2590,8 @@ impl Engine {
                 pending: 0,
                 active: 0,
                 review: 0,
+                agent_ready: 0,
+                agent_unready: 0,
             })
             .collect();
 
@@ -2597,6 +2601,22 @@ impl Engine {
                 .task_type
                 .eq_ignore_ascii_case(crate::model::CONCERN_TYPE_ID);
             if !is_concern {
+                let is_actionable =
+                    matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending)
+                        && !self.has_unresolved_blocker(&row.task)?;
+                let is_agent_ready = is_actionable
+                    && row
+                        .task
+                        .labels
+                        .iter()
+                        .any(|l| l.eq_ignore_ascii_case(crate::model::LABEL_AGENT_READY));
+                if is_actionable {
+                    if is_agent_ready {
+                        agent_ready_count += 1;
+                    } else {
+                        agent_unready_count += 1;
+                    }
+                }
                 if let Some(counts) = row.task.subproject.as_deref().and_then(|id| {
                     subproject_counts
                         .iter_mut()
@@ -2608,6 +2628,13 @@ impl Engine {
                         StatusGroup::Active => counts.active += 1,
                         StatusGroup::Review => counts.review += 1,
                         StatusGroup::Done | StatusGroup::Parked => {}
+                    }
+                    if is_actionable {
+                        if is_agent_ready {
+                            counts.agent_ready += 1;
+                        } else {
+                            counts.agent_unready += 1;
+                        }
                     }
                 }
                 match row.status_group {
@@ -2676,6 +2703,8 @@ impl Engine {
             review_count,
             triage_count,
             active_count,
+            agent_ready_count,
+            agent_unready_count,
             divergence_count,
             subproject_counts,
             last_activity: rows
@@ -4583,5 +4612,116 @@ mod tests {
         assert_eq!(wiped.tasks_deleted, 1);
         assert_eq!(wiped.task_files_deleted, 1);
         assert!(!crate::task_files::task_files_dir(&proj_dir, &ui_done.task.id).is_dir());
+    }
+
+    #[test]
+    fn agent_ready_and_unready_counts_exclude_blocked_active_and_concerns() {
+        let temp = TempDir::new().unwrap();
+        let (engine, alpha, beta) = make_two_projects(&temp);
+
+        let mut config = alpha.config.clone();
+        config.subprojects.push(SubprojectDef {
+            id: "ui".to_string(),
+            name: "UI".to_string(),
+            folder: None,
+            description: None,
+            archived: false,
+        });
+        engine.update_project_config(&alpha.uid, config).unwrap();
+
+        let blocker = engine
+            .create_task(CreateTaskInput {
+                project_uid: beta.uid.clone(),
+                title: "Upstream blocker".to_string(),
+                status: Some("pending".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: alpha.uid.clone(),
+                title: "Ready pending".to_string(),
+                status: Some("pending".to_string()),
+                labels: Some(vec!["Agent-Ready".to_string()]),
+                subproject: Some("ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: alpha.uid.clone(),
+                title: "Unready triage".to_string(),
+                status: Some("triage".to_string()),
+                subproject: Some("ui".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .create_task(CreateTaskInput {
+                project_uid: alpha.uid.clone(),
+                title: "Blocked ready".to_string(),
+                status: Some("pending".to_string()),
+                labels: Some(vec!["agent-ready".to_string()]),
+                blocked_by: Some(vec![blocker.task.id.clone()]),
+                ..Default::default()
+            })
+            .unwrap();
+        // Excluded statuses and concern type.
+        for (status, task_type) in [
+            ("current", "feature"),
+            ("review", "feature"),
+            ("done", "feature"),
+            ("parked", "feature"),
+            ("pending", "concern"),
+        ] {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: alpha.uid.clone(),
+                    title: format!("Excluded {status} {task_type}"),
+                    status: Some(status.to_string()),
+                    task_type: Some(task_type.to_string()),
+                    labels: Some(vec!["agent-ready".to_string()]),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+
+        let summary_before = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == alpha.uid)
+            .unwrap();
+        assert_eq!(summary_before.agent_ready_count, 1);
+        assert_eq!(summary_before.agent_unready_count, 1);
+        let ui_before = summary_before
+            .subproject_counts
+            .iter()
+            .find(|c| c.subproject == "ui")
+            .unwrap();
+        assert_eq!(ui_before.agent_ready, 1);
+        assert_eq!(ui_before.agent_unready, 1);
+
+        // Completing the cross-project blocker unblocks the task into agent_ready_count.
+        engine
+            .update_task(
+                &blocker.task.id,
+                Some(&beta.uid),
+                UpdateTaskInput {
+                    status: Some("done".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let summary_after = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == alpha.uid)
+            .unwrap();
+        assert_eq!(summary_after.agent_ready_count, 2);
+        assert_eq!(summary_after.agent_unready_count, 1);
     }
 }

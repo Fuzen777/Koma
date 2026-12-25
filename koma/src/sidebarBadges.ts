@@ -38,3 +38,40 @@ export function getSubprojectBadges(
   )
   return counts ? badgesFromCounts(counts, chosenGroups) : []
 }
+
+export type AgentReadyBadgeState =
+  | { kind: "all-ready"; ready: number }
+  | { kind: "partial"; ready: number; unready: number }
+  | { kind: "all-unready"; ready: 0; unready: number }
+
+/** Resolves the 4-state Agent Ready split pill; returns null when both counts are zero. */
+export function resolveAgentReadyBadgeState(
+  ready: number,
+  unready: number,
+): AgentReadyBadgeState | null {
+  const safeReady = Math.max(0, Math.floor(ready))
+  const safeUnready = Math.max(0, Math.floor(unready))
+  if (safeReady === 0 && safeUnready === 0) {
+    return null
+  }
+  if (safeReady > 0 && safeUnready === 0) {
+    return { kind: "all-ready", ready: safeReady }
+  }
+  if (safeReady > 0 && safeUnready > 0) {
+    return { kind: "partial", ready: safeReady, unready: safeUnready }
+  }
+  return { kind: "all-unready", ready: 0, unready: safeUnready }
+}
+
+/** One subproject's actionable Agent Ready and unready counts. */
+export function getSubprojectAgentReadyCounts(
+  project: ProjectSummary,
+  subprojectId: string,
+): { ready: number; unready: number } {
+  const counts = project.subproject_counts.find(
+    (entry) => entry.subproject.toLowerCase() === subprojectId.toLowerCase(),
+  )
+  return counts
+    ? { ready: counts.agent_ready, unready: counts.agent_unready }
+    : { ready: 0, unready: 0 }
+}

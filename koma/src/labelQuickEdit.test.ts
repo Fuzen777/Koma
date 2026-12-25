@@ -61,6 +61,8 @@ function makeProject(options: {
     review_count: 0,
     triage_count: 0,
     active_count: 0,
+    agent_ready_count: 0,
+    agent_unready_count: 0,
     divergence_count: 0,
     last_activity: null,
     inheritance: options.inheritance,

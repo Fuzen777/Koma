@@ -96,6 +96,10 @@ board_custom_layout: Array<CustomBoardColumn>,
  */
 sidebar_badge_groups: Array<StatusGroup>, 
 /**
+ * Show the Agent Ready / Needs Grilling badge beside projects and subprojects in the sidebar.
+ */
+sidebar_show_agent_ready_badge: boolean, 
+/**
  * Whether the sidebar rail is collapsed to icon-only mode.
  */
 sidebar_collapsed: boolean, 

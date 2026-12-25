@@ -195,6 +195,7 @@ function initialSettings(): AppSettings {
     archived_projects: [],
     board_custom_layout: [],
     sidebar_badge_groups: ["review"],
+    sidebar_show_agent_ready_badge: true,
     sidebar_collapsed: false,
     sidebar_collapsed_projects: [],
     global_taxonomy: standInBuiltinTaxonomy(),
@@ -244,6 +245,8 @@ function initialProjects(): ProjectSummary[] {
       review_count: 1,
       triage_count: 1,
       active_count: 0,
+      agent_ready_count: 0,
+      agent_unready_count: 0,
       divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
@@ -263,6 +266,8 @@ function initialProjects(): ProjectSummary[] {
       review_count: 1,
       triage_count: 1,
       active_count: 1,
+      agent_ready_count: 0,
+      agent_unready_count: 0,
       divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
@@ -282,6 +287,8 @@ function initialProjects(): ProjectSummary[] {
       review_count: 0,
       triage_count: 1,
       active_count: 1,
+      agent_ready_count: 0,
+      agent_unready_count: 0,
       divergence_count: 1,
       subproject_counts: [],
       last_activity: null,
@@ -651,19 +658,42 @@ function nowIso(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
 }
 
+function isStandInUnblocked(record: TaskRecord): boolean {
+  return !record.task.blocked_by.some((blockerId) => {
+    const blocker = store.tasks.find(
+      (candidate) => candidate.task.id.toLowerCase() === blockerId.toLowerCase(),
+    )
+    return blocker ? blocker.status_group !== "done" && blocker.status_group !== "parked" : false
+  })
+}
+
+function isStandInAgentReady(record: TaskRecord): boolean {
+  return record.task.labels.some((label) => label.toLowerCase() === "agent-ready")
+}
+
 function recalculateProjectCounts(): void {
   for (const proj of store.projects) {
     const owned = store.tasks.filter((t) => t.project_uid === proj.uid)
     const work = owned.filter((t) => !isConcern(t))
+    const actionable = work.filter(
+      (t) => (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t),
+    )
     proj.open_count = work.filter(
       (t) => t.status_group !== "done" && t.status_group !== "parked",
     ).length
     proj.review_count = work.filter((t) => t.status_group === "review").length
     proj.triage_count = work.filter((t) => t.status_group === "triage").length
     proj.active_count = work.filter((t) => t.status_group === "active").length
+    proj.agent_ready_count = actionable.filter(isStandInAgentReady).length
+    proj.agent_unready_count = actionable.length - proj.agent_ready_count
     proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
     proj.subproject_counts = (proj.config.subprojects ?? []).map((sub) => {
       const mine = work.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase())
+      const mineActionable = mine.filter(
+        (t) =>
+          (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t),
+      )
+      const ready = mineActionable.filter(isStandInAgentReady).length
       const inGroup = (group: string) => mine.filter((t) => t.status_group === group).length
       return {
         subproject: sub.id,
@@ -671,6 +701,8 @@ function recalculateProjectCounts(): void {
         pending: inGroup("pending"),
         active: inGroup("active"),
         review: inGroup("review"),
+        agent_ready: ready,
+        agent_unready: mineActionable.length - ready,
       }
     })
     proj.last_activity = owned.reduce<string | null>(
@@ -761,6 +793,8 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     review_count: 0,
     triage_count: 0,
     active_count: 0,
+    agent_ready_count: 0,
+    agent_unready_count: 0,
     divergence_count: 0,
     subproject_counts: [],
     last_activity: null,

@@ -206,6 +206,16 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
               </label>
             )
           })}
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={settings.sidebar_show_agent_ready_badge ?? true}
+              onChange={(event) =>
+                void savePreference({ sidebar_show_agent_ready_badge: event.target.checked })
+              }
+            />
+            <span>{strings.settings.sidebarAgentReadyBadgeLabel}</span>
+          </label>
         </div>
       </div>
 

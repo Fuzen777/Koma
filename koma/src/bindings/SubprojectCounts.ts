@@ -7,4 +7,4 @@ export type SubprojectCounts = {
 /**
  * The subproject's ID, as in the project's `subprojects`.
  */
-subproject: string, triage: number, pending: number, active: number, review: number, };
+subproject: string, triage: number, pending: number, active: number, review: number, agent_ready: number, agent_unready: number, };

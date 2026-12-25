@@ -36,6 +36,9 @@ export const strings = {
       review: "in Review",
     },
     divergenceBadgeTitle: "Sync Divergences Detected",
+    agentReadyAllGreenTitle: (ready: number) => `All Green: ${ready} Agent Ready`,
+    agentReadySplitTitle: (ready: number, unready: number) =>
+      `${ready} Agent Ready · ${unready} Need Grilling`,
   },
 
   projectMenu: {
@@ -1334,6 +1337,7 @@ export const strings = {
     commentAuthorNameHint: "Shown as the author of comments you write. Leave empty to use Human.",
     preferencesSaveFailedTitle: "Could Not Save Preferences",
     sidebarBadgesHeading: "Sidebar Badges",
+    sidebarAgentReadyBadgeLabel: "Agent Ready",
     sidebarBadgesHint: "Count badges shown beside every project in the sidebar.",
     statusBoardHeading: "Status Board",
     hideEmptyTriageLabel: "Hide Empty Triage Column",

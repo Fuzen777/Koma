@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-153",
+  "aliases": [],
+  "title": "Agent Ready Badge in Sidebar",
+  "description": "## Goal\n\n## Behavior\n\n## Out of Scope\n\n## Notes\n\ne.g. green badge with count, checkmark when it’s \"all green\"\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 13000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "b9e8c6f2-f6e9-4cd0-ac19-be5a30a8deb2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Counting Rule (Actionable Queue)**:\n   - Count **unblocked `Pending` and `Triage` tasks** labeled `agent-ready` (`LABEL_AGENT_READY`, case-insensitive), excluding `concern`-type tasks.\n   - Match `Engine::ready_tasks`'s unblocked definition (a task with `blocked_by` entries is unblocked only when every blocker resolves to `StatusGroup::Done`, including cross-project blockers) so the badge matches what agents can actually pick up now.\n   - Expose `agent_ready_count: u32` on `ProjectSummary` and `agent_ready: u32` on `SubprojectCounts` in `koma/core/src/model.rs` / `koma/core/src/engine.rs` (exported via `ts-rs`, mirrored in `koma/src/standIns.ts`).\n2. **Settings & Visibility (Global-Only, Default ON)**:\n   - Add **global-only** `sidebar_show_agent_ready_badge: bool` (`#[serde(default = \"default_true\")]`, default `true`) on `AppSettings`.\n   - Show it as a toggleable checkbox in **Settings → Sidebar Badges** (`koma/src/views/SettingsView.tsx`) alongside `Triage`, `Pending`, `In Progress`, and `Review`.\n   - Render on both **project rows** and **subproject rows** in `koma/src/components/Sidebar.tsx`, hidden whenever the count is `0` or the setting is turned off.\n3. **Visual Styling**:\n   - Render as a **green semantic badge with a compact icon + count** (using Koma's semantic green / `success` tokens from `koma/src/index.css` matching `agent-ready`'s green hue, e.g. compact Lucide `Bot` or `CheckCircle2` icon + `AnimatedCount`, matching `WaitingChecksBadge.tsx`'s footprint and height) with a clear tooltip (e.g. `N Agent Ready` via `koma/src/strings.ts`).\n\n**Current state**: `koma/src/components/Sidebar.tsx` (lines 204–216) shows divergence warning, `WaitingChecksBadge` (amber flask + count), and `SidebarBadges` driven by global `AppSettings.sidebar_badge_groups` (`SettingsView.tsx` lines 183–208, default `[\"review\"]`). `ProjectSummary` and `SubprojectCounts` (`model.rs` lines 1716–1750, `engine.rs` lines 2575–2630) do not yet count `agent-ready` tasks; `LABEL_AGENT_READY` (`\"agent-ready\"`) exists in `model.rs` and maps to green (`var(--color-hue-green)`) in `taxonomyColors.ts`.\n\n**Assumed, not discussed**:\n- Keep the top `Command Center` nav item showing `totalReviewCount` only (Agent Ready badges appear on project and subproject rows).\n- All new labels/tooltips live in `koma/src/strings.ts` (Title Case for labels); update `FEATURES.md`.\n- Add Rust unit tests covering `agent_ready_count` and `SubprojectCounts.agent_ready` (including exclusion of blocked tasks, `In Progress`/`Review`/`Done`/`Parked` tasks, and `concern` tasks) plus frontend tests.\n- Renamed from \"Agent Ready badge in the sidebar\" to \"Agent Ready Badge in Sidebar\" for Title Case.\n\n**Effort (`s`)**: Add `agent_ready_count` / `SubprojectCounts.agent_ready` + `sidebar_show_agent_ready_badge` in `koma-core`, regenerate `ts-rs` bindings, add checkbox in `SettingsView.tsx`, add green icon+count badge component in `Sidebar.tsx` for projects & subprojects, update `standIns.ts` / `strings.ts`, and add tests.",
+      "created_at": "2026-12-25T00:40:40Z",
+      "updated_at": "2026-12-25T00:40:40Z"
+    },
+    {
+      "id": "0d87e566-d8fd-490e-95ab-3b2c21e797d4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25 — Update: Dual-Icon Split Pill)\n\nSupersedes item 3 (Visual Styling) and extends item 1 (Counting Rule) from the earlier comment after interactive mockup review (`Option C` selected):\n\n1. **Dual Counts (Ready + Unready Backlog)**:\n   - Alongside `agent_ready_count: u32` / `SubprojectCounts.agent_ready: u32` (unblocked `Pending` + `Triage` tasks labeled `agent-ready`, excluding `concern`), also expose `agent_unready_count: u32` on `ProjectSummary` and `agent_unready: u32` on `SubprojectCounts` (unblocked `Pending` + `Triage` tasks **without** `agent-ready`, excluding `concern`).\n   - Both counts use `Engine::ready_tasks`'s unblocked rule (every `blocked_by` task resolves to `StatusGroup::Done`, including cross-project blockers).\n2. **Option C — Dual-Icon Split Pill (4 States)**:\n   - **Empty (`ready === 0 && unready === 0`)**: Hidden (no badge rendered).\n   - **All Green (`ready > 0 && unready === 0`)**: Collapses to a single green semantic pill (`bg-success-soft text-success border-success-border`) with a `Check` icon + ready count (`✓ N`). Tooltip: `All Green: N Agent Ready`.\n   - **Partial (`ready > 0 && unready > 0`)**: Unified split pill (`inline-flex items-stretch overflow-hidden rounded border border-line`) with:\n     - Left half: green (`bg-success-soft text-success`) showing `Bot` icon + ready count.\n     - Hairline vertical divider (`border-l border-line`).\n     - Right half: soft amber (`bg-warning-soft text-warning`) showing `CircleHelp` (`?`) icon + unready count.\n     - Tooltip: `N Agent Ready · M Need Grilling`.\n   - **All Ungrilled (`ready === 0 && unready > 0`)**: Still shown so ungrilled projects stand out at a glance — same split pill with a muted left half (`bg-input text-fg-muted`, `Bot` + `0`), soft amber right half (`bg-warning-soft text-warning`, `CircleHelp` + unready count), and `border-warning-border` outer border. Tooltip: `0 Agent Ready · M Need Grilling`.\n3. **Typography & Optical Polish (User Mockup Feedback)**:\n   - Pay close attention to **optical vertical alignment** between the SVG icons (`Bot`, `CircleHelp`, `Check`) and the `tabular-nums` digits so icons and numbers sit centered on the same visual axis without baseline drift.\n   - Add **1–2px more horizontal breathing room** between each icon and its count (e.g. `gap-1` / `3–4px` instead of `2px`) so `CircleHelp` (`?`) never hugs the unready number.\n\n**Effort (`s`)**: Still `s` — adds one symmetric `u32` unready counter beside `agent_ready_count` in `koma-core` and renders the 4-state split pill in `Sidebar.tsx`.",
+      "created_at": "2026-12-25T00:54:55Z",
+      "updated_at": "2026-12-25T00:54:55Z"
+    },
+    {
+      "id": "fb8bdcf0-e3d4-4b21-b198-e274b2f715eb",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added global-only `sidebar_show_agent_ready_badge` (default `true`) on `AppSettings` and dual `agent_ready_count` / `agent_unready_count` (`agent_ready` / `agent_unready` on `SubprojectCounts`) in `koma-core`, matching `Engine::ready_tasks`'s unblocked non-concern Triage/Pending rule (including cross-project blockers). Regenerated `ts-rs` bindings, added `resolveAgentReadyBadgeState` / `getSubprojectAgentReadyCounts` in `sidebarBadges.ts`, created `AgentReadyBadge.tsx` (4-state Option C split pill with `h-[18px]`, `gap-1` breathing room, and centered optical alignment), wired `Sidebar.tsx` (projects + subprojects) and `SettingsView.tsx` (**Agent Ready** checkbox under Sidebar Badges), updated `standIns.ts`, `strings.ts`, `FEATURES.md`, and test fixtures, and bumped version to `0.1.135`.\n- **Verification**: `cargo fmt --all`, `clippy -D warnings`, `cargo test --workspace` (`koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 222 passed / 1 ignored including both new unit tests, `koma-lib` 1 passed), `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 249 passed), and `npm --prefix koma run build` (`1.47s`). Restored `getSubprojectBadges` import in `sidebarBadges.test.ts` after initial `tsc` check. Manual check created for Dark/Light optical alignment walkthrough.\n- **Decided autonomously**: Kept `Command Center` showing `totalReviewCount` only and matched `WaitingChecksBadge`'s compact height (`h-[18px]`) for row alignment.",
+      "created_at": "2026-12-25T02:06:35Z",
+      "updated_at": "2026-12-25T02:06:35Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.127",
+  "review_since": "2026-12-25T02:06:35Z",
+  "changelog_entry": "**Agent Ready Sidebar Badge** - Shows unblocked Agent Ready and Needs Grilling task counts on sidebar projects and subprojects (with an all-green check pill when every task is ready), toggleable in Settings → Sidebar Badges.",
+  "created_at": "2026-12-25T00:35:47Z",
+  "updated_at": "2026-12-25T02:06:35Z",
+  "closed_at": null
+}

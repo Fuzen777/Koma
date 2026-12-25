@@ -68,6 +68,8 @@ const SAMPLE_PROJECT: ProjectSummary = {
   review_count: 0,
   triage_count: 1,
   active_count: 0,
+  agent_ready_count: 0,
+  agent_unready_count: 0,
   divergence_count: 0,
   config: {
     schema_version: 1,

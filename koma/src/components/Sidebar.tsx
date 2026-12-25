@@ -40,6 +40,7 @@ import { activeSubprojects } from "../subprojects"
 import { formatGrillProjectCommand, formatGrillSubprojectCommand } from "../taskUtils"
 import { useOutstandingChecks, useSettings, useUpdateProjectConfig } from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
+import { AgentReadyBadge } from "./AgentReadyBadge"
 import { AnimatedCount } from "./AnimatedCount"
 import { WaitingChecksBadge } from "./WaitingChecksBadge"
 import {
@@ -49,7 +50,12 @@ import {
   maxSidebarWidth,
   resolveSidebarWidth,
 } from "../sidebarWidth"
-import { getSidebarBadges, getSubprojectBadges, type SidebarBadge } from "../sidebarBadges"
+import {
+  getSidebarBadges,
+  getSubprojectAgentReadyCounts,
+  getSubprojectBadges,
+  type SidebarBadge,
+} from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
@@ -185,6 +191,7 @@ function SidebarProjectButton({
 }) {
   const { data: settings } = useSettings()
   const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
+  const showAgentReadyBadge = settings?.sidebar_show_agent_ready_badge ?? true
   const { data: outstanding = [] } = useOutstandingChecks()
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid)
@@ -245,6 +252,12 @@ function SidebarProjectButton({
                 </span>
               ) : null}
               <WaitingChecksBadge count={waitingChecks} />
+              {showAgentReadyBadge ? (
+                <AgentReadyBadge
+                  ready={project.agent_ready_count}
+                  unready={project.agent_unready_count}
+                />
+              ) : null}
               <SidebarBadges badges={getSidebarBadges(project, badgeGroups)} />
             </span>
           ) : null}
@@ -316,6 +329,11 @@ function SidebarProjectButton({
                       <span className="truncate">{sub.name}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
+                      {showAgentReadyBadge ? (
+                        <AgentReadyBadge
+                          {...getSubprojectAgentReadyCounts(project, sub.id)}
+                        />
+                      ) : null}
                       <SidebarBadges badges={getSubprojectBadges(project, sub.id, badgeGroups)} />
                     </span>
                   </button>
