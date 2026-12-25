@@ -1,11 +1,100 @@
 import { ITEM_ICON_NAMES } from "@fuzen/ui/core"
 import { icons, type LucideIcon } from "lucide-react"
+import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
 
 /** Every Lucide icon by its PascalCase name, for the project icon picker and stored icons. */
 export const LUCIDE_ICONS: Readonly<Record<string, LucideIcon>> = icons
 
 /** Prefix marking a project or subproject icon as a project-relative file path. */
 export const FILE_ICON_PREFIX = "file:"
+
+/** Supported custom project/subproject file icon formats in display order. */
+export type FileIconFormat = "svg" | "ico" | "exe" | "png"
+
+export const FILE_ICON_FORMAT_ORDER: ReadonlyArray<FileIconFormat> = ["svg", "ico", "exe", "png"]
+
+/** Extracts the normalized supported icon format from a filename or path. */
+export function fileIconFormat(pathOrName: string): FileIconFormat | null {
+  const clean = pathOrName.trim().toLowerCase()
+  const dot = clean.lastIndexOf(".")
+  if (dot < 0) {
+    return null
+  }
+  const ext = clean.slice(dot + 1)
+  return ext === "svg" || ext === "ico" || ext === "exe" || ext === "png" ? ext : null
+}
+
+/** Returns the parent directory portion of a slash-normalized relative path, or `""` at root. */
+export function fileIconParentDir(relativePath: string): string {
+  const normalized = relativePath.replace(/\\/g, "/").replace(/^\/+/, "")
+  const slash = normalized.lastIndexOf("/")
+  return slash > 0 ? normalized.slice(0, slash) : ""
+}
+
+/** Formats a discovered icon's size readout (`Vector` for SVG, `W×H` for raster). */
+export function formatIconDimensions(
+  candidate: Pick<DiscoveredIconCandidate, "file_name" | "relative_path" | "width" | "height">,
+  vectorLabel: string,
+): string | null {
+  if (fileIconFormat(candidate.file_name || candidate.relative_path) === "svg") {
+    return vectorLabel
+  }
+  const { width, height } = candidate
+  if (typeof width === "number" && width > 0 && typeof height === "number" && height > 0) {
+    return `${width}×${height}`
+  }
+  return null
+}
+
+/** Lists unique icon formats present in `candidates`, sorted SVG-first. */
+export function presentFileIconFormats(
+  candidates: ReadonlyArray<DiscoveredIconCandidate>,
+): FileIconFormat[] {
+  const seen = new Set<FileIconFormat>()
+  for (const cand of candidates) {
+    const fmt = fileIconFormat(cand.file_name || cand.relative_path)
+    if (fmt) {
+      seen.add(fmt)
+    }
+  }
+  return FILE_ICON_FORMAT_ORDER.filter((fmt) => seen.has(fmt))
+}
+
+/** Groups discovered icons by format (SVG first) and sorts raster icons largest-first. */
+export function groupDiscoveredIcons(
+  candidates: ReadonlyArray<DiscoveredIconCandidate>,
+  activeFormat: FileIconFormat | "all",
+): Array<{ format: FileIconFormat; items: DiscoveredIconCandidate[] }> {
+  const buckets = new Map<FileIconFormat, DiscoveredIconCandidate[]>()
+  for (const cand of candidates) {
+    const fmt = fileIconFormat(cand.file_name || cand.relative_path)
+    if (!fmt || (activeFormat !== "all" && fmt !== activeFormat)) {
+      continue
+    }
+    const list = buckets.get(fmt)
+    if (list) {
+      list.push(cand)
+    } else {
+      buckets.set(fmt, [cand])
+    }
+  }
+  const area = (cand: DiscoveredIconCandidate) => (cand.width ?? 0) * (cand.height ?? 0)
+  const maxDim = (cand: DiscoveredIconCandidate) => Math.max(cand.width ?? 0, cand.height ?? 0)
+  return FILE_ICON_FORMAT_ORDER.flatMap((format) => {
+    const items = buckets.get(format)
+    if (!items || items.length === 0) {
+      return []
+    }
+    const sorted = items
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          area(b.item) - area(a.item) || maxDim(b.item) - maxDim(a.item) || a.index - b.index,
+      )
+      .map((entry) => entry.item)
+    return [{ format, items: sorted }]
+  })
+}
 
 /** Returns true when `icon` points to a project-relative file icon (`file:<relpath>`). */
 export function isFileIcon(icon: string | null | undefined): icon is string {

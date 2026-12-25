@@ -30,6 +30,7 @@ const MAX_GROUP_ICON_BYTES: usize = 64 * 1024;
 const MAX_DISCOVERY_DEPTH: usize = 4;
 const MAX_DISCOVERY_ENTRIES: usize = 10_000;
 const MAX_DISCOVERY_CANDIDATES: usize = 24;
+const MAX_DISCOVERY_EXTRACT_BUDGET: usize = 64;
 const MAX_ICON_CACHE_ENTRIES: usize = 256;
 const MAX_ICON_DIMENSION: usize = 512;
 const MAX_PE_SECTIONS: usize = 256;
@@ -67,6 +68,8 @@ pub(crate) struct CachedIconEntry {
     modified: Option<SystemTime>,
     size_bytes: u64,
     data_url: String,
+    width: Option<u32>,
+    height: Option<u32>,
 }
 
 /// Resolution result for a stored `file:<relpath>` project or subproject icon.
@@ -92,6 +95,12 @@ pub struct DiscoveredIconCandidate {
     pub relative_path: String,
     pub file_name: String,
     pub data_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub height: Option<u32>,
 }
 
 /// Outcome of selecting an icon file via Browse File… (referenced in place or imported into `.tasks/icons/`).
@@ -121,6 +130,15 @@ fn read_i32_le(bytes: &[u8], offset: usize) -> Option<i32> {
 
 fn format_data_url(mime: &str, bytes: &[u8]) -> String {
     format!("data:{mime};base64,{}", BASE64.encode(bytes))
+}
+
+fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 24 || !bytes.starts_with(&PNG_MAGIC) || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    (width > 0 && height > 0).then_some((width, height))
 }
 
 fn file_extension_lower(path: &Path) -> String {
@@ -980,7 +998,7 @@ pub(crate) fn cleanup_unused_imported_icons(project_root: &Path, config: &Projec
 }
 
 impl Engine {
-    fn cached_icon_data_url(&self, abs_path: &Path) -> KomaResult<String> {
+    fn cached_icon_asset(&self, abs_path: &Path) -> KomaResult<(String, Option<u32>, Option<u32>)> {
         let meta = fs::metadata(abs_path)?;
         if !meta.is_file() {
             return Err(KomaError::NotFound("Icon file does not exist".to_string()));
@@ -993,10 +1011,15 @@ impl Engine {
             && entry.modified == modified
             && entry.size_bytes == size_bytes
         {
-            return Ok(entry.data_url.clone());
+            return Ok((entry.data_url.clone(), entry.width, entry.height));
         }
 
         let (mime, bytes) = extract_icon_asset(abs_path)?;
+        let (width, height) = if mime == "image/png" {
+            png_dimensions(&bytes).unzip()
+        } else {
+            (None, None)
+        };
         let data_url = format_data_url(mime, &bytes);
 
         if let Ok(mut cache) = self.icon_cache.lock() {
@@ -1009,11 +1032,17 @@ impl Engine {
                     modified,
                     size_bytes,
                     data_url: data_url.clone(),
+                    width,
+                    height,
                 },
             );
         }
 
-        Ok(data_url)
+        Ok((data_url, width, height))
+    }
+
+    fn cached_icon_data_url(&self, abs_path: &Path) -> KomaResult<String> {
+        self.cached_icon_asset(abs_path).map(|(url, _, _)| url)
     }
 
     /// Resolves a stored `file:<relpath>` icon into a cached image data URL or a clean missing-file fallback.
@@ -1105,6 +1134,11 @@ impl Engine {
         }
 
         let (mime, asset_bytes) = extract_icon_asset(source)?;
+        let (width, height) = if mime == "image/png" {
+            png_dimensions(&asset_bytes).unzip()
+        } else {
+            (None, None)
+        };
         let data_url = format_data_url(mime, &asset_bytes);
 
         if let Some(rel) = normalize_relative_if_inside(root, source) {
@@ -1120,6 +1154,8 @@ impl Engine {
                         modified: meta.modified().ok(),
                         size_bytes: meta.len(),
                         data_url: data_url.clone(),
+                        width,
+                        height,
                     },
                 );
             }
@@ -1161,6 +1197,8 @@ impl Engine {
                     modified: dest_meta.modified().ok(),
                     size_bytes: dest_meta.len(),
                     data_url: data_url.clone(),
+                    width,
+                    height,
                 },
             );
         }
@@ -1244,9 +1282,9 @@ impl Engine {
 
                 let ext = file_extension_lower(&path);
                 let tier = match ext.as_str() {
-                    "ico" => 0_u8,
-                    "exe" => 1_u8,
-                    "svg" if is_icon_like_image(&path) => 2_u8,
+                    "svg" if is_icon_like_image(&path) => 0_u8,
+                    "ico" => 1_u8,
+                    "exe" => 2_u8,
                     "png" if is_icon_like_image(&path) => 3_u8,
                     _ => continue,
                 };
@@ -1265,27 +1303,43 @@ impl Engine {
 
         raw_hits.sort_by(|a, b| a.sort_key.cmp(&b.sort_key));
 
-        let mut results = Vec::new();
+        let mut extracted = Vec::new();
         for hit in raw_hits {
-            if results.len() >= MAX_DISCOVERY_CANDIDATES {
+            if extracted.len() >= MAX_DISCOVERY_EXTRACT_BUDGET {
                 break;
             }
-            let Ok(data_url) = self.cached_icon_data_url(&hit.abs_path) else {
+            let Ok((data_url, width, height)) = self.cached_icon_asset(&hit.abs_path) else {
                 continue;
             };
             let icon = format!("{FILE_ICON_PREFIX}{}", hit.relative_path);
             if validate_optional_icon("Project", Some(&icon)).is_err() {
                 continue;
             }
-            results.push(DiscoveredIconCandidate {
-                icon,
-                relative_path: hit.relative_path,
-                file_name: hit.file_name,
-                data_url,
-            });
+            let area = u64::from(width.unwrap_or(0)) * u64::from(height.unwrap_or(0));
+            let max_dim = width.unwrap_or(0).max(height.unwrap_or(0));
+            extracted.push((
+                (
+                    hit.sort_key.0,
+                    std::cmp::Reverse(area),
+                    std::cmp::Reverse(max_dim),
+                    hit.sort_key.1,
+                    hit.sort_key.2,
+                ),
+                DiscoveredIconCandidate {
+                    icon,
+                    relative_path: hit.relative_path,
+                    file_name: hit.file_name,
+                    data_url,
+                    width,
+                    height,
+                },
+            ));
         }
 
-        Ok(results)
+        extracted.sort_by(|a, b| a.0.cmp(&b.0));
+        extracted.truncate(MAX_DISCOVERY_CANDIDATES);
+
+        Ok(extracted.into_iter().map(|(_, cand)| cand).collect())
     }
 }
 
@@ -1710,5 +1764,55 @@ mod tests {
         engine.update_project_config(&proj.uid, cfg).unwrap();
         assert!(!proj_dir.join(&imported.relative_path).exists());
         assert!(!proj_dir.join(".tasks").join("icons").exists());
+    }
+
+    #[test]
+    fn discover_sorts_svg_first_and_raster_by_size_descending_with_dimensions() {
+        let temp = TempDir::new().unwrap();
+        let proj_dir = temp.path().join("IconSort");
+        let engine = Engine::open_in_memory().unwrap();
+        let proj = engine.init_project(&proj_dir, "IconSort", "ICS").unwrap();
+
+        let icons_dir = proj_dir.join("icons");
+        fs::create_dir_all(&icons_dir).unwrap();
+        fs::write(
+            icons_dir.join("logo.svg"),
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>"#,
+        )
+        .unwrap();
+        fs::write(
+            icons_dir.join("app.ico"),
+            make_ico_bytes(&[(4, 4, 32, make_dib_icon_frame(4, 4, 32, false))]),
+        )
+        .unwrap();
+
+        let make_png = |w: u32, h: u32| {
+            let pixels = [10, 20, 30, 255].repeat((w * h) as usize);
+            encode_rgba_png(w, h, &pixels).unwrap()
+        };
+        fs::write(icons_dir.join("small.png"), make_png(16, 16)).unwrap();
+        fs::write(icons_dir.join("large.png"), make_png(128, 128)).unwrap();
+        fs::write(icons_dir.join("medium.png"), make_png(32, 32)).unwrap();
+
+        let found = engine
+            .discover_project_icons(&proj.uid, None)
+            .expect("discover");
+        let names: Vec<&str> = found.iter().map(|c| c.file_name.as_str()).collect();
+        assert_eq!(
+            names,
+            vec![
+                "logo.svg",
+                "app.ico",
+                "large.png",
+                "medium.png",
+                "small.png"
+            ]
+        );
+
+        assert_eq!((found[0].width, found[0].height), (None, None));
+        assert_eq!((found[1].width, found[1].height), (Some(4), Some(4)));
+        assert_eq!((found[2].width, found[2].height), (Some(128), Some(128)));
+        assert_eq!((found[3].width, found[3].height), (Some(32), Some(32)));
+        assert_eq!((found[4].width, found[4].height), (Some(16), Some(16)));
     }
 }

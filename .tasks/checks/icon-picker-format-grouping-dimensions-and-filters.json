@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "icon-picker-format-grouping-dimensions-and-filters",
+  "title": "Icon Picker Format Grouping, Dimensions, and Filters",
+  "steps": "1. Open Project Settings → Choose Icon… (and a subproject icon picker) on a project containing multiple icon formats (e.g. Koma with .svg, .ico, .exe, and .png files).\n2. Confirm Found in Folder displays compact file rows grouped under SVG, ICO, EXE, PNG headers with counts, SVG listed first and accent-tinted.\n3. Verify each row shows the icon preview, filename, muted parent folder, and size readout (Vector for SVG, W×H for raster), sorted largest-first within each format.\n4. Click the format filter chips (All / SVG / ICO / EXE / PNG) and search by filename/extension.\n5. Hover and keyboard-focus rows to verify the live monospace path readout updates, hover Browse File… to confirm the supported-formats tooltip, and confirm Lucide icons stay reachable below.",
+  "expected": "Every discovered icon's format, filename, parent folder, and size (Vector or W×H) is immediately readable without hovering individual tiles; SVG is listed first; raster icons sort largest-first; filter chips and the live hover/focus path readout work cleanly.",
+  "tasks": [
+    "KOMA-159"
+  ],
+  "runs": [
+    {
+      "id": "3b2c32b8-82e2-4feb-8558-9fc07ce8d6d9",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (including discover_sorts_svg_first_and_raster_by_size_descending_with_dimensions and projectIcons Vitest tests).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T19:38:58Z"
+    }
+  ],
+  "created_at": "2026-12-25T19:38:58Z",
+  "updated_at": "2026-12-25T19:38:58Z"
+}

@@ -2811,16 +2811,34 @@ export function standInDiscoverProjectIcons(
   const prefix = subprojectFolder?.trim() ? `${subprojectFolder.trim().replace(/[\\/]+$/, "")}/` : ""
   return [
     {
-      icon: `file:${prefix}assets/app.ico`,
-      relative_path: `${prefix}assets/app.ico`,
-      file_name: "app.ico",
-      data_url: STAND_IN_SAMPLE_ICON_SVG,
-    },
-    {
       icon: `file:${prefix}icons/logo.svg`,
       relative_path: `${prefix}icons/logo.svg`,
       file_name: "logo.svg",
       data_url: STAND_IN_SAMPLE_ICON_SVG,
+    },
+    {
+      icon: `file:${prefix}assets/app.ico`,
+      relative_path: `${prefix}assets/app.ico`,
+      file_name: "app.ico",
+      data_url: STAND_IN_SAMPLE_ICON_SVG,
+      width: 256,
+      height: 256,
+    },
+    {
+      icon: `file:${prefix}assets/icon-128.png`,
+      relative_path: `${prefix}assets/icon-128.png`,
+      file_name: "icon-128.png",
+      data_url: STAND_IN_SAMPLE_ICON_SVG,
+      width: 128,
+      height: 128,
+    },
+    {
+      icon: `file:${prefix}assets/icon-32.png`,
+      relative_path: `${prefix}assets/icon-32.png`,
+      file_name: "icon-32.png",
+      data_url: STAND_IN_SAMPLE_ICON_SVG,
+      width: 32,
+      height: 32,
     },
   ]
 }

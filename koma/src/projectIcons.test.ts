@@ -1,12 +1,18 @@
 import { ITEM_ICON_NAMES } from "@fuzen/ui/core"
 import { describe, expect, it } from "vitest"
 import {
+  FILE_ICON_FORMAT_ORDER,
   LUCIDE_ICONS,
+  fileIconFormat,
+  fileIconParentDir,
   fileIconRelativePath,
+  formatIconDimensions,
   getChangelogLucideIcon,
+  groupDiscoveredIcons,
   isFileIcon,
   joinDefaultBrowsePath,
   pascalToKebabIconName,
+  presentFileIconFormats,
   searchChangelogIconNames,
   searchIconNames,
 } from "./projectIcons"
@@ -53,5 +59,33 @@ describe("project icon search", () => {
       "/work/koma/apps/desktop",
     )
     expect(joinDefaultBrowsePath("C:\\Work\\Koma", "")).toBe("C:\\Work\\Koma")
+  })
+
+  it("extracts formats, directories, dimensions, and groups discovered icons largest-first", () => {
+    expect(FILE_ICON_FORMAT_ORDER).toEqual(["svg", "ico", "exe", "png"])
+    expect(fileIconFormat("icons/Logo.SVG")).toBe("svg")
+    expect(fileIconFormat("app.ico")).toBe("ico")
+    expect(fileIconFormat("README.md")).toBeNull()
+    expect(fileIconParentDir("src-tauri/icons/source.svg")).toBe("src-tauri/icons")
+    expect(fileIconParentDir("Koma.exe")).toBe("")
+
+    const sample = [
+      { icon: "file:icons/small.png", relative_path: "icons/small.png", file_name: "small.png", data_url: "d", width: 16, height: 16 },
+      { icon: "file:icons/big.png", relative_path: "icons/big.png", file_name: "big.png", data_url: "d", width: 128, height: 128 },
+      { icon: "file:app.ico", relative_path: "app.ico", file_name: "app.ico", data_url: "d", width: 64, height: 64 },
+      { icon: "file:icons/logo.svg", relative_path: "icons/logo.svg", file_name: "logo.svg", data_url: "d" },
+    ]
+    expect(formatIconDimensions(sample[3], "Vector")).toBe("Vector")
+    expect(formatIconDimensions(sample[1], "Vector")).toBe("128×128")
+    expect(formatIconDimensions({ file_name: "a.png", relative_path: "a.png" }, "Vector")).toBeNull()
+    expect(presentFileIconFormats(sample)).toEqual(["svg", "ico", "png"])
+
+    const groupedAll = groupDiscoveredIcons(sample, "all")
+    expect(groupedAll.map((g) => g.format)).toEqual(["svg", "ico", "png"])
+    expect(groupedAll[2].items.map((i) => i.file_name)).toEqual(["big.png", "small.png"])
+
+    const groupedPng = groupDiscoveredIcons(sample, "png")
+    expect(groupedPng).toHaveLength(1)
+    expect(groupedPng[0].format).toBe("png")
   })
 })

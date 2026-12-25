@@ -17,10 +17,15 @@ import { POPOVER_MOTION } from "../motion"
 import {
   CURATED_CHANGELOG_ICON_SET,
   LUCIDE_ICONS,
+  type FileIconFormat,
+  fileIconParentDir,
   fileIconRelativePath,
+  formatIconDimensions,
   getChangelogLucideIcon,
+  groupDiscoveredIcons,
   isFileIcon,
   joinDefaultBrowsePath,
+  presentFileIconFormats,
   searchChangelogIconNames,
   searchIconNames,
 } from "../projectIcons"
@@ -89,6 +94,8 @@ export function IconPicker({
   onImportedExternalIcon,
 }: IconPickerProps) {
   const [query, setQuery] = useState("")
+  const [formatFilter, setFormatFilter] = useState<FileIconFormat | "all">("all")
+  const [hoveredPath, setHoveredPath] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const { pushToast } = useToast()
@@ -129,6 +136,16 @@ export function IconPicker({
         cand.relative_path.toLowerCase().includes(queryLower),
     )
   }, [showFileIcons, discoveredCandidates, queryLower])
+  const presentFormats = useMemo(
+    () => (showFileIcons ? presentFileIconFormats(discoveredCandidates) : []),
+    [showFileIcons, discoveredCandidates],
+  )
+  const effectiveFormatFilter: FileIconFormat | "all" =
+    formatFilter !== "all" && presentFormats.includes(formatFilter) ? formatFilter : "all"
+  const groupedCandidates = useMemo(
+    () => (showFileIcons ? groupDiscoveredIcons(filteredCandidates, effectiveFormatFilter) : []),
+    [showFileIcons, filteredCandidates, effectiveFormatFilter],
+  )
 
   const normalizedSelected =
     mode === "changelog" ? (selected?.trim().toLowerCase() ?? null) : (selected ?? null)
@@ -305,7 +322,7 @@ export function IconPicker({
           </div>
         ) : null}
 
-        <div className="koma-scroll flex max-h-64 flex-col gap-2 overflow-y-auto">
+        <div className="koma-scroll flex max-h-80 flex-col gap-2 overflow-y-auto">
           {showFileIcons ? (
             <div className="flex flex-col gap-1.5 border-b border-line pb-2">
               <div className="flex items-center justify-between gap-2 px-1">
@@ -315,6 +332,7 @@ export function IconPicker({
                 <button
                   type="button"
                   disabled={importIcon.isPending}
+                  data-tooltip={strings.projectIdentity.browseFileTooltip}
                   onClick={() => void handleBrowseFile()}
                   className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
                 >
@@ -322,44 +340,136 @@ export function IconPicker({
                   <span>{strings.projectIdentity.browseFile}</span>
                 </button>
               </div>
-              {isLoadingCandidates ? (
-                <p className="px-1 text-[11px] text-fg-muted">
-                  {strings.projectIdentity.scanningFolder}
-                </p>
-              ) : filteredCandidates.length === 0 ? (
-                <p className="px-1 text-[11px] text-fg-muted">
-                  {strings.projectIdentity.noFolderIcons}
-                </p>
-              ) : (
-                <div className="grid grid-cols-8 gap-1">
-                  {filteredCandidates.map((cand) => {
-                    const isSelected = normalizedSelected === cand.icon
+              {presentFormats.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1 px-1">
+                  <button
+                    type="button"
+                    aria-pressed={effectiveFormatFilter === "all"}
+                    onClick={() => setFormatFilter("all")}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium transition-colors ${
+                      effectiveFormatFilter === "all"
+                        ? "border-accent-border bg-accent-soft text-accent"
+                        : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
+                    }`}
+                  >
+                    {strings.projectIdentity.allFormatsFilter}
+                  </button>
+                  {presentFormats.map((fmt) => {
+                    const active = effectiveFormatFilter === fmt
                     return (
                       <button
-                        key={cand.icon}
+                        key={fmt}
                         type="button"
-                        title={cand.relative_path}
-                        aria-label={cand.file_name}
-                        aria-pressed={isSelected}
-                        onClick={() => onPick(cand.icon)}
-                        className={`flex size-8 items-center justify-center rounded-lg border transition-colors ${
-                          isSelected
-                            ? "border-accent bg-active"
-                            : "border-transparent hover:bg-input"
+                        aria-pressed={active}
+                        onClick={() => setFormatFilter(fmt)}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase transition-colors ${
+                          active
+                            ? "border-accent-border bg-accent-soft text-accent"
+                            : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
                         }`}
                       >
-                        <img
-                          src={cand.data_url}
-                          alt=""
-                          aria-hidden="true"
-                          draggable={false}
-                          className="size-5 object-contain"
-                        />
+                        {fmt}
                       </button>
                     )
                   })}
                 </div>
+              ) : null}
+              {isLoadingCandidates ? (
+                <p className="px-1 text-[11px] text-fg-muted">
+                  {strings.projectIdentity.scanningFolder}
+                </p>
+              ) : discoveredCandidates.length === 0 ? (
+                <p className="px-1 text-[11px] text-fg-muted">
+                  {strings.projectIdentity.noFolderIcons}
+                </p>
+              ) : groupedCandidates.length === 0 ? (
+                <p className="px-1 text-[11px] text-fg-muted">
+                  {strings.projectIdentity.noMatchingFolderIcons}
+                </p>
+              ) : (
+                <div className="koma-scroll flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5">
+                  {groupedCandidates.map(({ format, items }) => (
+                    <div key={format} className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-1.5 px-1">
+                        <span
+                          className={`rounded border px-1 font-mono text-[10px] leading-[15px] font-semibold uppercase ${
+                            format === "svg"
+                              ? "border-accent-border bg-accent-soft text-accent"
+                              : "border-line bg-input text-fg-secondary"
+                          }`}
+                        >
+                          {format}
+                        </span>
+                        <span className="tabular-nums text-[10px] text-fg-muted">
+                          {items.length}
+                        </span>
+                      </div>
+                      {items.map((cand) => {
+                        const isSelected = normalizedSelected === cand.icon
+                        const parentDir = fileIconParentDir(cand.relative_path)
+                        const dimensions = formatIconDimensions(
+                          cand,
+                          strings.projectIdentity.vectorDimensionLabel,
+                        )
+                        return (
+                          <button
+                            key={cand.icon}
+                            type="button"
+                            aria-label={`${cand.file_name} (${format.toUpperCase()})`}
+                            aria-pressed={isSelected}
+                            onMouseEnter={() => setHoveredPath(cand.relative_path)}
+                            onMouseLeave={() => setHoveredPath(null)}
+                            onFocus={() => setHoveredPath(cand.relative_path)}
+                            onBlur={() => setHoveredPath(null)}
+                            onClick={() => onPick(cand.icon)}
+                            className={`flex h-8 w-full min-w-0 shrink-0 items-center justify-between gap-2 rounded-lg border px-1.5 text-left transition-colors ${
+                              isSelected
+                                ? "border-accent bg-active"
+                                : "border-transparent hover:bg-input"
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <img
+                                src={cand.data_url}
+                                alt=""
+                                aria-hidden="true"
+                                draggable={false}
+                                className="size-5 shrink-0 object-contain"
+                              />
+                              <span className="flex min-w-0 flex-col leading-tight">
+                                <span className="truncate text-xs font-medium text-fg">
+                                  {cand.file_name}
+                                </span>
+                                {parentDir ? (
+                                  <span className="truncate font-mono text-[10px] text-fg-muted">
+                                    {parentDir}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </span>
+                            {dimensions ? (
+                              <span className="tabular-nums shrink-0 font-mono text-[10px] text-fg-muted">
+                                {dimensions}
+                              </span>
+                            ) : null}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
               )}
+              {discoveredCandidates.length > 0 ? (
+                <div className="flex min-h-[18px] items-center border-t border-line px-1 pt-1 text-[10px]">
+                  {hoveredPath ? (
+                    <span className="truncate font-mono text-fg-secondary">{hoveredPath}</span>
+                  ) : (
+                    <span className="truncate text-fg-muted">
+                      {strings.projectIdentity.hoverIconPathPrompt}
+                    </span>
+                  )}
+                </div>
+              ) : null}
             </div>
           ) : null}
 

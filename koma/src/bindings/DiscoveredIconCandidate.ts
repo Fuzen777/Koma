@@ -3,4 +3,4 @@
 /**
  * A detected icon file inside a project or subproject folder, ready to preview and pick.
  */
-export type DiscoveredIconCandidate = { icon: string, relative_path: string, file_name: string, data_url: string, };
+export type DiscoveredIconCandidate = { icon: string, relative_path: string, file_name: string, data_url: string, width?: number, height?: number, };

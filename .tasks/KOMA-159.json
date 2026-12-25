@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-159",
+  "aliases": [],
+  "title": "Distinguish File Icon Formats in Icon Picker",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "1567fa67-6c12-4287-bd6c-c8c4afaf0de3",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Compact File Rows Grouped by Type (Option C + Type Headers)**: Replace the bare 8-column `Found in Folder` tile grid in `IconPicker.tsx` with compact single-column file rows grouped under per-format sub-headers (`SVG`, `ICO`, `EXE`, `PNG` with item count; `SVG` badge accent-tinted, other formats neutral). Each row displays the `20 px` icon preview, filename, muted parent directory (when non-empty), and dimensions readout (`{width}×{height}` for raster `.ico`/`.exe`/`.png`, `Vector` for `.svg`). Applies to both project and subproject icon pickers.\n2. **Discovery Order & Size-Descending Sort**: Change `discover_project_icons` tier priority in `koma/core/src/project_icons.rs` from `ico → exe → svg → png` to `svg → ico → exe → png`. Extract decoded pixel dimensions (`width`, `height`) from PNG IHDR headers (covers `.png`, `.ico`, and `.exe`, which all decode to PNG; `None` for vector `.svg`), expose optional `width?: number` and `height?: number` on `DiscoveredIconCandidate` (with regenerated `ts-rs` bindings and cached dimensions in `CachedIconEntry`), and sort candidates within each format descending by pixel area (`width * height`, then `max(width, height)` descending, then folder depth ascending, then relative path ascending) before capping results.\n3. **Quick Format Filter Chips**: When discovered candidates span more than one format, render compact `All`, `SVG`, `ICO`, `EXE`, `PNG` filter chips in the `Found in Folder` header (showing only formats present in the folder). Search continues to filter candidates by filename, extension, and relative path.\n4. **Live Hover/Focus Path Line & Browse Formats Tooltip**: Show a single-line monospace path readout under the candidates that updates immediately on hover or keyboard focus (falling back to a subtle prompt when idle), and add a custom tooltip / hint on `Browse File…` listing supported extensions (`SVG, ICO, EXE, PNG`).\n5. **Picker Clarity Only**: Keep existing backend `.svg` file reading, import, and rendering pipeline untouched (no inline `<svg>` paste or SVG rewriting/sanitization).\n\n**Current state**: `koma/core/src/model.rs` (`SUPPORTED_ICON_EXTENSIONS`) and `koma/src/api.ts` (`pickIconFile`) already support `.ico`, `.exe`, `.png`, and `.svg`. `koma/core/src/project_icons.rs` (`discover_project_icons`, lines 1185–1286) currently sorts `ico → exe → svg → png` without dimension metadata, and `koma/src/components/IconPicker.tsx` (lines 287–335) renders all candidates as identical `size-8` bare image tiles with only a native `title` tooltip.\n\n**Assumed, not discussed**: Format filter chips reset to `All` whenever the popover reopens; `Found in Folder` remains capped inside the popover's scrollable area so Lucide icons stay reachable below; vector SVGs show `Vector` rather than raw `viewBox` coordinates and sort by depth then relative path within the `SVG` group.\n\n**Effort (`s`)**: Small cross-stack change adding optional `width`/`height` + SVG-first/size-descending sort in `project_icons.rs` (plus regenerated `ts-rs` bindings and `standIns.ts`), updating `IconPicker.tsx` and `strings.ts`, and adding unit tests.",
+      "created_at": "2026-12-25T13:27:00Z",
+      "updated_at": "2026-12-25T13:27:00Z"
+    },
+    {
+      "id": "6273ee0e-9d3c-4c0b-9cf8-b9e9696fd1aa",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Updated `project_icons.rs` to extract and cache PNG IHDR dimensions (`width`/`height`) on `DiscoveredIconCandidate` (covering `.png`, `.ico`, and `.exe`; `None` for `.svg`), sort discovery `SVG → ICO → EXE → PNG` and raster items largest-first before capping at 24 candidates, regenerated `DiscoveredIconCandidate.ts` bindings, added format/directory/dimension/grouping helpers in `projectIcons.ts`, replaced `IconPicker.tsx`'s bare 8-column tile grid with compact file rows grouped under per-format headers with counts, quick format filter chips when multiple formats are found, a live hover/focus path line, and a `Browse File…` supported-formats tooltip (`SVG, ICO, EXE, PNG`), updated `standIns.ts`, `strings.ts`, and `FEATURES.md`, and bumped patch version `0.1.147` → `0.1.148`.\n- **Verification**: `Scripts\\Check.cmd` passed with zero warnings/errors (including `discover_sorts_svg_first_and_raster_by_size_descending_with_dimensions` and 52 Vitest files / 266 tests). Created manual visual check `icon-picker-format-grouping-dimensions-and-filters` with agent evidence; moved to `review`.",
+      "created_at": "2026-12-25T19:38:58Z",
+      "updated_at": "2026-12-25T19:38:58Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.145",
+  "review_since": "2026-12-25T19:38:58Z",
+  "changelog_entry": "**Icon Picker Format Grouping & Dimensions** - Group detected project icons by format (SVG, ICO, EXE, PNG) with dimensions sorted largest-first, quick format filter chips, a live hover path readout, and a supported-formats hint.",
+  "changelog_icon": "image",
+  "created_at": "2026-12-25T12:06:13Z",
+  "updated_at": "2026-12-25T19:38:58Z",
+  "closed_at": null
+}
