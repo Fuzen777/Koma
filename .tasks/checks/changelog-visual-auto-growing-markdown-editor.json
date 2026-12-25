@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "changelog-visual-auto-growing-markdown-editor",
+  "title": "Changelog Visual Auto-Growing Markdown Editor",
+  "steps": "1. Open a project's Changelog tab and inspect the Release Rollup Draft editor.\n2. Verify the slim toolbar shows H3, Bold, Italic, Code, Bullet List, Link, Entry (`- **Label** - `), Features, Improved, and Fixed — and omits task-only tools (Strikethrough, H2, Code Block, Checklist, Quote, Table, Callout).\n3. Type `@` and confirm no task-mention autocomplete popup opens.\n4. Click Entry (with and without selected text) and Features/Improved/Fixed to confirm clean Markdown insertion and live preview formatting.\n5. Paste a long list of entries and resize the window vertically to verify auto-grow scales cleanly and caps around ~60vh with internal scrolling.\n6. Expand a Published Release card and confirm it uses the same visual changelog editor.",
+  "expected": "Both the Release Rollup Draft editor and expanded Published Release editors render live-preview Markdown with the slim changelog toolbar (no task-only tools, no `@` task-mention popup), scale smoothly with window size up to ~60vh with internal scrolling keeping Save Draft / Publish Release accessible, and preserve dirty/refresh/collapse confirmation state.",
+  "tasks": [
+    "KOMA-140"
+  ],
+  "runs": [
+    {
+      "id": "d765496e-facd-478c-ba3a-9d2909c9fa13",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed (cargo fmt --check, clippy -D warnings, koma-cli 2 passed, cli_and_mcp 8 passed, koma-core 218 passed / 1 ignored, koma-lib 1 passed, tsc -b, eslint --max-warnings 0, Vitest 51 files / 246 passed including new changelog toolbar transform tests) and npm --prefix koma run build succeeded in 3.94s.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T01:47:23Z"
+    }
+  ],
+  "created_at": "2026-12-25T01:47:23Z",
+  "updated_at": "2026-12-25T01:47:23Z"
+}

@@ -4,6 +4,8 @@ import {
   addTableRow,
   findBareUrlsInText,
   insertCalloutTemplate,
+  insertChangelogCategory,
+  insertChangelogEntry,
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
@@ -65,6 +67,40 @@ describe("markdownEditing inline and line transforms", () => {
     expect(insertCalloutTemplate("Important step", 0, 14, "warning").text).toBe(
       "> [!warning] Title\n> Important step",
     )
+  })
+
+  it("inserts changelog entries and category headings with clean blank lines", () => {
+    expect(insertChangelogEntry("", 0, 0)).toEqual({
+      text: "- **Label** - ",
+      from: 4,
+      to: 9,
+    })
+    expect(insertChangelogEntry("Intro", 5, 5)).toEqual({
+      text: "Intro\n- **Label** - ",
+      from: 10,
+      to: 15,
+    })
+    expect(insertChangelogEntry("Dark Mode", 0, 9)).toEqual({
+      text: "- **Dark Mode** - ",
+      from: 18,
+      to: 18,
+    })
+
+    expect(insertChangelogCategory("", 0, 0, "Features")).toEqual({
+      text: "### Features\n\n",
+      from: 14,
+      to: 14,
+    })
+    expect(insertChangelogCategory("- **A** - One", 13, 13, "Fixed")).toEqual({
+      text: "- **A** - One\n\n### Fixed\n\n",
+      from: 26,
+      to: 26,
+    })
+    expect(insertChangelogCategory("- **A** - One", 0, 0, "Improved")).toEqual({
+      text: "### Improved\n\n- **A** - One",
+      from: 14,
+      to: 14,
+    })
   })
 })
 
@@ -151,7 +187,9 @@ describe("MarkdownEditor full-height click area", () => {
     expect(source).toContain("view.focus()")
     expect(source).toContain("Prec.highest(")
     expect(source).toContain("event.stopPropagation()")
-    expect(source).toMatch(/TOOLBAR_ITEMS\.map[\s\S]*?tabIndex=\{-1\}/)
+    expect(source).toMatch(/activeToolbarItems\.map[\s\S]*?tabIndex=\{-1\}/)
+    expect(source).toMatch(/insertChangelogEntry[\s\S]*?tabIndex=\{-1\}|tabIndex=\{-1\}[\s\S]*?insertChangelogEntry/)
+    expect(source).toMatch(/CHANGELOG_CATEGORY_BUTTONS\.map[\s\S]*?tabIndex=\{-1\}/)
 
     const livePreviewSource = editorSources["./components/livePreviewExtension.ts"] ?? ""
     expect(livePreviewSource).toContain("input.tabIndex = -1")

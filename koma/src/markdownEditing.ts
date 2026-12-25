@@ -153,6 +153,61 @@ export function insertLink(
   return { text: next, from: urlStart, to: urlStart + url.length }
 }
 
+/**
+ * Inserts a changelog bullet in canonical `- **Label** - ` format.
+ * Wraps the current selection as the label when non-empty; otherwise selects `"Label"`.
+ */
+export function insertChangelogEntry(
+  text: string,
+  from: number,
+  to: number,
+): TextTransformResult {
+  const start = Math.max(0, Math.min(from, to))
+  const end = Math.max(start, Math.min(text.length, Math.max(from, to)))
+  const selected = text.slice(start, end).trim()
+  const before = text.slice(0, start)
+  const after = text.slice(end)
+  const leading = before.length > 0 && !before.endsWith("\n") ? "\n" : ""
+
+  if (selected.length > 0) {
+    const inserted = `${leading}- **${selected}** - `
+    const next = before + inserted + after
+    const caret = start + inserted.length
+    return { text: next, from: caret, to: caret }
+  }
+
+  const label = "Label"
+  const prefix = `${leading}- **`
+  const suffix = "** - "
+  const next = before + prefix + label + suffix + after
+  const labelStart = start + prefix.length
+  return { text: next, from: labelStart, to: labelStart + label.length }
+}
+
+/**
+ * Inserts a `### <category>` heading with clean blank-line separation for changelog drafts.
+ */
+export function insertChangelogCategory(
+  text: string,
+  from: number,
+  to: number,
+  category: string,
+): TextTransformResult {
+  const start = Math.max(0, Math.min(from, to))
+  const end = Math.max(start, Math.min(text.length, Math.max(from, to)))
+  const before = text.slice(0, start)
+  const after = text.slice(end)
+  const leading =
+    before.length === 0 || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n"
+  const heading = `### ${category.trim()}`
+  const trailing =
+    after.length === 0 ? "\n\n" : after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n"
+  const next = before + leading + heading + trailing + after
+  const caretOffset = after.startsWith("\n\n") ? 2 : trailing.length
+  const caret = start + leading.length + heading.length + caretOffset
+  return { text: next, from: caret, to: caret }
+}
+
 export function insertTableTemplate(
   text: string,
   from: number,

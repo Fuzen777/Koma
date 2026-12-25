@@ -10,6 +10,7 @@ import {
   Code,
   FileCode2,
   Heading2,
+  Heading3,
   Italic,
   Link2,
   List,
@@ -22,6 +23,8 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import { openExternalUrl } from "../api"
 import {
   insertCalloutTemplate,
+  insertChangelogCategory,
+  insertChangelogEntry,
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
@@ -51,6 +54,14 @@ interface MarkdownEditorProps {
   rows?: number
   /** When true, grows with document height with no max-height cap (used in Task Drawer). */
   autoHeight?: boolean
+  /** Toolbar and behavior preset; `"changelog"` uses a slim toolbar and disables `@` mentions. */
+  preset?: "default" | "changelog"
+  /** Explicitly disables `@` task-mention autocomplete (defaults to `true` for `"changelog"`). */
+  disableMentions?: boolean
+  /** Optional CSS min-height override (e.g. `"clamp(180px, 28vh, 300px)"`). */
+  minHeight?: string
+  /** Optional CSS max-height override (e.g. `"60vh"`). */
+  maxHeight?: string
   ariaLabel?: string
   disabled?: boolean
   showToolbar?: boolean
@@ -186,6 +197,57 @@ const TOOLBAR_ITEMS = [
   },
 ] as const
 
+const CHANGELOG_TOOLBAR_ITEMS = [
+  {
+    id: "heading3",
+    label: strings.markdown.toolbar.heading3,
+    hint: strings.markdown.toolbar.heading3,
+    icon: Heading3,
+    transform: (t: string, f: number, to: number) => toggleLinePrefix(t, f, to, "### "),
+  },
+  {
+    id: "bold",
+    label: strings.markdown.toolbar.bold,
+    hint: `${strings.markdown.toolbar.bold} (Ctrl+B)`,
+    icon: Bold,
+    transform: (t: string, f: number, to: number) => toggleInlineWrap(t, f, to, "**"),
+  },
+  {
+    id: "italic",
+    label: strings.markdown.toolbar.italic,
+    hint: `${strings.markdown.toolbar.italic} (Ctrl+I)`,
+    icon: Italic,
+    transform: (t: string, f: number, to: number) => toggleInlineWrap(t, f, to, "*"),
+  },
+  {
+    id: "code",
+    label: strings.markdown.toolbar.code,
+    hint: `${strings.markdown.toolbar.code} (Ctrl+E)`,
+    icon: Code,
+    transform: (t: string, f: number, to: number) => toggleInlineWrap(t, f, to, "`"),
+  },
+  {
+    id: "bullet",
+    label: strings.markdown.toolbar.bulletList,
+    hint: strings.markdown.toolbar.bulletList,
+    icon: List,
+    transform: (t: string, f: number, to: number) => toggleLinePrefix(t, f, to, "- "),
+  },
+  {
+    id: "link",
+    label: strings.markdown.toolbar.link,
+    hint: strings.markdown.toolbar.link,
+    icon: Link2,
+    transform: insertLink,
+  },
+] as const
+
+const CHANGELOG_CATEGORY_BUTTONS = [
+  { id: "features", label: strings.markdown.toolbar.categoryFeatures, heading: "Features" },
+  { id: "improved", label: strings.markdown.toolbar.categoryImproved, heading: "Improved" },
+  { id: "fixed", label: strings.markdown.toolbar.categoryFixed, heading: "Fixed" },
+] as const
+
 export function MarkdownEditor({
   value,
   onChange,
@@ -195,6 +257,10 @@ export function MarkdownEditor({
   placeholder = "",
   rows = 5,
   autoHeight = false,
+  preset = "default",
+  disableMentions,
+  minHeight,
+  maxHeight,
   ariaLabel,
   disabled = false,
   showToolbar = true,
@@ -232,9 +298,10 @@ export function MarkdownEditor({
     onSubmitRef.current = onSubmitShortcut
   }, [onChange, onFocus, onBlur, onSubmitShortcut])
 
+  const mentionsEnabled = !disableMentions && preset !== "changelog" && allTasks.length > 0
   const activeMatch = useMemo(
-    () => (allTasks.length > 0 ? detectActiveMentionQuery(value, caretIndex) : null),
-    [allTasks.length, value, caretIndex],
+    () => (mentionsEnabled ? detectActiveMentionQuery(value, caretIndex) : null),
+    [mentionsEnabled, value, caretIndex],
   )
   const isPopupOpen =
     activeMatch !== null && activeMatch.startIndex !== dismissedStartIndex
@@ -519,11 +586,16 @@ export function MarkdownEditor({
   }, [])
 
   const minHeightPx = Math.max(56, rows * LINE_HEIGHT_PX + VERTICAL_PADDING_PX)
+  const resolvedMinHeight = minHeight ?? `${minHeightPx}px`
+  const resolvedMaxHeight = autoHeight
+    ? undefined
+    : maxHeight ?? (focused ? "45vh" : `${minHeightPx + 18}px`)
   const scrollerStyle = {
-    minHeight: `${minHeightPx}px`,
-    ...(autoHeight ? {} : { maxHeight: focused ? "45vh" : `${minHeightPx + 18}px` }),
-    ["--koma-editor-min-height" as string]: `${minHeightPx}px`,
+    minHeight: resolvedMinHeight,
+    ...(resolvedMaxHeight ? { maxHeight: resolvedMaxHeight } : {}),
+    ["--koma-editor-min-height" as string]: resolvedMinHeight,
   } as CSSProperties
+  const activeToolbarItems = preset === "changelog" ? CHANGELOG_TOOLBAR_ITEMS : TOOLBAR_ITEMS
 
   return (
     <div className={`relative ${className}`}>
@@ -538,7 +610,7 @@ export function MarkdownEditor({
             aria-label={strings.markdown.toolbarLabel}
             className="flex flex-wrap items-center gap-0.5 border-b border-line bg-card/60 px-1.5 py-1"
           >
-            {TOOLBAR_ITEMS.map((btn) => {
+            {activeToolbarItems.map((btn) => {
               const Icon = btn.icon
               return (
                 <button
@@ -555,6 +627,36 @@ export function MarkdownEditor({
                 </button>
               )
             })}
+            {preset === "changelog" ? (
+              <>
+                <span aria-hidden="true" className="mx-1 h-4 border-l border-line" />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  title={strings.markdown.toolbar.changelogEntryHint}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => applyTransform(insertChangelogEntry)}
+                  className="h-6 rounded border border-line bg-input px-1.5 font-mono text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  {strings.markdown.toolbar.changelogEntry}
+                </button>
+                {CHANGELOG_CATEGORY_BUTTONS.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    tabIndex={-1}
+                    title={strings.markdown.toolbar.insertCategoryHeading(cat.heading)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() =>
+                      applyTransform((t, f, to) => insertChangelogCategory(t, f, to, cat.heading))
+                    }
+                    className="h-6 rounded px-1.5 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </>
+            ) : null}
           </div>
         ) : null}
 

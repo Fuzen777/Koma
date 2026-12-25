@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-140",
+  "aliases": [
+    "TSUN-161"
+  ],
+  "title": "Visual Auto-Growing Markdown Editor for Changelog Section Body",
+  "description": "## Current\n\n## Proposed\n\n- Autogrow according to window size\n- Use visual editor, tailored for changelogs.\n",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "5c12a804-a419-4feb-b7da-4ba97d4fc025",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Changelog-tailored visual editor (`MarkdownEditor` preset)**:\n   - Reuse the existing CodeMirror 6 live-preview `MarkdownEditor` (`koma/src/components/MarkdownEditor.tsx`) rather than duplicating CodeMirror setup, adding a changelog preset/toolbar variant.\n   - **Slim changelog toolbar**: Include category heading insertion (`### Features` / `### Improvements` / `### Fixes`, or `Heading 3` / category picker), **Bold**, **Italic**, **Inline Code**, **Bullet List**, **Link**, and a one-click **`- **Label** - `** entry button (matching Koma's user-facing `CHANGELOG.md` format), omitting task-only tools (Checklists, Tables, Callouts, Code Blocks) and disabling `@ID-###` task-mention autocomplete in changelog mode.\n2. **Viewport-aware auto-grow**:\n   - Replace fixed `rows={10}` / `rows={6}` textareas with viewport-aware auto-growing height: start from a generous window-scaled minimum height and grow automatically with content up to ~`60vh` (with clean internal scroll past that cap) so the **Save Draft** / **Publish Release** buttons remain comfortably reachable without scrolling past long release drafts.\n3. **Both editors in `ChangelogView.tsx`**:\n   - Apply the changelog-tailored `MarkdownEditor` to both the **Release Draft** section body (`ChangelogView.tsx` line 944) and expanded **Published Release** cards (`PublishedReleaseCard`, line 185) for consistent editing across the Changelog Tab.\n\n**Current state**: `koma/src/views/ChangelogView.tsx` currently renders plain monospace `<textarea>` elements for the Release Draft (`rows={10}`) and expanded `PublishedReleaseCard` (`rows={6}`). `koma/src/components/MarkdownEditor.tsx` already implements CodeMirror 6 live preview, `autoHeight`, configurable `showToolbar`, keyboard shortcuts (`Ctrl+B`/`I`/`E`), and clickable links (`KOMA-121`), with text transforms in `koma/src/markdownEditing.ts`.\n\n**Assumed, not discussed**:\n- Keep existing `draftDirty`, `confirmRefresh`, and `confirmCollapse` reset hooks wired identically to `onChange` in `ChangelogView.tsx`.\n- Keep toolbar buttons excluded from Tab order (`tabIndex={-1}`, matching `KOMA-111`).\n- Title tightened from *\"Section Body Markdown\"* to *\"Visual Auto-Growing Markdown Editor for Changelog Section Body\"*.\n\n**Effort (`s`)**: Frontend-only change extending `MarkdownEditor.tsx` + `markdownEditing.ts` with a changelog toolbar preset, optional mention disabling, and configurable viewport-aware `maxHeight`, wired into `ChangelogView.tsx` (draft + published cards) with `strings.ts`, Vitest transform tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T21:55:10Z",
+      "updated_at": "2026-12-20T21:55:10Z"
+    },
+    {
+      "id": "f0039bda-816c-4bc2-893e-a5ad6ae2b8ec",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added `insertChangelogEntry` and `insertChangelogCategory` helpers in `markdownEditing.ts` with unit tests in `markdownEditing.test.ts` (and updated toolbar `tabIndex={-1}` source guard), added `strings.markdown.toolbar` changelog labels, extended `MarkdownEditor.tsx` with `preset=\"changelog\"`, `disableMentions`, `minHeight`, and `maxHeight` props (slim toolbar + Entry & Features/Improved/Fixed buttons, `@` mentions disabled), and replaced both textareas in `ChangelogView.tsx` (Release Rollup Draft + expanded Published Release cards) with viewport-scaled auto-growing editors capped at `60vh`. Updated `FEATURES.md` and bumped version to `0.1.132`.\n- **Verification**: `Scripts\\Check.cmd` (cargo fmt, clippy `-D warnings`, `koma-cli` 2 passed, `cli_and_mcp` 8 passed, `koma-core` 218 passed / 1 ignored, `koma-lib` 1 passed, `tsc -b`, `eslint --max-warnings 0`, Vitest 51 files / 246 passed) and `npm --prefix koma run build` (`3.94s`). Manual check created for live Changelog tab walkthrough.\n- **Decided autonomously**: Switched the draft editor's outer `<label>` to a `<div>` so clicks inside CodeMirror aren't redirected by native label activation, and used `clamp(180px, 28vh, 300px)` for the draft editor and `clamp(130px, 20vh, 220px)` for published release cards.",
+      "created_at": "2026-12-25T01:47:24Z",
+      "updated_at": "2026-12-25T01:47:24Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "subproject": "changelog",
+  "created_version": "0.3.0",
+  "review_since": "2026-12-25T01:47:24Z",
+  "changelog_entry": "**Changelog Markdown Editor** - Replaces plain textareas in the Changelog tab with a live-preview auto-growing editor and quick category/entry toolbar.",
+  "created_at": "2026-12-20T21:39:57Z",
+  "updated_at": "2026-12-25T01:47:24Z",
+  "closed_at": null
+}

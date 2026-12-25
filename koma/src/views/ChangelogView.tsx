@@ -29,6 +29,7 @@ import {
   isIncludedInChangelog,
   type ChangelogRangeMode,
 } from "../changelogView"
+import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
 import { TaskId, TaskReference } from "../components/TaskReference"
@@ -182,12 +183,14 @@ function PublishedReleaseCard({
 
       {expanded ? (
         <div className="flex flex-col gap-2 border-t border-line px-3 py-3">
-          <textarea
+          <MarkdownEditor
+            preset="changelog"
             value={draft}
-            rows={6}
+            onChange={setDraft}
+            minHeight="clamp(130px, 20vh, 220px)"
+            maxHeight="60vh"
+            ariaLabel={strings.changelog.sectionBodyLabel}
             placeholder={strings.changelog.sectionBodyPlaceholder}
-            onChange={(event) => setDraft(event.target.value)}
-            className="w-full resize-y rounded-lg border border-line bg-input px-2.5 py-2 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted"
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="mr-auto font-mono text-[11px] text-fg-muted">{changelogPath}</span>
@@ -937,24 +940,26 @@ export function ChangelogView({
                 </button>
               </div>
 
-              <label className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="text-[11px] font-medium text-fg-secondary">
                   {strings.changelog.sectionBodyLabel}
                 </span>
-                <textarea
+                <MarkdownEditor
+                  preset="changelog"
                   value={draftBody}
-                  rows={10}
+                  minHeight="clamp(180px, 28vh, 300px)"
+                  maxHeight="60vh"
+                  ariaLabel={strings.changelog.sectionBodyLabel}
                   placeholder={strings.changelog.sectionBodyPlaceholder}
-                  onChange={(event) => {
-                    setDraftBody(event.target.value)
+                  onChange={(nextValue) => {
+                    setDraftBody(nextValue)
                     setDraftDirty(true)
                     setConfirmRefresh(false)
                     setConfirmCollapse(false)
                   }}
-                  className="w-full resize-y rounded-lg border border-line bg-input px-3 py-2 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted"
                 />
                 <span className="text-[11px] text-fg-muted">{strings.changelog.sectionBodyHint}</span>
-              </label>
+              </div>
 
               {collapsibleSections.length > 0 ? (
                 <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs">
