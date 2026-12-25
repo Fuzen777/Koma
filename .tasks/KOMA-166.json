@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-166",
+  "aliases": [],
+  "title": "Surface Off-Board Matches When Filtering the Board",
+  "description": "## Goal\n\ne.g. done items on a custom board without done, suggestions ?\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 9000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "bee1e199-c9b3-4475-9c17-d61c2fc39530",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Off-Board Matches UI — Option A (Toolbar Pill + Collapsible Inline Tray)**: While any board filter is active (`search`, `quickWinOnly`, `effortFilter`, or `subprojectFilter`), display a compact amber toolbar pill showing the off-board match count and breakdown (e.g. `3 Off-Board (2 Done · 1 Parked)`). Clicking toggles a collapsible **Off-Board Matches** tray directly above the board columns with clickable rows (colored Status pill, `TaskReference`/`TaskId`, title, optional subproject badge) that open the Task Drawer, plus an **Open in List** button in the tray header.\n2. **Included Off-Board Buckets (All 4)**:\n   - `Done` tasks when the current board has no `Done` column (e.g. Custom or Type boards).\n   - `Parked` tasks.\n   - Unclaimed open tasks left out of a Custom board's layout.\n   - `Concerns` when the Board's Concerns toggle is off.\n3. **In-Column Done Cutoff Bypass When Filtering**: When the active board **does** have a `Done` column and a filter is active, bypass the `Done` recency/limit cutoff (`filterBoardDoneTasks`) inside that column so matching `Done` tasks appear directly in place.\n4. **List View Handoff (`onlyTaskUids`)**: When opening off-board matches in **List** view via `onlyTaskUids`, bypass `ProjectListView`'s default `includeDone: false` and parked exclusion so every handed-off task actually renders.\n\n**Current state**: `buildCustomBoard` in `koma/src/boardMath.ts` (lines 574–578) only collects unclaimed open tasks into `hiddenTasks`. `koma/src/views/ProjectBoardView.tsx` excludes `Done`/`Parked`/`Concerns` before rendering and applies `filterBoardDoneTasks` even when filtering. `koma/src/views/ProjectListView.tsx` applies `filterAndSortListTasks` with `includeDone: false` even when `onlyTaskUids` is set. Reference mockup: `C:\\Users\\Fuzen\\.gemini\\antigravity\\brain\\3cc387bd-61bb-4ac6-b9bd-41255cf5a7d0\\board-offboard-matches-lab.html`.\n\n**Assumed, not discussed**: Keep normal unfiltered browsing calm (no Off-Board Matches pill/tray when no filter is active; keep existing `N Tasks Not Shown` pill for unfiltered Custom-board gaps); collapse the tray by default on fresh filter changes or remember toggle state per session; add unit tests for off-board match classification and Done-cutoff bypass.\n\n**Effort (`m`)**: Medium frontend change across `boardMath.ts`, `ProjectBoardView.tsx`, `ProjectListView.tsx`, `strings.ts`, and unit tests.",
+      "created_at": "2026-12-25T23:01:34Z",
+      "updated_at": "2026-12-25T23:01:34Z"
+    },
+    {
+      "id": "9f1a7c35-d40c-4478-b06e-ee51258a24c2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Added `collectOffBoardMatches`, `formatOffBoardBreakdown`, and `resolveBoardDoneCutoff` in `koma/src/boardMath.ts`, plus `resolveListFiltersForOnlyUids` in `koma/src/taskUtils.ts`. Updated `ProjectBoardView.tsx` to filter across all project tasks, bypass the `Done` column recency/limit cutoff while filtered, show the amber `N Off-Board (...)` toolbar pill while filtered (keeping `N Tasks Not Shown` for unfiltered Custom-board gaps), and toggle a collapsible inline **Off-Board Matches** tray with clickable rows (using `fullProject.config` for proper Concern badges) and an **Open in List** button. Updated `ProjectListView.tsx` to force `includeDone: true` when `onlyTaskUids` is set so every handed-off match renders. Added Title Case labels in `strings.ts`, updated `FEATURES.md`, and bumped version to `v0.1.156`.\n- **Verification**: `Scripts\\Check.cmd` (256 passed / 1 ignored in `koma-core`, 9 in `cli_and_mcp`, 2 in `koma-cli`, 6 in `koma-lib`, zero Clippy/ESLint/TS warnings, all Vitest suites passing including new tests in `boardMath.test.ts` and `taskUtils.test.ts`) and `npm --prefix koma run build` passed. Created manual check `board-off-board-filter-matches-and-done-cutoff-bypass` and recorded initial agent evidence run.\n- **Decided autonomously**: Kept the tray collapsed on Clear Filters and passed `fullProject.config` to tray badges so Concern types display accurately even when Show Concerns is off.",
+      "created_at": "2026-12-25T23:37:27Z",
+      "updated_at": "2026-12-25T23:37:27Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_version": "0.1.151",
+  "review_since": "2026-12-25T23:37:26Z",
+  "changelog_entry": "**Off-Board Filter Matches** - Filtering the Board now surfaces matching Done, Parked, hidden Custom-layout, and Concern tasks in a collapsible Off-Board Matches tray with Open in List handoff, and bypasses the Done column recency limit while filtered.",
+  "changelog_icon": "filter",
+  "created_at": "2026-12-25T21:04:49Z",
+  "updated_at": "2026-12-25T23:37:27Z",
+  "closed_at": null
+}
