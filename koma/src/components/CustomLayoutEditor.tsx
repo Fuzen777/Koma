@@ -6,20 +6,22 @@ import { useSortableRow } from "../useSortableRow"
 import { SortableList } from "./SortableList"
 
 const columnKey = (column: CustomBoardColumn) => `${column.kind}:${column.id.toLowerCase()}`
-const subStatusKey = (column: CustomBoardColumn, statusId: string) =>
-  `substatus:${columnKey(column)}:${statusId.toLowerCase()}`
+const subChipKey = (column: CustomBoardColumn, kind: "status" | "type", id: string) =>
+  `sub${kind}:${columnKey(column)}:${id.toLowerCase()}`
 
 function labelOf(options: ReadonlyArray<SubGroupDef>, id: string): string {
   return options.find((option) => option.id.toLowerCase() === id.toLowerCase())?.label ?? id
 }
 
-function SortableStatusChip({
+function SortableFilterChip({
   chipId,
   label,
+  removeLabel,
   onRemove,
 }: {
   chipId: string
   label: string
+  removeLabel: string
   onRemove: () => void
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(chipId)
@@ -43,8 +45,8 @@ function SortableStatusChip({
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`${strings.customLayout.removeStatus}: ${label}`}
-        title={`${strings.customLayout.removeStatus}: ${label}`}
+        aria-label={`${removeLabel}: ${label}`}
+        title={`${removeLabel}: ${label}`}
         className="flex size-4 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
       >
         <X className="size-2.5" aria-hidden="true" />
@@ -77,13 +79,27 @@ function LayoutRow({
     })
   }
 
-  const selectedKeys = new Set(column.statuses.map((id) => id.toLowerCase()))
-  const unselectedStatuses = statuses.filter((status) => !selectedKeys.has(status.id.toLowerCase()))
-  const statusChipIds = column.statuses.map((id) => subStatusKey(column, id))
+  const selectedTypes = column.types ?? []
+  const toggleType = (typeId: string) => {
+    onChange({
+      ...column,
+      types: toggleCustomColumnStatus(selectedTypes, typeId),
+    })
+  }
+
+  const selectedStatusKeys = new Set(column.statuses.map((id) => id.toLowerCase()))
+  const unselectedStatuses = statuses.filter(
+    (status) => !selectedStatusKeys.has(status.id.toLowerCase()),
+  )
+  const statusChipIds = column.statuses.map((id) => subChipKey(column, "status", id))
+
+  const selectedTypeKeys = new Set(selectedTypes.map((id) => id.toLowerCase()))
+  const unselectedTypes = types.filter((taskType) => !selectedTypeKeys.has(taskType.id.toLowerCase()))
+  const typeChipIds = selectedTypes.map((id) => subChipKey(column, "type", id))
 
   const handleStatusReorder = (activeKey: string, overKey: string) => {
-    const activeId = column.statuses.find((id) => subStatusKey(column, id) === activeKey)
-    const overId = column.statuses.find((id) => subStatusKey(column, id) === overKey)
+    const activeId = column.statuses.find((id) => subChipKey(column, "status", id) === activeKey)
+    const overId = column.statuses.find((id) => subChipKey(column, "status", id) === overKey)
     if (!activeId || !overId) {
       return
     }
@@ -92,6 +108,28 @@ function LayoutRow({
       statuses: moveSubGroup(column.statuses, activeId, overId),
     })
   }
+
+  const handleTypeReorder = (activeKey: string, overKey: string) => {
+    const activeId = selectedTypes.find((id) => subChipKey(column, "type", id) === activeKey)
+    const overId = selectedTypes.find((id) => subChipKey(column, "type", id) === overKey)
+    if (!activeId || !overId) {
+      return
+    }
+    onChange({
+      ...column,
+      types: moveSubGroup(selectedTypes, activeId, overId),
+    })
+  }
+
+  const subGroupByType = column.sub_group_by_type ?? false
+  const statusHint =
+    selectedTypes.length === 0
+      ? subGroupByType
+        ? strings.customLayout.allTypesSubGroupHint
+        : strings.customLayout.allTypesHint
+      : subGroupByType
+        ? strings.customLayout.subGroupTypesHint
+        : strings.customLayout.filteredTypesHint
 
   return (
     <div
@@ -110,21 +148,37 @@ function LayoutRow({
         <GripVertical className="size-3.5" aria-hidden="true" />
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex h-6 items-center gap-2 text-xs">
-          <span className="text-fg-muted">
-            {column.kind === "status"
-              ? strings.customLayout.statusColumn
-              : strings.customLayout.typeColumn}
+        <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span className="flex items-center gap-2">
+            <span className="text-fg-muted">
+              {column.kind === "status"
+                ? strings.customLayout.statusColumn
+                : strings.customLayout.typeColumn}
+            </span>
+            <span className="truncate font-medium text-fg">{label}</span>
           </span>
-          <span className="truncate font-medium text-fg">{label}</span>
-          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
-            <input
-              type="checkbox"
-              checked={column.hide_when_empty ?? false}
-              onChange={(event) => onChange({ ...column, hide_when_empty: event.target.checked })}
-            />
-            {strings.customLayout.hideWhenEmpty}
-          </label>
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            {column.kind === "status" ? (
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
+                <input
+                  type="checkbox"
+                  checked={subGroupByType}
+                  onChange={(event) =>
+                    onChange({ ...column, sub_group_by_type: event.target.checked })
+                  }
+                />
+                {strings.customLayout.subGroupByType}
+              </label>
+            ) : null}
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
+              <input
+                type="checkbox"
+                checked={column.hide_when_empty ?? false}
+                onChange={(event) => onChange({ ...column, hide_when_empty: event.target.checked })}
+              />
+              {strings.customLayout.hideWhenEmpty}
+            </label>
+          </div>
         </div>
         {column.kind === "type" ? (
           <div className="flex flex-col gap-1.5">
@@ -137,10 +191,11 @@ function LayoutRow({
               >
                 <div className="flex flex-wrap gap-1">
                   {column.statuses.map((statusId) => (
-                    <SortableStatusChip
-                      key={subStatusKey(column, statusId)}
-                      chipId={subStatusKey(column, statusId)}
+                    <SortableFilterChip
+                      key={subChipKey(column, "status", statusId)}
+                      chipId={subChipKey(column, "status", statusId)}
                       label={labelOf(statuses, statusId)}
+                      removeLabel={strings.customLayout.removeStatus}
                       onRemove={() => toggleStatus(statusId)}
                     />
                   ))}
@@ -168,7 +223,46 @@ function LayoutRow({
                 : strings.customLayout.subGroupStatusesHint}
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {selectedTypes.length > 0 ? (
+              <SortableList
+                itemIds={typeChipIds}
+                withKeyboard
+                layout="grid"
+                onReorder={handleTypeReorder}
+              >
+                <div className="flex flex-wrap gap-1">
+                  {selectedTypes.map((typeId) => (
+                    <SortableFilterChip
+                      key={subChipKey(column, "type", typeId)}
+                      chipId={subChipKey(column, "type", typeId)}
+                      label={labelOf(types, typeId)}
+                      removeLabel={strings.customLayout.removeType}
+                      onRemove={() => toggleType(typeId)}
+                    />
+                  ))}
+                </div>
+              </SortableList>
+            ) : null}
+            {unselectedTypes.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {unselectedTypes.map((taskType) => (
+                  <button
+                    key={taskType.id}
+                    type="button"
+                    aria-pressed={false}
+                    onClick={() => toggleType(taskType.id)}
+                    className="h-6 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg"
+                  >
+                    {taskType.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <p className="text-[11px] text-fg-muted">{statusHint}</p>
+          </div>
+        )}
       </div>
       <button
         type="button"
@@ -185,7 +279,8 @@ function LayoutRow({
 
 /**
  * Edits a Custom board layout: an ordered list of status and type columns. Type columns pick the
- * statuses they show as sub-groups. Saved on every change.
+ * statuses they show as sub-groups; Status columns can split into Type sub-groups and filter/order
+ * types. Saved on every change.
  */
 export function CustomLayoutEditor({
   layout,

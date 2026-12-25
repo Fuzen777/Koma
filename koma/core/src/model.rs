@@ -1437,6 +1437,14 @@ pub struct CustomBoardColumn {
     /// open board status without sub-groups. Status columns claim their tasks first.
     #[serde(default)]
     pub statuses: Vec<String>,
+    /// Status columns only: split the column into Type sub-groups.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sub_group_by_type: bool,
+    /// Status columns only: optional ordered list of type IDs to show (and order sub-groups by).
+    /// Empty includes all project types.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub types: Vec<String>,
     /// Hides the column while it has no tasks (it still shows during a drag, as a drop target).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_when_empty: bool,
@@ -2474,5 +2482,32 @@ mod tests {
             let roundtrip: BoardViewPrefs = serde_json::from_str(&json).unwrap();
             assert_eq!(roundtrip.hide_empty_triage_column, Some(value));
         }
+    }
+
+    #[test]
+    fn custom_board_column_type_subgroup_fields_default_and_round_trip() {
+        let legacy: CustomBoardColumn =
+            serde_json::from_str(r#"{"kind":"status","id":"pending","statuses":[]}"#)
+                .expect("deserialize legacy CustomBoardColumn");
+        assert!(!legacy.sub_group_by_type);
+        assert!(legacy.types.is_empty());
+
+        let legacy_json = serde_json::to_string(&legacy).unwrap();
+        assert!(!legacy_json.contains("sub_group_by_type"));
+        assert!(!legacy_json.contains("\"types\""));
+
+        let configured = CustomBoardColumn {
+            kind: CustomColumnKind::Status,
+            id: "pending".to_string(),
+            statuses: Vec::new(),
+            sub_group_by_type: true,
+            types: vec!["bug".to_string(), "feature".to_string()],
+            hide_when_empty: false,
+        };
+        let encoded = serde_json::to_string(&configured).unwrap();
+        assert!(encoded.contains("sub_group_by_type"));
+        assert!(encoded.contains("\"types\""));
+        let decoded: CustomBoardColumn = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, configured);
     }
 }

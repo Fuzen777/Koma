@@ -24,6 +24,7 @@ import {
   splitIntoSubGroups,
   subGroupDropId,
   toggleCustomColumnStatus,
+  toggleCustomColumnSubGroupByType,
   withColumnWidth,
 } from "./boardMath"
 
@@ -378,5 +379,70 @@ describe("custom board", () => {
     expect(
       isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 1 }, false),
     ).toBe(true)
+  })
+
+  it("supports Type sub-groups and type filters with fallthrough on Status columns", () => {
+    const richConfig: ProjectConfig = {
+      ...config,
+      types: [
+        { id: "task", label: "Task" },
+        { id: "bug", label: "Bug" },
+        { id: "feature", label: "Feature" },
+      ],
+    }
+    const pendingTask = typed("KOTO-001", "pending", "task")
+    const pendingBug = typed("KOTO-002", "pending", "bug")
+    const pendingFeature = typed("KOTO-003", "pending", "feature")
+
+    // All-types sub-groups honor savedStatusSubGroupOrder.
+    const allTypes = buildCustomBoard(
+      [{ kind: "status", id: "pending", statuses: [], sub_group_by_type: true }],
+      richConfig,
+      [pendingTask, pendingBug, pendingFeature],
+      ["feature", "bug"],
+    )
+    expect(allTypes.columns[0].subGroups?.map((sg) => sg.id)).toEqual(["feature", "bug", "task"])
+    expect(allTypes.hiddenTasks).toEqual([])
+
+    // Filtered Status column claims only listed types; remaining task falls through to Type column.
+    const filtered = buildCustomBoard(
+      [
+        {
+          kind: "status",
+          id: "pending",
+          statuses: [],
+          sub_group_by_type: true,
+          types: ["bug", "feature"],
+        },
+        { kind: "type", id: "task", statuses: ["pending", "current"] },
+      ],
+      richConfig,
+      [pendingTask, pendingBug, pendingFeature],
+    )
+    expect(filtered.columns[0].subGroups?.map((sg) => sg.id)).toEqual(["bug", "feature"])
+    expect(filtered.columns[0].tasks.map((t) => t.task.id)).toEqual(["KOTO-002", "KOTO-003"])
+    expect(filtered.columns[1].subGroups?.map((sg) => sg.id)).toEqual(["pending", "current"])
+    expect(filtered.columns[1].tasks.map((t) => t.task.id)).toEqual(["KOTO-001"])
+    expect(filtered.hiddenTasks).toEqual([])
+  })
+
+  it("reorders Status column type chips and toggles sub_group_by_type", () => {
+    const layout = [
+      {
+        kind: "status" as const,
+        id: "pending",
+        statuses: [],
+        sub_group_by_type: true,
+        types: ["bug", "feature", "task"],
+      },
+      { kind: "status" as const, id: "triage", statuses: [], sub_group_by_type: true },
+    ]
+    const reordered = reorderCustomColumnSubGroups(layout, "pending", "task", "bug", "status")
+    expect(reordered?.[0].types).toEqual(["task", "bug", "feature"])
+    expect(reorderCustomColumnSubGroups(layout, "triage", "bug", "task", "status")).toBeNull()
+
+    const toggled = toggleCustomColumnSubGroupByType(layout, "PENDING")
+    expect(toggled[0].sub_group_by_type).toBe(false)
+    expect(toggled[1].sub_group_by_type).toBe(true)
   })
 })

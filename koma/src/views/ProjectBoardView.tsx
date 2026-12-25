@@ -33,12 +33,14 @@ import {
   ChevronRight,
   Columns3,
   EyeOff,
+  Layers,
   Plus,
   Search,
   Tag,
   X,
 } from "lucide-react"
 import { formatApiError } from "../api"
+import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SortPrefs } from "../bindings/SortPrefs"
@@ -64,6 +66,7 @@ import {
   sortColumnTasks,
   splitIntoSubGroups,
   subGroupDropId,
+  toggleCustomColumnSubGroupByType,
   withColumnWidth,
   type BoardAxis,
   type BoardDropTarget,
@@ -840,7 +843,12 @@ export function ProjectBoardView({
     }
 
     if (grouping === "custom") {
-      const custom = buildCustomBoard(customLayout, project.config, filteredTasks)
+      const custom = buildCustomBoard(
+        customLayout,
+        project.config,
+        filteredTasks,
+        viewPrefs.sub_group_order?.status,
+      )
       const columns = custom.columns.map((content): RenderedColumn => {
         const entry = customLayout.find(
           (candidate) =>
@@ -863,7 +871,7 @@ export function ProjectBoardView({
           column,
           cards: partition.visible,
           subGroups: content.subGroups
-            ? toSubGroups(column.id, partition.visible, content.subGroups, "status")
+            ? toSubGroups(column.id, partition.visible, content.subGroups, otherAxis(content.axis))
             : null,
           totalCount: content.tasks.length,
           hiddenDoneCount: partition.hiddenCount,
@@ -926,6 +934,7 @@ export function ProjectBoardView({
     doneBoardLimit,
     sort,
     viewPrefs.column_sorts,
+    viewPrefs.sub_group_order?.status,
     hideEmptyTriage,
     blockerTasks,
   ])
@@ -1054,6 +1063,24 @@ export function ProjectBoardView({
     }
   }
 
+  const saveActiveCustomLayout = (nextLayout: CustomBoardColumn[]) => {
+    if (projectCustomLayout !== null && projectCustomLayout !== undefined) {
+      saveViewPrefs({ custom_layout: nextLayout })
+    } else {
+      patchSettings.mutate(
+        { board_custom_layout: nextLayout },
+        {
+          onError: (error) =>
+            pushToast({
+              tone: "error",
+              title: strings.customLayout.saveFailedTitle,
+              message: formatApiError(error),
+            }),
+        },
+      )
+    }
+  }
+
   const reorderSubGroups = (activeId: string, overId: string) => {
     const active = parseSubGroupDropId(activeId)
     const over = parseSubGroupDropId(overId)
@@ -1070,30 +1097,35 @@ export function ProjectBoardView({
       if (!targetColumn) {
         return
       }
+      const entry = customLayout.find(
+        (candidate) =>
+          candidate.kind === targetColumn.column.axis &&
+          candidate.id.toLowerCase() === targetColumn.column.valueId.toLowerCase(),
+      )
+      if (targetColumn.column.axis === "status" && (entry?.types?.length ?? 0) === 0) {
+        saveViewPrefs({
+          sub_group_order: {
+            ...viewPrefs.sub_group_order,
+            status: moveSubGroup(
+              (targetColumn.subGroups ?? []).map((sg) => sg.def.id),
+              active.subGroupId,
+              over.subGroupId,
+            ),
+          },
+        })
+        return
+      }
       const nextLayout = reorderCustomColumnSubGroups(
         customLayout,
         targetColumn.column.valueId,
         active.subGroupId,
         over.subGroupId,
+        targetColumn.column.axis,
       )
       if (!nextLayout) {
         return
       }
-      if (projectCustomLayout !== null && projectCustomLayout !== undefined) {
-        saveViewPrefs({ custom_layout: nextLayout })
-      } else {
-        patchSettings.mutate(
-          { board_custom_layout: nextLayout },
-          {
-            onError: (error) =>
-              pushToast({
-                tone: "error",
-                title: strings.customLayout.saveFailedTitle,
-                message: formatApiError(error),
-              }),
-          },
-        )
-      }
+      saveActiveCustomLayout(nextLayout)
       return
     }
     if (boardAxis === null) {
@@ -1435,6 +1467,35 @@ export function ProjectBoardView({
                     : []),
                 ],
               },
+              ...(grouping === "custom" && columnMenu.column.axis === "status"
+                ? [
+                    (() => {
+                      const activeEntry = customLayout.find(
+                        (entry) =>
+                          entry.kind === "status" &&
+                          entry.id.toLowerCase() === columnMenu.column.valueId.toLowerCase(),
+                      )
+                      return {
+                        id: "custom-status-sub-group",
+                        items: [
+                          {
+                            id: "toggle-sub-group-by-type",
+                            label: strings.customLayout.subGroupByType,
+                            icon: <Layers className="size-3.5" aria-hidden="true" />,
+                            isCurrent: Boolean(activeEntry?.sub_group_by_type),
+                            onSelect: () =>
+                              saveActiveCustomLayout(
+                                toggleCustomColumnSubGroupByType(
+                                  customLayout,
+                                  columnMenu.column.valueId,
+                                ),
+                              ),
+                          },
+                        ],
+                      }
+                    })(),
+                  ]
+                : []),
               ...(canOverrideColumnSort(columnMenu.column)
                 ? [
                     (() => {

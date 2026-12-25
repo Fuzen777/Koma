@@ -15,6 +15,15 @@ id: string,
  */
 statuses: Array<string>, 
 /**
+ * Status columns only: split the column into Type sub-groups.
+ */
+sub_group_by_type?: boolean, 
+/**
+ * Status columns only: optional ordered list of type IDs to show (and order sub-groups by).
+ * Empty includes all project types.
+ */
+types?: Array<string>, 
+/**
  * Hides the column while it has no tasks (it still shows during a drag, as a drop target).
  */
 hide_when_empty?: boolean, };

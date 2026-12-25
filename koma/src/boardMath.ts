@@ -1,5 +1,6 @@
 import type { BoardGrouping } from "./bindings/BoardGrouping"
 import type { CustomBoardColumn } from "./bindings/CustomBoardColumn"
+import type { CustomColumnKind } from "./bindings/CustomColumnKind"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { StatusGroup } from "./bindings/StatusGroup"
@@ -437,15 +438,17 @@ export interface CustomColumnContent {
 }
 
 /**
- * Lays out the Custom board. Status columns claim their tasks first; type columns then show the
- * remaining tasks of their type whose status they list (every open board status when they list
- * none). Columns whose status or type is no longer configured drop out. Open board tasks no
- * column shows are returned as `hiddenTasks`.
+ * Lays out the Custom board. Status columns claim their tasks first (all types when `types` is
+ * empty, or only their listed types so remaining tasks can fall through to Type columns); type
+ * columns then show remaining tasks of their type whose status they list (every open board status
+ * when they list none). Columns whose status or type is no longer configured drop out. Open board
+ * tasks no column shows are returned as `hiddenTasks`.
  */
 export function buildCustomBoard(
   layout: ReadonlyArray<CustomBoardColumn>,
   config: ProjectConfig,
   tasks: ReadonlyArray<TaskRecord>,
+  savedStatusSubGroupOrder?: ReadonlyArray<string>,
 ): { columns: CustomColumnContent[]; hiddenTasks: TaskRecord[] } {
   const statusById = new Map(config.statuses.map((status) => [status.id.toLowerCase(), status]))
   const typeById = new Map(config.types.map((taskType) => [taskType.id.toLowerCase(), taskType]))
@@ -454,7 +457,9 @@ export function buildCustomBoard(
   const entries = layout.filter((entry) => {
     const key = `${entry.kind}:${entry.id.toLowerCase()}`
     const exists =
-      entry.kind === "status" ? statusById.has(entry.id.toLowerCase()) : typeById.has(entry.id.toLowerCase())
+      entry.kind === "status"
+        ? statusById.has(entry.id.toLowerCase())
+        : typeById.has(entry.id.toLowerCase())
     if (!exists || seen.has(key)) {
       return false
     }
@@ -462,48 +467,117 @@ export function buildCustomBoard(
     return true
   })
 
-  const claimedStatuses = new Set(
-    entries.filter((entry) => entry.kind === "status").map((entry) => entry.id.toLowerCase()),
-  )
-  const shown = new Set<string>()
-  const columns = entries.map((entry): CustomColumnContent => {
-    if (entry.kind === "status") {
-      const status = statusById.get(entry.id.toLowerCase())!
-      const columnTasks = sortColumnTasks(
-        tasks.filter((t) => t.task.status.toLowerCase() === status.id.toLowerCase()),
-      )
-      columnTasks.forEach((t) => shown.add(t.internal_uid))
-      return { axis: "status", valueId: status.id, label: status.label, tasks: columnTasks, subGroups: null }
+  // Pass 1: Status columns claim only the tasks they actually display.
+  const claimedTaskUids = new Set<string>()
+  const statusClaims = new Map<string, { claimAll: boolean; claimedTypes: Set<string> }>()
+  const builtByKey = new Map<string, CustomColumnContent>()
+
+  for (const entry of entries) {
+    if (entry.kind !== "status") {
+      continue
     }
-    const taskType = typeById.get(entry.id.toLowerCase())!
+    const statusKey = entry.id.toLowerCase()
+    const status = statusById.get(statusKey)!
+    const rawTypes = entry.types ?? []
+    const seenTypes = new Set<string>()
+    const listedTypes: SubGroupDef[] = []
+    for (const id of rawTypes) {
+      const key = id.toLowerCase()
+      const taskType = typeById.get(key)
+      if (taskType && !seenTypes.has(key)) {
+        seenTypes.add(key)
+        listedTypes.push({ id: taskType.id, label: taskType.label })
+      }
+    }
+
+    const existingClaim = statusClaims.get(statusKey) ?? {
+      claimAll: false,
+      claimedTypes: new Set<string>(),
+    }
+    if (rawTypes.length === 0) {
+      existingClaim.claimAll = true
+    } else {
+      for (const def of listedTypes) {
+        existingClaim.claimedTypes.add(def.id.toLowerCase())
+      }
+    }
+    statusClaims.set(statusKey, existingClaim)
+
+    const allowedTypes = new Set(listedTypes.map((def) => def.id.toLowerCase()))
+    const columnTasks = sortColumnTasks(
+      tasks.filter(
+        (t) =>
+          t.task.status.toLowerCase() === statusKey &&
+          (rawTypes.length === 0 || allowedTypes.has(t.task.type.toLowerCase())),
+      ),
+    )
+    columnTasks.forEach((t) => claimedTaskUids.add(t.internal_uid))
+
+    const subGroups = !entry.sub_group_by_type
+      ? null
+      : rawTypes.length > 0
+        ? listedTypes
+        : orderSubGroups(defaultSubGroups("status", config, columnTasks), savedStatusSubGroupOrder)
+
+    builtByKey.set(`status:${statusKey}`, {
+      axis: "status",
+      valueId: status.id,
+      label: status.label,
+      tasks: columnTasks,
+      subGroups,
+    })
+  }
+
+  const isStatusClaimedForType = (statusKey: string, typeKey: string): boolean => {
+    const claim = statusClaims.get(statusKey)
+    return Boolean(claim && (claim.claimAll || claim.claimedTypes.has(typeKey)))
+  }
+
+  // Pass 2: Type columns show remaining unclaimed tasks.
+  for (const entry of entries) {
+    if (entry.kind !== "type") {
+      continue
+    }
+    const typeKey = entry.id.toLowerCase()
+    const taskType = typeById.get(typeKey)!
     const listed = entry.statuses
       .map((id) => statusById.get(id.toLowerCase()))
       .filter((status) => status !== undefined)
-      .filter((status) => !claimedStatuses.has(status.id.toLowerCase()))
+      .filter((status) => !isStatusClaimedForType(status.id.toLowerCase(), typeKey))
       .map((status) => ({ id: status.id, label: status.label }))
-    const allowed = entry.statuses.length > 0 ? listed : openStatuses
+    const allowed =
+      entry.statuses.length > 0
+        ? listed
+        : openStatuses.filter((status) => !isStatusClaimedForType(status.id.toLowerCase(), typeKey))
     const rank = new Map(allowed.map((def, index) => [def.id.toLowerCase(), index]))
     const columnTasks = tasks
       .filter(
         (t) =>
-          t.task.type.toLowerCase() === taskType.id.toLowerCase() &&
-          !claimedStatuses.has(t.task.status.toLowerCase()) &&
+          t.task.type.toLowerCase() === typeKey &&
+          !claimedTaskUids.has(t.internal_uid) &&
           rank.has(t.task.status.toLowerCase()),
       )
       .sort(
         (a, b) =>
-          (rank.get(a.task.status.toLowerCase()) ?? 0) - (rank.get(b.task.status.toLowerCase()) ?? 0) ||
+          (rank.get(a.task.status.toLowerCase()) ?? 0) -
+            (rank.get(b.task.status.toLowerCase()) ?? 0) ||
           a.task.order - b.task.order ||
           a.task.created_at.localeCompare(b.task.created_at),
       )
-    columnTasks.forEach((t) => shown.add(t.internal_uid))
-    return {
+    builtByKey.set(`type:${typeKey}`, {
       axis: "type",
       valueId: taskType.id,
       label: taskType.label,
       tasks: columnTasks,
       subGroups: entry.statuses.length > 0 ? listed : null,
-    }
+    })
+  }
+
+  const shown = new Set<string>()
+  const columns = entries.map((entry): CustomColumnContent => {
+    const content = builtByKey.get(`${entry.kind}:${entry.id.toLowerCase()}`)!
+    content.tasks.forEach((t) => shown.add(t.internal_uid))
+    return content
   })
 
   const openStatusIds = new Set(openStatuses.map((def) => def.id.toLowerCase()))
@@ -511,6 +585,21 @@ export function buildCustomBoard(
     (t) => !shown.has(t.internal_uid) && openStatusIds.has(t.task.status.toLowerCase()),
   )
   return { columns, hiddenTasks }
+}
+
+/**
+ * Toggles `sub_group_by_type` on a Custom board Status column without altering other columns.
+ */
+export function toggleCustomColumnSubGroupByType(
+  layout: ReadonlyArray<CustomBoardColumn>,
+  statusId: string,
+): CustomBoardColumn[] {
+  const key = statusId.toLowerCase()
+  return layout.map((col) =>
+    col.kind === "status" && col.id.toLowerCase() === key
+      ? { ...col, sub_group_by_type: !col.sub_group_by_type }
+      : col,
+  )
 }
 
 /**
@@ -529,41 +618,47 @@ export function toggleCustomColumnStatus(
 }
 
 /**
- * Moves a status sub-group onto another inside one Custom board Type column, preserving any other
- * configured statuses (such as hidden ones or ones claimed by a Status column). Returns `null`
- * when the column is missing or the order does not change.
+ * Moves a sub-group onto another inside one Custom board column (`statuses` for Type columns,
+ * `types` for Status columns), preserving any other configured entries. Returns `null` when the
+ * column is missing, has fewer than 2 explicit items, or the order does not change.
  */
 export function reorderCustomColumnSubGroups(
   layout: ReadonlyArray<CustomBoardColumn>,
   columnValueId: string,
   activeSubGroupId: string,
   overSubGroupId: string,
+  columnKind: CustomColumnKind = "type",
 ): CustomBoardColumn[] | null {
   if (activeSubGroupId.toLowerCase() === overSubGroupId.toLowerCase()) {
     return null
   }
   const columnIndex = layout.findIndex(
-    (entry) => entry.kind === "type" && entry.id.toLowerCase() === columnValueId.toLowerCase(),
+    (entry) => entry.kind === columnKind && entry.id.toLowerCase() === columnValueId.toLowerCase(),
   )
   if (columnIndex === -1) {
     return null
   }
   const entry = layout[columnIndex]
-  if (entry.statuses.length < 2) {
+  const current = columnKind === "status" ? (entry.types ?? []) : entry.statuses
+  if (current.length < 2) {
     return null
   }
-  const hasActive = entry.statuses.some((id) => id.toLowerCase() === activeSubGroupId.toLowerCase())
-  const hasOver = entry.statuses.some((id) => id.toLowerCase() === overSubGroupId.toLowerCase())
+  const hasActive = current.some((id) => id.toLowerCase() === activeSubGroupId.toLowerCase())
+  const hasOver = current.some((id) => id.toLowerCase() === overSubGroupId.toLowerCase())
   if (!hasActive || !hasOver) {
     return null
   }
-  const nextStatuses = moveSubGroup(entry.statuses, activeSubGroupId, overSubGroupId)
-  const changed = nextStatuses.some((id, index) => id !== entry.statuses[index])
+  const nextOrder = moveSubGroup(current, activeSubGroupId, overSubGroupId)
+  const changed = nextOrder.some((id, index) => id !== current[index])
   if (!changed) {
     return null
   }
   return layout.map((col, index) =>
-    index === columnIndex ? { ...col, statuses: nextStatuses } : col,
+    index === columnIndex
+      ? columnKind === "status"
+        ? { ...col, types: nextOrder }
+        : { ...col, statuses: nextOrder }
+      : col,
   )
 }
 
