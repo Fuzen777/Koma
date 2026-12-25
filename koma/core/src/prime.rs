@@ -189,6 +189,7 @@ pub fn build_prime(
     text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use MCP tools or `koma update` / `koma comment`.\n");
     text.push_str("3. Record progress in agent comments (`koma_update_task` with `comment`, or `koma_add_comment` / `koma comment`) instead of mutating task descriptions.\n");
     text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores) plus optional kebab-case Lucide `changelog_icon` (e.g. `app-window`); create structured manual checks with `koma_create_check` (`sections: { main, sub }` with optional subheaders & inline `expected`, plus initial `run` evidence) and revise them with `koma_update_check`.\n");
+    text.push_str("5. Commit only .tasks/ files for tasks you worked on (never unready triage/pending drafts without agent-ready), and check all staged files (code, docs, .tasks/, attachments) for secrets or identifying local info before committing—if found in .tasks/, update via Koma or leave unstaged and inform the user.\n");
 
     let payload = PrimePayload {
         active_project: active_entry,
@@ -199,6 +200,7 @@ pub fn build_prime(
             "Update tasks and log agent notes in one call via `koma_update_task` with `comment` (or `koma_add_comment` / `koma comment`).",
             "Create structured manual checks (`sections.main` / `sections.sub` with optional subheaders & inline `expected`) and initial agent evidence via `koma_create_check` (revise with `koma_update_check`).",
             "Verify branch consistency anytime with `koma_sync_status` (or `koma sync-status --json`).",
+            "Commit only `.tasks/` files for worked-on tasks (never unready drafts) and check all staged files for secrets or identifying local info; if found in `.tasks/`, update via Koma or leave unstaged and inform the user.",
         ],
         mcp_tools: MCP_TOOL_NAMES.to_vec(),
     };

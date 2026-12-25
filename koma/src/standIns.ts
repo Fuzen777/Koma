@@ -916,6 +916,8 @@ const STAND_IN_AGENTS_MD_BODY = [
   "- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.",
   "- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.",
   "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
+  "- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.",
+  "- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.",
 ].join("\n")
 
 function appendStandInNotes(body: string, raw?: string): string {

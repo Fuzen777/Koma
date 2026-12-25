@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-167",
+  "aliases": [],
+  "title": "Add Commit Hygiene and Redaction Rules to Koma Agent Section",
+  "description": "## Goal\n\nSomething about not committing tasks that aren’t agent-ready, and redact any identifying information before committing\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 10000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "e7bc8daf-61ab-45f0-a6a5-70854dcc4250",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Unready `.tasks/` commit rule**: Commit only `.tasks/` files belonging to tasks worked on (`agent-ready`, active, `review`, or `done`) — never stage or commit unready backlog drafts (`Triage`/`Pending` without `agent-ready`) or unrelated `.tasks/` files.\n2. **Pre-commit redaction scope**: Check all staged files (code, docs, `.tasks/`, and attachments) for secrets and personally identifying information (local OS usernames/paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace them with repo-relative paths or placeholders. If identifying info sits inside a `.tasks/` task or attachment, update it through Koma or leave that `.tasks/` file unstaged and notify the user rather than editing `.tasks/` files by hand.\n3. **Rule locations**: Add both rules to Koma's built-in `AGENTS.md` section (`koma/core/src/agents_md.rs` `AGENTS_MD_SECTION_BODY`, mirrored in `koma/src/standIns.ts` `STAND_IN_AGENTS_MD_BODY`), mirror them concisely in `koma/core/src/prime.rs` (`build_prime` workflow rules) and the bundled `koma/core/skills/koma-work/SKILL.md` (Step 5 Commit & Push), and refresh Koma's own root `AGENTS.md` Koma section once implemented.\n\n**Current state**:\n- `koma/core/src/agents_md.rs`: `AGENTS_MD_SECTION_BODY` has 4 bullets (MCP/CLI preference, agent comments, `review` vs `done`, no manual `.tasks/` edits); `RETIRED_SECTION_LINES` tracks reworded/removed lines so refreshes stay clean.\n- `koma/src/standIns.ts`: `STAND_IN_AGENTS_MD_BODY` mirrors `AGENTS_MD_SECTION_BODY` for browser preview mode.\n- `koma/core/src/prime.rs`: `build_prime` renders 4 `Workflow Rules` plus `PrimePayload.workflow`.\n- `koma/core/skills/koma-work/SKILL.md`: Step 5 Commit & Push already requires selective staging and a basic secrets filename check, but does not yet prohibit committing unready `.tasks/` drafts or call out redacting identifying local paths/info across all staged files.\n\n**Assumed, not discussed**: Keep the existing 4 `AGENTS_MD_SECTION_BODY` bullets unchanged so refreshes show a clean 2-bullet addition and existing custom lines/agent notes remain intact; also update `agents_md.rs` unit tests and Koma's own `AGENTS.md` block.\n\n**Effort (`s`)**: Small, self-contained instruction and test update across `agents_md.rs`, `prime.rs`, `koma-work/SKILL.md`, `standIns.ts`, and root `AGENTS.md`.",
+      "created_at": "2026-12-25T23:07:04Z",
+      "updated_at": "2026-12-25T23:07:04Z"
+    },
+    {
+      "id": "fb6a8345-5fd6-47d6-85a0-28648f4a7256",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Appended the two new commit-hygiene and pre-commit redaction bullets verbatim to `AGENTS_MD_SECTION_BODY` in `koma/core/src/agents_md.rs` (keeping the original 4 bullets unchanged), mirrored them in `koma/src/standIns.ts`, added matching rules to `koma/core/src/prime.rs` (`build_prime` text and `PrimePayload.workflow`) and `koma/core/skills/koma-work/SKILL.md` (Step 5 Commit & Push), refreshed Koma's own root `AGENTS.md` block while preserving its custom model-name note, updated `FEATURES.md`, and bumped version to `v0.1.155`.\n- **Verification**: Updated existing `agents_md.rs` test assertions and added `updates_prior_four_bullet_koma_section_cleanly_without_custom_notes`. `Scripts\\Check.cmd` (256 passed / 1 ignored in `koma-core`, 9 in `cli_and_mcp`, 2 in `koma-cli`, 6 in `koma-lib`, zero Clippy/ESLint/TS warnings, all Vitest suites passing) and `npm --prefix koma run build` passed. Moved directly to `Done` with no manual check required.",
+      "created_at": "2026-12-25T23:33:39Z",
+      "updated_at": "2026-12-25T23:33:39Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.151",
+  "done_version": "0.1.155",
+  "changelog_entry": "**AGENTS.md Commit Hygiene & Redaction Rules** - Koma's built-in AGENTS.md section, priming rules, and bundled koma-work skill now instruct agents not to commit unready backlog drafts and to redact secrets or identifying local info before committing.",
+  "changelog_icon": "shield-check",
+  "created_at": "2026-12-25T21:05:48Z",
+  "updated_at": "2026-12-25T23:33:39Z",
+  "closed_at": "2026-12-25T23:33:39Z"
+}

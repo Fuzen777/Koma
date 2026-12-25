@@ -22,7 +22,9 @@ pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 - Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
 - Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.
 - Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
-- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.";
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
+- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.";
 
 /// Lines Koma once wrote in its section but no longer does. They are recognized as Koma's own,
 /// so a refresh drops them instead of offering them as the project's agent notes. When a line of
@@ -469,7 +471,7 @@ mod tests {
         assert!(written.custom_lines.is_empty());
         let content = fs::read_to_string(&path).unwrap();
         assert!(content.starts_with("# Rules\n\n<!-- koma:start -->\n## Issue Tracking (Koma)"));
-        assert!(content.contains("by hand, as that causes sync divergences.\n- The root uses CODE as its prefix.\n<!-- koma:end -->\n\n## Other\n\nKeep this.\n"));
+        assert!(content.contains("editing `.tasks/` by hand.\n- The root uses CODE as its prefix.\n<!-- koma:end -->\n\n## Other\n\nKeep this.\n"));
         assert_eq!(content.matches("## Issue Tracking (Koma)").count(), 1);
 
         // Changing the notes makes the section stale; a hand edit inside it is reported.
@@ -576,26 +578,59 @@ mod tests {
     }
 
     #[test]
+    fn updates_prior_four_bullet_koma_section_cleanly_without_custom_notes() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let previous = "\
+# Rules
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
+- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+<!-- koma:end -->
+";
+        fs::write(root.join(AGENTS_MD_FILE), previous).unwrap();
+
+        let preview = preview_agents_md(root, AgentsMdNotes::default()).unwrap();
+        assert_eq!(preview.action, AgentsMdAction::Update);
+        assert!(
+            preview.custom_lines.is_empty(),
+            "{:?}",
+            preview.custom_lines
+        );
+        let with_note = AgentsMdNotes {
+            project: Some("- Keep this project note."),
+            ..Default::default()
+        };
+        write_agents_md(root, with_note, None).unwrap();
+        let updated = fs::read_to_string(root.join(AGENTS_MD_FILE)).unwrap();
+        assert!(updated.contains("never commit unready backlog drafts"));
+        assert!(updated.contains("Before committing, check all staged files"));
+        assert!(updated.contains("- Keep this project note."));
+    }
+
+    #[test]
     fn combines_global_addendum_and_project_notes_and_ignores_known_global_lines() {
         let bullet_both = section_block(Some("- Global rule."), Some("- Project rule."));
-        assert!(
-            bullet_both
-                .contains("divergences.\n- Global rule.\n- Project rule.\n<!-- koma:end -->")
-        );
+        assert!(bullet_both.contains(
+            "editing `.tasks/` by hand.\n- Global rule.\n- Project rule.\n<!-- koma:end -->"
+        ));
 
         let prose_global_bullet_project =
             section_block(Some("Global prose."), Some("- Project rule."));
-        assert!(
-            prose_global_bullet_project
-                .contains("divergences.\n\nGlobal prose.\n\n- Project rule.\n<!-- koma:end -->")
-        );
+        assert!(prose_global_bullet_project.contains(
+            "editing `.tasks/` by hand.\n\nGlobal prose.\n\n- Project rule.\n<!-- koma:end -->"
+        ));
 
         let bullet_global_prose_project =
             section_block(Some("- Global rule."), Some("Project prose."));
-        assert!(
-            bullet_global_prose_project
-                .contains("divergences.\n- Global rule.\n\nProject prose.\n<!-- koma:end -->")
-        );
+        assert!(bullet_global_prose_project.contains(
+            "editing `.tasks/` by hand.\n- Global rule.\n\nProject prose.\n<!-- koma:end -->"
+        ));
 
         let temp = TempDir::new().unwrap();
         let root = temp.path();

@@ -92,8 +92,8 @@ Complete each task end to end before pulling the next one so every completed ite
    - **`comment`** (`comment_author_type: "agent"`, `comment_author`: your agent name) using the Completion Comment Template below. Never overwrite `description`.
 4. **Unrelated discoveries**: Never silently widen scope for unrelated bugs or follow-ups; file a separate `Triage` task via `koma_create_task` without `agent-ready` (linking via `related` when helpful).
 5. **Commit & Push**:
-   - Stage only files touched for this task (plus any git-tracked `.tasks/` updates belonging to this task; never `git add -A` if unrelated dirty files exist).
-   - Run a secrets check first — never stage `.env`, `.env.*`, `credentials.*`, `*secret*`, `*token*`, `*.key`, or `*.pem`.
+   - Stage only files touched for this task plus git-tracked `.tasks/` updates for tasks worked on (`agent-ready`, active, `review`, or `done`) — never stage unready backlog drafts (`Triage`/`Pending` without `agent-ready`), unrelated `.tasks/` files, or run `git add -A` when unrelated dirty files exist.
+   - Run a secrets and redaction check across **all** staged files (code, docs, `.tasks/`, and attachments) before committing — never commit `.env`, `.env.*`, `credentials.*`, `*secret*`, `*token*`, `*.key`, `*.pem`, or personally identifying info (local user paths like `C:\Users\<name>\...`, emails, real names, private URLs); replace with repo-relative paths or placeholders, and if identifying info sits inside a `.tasks/` task or attachment, update it through Koma or leave that `.tasks/` file unstaged and notify the user rather than editing `.tasks/` by hand.
    - Commit with `[TYPE] - [Short Title] | [brief description]` (or `Routine Update` for doc/routine-only changes) and push to the remote if one is configured.
 6. **Progress Ping & Continue**: Print a 2–3 line status line (`ID: Title — Done/Review, vX.Y.Z pushed; next: NEXT-ID`) and immediately continue to Step 1 without pausing for a reply.
 
