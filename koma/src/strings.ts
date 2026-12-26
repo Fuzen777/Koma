@@ -340,6 +340,7 @@ export const strings = {
       all: "All",
     },
     libraryHeading: "Library",
+    resizeRail: "Resize Queue Rail (Double-Click or Enter to Reset)",
     verifiedBadge: "Verified",
     quickValidatedBadge: "Quick Validated",
     tabRun: "Run",

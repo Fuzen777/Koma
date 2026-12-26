@@ -196,6 +196,10 @@ checks_group_by: ChecksGroupBy,
  */
 checks_collapsed_groups?: Array<string>, 
 /**
+ * Global-only: width of the Checks queue rail in px; unset uses the default 380 px width.
+ */
+checks_rail_width?: number, 
+/**
  * Statuses, types and labels every project inherits (KOMA-061).
  */
 global_taxonomy: GlobalTaxonomy, 

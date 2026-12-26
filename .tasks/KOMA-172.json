@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-172",
+  "aliases": [],
+  "title": "Resizable Checks Queue Rail With Roomier Default",
+  "description": "## Current\n\n## Proposed\n\nAllow the left/right side to take more or less room. Make the left part a bit roomier by default.\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-164"
+  ],
+  "comments": [
+    {
+      "id": "1542d09a-6e6c-45d7-84a8-c640b7cab5b5",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Roomier Default & Clamp Bounds**: Increase default left queue rail width from `320 px` (`w-80`) to **`380 px`**. Clamp candidate widths between `260 px` min and `min(55% of workspace container width, containerWidth - 360 px)` (keeping at least `360 px` for the right live runner/editor pane, safely keeping `max >= min` on narrow viewports).\n2. **Resize Handle Pattern**: Match `Sidebar.tsx` / `sidebarWidth.ts` with a vertical `role=\"separator\"` drag handle (`cursor-col-resize`, `w-3` hit area over the border, subtle accent bar on hover/drag, live drag preview committing on pointer release, keyboard `ArrowLeft`/`ArrowRight` in `16 px` steps, double-click or `Enter` to reset to `380 px`, styled `data-tooltip` instead of native `title=`).\n3. **Global PC-Local Persistence**: Store `checks_rail_width: Option<u32>` on `AppSettings` (SQLite, omitted when default `None`), wired through `useSettings` / `usePatchSettings`, regenerated `koma/src/bindings/AppSettings.ts`, and `standIns.ts`.\n\n**Current state**: `ChecksView.tsx` hardcodes `w-80` (`320 px`) on the left queue `<aside>`. Main sidebar resize logic lives in `koma/src/sidebarWidth.ts` and `koma/src/components/Sidebar.tsx`.\n\n**Assumed, not discussed**: Tightened title from `Resize parts` to `Resizable Checks Queue Rail With Roomier Default`; resizing applies strictly to the horizontal left/right split of the Checks workspace.\n\n**Effort (`s`)**: Small `checksRailWidth.ts` helper + tests, `AppSettings.checks_rail_width` field + binding, and drag handle integration in `ChecksView.tsx`.",
+      "created_at": "2026-12-26T00:59:55Z",
+      "updated_at": "2026-12-26T00:59:55Z"
+    },
+    {
+      "id": "d0ad299b-0e8e-4828-b73f-53be5681b73a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Added PC-local `AppSettings.checks_rail_width: Option<u32>` (omitted when unset, default `380 px`), dynamic drag handle (`role=\"separator\"`) and keyboard resizing (`ArrowLeft`/`ArrowRight` in `16 px` steps, double-click/`Enter` reset to default) clamped to `[260, min(55% container, container - 360)]`, regenerated `AppSettings.ts` binding, added unit tests for width math and serde round-tripping, and updated `FEATURES.md`. Bumped version to `0.1.160`.\n- **Verification**: `Scripts\\Check.cmd` (`cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` — `koma` 3/3, `cli_and_mcp` 9/9, `koma_core` 266/266 passed + 1 ignored, `koma_lib` 6/6, `tsc -b`, `eslint --max-warnings 0`, Vitest 58/58 files / 292/292 tests) and `npm run build` all passed with exit code 0.\n- **Decided autonomously**: Reused `Sidebar.tsx`'s separator interaction pattern with pointer capture preview committing on pointer up, and used `data-tooltip` rather than native `title` to match app conventions.",
+      "created_at": "2026-12-26T01:15:10Z",
+      "updated_at": "2026-12-26T01:15:10Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.157",
+  "done_version": "0.1.160",
+  "changelog_entry": "**Resizable Checks Queue Rail** - Made the Checks queue rail resizable with drag and keyboard controls, a roomier 380 px default, and global width persistence.",
+  "changelog_icon": "columns-2",
+  "created_at": "2026-12-26T00:42:07Z",
+  "updated_at": "2026-12-26T01:15:10Z",
+  "closed_at": "2026-12-26T01:15:10Z"
+}

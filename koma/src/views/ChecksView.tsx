@@ -35,6 +35,13 @@ import {
 } from "../checksFilter"
 import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
 import {
+  CHECKS_RAIL_MIN_WIDTH,
+  CHECKS_RAIL_RESIZE_STEP,
+  clampChecksRailWidth,
+  maxChecksRailWidth,
+  resolveChecksRailWidth,
+} from "../checksRailWidth"
+import {
   computeCheckCoverage,
   computeRunCoverage,
   getEffectiveSections,
@@ -148,7 +155,43 @@ export function ChecksView({
   const [liveStatesByCheck, setLiveStatesByCheck] = useState<
     Record<string, Record<string, CheckItemStatus>>
   >({})
+  const [containerWidth, setContainerWidth] = useState<number | undefined>(undefined)
+  const [previewRailWidth, setPreviewRailWidth] = useState<number | null>(null)
+  const [isResizingRail, setIsResizingRail] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const railDragRef = useRef<{ startX: number; startWidth: number; lastWidth: number | null } | null>(
+    null,
+  )
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    const node = containerRef.current
+    if (!node) {
+      return
+    }
+    const measure = () => {
+      const next = Math.floor(node.getBoundingClientRect().width)
+      if (next > 0) {
+        setContainerWidth(next)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") {
+      return
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const effectiveRailWidth = resolveChecksRailWidth(
+    previewRailWidth ?? settings?.checks_rail_width,
+    containerWidth,
+  )
+  const railMaxWidth = maxChecksRailWidth(containerWidth)
+  const setChecksRailWidth = (nextWidth: number | null) => {
+    patchSettings.mutate({ checks_rail_width: nextWidth ?? undefined })
+  }
 
   useEffect(() => {
     if (searchFocusTrigger > 0) {
@@ -336,9 +379,12 @@ export function ChecksView({
   )
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-hidden border-t border-line">
+    <div ref={containerRef} className="flex min-h-0 flex-1 overflow-hidden border-t border-line">
       {/* Left Queue Rail */}
-      <aside className="flex w-80 shrink-0 min-h-0 flex-col border-r border-line bg-surface">
+      <aside
+        style={{ width: `${effectiveRailWidth}px` }}
+        className="relative flex min-h-0 shrink-0 flex-col border-r border-line bg-surface"
+      >
         <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2.5">
           <div className="flex items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
@@ -542,6 +588,84 @@ export function ChecksView({
               )
             })
           )}
+        </div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={strings.checks.resizeRail}
+          aria-valuemin={CHECKS_RAIL_MIN_WIDTH}
+          aria-valuemax={railMaxWidth}
+          aria-valuenow={effectiveRailWidth}
+          data-tooltip={strings.checks.resizeRail}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            if (event.button !== 0) {
+              return
+            }
+            event.preventDefault()
+            event.stopPropagation()
+            event.currentTarget.setPointerCapture(event.pointerId)
+            railDragRef.current = {
+              startX: event.clientX,
+              startWidth: effectiveRailWidth,
+              lastWidth: null,
+            }
+            setIsResizingRail(true)
+          }}
+          onPointerMove={(event) => {
+            const drag = railDragRef.current
+            if (!drag) {
+              return
+            }
+            const nextWidth = clampChecksRailWidth(
+              drag.startWidth + event.clientX - drag.startX,
+              containerWidth,
+            )
+            drag.lastWidth = nextWidth
+            setPreviewRailWidth(nextWidth)
+          }}
+          onPointerUp={(event) => {
+            const drag = railDragRef.current
+            railDragRef.current = null
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId)
+            }
+            setIsResizingRail(false)
+            setPreviewRailWidth(null)
+            if (drag?.lastWidth != null) {
+              setChecksRailWidth(drag.lastWidth)
+            }
+          }}
+          onPointerCancel={() => {
+            railDragRef.current = null
+            setIsResizingRail(false)
+            setPreviewRailWidth(null)
+          }}
+          onDoubleClick={() => {
+            setPreviewRailWidth(null)
+            setChecksRailWidth(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault()
+              const step =
+                event.key === "ArrowRight" ? CHECKS_RAIL_RESIZE_STEP : -CHECKS_RAIL_RESIZE_STEP
+              setChecksRailWidth(clampChecksRailWidth(effectiveRailWidth + step, containerWidth))
+            } else if (event.key === "Enter") {
+              event.preventDefault()
+              setChecksRailWidth(null)
+            }
+          }}
+          className="group absolute inset-y-0 -right-1.5 z-20 flex w-3 cursor-col-resize touch-none justify-center outline-none"
+        >
+          <span
+            aria-hidden="true"
+            className={`my-3 w-0.5 rounded-full transition-colors ${
+              isResizingRail
+                ? "bg-accent-fill"
+                : "bg-transparent group-hover:bg-line-strong group-focus-visible:bg-accent-fill"
+            }`}
+          />
         </div>
       </aside>
 

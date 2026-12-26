@@ -1834,6 +1834,10 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub checks_collapsed_groups: Vec<String>,
+    /// Global-only: width of the Checks queue rail in px; unset uses the default 380 px width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub checks_rail_width: Option<u32>,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1952,6 +1956,7 @@ impl Default for AppSettings {
             notify_work_complete_projects: BTreeMap::new(),
             checks_group_by: ChecksGroupBy::default(),
             checks_collapsed_groups: Vec::new(),
+            checks_rail_width: None,
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
@@ -2815,5 +2820,18 @@ mod tests {
             roundtrip.checks_collapsed_groups,
             vec!["none:library".to_string()]
         );
+    }
+
+    #[test]
+    fn checks_rail_width_omits_none_and_round_trips() {
+        let mut settings = AppSettings::default();
+        assert_eq!(settings.checks_rail_width, None);
+        let encoded = serde_json::to_string(&settings).unwrap();
+        assert!(!encoded.contains("checks_rail_width"));
+
+        settings.checks_rail_width = Some(440);
+        let roundtrip: AppSettings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(roundtrip.checks_rail_width, Some(440));
     }
 }
