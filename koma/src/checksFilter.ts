@@ -1,21 +1,19 @@
 import type { CheckResult } from "./bindings/CheckResult"
 import type { CheckSummary } from "./bindings/CheckSummary"
+import type { ChecksGroupBy } from "./bindings/ChecksGroupBy"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import { flattenSectionItems, hasUntestedItemsInLatestHumanRun } from "./checkStructure"
+
+export type { ChecksGroupBy }
 
 export type CheckStatusBucket = CheckResult | "none"
 export type CheckStatusFilter = "all" | "not_passed" | CheckStatusBucket
 
 export type CheckTasksBucket = "needs_review" | "active" | "done" | "unlinked"
-export type CheckTasksFilter = "all" | CheckTasksBucket
-
-export type ChecksGroupBy = "none" | "status" | "tasks"
 
 export interface ChecksFilterState {
   search: string
   status: CheckStatusFilter
-  tasks: CheckTasksFilter
-  groupBy: ChecksGroupBy
   hasUntestedOnly: boolean
 }
 
@@ -44,8 +42,6 @@ export function createDefaultChecksFilter(): ChecksFilterState {
   return {
     search: "",
     status: "all",
-    tasks: "all",
-    groupBy: "none",
     hasUntestedOnly: false,
   }
 }
@@ -63,9 +59,22 @@ export function hasActiveChecksFilter(state: ChecksFilterState): boolean {
   return (
     state.search.trim().length > 0 ||
     state.status !== "all" ||
-    state.tasks !== "all" ||
     state.hasUntestedOnly
   )
+}
+
+/** Toggles a collapsed Checks queue section key, returning a sorted deduplicated array. */
+export function toggleCollapsedCheckGroup(
+  current: ReadonlyArray<string>,
+  key: string,
+): string[] {
+  const set = new Set(current)
+  if (set.has(key)) {
+    set.delete(key)
+  } else {
+    set.add(key)
+  }
+  return Array.from(set).sort()
 }
 
 export function checkStatusBucket(summary: CheckSummary): CheckStatusBucket {
@@ -116,17 +125,6 @@ export function matchesChecksFilter(
     }
   } else if (filter.status !== "all" && statusBucket !== filter.status) {
     return false
-  }
-
-  if (filter.tasks !== "all") {
-    const tasksBucket = checkTasksBucket(summary, taskIndex)
-    if (filter.tasks === "active") {
-      if (tasksBucket !== "needs_review" && tasksBucket !== "active") {
-        return false
-      }
-    } else if (tasksBucket !== filter.tasks) {
-      return false
-    }
   }
 
   if (filter.hasUntestedOnly && !hasUntestedItemsInLatestHumanRun(summary)) {
@@ -189,6 +187,7 @@ export function filterAndGroupChecks(
   checks: ReadonlyArray<CheckSummary>,
   tasks: ReadonlyArray<TaskRecord>,
   filter: ChecksFilterState,
+  groupBy: ChecksGroupBy = "none",
 ): ChecksGroup[] {
   const taskIndex = buildTaskIndex(tasks)
   const filtered = checks
@@ -198,13 +197,13 @@ export function filterAndGroupChecks(
   if (filtered.length === 0) {
     return []
   }
-  if (filter.groupBy === "status") {
+  if (groupBy === "status") {
     return groupByBuckets(filtered, CHECK_STATUS_ORDER, checkStatusBucket).map((group) => ({
       kind: "status",
       ...group,
     }))
   }
-  if (filter.groupBy === "tasks") {
+  if (groupBy === "tasks") {
     return groupByBuckets(filtered, CHECK_TASKS_ORDER, (item) =>
       checkTasksBucket(item, taskIndex),
     ).map((group) => ({

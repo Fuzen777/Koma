@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-170",
+  "aliases": [],
+  "title": "Remove Checks Tasks Filter and Persist Collapsed Headers",
+  "description": "## Current\n\nHeaders are already collapsible ; we just need to make sure the state is remembered (globally).\n\n## Proposed\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-164"
+  ],
+  "comments": [
+    {
+      "id": "93607838-bb0f-4032-88c0-46976ff3dc0f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Drop All Tasks Dropdown**: Remove the **All Tasks** `<select>` and `filters.tasks` from `ChecksFilterState` in `koma/src/checksFilter.ts` and `koma/src/views/ChecksView.tsx`, keeping the **All Statuses** dropdown and **Group By** (`None` / `Status` / `Tasks`) intact (`checkTasksBucket` / `TASKS_GROUP_META` remain for grouping).\n2. **Collapsible Waiting & Library Headers**: Make the `Waiting on You` (`none:waiting`) and `Library` (`none:library`) headers under `Group By: None` collapsible buttons matching the `Status` (`status:*`) and `Tasks` (`tasks:*`) group headers.\n3. **Global PC-Local Persistence**: Persist both collapsed Checks section keys (`checks_collapsed_groups: Vec<String>`, omitted when empty) and the Checks `Group By` selection (`checks_group_by: ChecksGroupBy`, default `none`) globally on this PC in `AppSettings` (SQLite, not `.tasks/project.json`), synced via `usePatchSettings` with regenerated `koma/src/bindings/` and updated `standIns.ts`.\n\n**Current state**: `ChecksView.tsx` keeps `collapsedGroups` in ephemeral local `useState`, leaves `Waiting on You` and `Library` static `<div>`s, and stores `filters.groupBy` in an in-memory per-project map (`sessionFiltersByProject` in `checksFilter.ts`).\n\n**Assumed, not discussed**: Tightened title from `\"All Tasks\" dropdown is not needed` to `Remove Checks Tasks Filter and Persist Collapsed Headers`; `Clear Filters` clears search, status, and untested filters without resetting the persisted `Group By` layout or collapsed headers.\n\n**Effort (`s`)**: Scoped change across `AppSettings` (`model.rs` + bindings), `checksFilter.ts` + tests, `ChecksView.tsx`, `standIns.ts`, and `strings.ts`.",
+      "created_at": "2026-12-26T00:59:54Z",
+      "updated_at": "2026-12-26T00:59:54Z"
+    },
+    {
+      "id": "9334ea23-33af-4e11-8d08-ef6d40272449",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**:\n  - Removed the **All Tasks** dropdown and `filters.tasks` from `ChecksFilterState` in `koma/src/checksFilter.ts` and `koma/src/views/ChecksView.tsx` while keeping **All Statuses** and **Group By** (`None` / `Status` / `Tasks`).\n  - Made `Waiting on You` (`none:waiting`) and `Library` (`none:library`) headers collapsible buttons matching `Status` and `Tasks` group headers.\n  - Added PC-local `checks_group_by` (default `none`) and `checks_collapsed_groups` (omitted when empty) to `AppSettings` (`koma/core/src/model.rs`, regenerated `koma/src/bindings/`, updated `standIns.ts`), bumped version to `0.1.158`, and updated `FEATURES.md`.\n- **Verification**:\n  - `Scripts\\Check.cmd` (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` including new `checks_queue_prefs_default_and_omit_empty_collapsed_groups` test, `tsc -b`, `eslint . --max-warnings 0`, Vitest including `checksFilter.test.ts` updates) and `npm run build` passed.",
+      "created_at": "2026-12-26T01:09:49Z",
+      "updated_at": "2026-12-26T01:09:49Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.157",
+  "done_version": "0.1.158",
+  "changelog_entry": "**Checks Queue Persistence** - Removed the redundant Tasks filter dropdown from Checks, made Waiting on You and Library headers collapsible, and persisted collapsed sections and Group By mode globally.",
+  "changelog_icon": "list-collapse",
+  "created_at": "2026-12-26T00:25:17Z",
+  "updated_at": "2026-12-26T01:09:49Z",
+  "closed_at": "2026-12-26T01:09:49Z"
+}

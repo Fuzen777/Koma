@@ -13,6 +13,7 @@ import {
   loadChecksFilter,
   matchesChecksFilter,
   saveChecksFilter,
+  toggleCollapsedCheckGroup,
 } from "./checksFilter"
 
 function makeTask(
@@ -184,31 +185,6 @@ describe("checksFilter", () => {
         .map((c) => c.check.id),
     ).toEqual(["c-review-fail"])
 
-    expect(
-      checks
-        .filter((c) => matchesChecksFilter(c, { ...base, tasks: "needs_review" }, taskIndex))
-        .map((c) => c.check.id),
-    ).toEqual(["c-review-fail"])
-
-    // Active Tasks includes both Needs Review and Active checks, while excluding Done and Unlinked.
-    expect(
-      checks
-        .filter((c) => matchesChecksFilter(c, { ...base, tasks: "active" }, taskIndex))
-        .map((c) => c.check.id),
-    ).toEqual(["c-review-fail", "c-active-none"])
-
-    expect(
-      checks
-        .filter((c) => matchesChecksFilter(c, { ...base, tasks: "done" }, taskIndex))
-        .map((c) => c.check.id),
-    ).toEqual(["c-done-pass"])
-
-    expect(
-      checks
-        .filter((c) => matchesChecksFilter(c, { ...base, tasks: "unlinked" }, taskIndex))
-        .map((c) => c.check.id),
-    ).toEqual(["c-unlinked-partial"])
-
     // Search matches title, steps, expected, linked task ID, and linked task title.
     expect(
       checks
@@ -254,32 +230,37 @@ describe("checksFilter", () => {
       "c-fail",
     ])
 
-    const byStatus = filterAndGroupChecks(checks, tasks, { ...base, groupBy: "status" })
+    const byStatus = filterAndGroupChecks(checks, tasks, base, "status")
     expect(byStatus.map((g) => g.key)).toEqual(["failed", "none", "passed"])
     expect(byStatus[1].items.map((c) => c.check.id)).toEqual(["c-none-wait", "c-none-idle"])
 
-    const byTasks = filterAndGroupChecks(checks, tasks, { ...base, groupBy: "tasks" })
+    const byTasks = filterAndGroupChecks(checks, tasks, base, "tasks")
     expect(byTasks.map((g) => g.key)).toEqual(["needs_review", "active", "done"])
     expect(byTasks[1].items.map((c) => c.check.id)).toEqual(["c-none-idle", "c-fail"])
   })
 
-  it("treats grouping as layout rather than an active filter and stores state per project", () => {
+  it("stores session filters per project and toggles collapsed global group keys cleanly", () => {
     const base = createDefaultChecksFilter()
     expect(hasActiveChecksFilter(base)).toBe(false)
-    expect(hasActiveChecksFilter({ ...base, groupBy: "status" })).toBe(false)
     expect(hasActiveChecksFilter({ ...base, search: "login" })).toBe(true)
     expect(hasActiveChecksFilter({ ...base, status: "not_passed" })).toBe(true)
-    expect(hasActiveChecksFilter({ ...base, tasks: "needs_review" })).toBe(true)
 
-    saveChecksFilter("proj-a", { ...base, status: "failed", groupBy: "tasks" })
+    saveChecksFilter("proj-a", { ...base, status: "failed" })
     expect(loadChecksFilter("proj-a")).toEqual({
       search: "",
       status: "failed",
-      tasks: "all",
-      groupBy: "tasks",
       hasUntestedOnly: false,
     })
     expect(loadChecksFilter("proj-b")).toEqual(base)
+
+    expect(toggleCollapsedCheckGroup([], "none:waiting")).toEqual(["none:waiting"])
+    expect(toggleCollapsedCheckGroup(["none:waiting"], "status:passed")).toEqual([
+      "none:waiting",
+      "status:passed",
+    ])
+    expect(toggleCollapsedCheckGroup(["none:waiting", "status:passed"], "none:waiting")).toEqual([
+      "status:passed",
+    ])
   })
 
   it("filters by Has Untested Items and searches inside structured sections", () => {

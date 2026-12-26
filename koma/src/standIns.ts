@@ -230,6 +230,8 @@ function initialSettings(): AppSettings {
     notify_work_complete: true,
     notify_work_complete_sound: true,
     notify_work_complete_projects: {},
+    checks_group_by: "none",
+    checks_collapsed_groups: [],
     global_taxonomy: standInBuiltinTaxonomy(),
     global_fingerprint_history: [],
     new_task_shortcut: "ctrl+shift+n",

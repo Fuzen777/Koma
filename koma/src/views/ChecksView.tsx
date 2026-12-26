@@ -24,10 +24,10 @@ import {
   hasActiveChecksFilter,
   loadChecksFilter,
   saveChecksFilter,
+  toggleCollapsedCheckGroup,
   type CheckStatusBucket,
   type CheckStatusFilter,
   type CheckTasksBucket,
-  type CheckTasksFilter,
   type ChecksFilterState,
   type ChecksGroup,
   type ChecksGroupBy,
@@ -51,7 +51,7 @@ import { CheckHistoryList } from "../components/CheckHistoryList"
 import { CheckRunnerPane } from "../components/CheckRunnerPane"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskId, TaskReference } from "../components/TaskReference"
-import { useCheckMutation, useChecks } from "../queries"
+import { useCheckMutation, useChecks, usePatchSettings, useSettings } from "../queries"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
@@ -126,17 +126,24 @@ export function ChecksView({
   onSelectTask: (record: TaskRecord) => void
 }) {
   const { data: checks = [] } = useChecks(project.uid)
+  const { data: settings } = useSettings()
+  const patchSettings = usePatchSettings()
   const mutation = useCheckMutation()
   const { pushToast } = useToast()
 
   const [filters, setFiltersState] = useState<ChecksFilterState>(() =>
     loadChecksFilter(project.uid),
   )
+  const groupBy: ChecksGroupBy = settings?.checks_group_by ?? "none"
+  const collapsedGroupList = useMemo(
+    () => settings?.checks_collapsed_groups ?? [],
+    [settings?.checks_collapsed_groups],
+  )
+  const collapsedGroups = useMemo(() => new Set(collapsedGroupList), [collapsedGroupList])
   const [selectedCheckId, setSelectedCheckId] = useState<string | null>(null)
   const [tab, setTab] = useState<WorkspaceTab>("run")
   const [composing, setComposing] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const [liveStatesByCheck, setLiveStatesByCheck] = useState<
     Record<string, Record<string, CheckItemStatus>>
   >({})
@@ -158,17 +165,15 @@ export function ChecksView({
   }
 
   const clearFilters = () =>
-    updateFilters({ search: "", status: "all", tasks: "all", hasUntestedOnly: false })
+    updateFilters({ search: "", status: "all", hasUntestedOnly: false })
+
+  const setGroupBy = (nextGroupBy: ChecksGroupBy) => {
+    patchSettings.mutate({ checks_group_by: nextGroupBy })
+  }
 
   const toggleGroupCollapsed = (groupKey: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev)
-      if (next.has(groupKey)) {
-        next.delete(groupKey)
-      } else {
-        next.add(groupKey)
-      }
-      return next
+    patchSettings.mutate({
+      checks_collapsed_groups: toggleCollapsedCheckGroup(collapsedGroupList, groupKey),
     })
   }
 
@@ -193,8 +198,8 @@ export function ChecksView({
   const taskRecord = (id: string) => taskIndex.get(id.toLowerCase())
 
   const groups = useMemo(
-    () => filterAndGroupChecks(checks, tasks, filters),
-    [checks, tasks, filters],
+    () => filterAndGroupChecks(checks, tasks, filters, groupBy),
+    [checks, tasks, filters, groupBy],
   )
   const flatFiltered = useMemo(() => groups.flatMap((g) => g.items), [groups])
   const filteredActive = hasActiveChecksFilter(filters)
@@ -406,18 +411,6 @@ export function ChecksView({
               <option value="none">{strings.checks.neverRun}</option>
               <option value="passed">{strings.checks.passed}</option>
             </select>
-            <select
-              aria-label={strings.checks.tasksFilterLabel}
-              value={filters.tasks}
-              onChange={(event) => updateFilters({ tasks: event.target.value as CheckTasksFilter })}
-              className={selectClass}
-            >
-              <option value="all">{strings.checks.allTasks}</option>
-              <option value="needs_review">{strings.checks.needsReviewTasks}</option>
-              <option value="active">{strings.checks.activeTasks}</option>
-              <option value="done">{strings.checks.doneTasks}</option>
-              <option value="unlinked">{strings.checks.unlinkedTasks}</option>
-            </select>
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -429,8 +422,8 @@ export function ChecksView({
                 { value: "status", label: strings.checks.groupByStatus },
                 { value: "tasks", label: strings.checks.groupByTasks },
               ]}
-              value={filters.groupBy}
-              onChange={(groupBy) => updateFilters({ groupBy })}
+              value={groupBy}
+              onChange={setGroupBy}
             />
             {filteredActive ? (
               <button
@@ -468,24 +461,48 @@ export function ChecksView({
                 <span>{strings.actions.clearFilters}</span>
               </button>
             </div>
-          ) : filters.groupBy === "none" ? (
+          ) : groupBy === "none" ? (
             <>
               {waitingFiltered.length > 0 ? (
                 <section className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between px-1 text-[11px] font-semibold tracking-wider text-warning uppercase">
+                  <button
+                    type="button"
+                    aria-expanded={!collapsedGroups.has("none:waiting")}
+                    onClick={() => toggleGroupCollapsed("none:waiting")}
+                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-warning uppercase transition-colors hover:bg-input"
+                  >
+                    {collapsedGroups.has("none:waiting") ? (
+                      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{strings.checks.waitingHeading}</span>
-                    <span className="tabular-nums">{waitingFiltered.length}</span>
-                  </div>
-                  <ul className="flex flex-col gap-1.5">{waitingFiltered.map(renderQueueRow)}</ul>
+                    <span className="tabular-nums ml-auto">{waitingFiltered.length}</span>
+                  </button>
+                  {!collapsedGroups.has("none:waiting") ? (
+                    <ul className="flex flex-col gap-1.5">{waitingFiltered.map(renderQueueRow)}</ul>
+                  ) : null}
                 </section>
               ) : null}
               {libraryFiltered.length > 0 ? (
                 <section className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+                  <button
+                    type="button"
+                    aria-expanded={!collapsedGroups.has("none:library")}
+                    onClick={() => toggleGroupCollapsed("none:library")}
+                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-fg-muted uppercase transition-colors hover:bg-input"
+                  >
+                    {collapsedGroups.has("none:library") ? (
+                      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{strings.checks.libraryHeading}</span>
-                    <span className="tabular-nums">{libraryFiltered.length}</span>
-                  </div>
-                  <ul className="flex flex-col gap-1.5">{libraryFiltered.map(renderQueueRow)}</ul>
+                    <span className="tabular-nums ml-auto">{libraryFiltered.length}</span>
+                  </button>
+                  {!collapsedGroups.has("none:library") ? (
+                    <ul className="flex flex-col gap-1.5">{libraryFiltered.map(renderQueueRow)}</ul>
+                  ) : null}
                 </section>
               ) : null}
             </>

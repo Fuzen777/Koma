@@ -287,8 +287,6 @@ export const strings = {
     statusFilterLabel: "Filter by Status",
     allStatuses: "All Statuses",
     notPassed: "Not Passed",
-    tasksFilterLabel: "Filter by Linked Tasks",
-    allTasks: "All Tasks",
     needsReviewTasks: "Needs Review",
     activeTasks: "Active Tasks",
     doneTasks: "Done Tasks",

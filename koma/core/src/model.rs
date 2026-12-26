@@ -1656,6 +1656,17 @@ pub enum DesktopNotificationMode {
     Off,
 }
 
+/// Grouping mode for the left queue rail on the Checks tab (PC-local).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ChecksGroupBy {
+    #[default]
+    None,
+    Status,
+    Tasks,
+}
+
 /// Screen corner anchoring the custom stacking desktop notification overlay.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1816,6 +1827,13 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(optional, as = "Option<BTreeMap<String, bool>>")]
     pub notify_work_complete_projects: BTreeMap<String, bool>,
+    /// Global-only: grouping mode for the Checks queue rail (`none`, `status`, or `tasks`).
+    #[serde(default)]
+    pub checks_group_by: ChecksGroupBy,
+    /// Global-only: collapsed Checks queue section keys (e.g. `none:waiting`, `status:passed`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub checks_collapsed_groups: Vec<String>,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1932,6 +1950,8 @@ impl Default for AppSettings {
             notify_work_complete: true,
             notify_work_complete_sound: true,
             notify_work_complete_projects: BTreeMap::new(),
+            checks_group_by: ChecksGroupBy::default(),
+            checks_collapsed_groups: Vec::new(),
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
@@ -2776,5 +2796,24 @@ mod tests {
         assert!(!settings.should_notify_work_complete("proj-default"));
         assert!(!settings.should_notify_work_complete("proj-muted"));
         assert!(settings.should_notify_work_complete("proj-forced"));
+    }
+
+    #[test]
+    fn checks_queue_prefs_default_and_omit_empty_collapsed_groups() {
+        let mut settings = AppSettings::default();
+        assert_eq!(settings.checks_group_by, ChecksGroupBy::None);
+        assert!(settings.checks_collapsed_groups.is_empty());
+        let encoded = serde_json::to_string(&settings).unwrap();
+        assert!(!encoded.contains("checks_collapsed_groups"));
+
+        settings.checks_group_by = ChecksGroupBy::Status;
+        settings.checks_collapsed_groups = vec!["none:library".to_string()];
+        let roundtrip: AppSettings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(roundtrip.checks_group_by, ChecksGroupBy::Status);
+        assert_eq!(
+            roundtrip.checks_collapsed_groups,
+            vec!["none:library".to_string()]
+        );
     }
 }
