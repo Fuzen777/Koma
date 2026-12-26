@@ -30,6 +30,7 @@ use koma_core::releases::{
     PublishReleaseInput, PublishReleaseResult, ReleaseKind, ReleaseRecord, ReleaseWorkspace,
     SaveReleaseDraftInput, UpdatePublishedReleaseInput,
 };
+use koma_core::signals::NotifySignal;
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillId, BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::task_files::TaskFilePreview;
@@ -56,6 +57,15 @@ impl From<KomaError> for CommandError {
 
 /// Tracks the material Windows actually applied, including the solid fallback.
 pub struct Backdrop(pub Mutex<BackdropMode>);
+
+/// Work-cycle signals queued while Koma was closed, drained once on startup into Missed Alerts History.
+pub struct PendingStartupSignals(pub Mutex<Vec<NotifySignal>>);
+
+#[tauri::command]
+pub fn take_pending_startup_signals(state: State<'_, PendingStartupSignals>) -> Vec<NotifySignal> {
+    let mut guard = state.0.lock().unwrap_or_else(|error| error.into_inner());
+    std::mem::take(&mut *guard)
+}
 
 pub fn apply_backdrop(
     window: &tauri::WebviewWindow,

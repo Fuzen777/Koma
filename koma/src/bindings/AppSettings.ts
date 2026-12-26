@@ -175,6 +175,18 @@ notify_sync_divergence: boolean,
  */
 notify_review_ready: boolean, 
 /**
+ * Global default: notify when an autonomous work cycle finishes.
+ */
+notify_work_complete: boolean, 
+/**
+ * Global-only: play the ascending 3-note completion chime independently of general toast sound.
+ */
+notify_work_complete_sound: boolean, 
+/**
+ * Per-project PC-local override for work-cycle completion alerts (omitted = use global default).
+ */
+notify_work_complete_projects?: { [key in string]: boolean }, 
+/**
  * Statuses, types and labels every project inherits (KOMA-061).
  */
 global_taxonomy: GlobalTaxonomy, 

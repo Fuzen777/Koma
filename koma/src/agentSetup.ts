@@ -23,6 +23,7 @@ export const MCP_SAFE_TOOLS = [
   "koma_detach_file",
   "koma_sync_status",
   "koma_list_templates",
+  "koma_notify",
 ] as const
 
 /** Destructive Koma MCP tools omitted when running `koma mcp --no-destructive`. */

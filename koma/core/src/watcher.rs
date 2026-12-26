@@ -14,6 +14,7 @@ use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
 use crate::model::WatchEvent;
+use crate::signals::{NotifySignal, is_signal_file, signals_dir};
 
 pub const DEFAULT_SUPPRESSION_TTL: Duration = Duration::from_millis(500);
 pub const DEFAULT_DEBOUNCE_WINDOW: Duration = Duration::from_millis(150);
@@ -97,6 +98,7 @@ enum WorkerMsg {
 }
 
 pub type WatchCallback = Arc<dyn Fn(WatchEvent) + Send + Sync>;
+pub type SignalCallback = Arc<dyn Fn(NotifySignal) + Send + Sync>;
 
 /// Debounced directory watcher keeping registered `.tasks/` workspaces synchronized with the UI.
 pub struct WorkspaceWatcher {
@@ -109,6 +111,15 @@ pub struct WorkspaceWatcher {
 impl WorkspaceWatcher {
     /// Starts the background watcher and debounce worker bound to `engine`.
     pub fn start(engine: Arc<Engine>, callback: WatchCallback) -> KomaResult<Self> {
+        Self::start_with_signals(engine, callback, None)
+    }
+
+    /// Starts the background watcher with an optional callback for `<data_dir>/signals/` alerts.
+    pub fn start_with_signals(
+        engine: Arc<Engine>,
+        callback: WatchCallback,
+        signal_callback: Option<SignalCallback>,
+    ) -> KomaResult<Self> {
         let (tx, rx) = mpsc::channel::<WorkerMsg>();
         let tx_notify = tx.clone();
 
@@ -121,7 +132,13 @@ impl WorkspaceWatcher {
 
         let worker_engine = Arc::clone(&engine);
         let worker = thread::spawn(move || {
-            run_debounce_loop(rx, &worker_engine, &callback, DEFAULT_DEBOUNCE_WINDOW);
+            run_debounce_loop(
+                rx,
+                &worker_engine,
+                &callback,
+                signal_callback.as_ref(),
+                DEFAULT_DEBOUNCE_WINDOW,
+            );
         });
 
         let instance = Self {
@@ -176,6 +193,13 @@ impl WorkspaceWatcher {
                 self.watch_path(&root_path, RecursiveMode::Recursive)?;
             }
         }
+        if let Some(data_dir) = engine.data_dir() {
+            let sig_dir = signals_dir(data_dir);
+            let _ = fs::create_dir_all(&sig_dir);
+            if sig_dir.is_dir() {
+                self.watch_path(&sig_dir, RecursiveMode::NonRecursive)?;
+            }
+        }
         Ok(())
     }
 }
@@ -193,10 +217,14 @@ fn run_debounce_loop(
     rx: mpsc::Receiver<WorkerMsg>,
     engine: &Engine,
     callback: &WatchCallback,
+    signal_callback: Option<&SignalCallback>,
     debounce: Duration,
 ) {
     let mut dirty_paths: Vec<PathBuf> = Vec::new();
     let mut last_event_at: Option<Instant> = None;
+    let mut signals_dirty = false;
+    let mut last_signal_at: Option<Instant> = None;
+    let sig_dir = engine.data_dir().map(signals_dir);
 
     loop {
         match rx.recv_timeout(Duration::from_millis(40)) {
@@ -207,6 +235,13 @@ fn run_debounce_loop(
                 }
                 let mut accepted = false;
                 for path in event.paths {
+                    if let Some(dir) = sig_dir.as_deref()
+                        && is_signal_file(&path, dir)
+                    {
+                        signals_dirty = true;
+                        last_signal_at = Some(Instant::now());
+                        continue;
+                    }
                     if is_relevant_path(&path) && !engine.self_writes().is_suppressed(&path) {
                         dirty_paths.push(path);
                         accepted = true;
@@ -217,6 +252,20 @@ fn run_debounce_loop(
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
+                if signals_dirty
+                    && let Some(ts) = last_signal_at
+                    && ts.elapsed() >= Duration::from_millis(50)
+                {
+                    signals_dirty = false;
+                    last_signal_at = None;
+                    if let Some(cb) = signal_callback
+                        && let Ok(signals) = engine.drain_notify_signals()
+                    {
+                        for signal in signals {
+                            cb(signal);
+                        }
+                    }
+                }
                 if let Some(ts) = last_event_at
                     && ts.elapsed() >= debounce
                     && !dirty_paths.is_empty()
@@ -399,6 +448,64 @@ mod tests {
         let captured = last_event.lock().unwrap().clone().unwrap();
         assert_eq!(captured.project_uid, project.uid);
         assert!(captured.has_divergence);
+
+        drop(watcher);
+    }
+
+    #[test]
+    fn workspace_watcher_drains_signal_files_without_emitting_watch_events() {
+        let temp = TempDir::new().unwrap();
+        let db_path = temp.path().join("koma.db");
+        let proj_dir = temp.path().join("KomaProj");
+        let engine = Arc::new(Engine::open(&db_path).unwrap());
+        let project = engine.init_project(&proj_dir, "KomaProj", "KP").unwrap();
+
+        let watch_count = Arc::new(AtomicUsize::new(0));
+        let received_signals = Arc::new(Mutex::new(Vec::<NotifySignal>::new()));
+        let wc = Arc::clone(&watch_count);
+        let rs = Arc::clone(&received_signals);
+
+        let watcher = WorkspaceWatcher::start_with_signals(
+            Arc::clone(&engine),
+            Arc::new(move |_| {
+                wc.fetch_add(1, Ordering::SeqCst);
+            }),
+            Some(Arc::new(move |sig| {
+                if let Ok(mut guard) = rs.lock() {
+                    guard.push(sig);
+                }
+            })),
+        )
+        .unwrap();
+
+        thread::sleep(Duration::from_millis(150));
+
+        let emitted = engine
+            .emit_notify_signal(
+                &project.uid,
+                crate::signals::NotifyInput {
+                    done_count: 2,
+                    review_count: 1,
+                    summary: Some("Done!".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            if !received_signals.lock().unwrap().is_empty() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(40));
+        }
+
+        let got = received_signals.lock().unwrap().clone();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].id, emitted.id);
+        assert_eq!(got[0].done_count, 2);
+        assert_eq!(watch_count.load(Ordering::SeqCst), 0);
+        assert!(engine.drain_notify_signals().unwrap().is_empty());
 
         drop(watcher);
     }

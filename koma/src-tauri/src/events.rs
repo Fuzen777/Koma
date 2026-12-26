@@ -1,7 +1,8 @@
 //! Bridges `koma-core` filesystem watcher notifications to Tauri v2 frontend events and desktop alerts.
 
 use koma_core::model::{StatusGroup, WatchEvent};
-use koma_core::watcher::WatchCallback;
+use koma_core::signals::NotifySignal;
+use koma_core::watcher::{SignalCallback, WatchCallback};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_fuzen_notifications::NotificationTone;
 
@@ -9,6 +10,9 @@ pub const EVENT_TASKS_CHANGED: &str = "koma://tasks-changed";
 pub const EVENT_DIVERGENCE_CHANGED: &str = "koma://divergence-changed";
 pub const EVENT_PROJECTS_CHANGED: &str = "koma://projects-changed";
 pub const EVENT_TRAY_NEW_TASK: &str = "koma://tray-new-task";
+pub const EVENT_WORK_CYCLE_NOTIFY: &str = "koma://work-cycle-notify";
+pub const EVENT_WORK_CYCLE_MISSED: &str = "koma://work-cycle-missed";
+pub const EVENT_PLAY_COMPLETION_CHIME: &str = "koma://play-completion-chime";
 
 /// Dispatches semantic Tauri events corresponding to a debounced `WatchEvent`.
 pub fn emit_watch_event(app: &AppHandle, event: &WatchEvent) {
@@ -75,5 +79,16 @@ fn emit_desktop_alerts(app: &AppHandle, event: &WatchEvent) {
 pub fn build_watch_callback(app_handle: AppHandle) -> WatchCallback {
     std::sync::Arc::new(move |event: WatchEvent| {
         emit_watch_event(&app_handle, &event);
+    })
+}
+
+/// Builds a thread-safe `SignalCallback` delivering queued work-cycle alerts through Tauri.
+pub fn build_signal_callback(app_handle: AppHandle) -> SignalCallback {
+    std::sync::Arc::new(move |signal: NotifySignal| {
+        let Some(state) = app_handle.try_state::<crate::commands::AppState>() else {
+            return;
+        };
+        let settings = state.engine.get_settings().unwrap_or_default();
+        crate::notifications::notify_work_cycle(&app_handle, &settings, signal);
     })
 }

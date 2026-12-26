@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import {
   parseChangelog,
+  playCompletionChime,
   releasesUpTo,
   type ChangelogRelease,
   type NotificationTarget,
@@ -10,7 +11,13 @@ import {
 } from "@fuzen/ui/core"
 import { WhatsNewModal } from "@fuzen/ui/react"
 import changelogIcons from "virtual:fuzen-changelog-icons"
-import { formatApiError, openExternalUrl, showMainWindow } from "./api"
+import {
+  formatApiError,
+  openExternalUrl,
+  showMainWindow,
+  subscribeKomaEvents,
+  takePendingStartupSignals,
+} from "./api"
 import { VIEW_ENTER_MOTION } from "./motion"
 import { useStartupAgentsMdCheck } from "./useStartupAgentsMdCheck"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
@@ -117,6 +124,10 @@ import {
   projectNotificationTarget,
   whatsNewNotificationTarget,
 } from "./notificationTargets"
+import {
+  buildWorkCycleToastInput,
+  shouldNotifyWorkComplete,
+} from "./workCycleNotifications"
 import { ArchiveView } from "./views/ArchiveView"
 import { CommandCenterView } from "./views/CommandCenterView"
 import { DivergenceModal } from "./views/DivergenceModal"
@@ -407,7 +418,11 @@ function ProjectWorkspace({
   )
 }
 
-function KomaShell() {
+function KomaShell({
+  onRegisterNotificationTarget,
+}: {
+  onRegisterNotificationTarget: (handler: (target: NotificationTarget) => void) => void
+}) {
   const [rawNav, setNavState] = useState(createInitialNavigationState)
   // Every navigation goes through here so Back and Forward can retrace it.
   const setNav = useCallback(
@@ -1467,6 +1482,51 @@ function KomaShell() {
   )
 
   useEffect(() => {
+    onRegisterNotificationTarget(handleNotificationTarget)
+  }, [handleNotificationTarget, onRegisterNotificationTarget])
+
+  const startupSignalsDrainedRef = useRef(false)
+  useEffect(() => {
+    if (!settings || startupSignalsDrainedRef.current) {
+      return
+    }
+    startupSignalsDrainedRef.current = true
+    void takePendingStartupSignals().then((signals) => {
+      for (const signal of signals) {
+        if (shouldNotifyWorkComplete(settings, signal.project_uid)) {
+          recordMissed(buildWorkCycleToastInput(signal, false))
+        }
+      }
+    })
+  }, [recordMissed, settings])
+
+  useEffect(() => {
+    let active = true
+    let cleanup = () => {}
+    void subscribeKomaEvents({
+      onWorkCycleNotify: (payload) => {
+        pushToast(buildWorkCycleToastInput(payload.signal, payload.play_sound))
+      },
+      onWorkCycleMissed: (signal) => {
+        recordMissed(buildWorkCycleToastInput(signal, false))
+      },
+      onPlayCompletionChime: () => {
+        playCompletionChime()
+      },
+    }).then((unlisten) => {
+      if (active) {
+        cleanup = unlisten
+      } else {
+        unlisten()
+      }
+    })
+    return () => {
+      active = false
+      cleanup()
+    }
+  }, [pushToast, recordMissed])
+
+  useEffect(() => {
     const stopOpened = watchOpenedNotifications((target) => {
       handleNotificationTarget(target)
     })
@@ -1476,6 +1536,9 @@ function KomaShell() {
         title: notification.title,
         message: notification.message,
         detail: notification.detail,
+        cardStyle: notification.cardStyle,
+        badge: notification.badge,
+        chips: notification.chips,
         app: notification.app,
         target: notification.target,
       })
@@ -1843,9 +1906,20 @@ function KomaShell() {
 }
 
 export function App() {
+  const notificationTargetHandlerRef = useRef<(target: NotificationTarget) => void>(() => {})
+  const registerNotificationTarget = useCallback(
+    (handler: (target: NotificationTarget) => void) => {
+      notificationTargetHandlerRef.current = handler
+    },
+    [],
+  )
+  const handleSelectToastTarget = useCallback((target: NotificationTarget) => {
+    notificationTargetHandlerRef.current(target)
+  }, [])
+
   return (
-    <NotificationProvider>
-      <KomaShell />
+    <NotificationProvider onSelectTarget={handleSelectToastTarget}>
+      <KomaShell onRegisterNotificationTarget={registerNotificationTarget} />
     </NotificationProvider>
   )
 }

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "work-cycle-completion-notifications",
+  "title": "Work-Cycle Completion Notifications",
+  "sections": {
+    "main": [
+      {
+        "header": "Focused & Unfocused Delivery",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "With Koma focused, run `koma notify --project Koma --done 2 --review 1 --stop-reason queue_empty --summary \"Queue complete.\"`.",
+            "expected": "Sticky green milestone card appears in-app (no countdown rail) with `Cycle Done` badge and `Done`/`Review`/`Deferred`/`Left` chips; ascending 3-note bell chime plays; clicking navigates to Koma's board."
+          },
+          {
+            "id": "m-2",
+            "text": "Minimize or unfocus Koma and run `koma notify --project Koma --done 1 --deferred 1 --remaining 2 --stop-reason blocked`.",
+            "expected": "Amber sticky desktop milestone card (`Needs Attention` badge, chips) appears, taskbar icon flashes until focused, and clicking focuses Koma and opens the project board."
+          }
+        ]
+      },
+      {
+        "header": "Settings & Closed-App History",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Verify **Settings → Notifications** and **Project Settings → Notifications** (`Use Global` / `Notify` / `Mute`).",
+            "expected": "`Work Cycle Completed`, `Play Completion Chime` + `Test Chime` operate independently of general toast sound, and `Mute`/`Notify` overrides apply per project on this PC."
+          },
+          {
+            "id": "m-4",
+            "text": "Close Koma completely (not running in tray), run `koma notify --project Koma --done 1 --stop-reason queue_empty`, then relaunch Koma.",
+            "expected": "CLI emits no OS toast while closed; relaunching Koma records the alert in the title-bar Notifications drawer under **Missed** with badge and chips."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Edge Cases",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Run `koma notify --project Koma --subproject sidebar --done 1` and click the notification.",
+            "expected": "Clicking the notification navigates straight to `Koma / Sidebar`."
+          },
+          {
+            "id": "s-2",
+            "text": "Switch **Desktop Notification Style** to **Windows Native** and **Off** and re-trigger while unfocused.",
+            "expected": "**Windows Native** sends a native OS toast with taskbar flash and chime; **Off** suppresses desktop delivery while unfocused."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-169"
+  ],
+  "runs": [
+    {
+      "id": "f07aa2d6-29a3-4ba4-ac78-644ff14f55b7",
+      "result": "passed",
+      "evidence": "Fuzen-UI v0.7.0 released (`7fda705`, workflow run `51869158190`, `fuzen-ui-0.7.0.tgz`): `npm run check` (15/15 files, 118/118 tests, typecheck, lint, build), `npm run check:rust` (14/14 notifications + 8/8 title-bar tests, fmt, clippy -D warnings), and desktop playground build passed. Koma v0.1.157: `Scripts\\Check.cmd` (`cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `koma` 3/3, `cli_and_mcp` 9/9, `koma_core` 263/263, `koma_lib` 6/6, `tsc -b`, `eslint --max-warnings 0`, Vitest 57/57 files / 291/291 tests) and `npm run build` passed.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-26T00:22:52Z"
+    }
+  ],
+  "created_at": "2026-12-26T00:22:52Z",
+  "updated_at": "2026-12-26T00:22:52Z"
+}

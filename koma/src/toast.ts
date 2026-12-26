@@ -1,7 +1,10 @@
 import { useCallback, useMemo } from "react"
 import type {
+  NotificationCardStyle,
+  NotificationChip,
   NotificationCoalesceScope,
   NotificationInput,
+  NotificationSoundPreset,
   NotificationTarget,
 } from "@fuzen/ui/core"
 import { useToast as useFuzenToast } from "@fuzen/ui/react"
@@ -18,12 +21,16 @@ export interface ToastInput {
   title: string
   message?: string
   detail?: string
+  cardStyle?: NotificationCardStyle
+  badge?: string
+  chips?: readonly NotificationChip[]
+  sound?: NotificationSoundPreset
   coalesceKey?: string
   coalesceScope?: NotificationCoalesceScope
   coalescedCopy?: NotificationInput["coalescedCopy"]
   target?: NotificationTarget
   recordHistory?: boolean
-  durationMs?: number
+  durationMs?: number | null
   action?: ToastAction
 }
 
@@ -41,6 +48,10 @@ export function useToast() {
         title: input.title,
         message: input.message,
         detail: input.detail,
+        cardStyle: input.cardStyle,
+        badge: input.badge,
+        chips: input.chips,
+        sound: input.sound,
         coalesceKey: input.coalesceKey,
         coalesceScope: input.coalesceScope,
         coalescedCopy: input.coalescedCopy,

@@ -38,6 +38,7 @@ import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
 import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { MoveTaskResult } from "./bindings/MoveTaskResult"
+import type { NotifySignal } from "./bindings/NotifySignal"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
 import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
@@ -141,12 +142,23 @@ export const EVENT_DIVERGENCE_CHANGED = "koma://divergence-changed"
 export const EVENT_PROJECTS_CHANGED = "koma://projects-changed"
 export const EVENT_TRAY_NEW_TASK = "koma://tray-new-task"
 export const EVENT_THEME_CHANGED = "koma://theme-changed"
+export const EVENT_WORK_CYCLE_NOTIFY = "koma://work-cycle-notify"
+export const EVENT_WORK_CYCLE_MISSED = "koma://work-cycle-missed"
+export const EVENT_PLAY_COMPLETION_CHIME = "koma://play-completion-chime"
+
+export interface WorkCycleNotificationEvent {
+  signal: NotifySignal
+  play_sound: boolean
+}
 
 export interface KomaEventHandlers {
   onTasksChanged?: (event: WatchEvent) => void
   onDivergenceChanged?: (event: WatchEvent) => void
   onProjectsChanged?: (event: WatchEvent) => void
   onTrayNewTask?: () => void
+  onWorkCycleNotify?: (event: WorkCycleNotificationEvent) => void
+  onWorkCycleMissed?: (signal: NotifySignal) => void
+  onPlayCompletionChime?: () => void
 }
 
 function isTauri(): boolean {
@@ -227,6 +239,11 @@ export async function saveSettings(settings: AppSettings): Promise<AppSettings> 
 export async function sendTestNotification(): Promise<void> {
   if (!isTauri()) return
   await invoke("send_test_notification")
+}
+
+export async function takePendingStartupSignals(): Promise<NotifySignal[]> {
+  if (!isTauri()) return []
+  return invoke<NotifySignal[]>("take_pending_startup_signals")
 }
 
 export async function onThemeChanged(
@@ -1130,6 +1147,22 @@ export async function subscribeKomaEvents(
   if (handlers.onTrayNewTask) {
     const cb = handlers.onTrayNewTask
     unlisteners.push(await listen<void>(EVENT_TRAY_NEW_TASK, () => cb()))
+  }
+  if (handlers.onWorkCycleNotify) {
+    const cb = handlers.onWorkCycleNotify
+    unlisteners.push(
+      await listen<WorkCycleNotificationEvent>(EVENT_WORK_CYCLE_NOTIFY, (evt) => cb(evt.payload)),
+    )
+  }
+  if (handlers.onWorkCycleMissed) {
+    const cb = handlers.onWorkCycleMissed
+    unlisteners.push(
+      await listen<NotifySignal>(EVENT_WORK_CYCLE_MISSED, (evt) => cb(evt.payload)),
+    )
+  }
+  if (handlers.onPlayCompletionChime) {
+    const cb = handlers.onPlayCompletionChime
+    unlisteners.push(await listen<void>(EVENT_PLAY_COMPLETION_CHIME, () => cb()))
   }
   return () => {
     for (const unlisten of unlisteners) {

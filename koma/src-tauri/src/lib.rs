@@ -103,9 +103,17 @@ pub fn run() {
             );
             let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);
             let _ = engine.scan_watched_roots_and_register();
+            // Drain signals queued while Koma was closed before starting the live watcher.
+            let startup_signals = engine.drain_notify_signals().unwrap_or_default();
 
             let callback = events::build_watch_callback(app.handle().clone());
-            let watcher = WorkspaceWatcher::start(Arc::clone(&engine), callback).ok();
+            let signal_callback = events::build_signal_callback(app.handle().clone());
+            let watcher = WorkspaceWatcher::start_with_signals(
+                Arc::clone(&engine),
+                callback,
+                Some(signal_callback),
+            )
+            .ok();
 
             let window = app
                 .get_webview_window("main")
@@ -116,6 +124,7 @@ pub fn run() {
             notifications::sync_notification_config(app.handle(), &settings);
 
             app.manage(commands::Backdrop(Mutex::new(applied)));
+            app.manage(commands::PendingStartupSignals(Mutex::new(startup_signals)));
             app.manage(commands::AppState {
                 engine,
                 watcher: Mutex::new(watcher),
@@ -231,6 +240,7 @@ pub fn run() {
             commands::sync_status_all,
             commands::resolve_task_sync,
             commands::resolve_project_sync,
+            commands::take_pending_startup_signals,
             notifications::send_test_notification,
         ])
         .run(context)

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Sparkles } from "lucide-react"
-import { playNotificationChime } from "@fuzen/ui/core"
+import { playCompletionChime, playNotificationChime } from "@fuzen/ui/core"
 import { WhatsNewAboutRow } from "@fuzen/ui/react"
 import { formatApiError, sendTestNotification } from "../api"
 import { clearPendingLearnedActions } from "../actionIcons"
@@ -405,6 +405,39 @@ function PreferencesCard({ settings }: { settings: AppSettings }) {
               />
               <span>{strings.notifications.reviewReadyLabel}</span>
             </label>
+            <div className="flex flex-col gap-1.5">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+                <input
+                  type="checkbox"
+                  checked={settings.notify_work_complete ?? true}
+                  onChange={(event) =>
+                    void savePreference({ notify_work_complete: event.target.checked })
+                  }
+                  className="size-3.5 rounded border-line accent-accent"
+                />
+                <span>{strings.notifications.workCompleteLabel}</span>
+              </label>
+              <div className="flex flex-wrap items-center gap-3 pl-5">
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg-secondary">
+                  <input
+                    type="checkbox"
+                    checked={settings.notify_work_complete_sound ?? true}
+                    onChange={(event) =>
+                      void savePreference({ notify_work_complete_sound: event.target.checked })
+                    }
+                    className="size-3.5 rounded border-line accent-accent"
+                  />
+                  <span>{strings.notifications.workCompleteSoundLabel}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => playCompletionChime()}
+                  className="h-6 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  {strings.notifications.testCompletionChime}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end border-t border-line pt-3">

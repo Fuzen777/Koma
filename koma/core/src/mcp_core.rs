@@ -18,6 +18,7 @@ use crate::model::{
     UpdateTaskInput,
 };
 use crate::releases::{PublishReleaseInput, ReleaseKind, SaveReleaseDraftInput};
+use crate::signals::{NotifyInput, NotifyKind, WorkStopReason};
 use crate::similar::SimilarTasksQuery;
 use crate::template_structure;
 
@@ -53,6 +54,7 @@ pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_detach_file",
     "koma_sync_status",
     "koma_list_templates",
+    "koma_notify",
 ];
 
 /// Destructive MCP tools disabled when running `koma mcp --no-destructive`.
@@ -709,6 +711,28 @@ struct OptionalProjectArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct NotifyArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    subproject: Option<String>,
+    #[serde(default)]
+    kind: Option<NotifyKind>,
+    #[serde(default)]
+    done_count: Option<u32>,
+    #[serde(default)]
+    review_count: Option<u32>,
+    #[serde(default)]
+    deferred_count: Option<u32>,
+    #[serde(default)]
+    remaining_count: Option<u32>,
+    #[serde(default)]
+    stop_reason: Option<WorkStopReason>,
+    #[serde(default)]
+    summary: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct UpdateProjectArgs {
     #[serde(default)]
     project: Option<String>,
@@ -1265,6 +1289,24 @@ fn dispatch_tool(
                 })
                 .collect::<KomaResult<_>>()?;
             Ok(Value::Array(templates))
+        }
+        "koma_notify" => {
+            let args: NotifyArgs = parse_tool_args(arguments)?;
+            let project_uid = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            let signal = engine.emit_notify_signal(
+                &project_uid,
+                NotifyInput {
+                    kind: args.kind.unwrap_or_default(),
+                    subproject: args.subproject,
+                    done_count: args.done_count.unwrap_or(0),
+                    review_count: args.review_count.unwrap_or(0),
+                    deferred_count: args.deferred_count.unwrap_or(0),
+                    remaining_count: args.remaining_count.unwrap_or(0),
+                    stop_reason: args.stop_reason,
+                    summary: args.summary,
+                },
+            )?;
+            Ok(serde_json::to_value(signal)?)
         }
         other => Err(KomaError::Validation(format!("Unknown MCP tool '{other}'"))),
     }
@@ -1942,6 +1984,26 @@ pub fn tool_definitions() -> Vec<Value> {
                 "type": "object",
                 "properties": {
                     "project": { "type": "string", "description": "Optional project scope." }
+                },
+                "additionalProperties": false
+            }
+        }),
+        json!({
+            "name": "koma_notify",
+            "description": "Queue an ephemeral work-cycle completion signal in Koma's data directory (`<data_dir>/signals/`) without modifying `.tasks/` or spawning OS toasts directly. Koma decides delivery based on global settings, per-project PC-local overrides, window focus, and fullscreen/Quiet Hours state. Returns the queued NotifySignal JSON.",
+            "annotations": local_write_annotations(false),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
+                    "subproject": { "type": "string", "description": "Optional subproject ID or name." },
+                    "kind": { "type": "string", "enum": ["work_complete"], "description": "Signal kind (defaults to 'work_complete')." },
+                    "done_count": { "type": "integer", "minimum": 0, "description": "Number of tasks moved to Done during the run." },
+                    "review_count": { "type": "integer", "minimum": 0, "description": "Number of tasks moved to Review during the run." },
+                    "deferred_count": { "type": "integer", "minimum": 0, "description": "Number of tasks deferred back to Pending." },
+                    "remaining_count": { "type": "integer", "minimum": 0, "description": "Number of eligible agent-ready tasks still left." },
+                    "stop_reason": { "type": "string", "enum": ["queue_empty", "limit_reached", "stopped", "blocked"], "description": "Why the work cycle ended." },
+                    "summary": { "type": "string", "description": "Optional one-line human-readable summary." }
                 },
                 "additionalProperties": false
             }
@@ -3125,5 +3187,79 @@ mod tests {
             }),
         ));
         assert!(cleared["task"].get("changelog_icon").is_none());
+    }
+
+    #[test]
+    fn koma_notify_is_safe_and_writes_signal_file() {
+        let dir = TempDir::new().expect("tempdir");
+        let data_dir = dir.path().join("data");
+        let proj = dir.path().join("Koma");
+        let engine = Engine::open(&data_dir.join("koma.db")).expect("open persistent engine");
+        let project = engine.init_project(&proj, "Koma", "KOMA").expect("init");
+        let mut cfg = project.config;
+        cfg.subprojects.push(crate::model::SubprojectDef {
+            id: "sidebar".to_string(),
+            name: "Sidebar".to_string(),
+            folder: None,
+            description: None,
+            icon: None,
+            archived: false,
+        });
+        engine
+            .update_project_config(&project.uid, cfg)
+            .expect("update config");
+
+        let safe_tools = tool_definitions_for(McpOptions {
+            no_destructive: true,
+        });
+        assert!(safe_tools.iter().any(|t| t["name"] == "koma_notify"));
+
+        let res_raw = handle_json_line_with_options(
+            &engine,
+            &proj,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "koma_notify",
+                    "arguments": {
+                        "subproject": "sidebar",
+                        "done_count": 2,
+                        "review_count": 1,
+                        "deferred_count": 0,
+                        "remaining_count": 0,
+                        "stop_reason": "queue_empty",
+                        "summary": "All sidebar tasks finished."
+                    }
+                }
+            })
+            .to_string(),
+            McpOptions {
+                no_destructive: true,
+            },
+        )
+        .expect("koma_notify response");
+        let res: Value = serde_json::from_str(&res_raw).expect("valid json");
+        assert_eq!(res["result"]["isError"], json!(false));
+        let payload = tool_payload(&res["result"]);
+        assert_eq!(payload["kind"], "work_complete");
+        assert_eq!(payload["subproject_id"], "sidebar");
+        assert_eq!(payload["subproject_name"], "Sidebar");
+        assert_eq!(payload["done_count"], 2);
+        assert_eq!(payload["review_count"], 1);
+        assert_eq!(payload["stop_reason"], "queue_empty");
+
+        let drained = engine.drain_notify_signals().expect("drain signals");
+        assert_eq!(drained.len(), 1);
+        assert_eq!(drained[0].id, payload["id"].as_str().unwrap());
+
+        let bad_sub = tool_call(
+            &engine,
+            &proj,
+            "koma_notify",
+            json!({ "subproject": "does-not-exist" }),
+        );
+        assert_eq!(bad_sub["isError"], json!(true));
     }
 }

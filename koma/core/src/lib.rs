@@ -20,6 +20,7 @@ pub mod order;
 pub mod prime;
 pub mod project_icons;
 pub mod releases;
+pub mod signals;
 pub mod similar;
 pub mod skills;
 pub mod sync;

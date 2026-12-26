@@ -22,7 +22,7 @@ Invoking this skill grants pre-authorized permission to plan internally and impl
 
 ## Agent Compatibility
 
-- **Koma tools**: Prefer Koma MCP (`koma_prime`, `koma_list_projects`, `koma_ready_tasks`, `koma_list_tasks`, `koma_get_task`, `koma_update_task`, `koma_create_task`, `koma_list_checks`, `koma_create_check`, `koma_update_check`, `koma_link_check`, `koma_record_check_run`). Fall back to the `koma` CLI (`koma prime`, `koma projects list --json`, `koma ready --json`, `koma list --json`, `koma show <ID> --json`, `koma update`, `koma comment`, `koma create`) only when MCP is unavailable.
+- **Koma tools**: Prefer Koma MCP (`koma_prime`, `koma_list_projects`, `koma_ready_tasks`, `koma_list_tasks`, `koma_get_task`, `koma_update_task`, `koma_create_task`, `koma_list_checks`, `koma_create_check`, `koma_update_check`, `koma_link_check`, `koma_record_check_run`, `koma_notify`). Fall back to the `koma` CLI (`koma prime`, `koma projects list --json`, `koma ready --json`, `koma list --json`, `koma show <ID> --json`, `koma update`, `koma comment`, `koma create`, `koma notify`) only when MCP is unavailable.
 - **`AskUserQuestion`**: Use your harness's interactive option picker when asking a startup question; fall back to numbered plain-text questions when none exists.
 - **`AGENTS.md` / `CLAUDE.md`**: Treat as interchangeable project instruction files.
 - **Commits**: Follow the repository's commit convention (`AGENTS.md` / recent `git log`), defaulting to `[TYPE] - [Short Title] | [brief description]` (or `Routine Update` for doc/routine-only commits), with no co-author trailers, no `--no-verify`, no `--amend`, and no force-push.
@@ -127,7 +127,16 @@ Blocker comment:
 
 ## Step 6: Session Wrap-Up
 
-When the eligible queue is empty, the limit is reached, or the user stops the run, present a concise numbered summary:
+When the eligible queue is empty, the limit is reached, or the user stops the run:
+
+1. If the run processed at least 1 task (completed or deferred) or stopped because of a blocker or limit — **skipping** empty-queue startups and explicit `stop immediately` aborts — call `koma_notify` (or `koma notify` CLI fallback) with:
+   - `project` (and `subproject` if scoped)
+   - `kind: "work_complete"`
+   - `done_count`, `review_count`, `deferred_count`, `remaining_count`
+   - `stop_reason`: `"queue_empty"`, `"limit_reached"`, `"stopped"`, or `"blocked"`
+   - `summary`: concise one-line wrap-up summary.
+   Koma decides delivery (global toggle, per-project PC-local override, focus state, completion chime, taskbar flash, and missed-alert history); `/koma-cycle` inherits this automatically via `/koma-work`.
+2. Present a concise numbered summary:
 
 ```markdown
 ## My Turn

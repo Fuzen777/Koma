@@ -24,6 +24,7 @@ use koma_core::model::{
     TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateProjectInput,
     UpdateSubprojectInput, UpdateTaskInput,
 };
+use koma_core::signals::{NotifyInput, NotifyKind, WorkStopReason};
 use koma_core::similar::SimilarTasksQuery;
 use koma_core::skills::{BundledSkillId, SkillInstallState, SkillTargetId};
 use serde::Serialize;
@@ -252,6 +253,79 @@ enum Command {
         #[arg(long)]
         no_destructive: bool,
     },
+
+    /// Queue an ephemeral work-cycle completion signal for Koma without touching `.tasks/`.
+    Notify(NotifyArgs),
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliNotifyKind {
+    #[value(name = "work_complete", alias = "work-complete")]
+    WorkComplete,
+}
+
+impl From<CliNotifyKind> for NotifyKind {
+    fn from(value: CliNotifyKind) -> Self {
+        match value {
+            CliNotifyKind::WorkComplete => NotifyKind::WorkComplete,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliWorkStopReason {
+    #[value(name = "queue_empty", alias = "queue-empty")]
+    QueueEmpty,
+    #[value(name = "limit_reached", alias = "limit-reached")]
+    LimitReached,
+    Stopped,
+    Blocked,
+}
+
+impl From<CliWorkStopReason> for WorkStopReason {
+    fn from(value: CliWorkStopReason) -> Self {
+        match value {
+            CliWorkStopReason::QueueEmpty => WorkStopReason::QueueEmpty,
+            CliWorkStopReason::LimitReached => WorkStopReason::LimitReached,
+            CliWorkStopReason::Stopped => WorkStopReason::Stopped,
+            CliWorkStopReason::Blocked => WorkStopReason::Blocked,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+struct NotifyArgs {
+    /// Optional subproject ID or name.
+    #[arg(long)]
+    subproject: Option<String>,
+
+    /// Notification kind.
+    #[arg(long, value_enum, default_value_t = CliNotifyKind::WorkComplete)]
+    kind: CliNotifyKind,
+
+    /// Tasks moved to Done during the run.
+    #[arg(long, alias = "done-count", default_value_t = 0)]
+    done: u32,
+
+    /// Tasks moved to Review during the run.
+    #[arg(long, alias = "review-count", default_value_t = 0)]
+    review: u32,
+
+    /// Tasks deferred back to Pending.
+    #[arg(long, alias = "deferred-count", default_value_t = 0)]
+    deferred: u32,
+
+    /// Eligible agent-ready tasks still remaining.
+    #[arg(long, alias = "remaining-count", default_value_t = 0)]
+    remaining: u32,
+
+    /// Reason the work cycle ended.
+    #[arg(long, value_enum)]
+    stop_reason: Option<CliWorkStopReason>,
+
+    /// Optional one-line summary.
+    #[arg(long)]
+    summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -2464,6 +2538,33 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             )?;
             Ok(RenderedOutput::Nothing)
         }
+        Command::Notify(args) => {
+            let (engine, cwd) = open_engine()?;
+            let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
+            let signal = engine.emit_notify_signal(
+                &project.uid,
+                NotifyInput {
+                    kind: args.kind.into(),
+                    subproject: args.subproject,
+                    done_count: args.done,
+                    review_count: args.review,
+                    deferred_count: args.deferred,
+                    remaining_count: args.remaining,
+                    stop_reason: args.stop_reason.map(Into::into),
+                    summary: args.summary,
+                },
+            )?;
+            let human = format!(
+                "Queued {} signal for {} (done: {}, review: {}, deferred: {}, left: {})",
+                koma_core::signals::signal_status_badge(&signal),
+                koma_core::signals::signal_title(&signal),
+                signal.done_count,
+                signal.review_count,
+                signal.deferred_count,
+                signal.remaining_count
+            );
+            RenderedOutput::from_data(signal, human)
+        }
     }
 }
 
@@ -2537,5 +2638,59 @@ mod tests {
         assert_eq!(derive_default_prefix("Enshrouded Mods"), "EM");
         assert_eq!(derive_default_prefix("Kotodama"), "KOTO");
         assert_eq!(derive_default_prefix("---"), "TASK");
+    }
+
+    #[test]
+    fn notify_command_parses_aliases_and_queues_signal() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let data_dir = dir.path().join("data");
+        let proj = dir.path().join("KomaTest");
+        let engine = Engine::open(&data_dir.join(DB_FILE_NAME)).expect("open engine");
+        let project = engine.init_project(&proj, "KomaTest", "KT").expect("init");
+
+        let cli = Cli::try_parse_from([
+            "koma",
+            "notify",
+            "--done-count",
+            "3",
+            "--review-count",
+            "1",
+            "--deferred",
+            "2",
+            "--remaining",
+            "4",
+            "--stop-reason",
+            "limit_reached",
+            "--summary",
+            "Paused at limit.",
+        ])
+        .expect("parse notify cli");
+        let Command::Notify(args) = cli.command else {
+            panic!("expected Notify command");
+        };
+        let signal = engine
+            .emit_notify_signal(
+                &project.uid,
+                NotifyInput {
+                    kind: args.kind.into(),
+                    subproject: args.subproject,
+                    done_count: args.done,
+                    review_count: args.review,
+                    deferred_count: args.deferred,
+                    remaining_count: args.remaining,
+                    stop_reason: args.stop_reason.map(Into::into),
+                    summary: args.summary,
+                },
+            )
+            .expect("emit signal");
+        assert_eq!(signal.done_count, 3);
+        assert_eq!(signal.review_count, 1);
+        assert_eq!(signal.deferred_count, 2);
+        assert_eq!(signal.remaining_count, 4);
+        assert_eq!(signal.stop_reason, Some(WorkStopReason::LimitReached));
+
+        let drained = engine.drain_notify_signals().expect("drain");
+        assert_eq!(drained.len(), 1);
+        assert_eq!(drained[0].id, signal.id);
     }
 }

@@ -1806,6 +1806,16 @@ pub struct AppSettings {
     /// Notify when a task enters Review while Koma is unfocused.
     #[serde(default = "default_true")]
     pub notify_review_ready: bool,
+    /// Global default: notify when an autonomous work cycle finishes.
+    #[serde(default = "default_true")]
+    pub notify_work_complete: bool,
+    /// Global-only: play the ascending 3-note completion chime independently of general toast sound.
+    #[serde(default = "default_true")]
+    pub notify_work_complete_sound: bool,
+    /// Per-project PC-local override for work-cycle completion alerts (omitted = use global default).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, bool>>")]
+    pub notify_work_complete_projects: BTreeMap<String, bool>,
     /// Statuses, types and labels every project inherits (KOMA-061).
     #[serde(default)]
     pub global_taxonomy: GlobalTaxonomy,
@@ -1919,6 +1929,9 @@ impl Default for AppSettings {
             notification_keep_history: true,
             notify_sync_divergence: true,
             notify_review_ready: true,
+            notify_work_complete: true,
+            notify_work_complete_sound: true,
+            notify_work_complete_projects: BTreeMap::new(),
             global_taxonomy: GlobalTaxonomy::default(),
             global_fingerprint_history: Vec::new(),
             default_template: None,
@@ -1933,6 +1946,17 @@ impl Default for AppSettings {
             command_center_projects: Vec::new(),
             keybinds: BTreeMap::new(),
         }
+    }
+}
+
+impl AppSettings {
+    /// Resolves whether work-cycle completion alerts should fire for `project_uid`
+    /// (PC-local override wins over global default).
+    pub fn should_notify_work_complete(&self, project_uid: &str) -> bool {
+        self.notify_work_complete_projects
+            .get(project_uid)
+            .copied()
+            .unwrap_or(self.notify_work_complete)
     }
 }
 
@@ -2724,5 +2748,33 @@ mod tests {
         assert!(encoded.contains("\"types\""));
         let decoded: CustomBoardColumn = serde_json::from_str(&encoded).unwrap();
         assert_eq!(decoded, configured);
+    }
+
+    #[test]
+    fn work_complete_notification_settings_default_omit_empty_and_resolve_overrides() {
+        let mut settings = AppSettings::default();
+        assert!(settings.notify_work_complete);
+        assert!(settings.notify_work_complete_sound);
+        assert!(settings.notify_work_complete_projects.is_empty());
+        assert!(settings.should_notify_work_complete("proj-a"));
+
+        let encoded = serde_json::to_string(&settings).unwrap();
+        assert!(!encoded.contains("notify_work_complete_projects"));
+
+        settings
+            .notify_work_complete_projects
+            .insert("proj-muted".to_string(), false);
+        settings
+            .notify_work_complete_projects
+            .insert("proj-forced".to_string(), true);
+
+        assert!(settings.should_notify_work_complete("proj-default"));
+        assert!(!settings.should_notify_work_complete("proj-muted"));
+        assert!(settings.should_notify_work_complete("proj-forced"));
+
+        settings.notify_work_complete = false;
+        assert!(!settings.should_notify_work_complete("proj-default"));
+        assert!(!settings.should_notify_work_complete("proj-muted"));
+        assert!(settings.should_notify_work_complete("proj-forced"));
     }
 }

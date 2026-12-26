@@ -150,6 +150,10 @@ impl Engine {
         &self.self_writes
     }
 
+    pub fn data_dir(&self) -> Option<&Path> {
+        self.data_dir.as_deref()
+    }
+
     pub(crate) fn lock_io(&self) -> KomaResult<std::sync::MutexGuard<'_, ()>> {
         self.io_lock
             .lock()
@@ -2395,6 +2399,75 @@ impl Engine {
             .ok()
             .flatten()
             .map(|project| project.name)
+    }
+
+    /// Creates and persists an ephemeral work-cycle notification signal in `<data_dir>/signals/`.
+    pub fn emit_notify_signal(
+        &self,
+        project_uid: &str,
+        input: crate::signals::NotifyInput,
+    ) -> KomaResult<crate::signals::NotifySignal> {
+        let project = self.require_project(project_uid)?;
+        let (subproject_id, subproject_name) = match input
+            .subproject
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(sel) => {
+                let Some(sub) = project.config.subproject(sel) else {
+                    let valid: Vec<&str> = project
+                        .config
+                        .subprojects
+                        .iter()
+                        .map(|s| s.id.as_str())
+                        .collect();
+                    let hint = if valid.is_empty() {
+                        "this project has no subprojects".to_string()
+                    } else {
+                        format!("valid subprojects: {}", valid.join(", "))
+                    };
+                    return Err(KomaError::Validation(format!(
+                        "Unknown subproject '{sel}' in project '{}' ({hint})",
+                        project.name
+                    )));
+                };
+                (Some(sub.id.clone()), Some(sub.name.clone()))
+            }
+            None => (None, None),
+        };
+        let summary = input
+            .summary
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let signal = crate::signals::NotifySignal {
+            id: Uuid::new_v4().to_string(),
+            kind: input.kind,
+            project_uid: project.uid,
+            project_name: project.name,
+            project_prefix: project.prefix,
+            subproject_id,
+            subproject_name,
+            done_count: input.done_count,
+            review_count: input.review_count,
+            deferred_count: input.deferred_count,
+            remaining_count: input.remaining_count,
+            stop_reason: input.stop_reason,
+            summary,
+            created_at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        };
+        if let Some(dir) = self.data_dir.as_deref() {
+            crate::signals::write_signal(dir, &signal)?;
+        }
+        Ok(signal)
+    }
+
+    /// Reads and removes any queued signal files from `<data_dir>/signals/`.
+    pub fn drain_notify_signals(&self) -> KomaResult<Vec<crate::signals::NotifySignal>> {
+        match self.data_dir.as_deref() {
+            Some(dir) => crate::signals::drain_signals(dir),
+            None => Ok(Vec::new()),
+        }
     }
 
     pub(crate) fn require_project(&self, project_uid: &str) -> KomaResult<StoredProject> {

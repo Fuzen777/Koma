@@ -82,7 +82,30 @@ export function ProjectSettingsView({
       : projectPrefs.hide_empty_triage_column
         ? "hide"
         : "show"
+  const workCompleteOverride = settings?.notify_work_complete_projects?.[project.uid]
+  const workCompleteMode: "global" | "notify" | "mute" =
+    workCompleteOverride === undefined ? "global" : workCompleteOverride ? "notify" : "mute"
   const layoutOptions = customLayoutOptions([project.config])
+
+  const saveWorkCompleteMode = (mode: "global" | "notify" | "mute") => {
+    const nextMap = { ...(settings?.notify_work_complete_projects ?? {}) }
+    if (mode === "global") {
+      delete nextMap[project.uid]
+    } else {
+      nextMap[project.uid] = mode === "notify"
+    }
+    patchSettings.mutate(
+      { notify_work_complete_projects: nextMap },
+      {
+        onError: (error) =>
+          pushToast({
+            tone: "error",
+            title: strings.notifications.workCompleteSaveFailedTitle,
+            message: formatApiError(error),
+          }),
+      },
+    )
+  }
 
   const saveTriageMode = (mode: "global" | "hide" | "show") => {
     const nextValue = mode === "global" ? undefined : mode === "hide"
@@ -180,6 +203,30 @@ export function ProjectSettingsView({
             {strings.settings.projectHideEmptyTriageHint}{" "}
             {strings.settings.triageGlobalDefaultSummary(
               settings?.hide_empty_triage_column ?? true,
+            )}
+          </p>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+        <h2 className="text-sm font-semibold text-fg">
+          {strings.notifications.projectWorkCompleteHeading}
+        </h2>
+        <div className="flex flex-col gap-1.5">
+          <SegmentedControl<"global" | "notify" | "mute">
+            label={strings.notifications.projectWorkCompleteLabel}
+            options={[
+              { value: "global", label: strings.notifications.projectWorkCompleteModes.global },
+              { value: "notify", label: strings.notifications.projectWorkCompleteModes.notify },
+              { value: "mute", label: strings.notifications.projectWorkCompleteModes.mute },
+            ]}
+            value={workCompleteMode}
+            onChange={saveWorkCompleteMode}
+          />
+          <p className="text-xs text-fg-muted">
+            {strings.notifications.projectWorkCompleteHint}{" "}
+            {strings.notifications.workCompleteGlobalDefaultSummary(
+              settings?.notify_work_complete ?? true,
             )}
           </p>
         </div>
