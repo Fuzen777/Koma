@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-175",
+  "aliases": [],
+  "title": "Support Quit-For-Publish Signal When Koma Runs in Tray",
+  "description": "## Steps to Reproduce\n\n1. Enable Koma's system tray icon and close-to-tray behavior (or leave Koma hidden in the tray).\n2. Run `Scripts\\Koma - Build-Portable.cmd` (which invokes `Apps/Publish-Portable.ps1`).\n\n## Expected\n\n`Publish-Portable.ps1` sends a `--quit-for-publish=<pid>` signal (matching Tsundoku, Hodoku, and Shirei), Koma bypasses close-to-tray and exits cleanly, `Publish-Portable.ps1` swaps `Koma.exe` and `cli\\koma.exe` (renaming any MCP-locked `cli\\koma.exe` to `.old` as already supported), and Koma relaunches cleanly.\n\n## Actual\n\n`Publish-Portable.ps1` only sends `CloseMainWindow()` to Koma. When close-to-tray is enabled, `koma/src-tauri/src/lib.rs` intercepts `CloseRequested` and hides the window to the tray instead of exiting; when Koma is already hidden in the tray, `MainWindowHandle` is `0`, so the close request is ignored and publish times out after 15 seconds.",
+  "type": "bug",
+  "status": "review",
+  "priority": 6,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "APPS-018"
+  ],
+  "comments": [
+    {
+      "id": "fcd95f54-8226-410d-b12c-43adfc7244b5",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\nAccepted as *Already Clear* without grilling.\n\n**Current state**: `Apps/Publish-Portable.ps1` sends `--quit-for-publish=<pid>` only to Tsundoku, Shirei, and Hodoku, falling back to `CloseMainWindow()` for Koma. In `Koma/koma/src-tauri/src/lib.rs` and `tray.rs`, `CloseRequested` hides to tray when close-to-tray is enabled (and a hidden tray window has no `MainWindowHandle`), causing publish swaps to time out after 15 s. `Publish-Portable.ps1` already handles MCP-locked `cli\\koma.exe` via `.old` rename.\n\n**Assumed, not discussed**: Add `'Koma'` to the `--quit-for-publish=<pid>` branch in `Apps/Publish-Portable.ps1`. In `Koma/koma/src-tauri/src/lib.rs`, handle `--quit-for-publish=<pid>` inside `tauri_plugin_single_instance::init` (matching `std::process::id()`, setting `TrayRuntime.quit_requested = true`, clearing desktop notifications, and calling `app.exit(0)`) and exit immediately in `setup` if a cold-launched process receives `--quit-for-publish=...` after the original already closed.\n\n**Effort (`s`)**: Small, self-contained 2-file fix mirroring the existing Tsundoku, Hodoku, and Shirei pattern.",
+      "created_at": "2026-12-26T04:14:24Z",
+      "updated_at": "2026-12-26T04:14:24Z"
+    },
+    {
+      "id": "7e6aa895-fbde-49eb-9982-27fdee6dfdbd",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Koma quits when a publish asks it to with `--quit-for-publish=<pid>`, even from the tray, through the same path as the tray's Quit (v0.1.164). `Apps/Publish-Portable.ps1` now sends that request to Koma, including in its administrator helper. A request that names another process is ignored, and one that arrives after Koma has closed exits without opening a window.\n- **Verification**: New unit tests cover matching, malformed and ordinary launches. The full Rust and frontend checks pass, and the publish script parses. Still to do: a real quit of the installed app, which I will test with the portable build at the end of this session. The task stays in Review until then.\n- **Decided autonomously**: Copies older than v0.1.164 don't know the request, so the script also closes Koma's window after 3 seconds. Left out of the user-facing changelog because it only affects publishing.",
+      "created_at": "2026-12-26T14:27:21Z",
+      "updated_at": "2026-12-26T14:27:21Z"
+    }
+  ],
+  "effort": "s",
+  "template": "bug",
+  "created_version": "0.1.160",
+  "review_since": "2026-12-26T14:27:21Z",
+  "include_in_changelog": false,
+  "created_at": "2026-12-26T03:35:48Z",
+  "updated_at": "2026-12-26T14:27:21Z",
+  "closed_at": null
+}

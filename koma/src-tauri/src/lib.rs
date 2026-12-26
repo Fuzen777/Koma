@@ -5,6 +5,7 @@ mod cli_path;
 mod commands;
 mod events;
 mod notifications;
+mod publish;
 mod tray;
 
 use std::sync::atomic::Ordering;
@@ -41,7 +42,11 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if !autostart::has_minimized_arg(&args) {
+            if publish::is_quit_request(&args) {
+                if publish::is_quit_request_for(&args, std::process::id()) {
+                    tray::quit(app);
+                }
+            } else if !autostart::has_minimized_arg(&args) {
                 tray::focus_main_window(app);
             }
         }))
@@ -90,6 +95,11 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            // The copy a publish asked to quit was already gone, so this launch has nothing to do.
+            if publish::is_quit_request(std::env::args()) {
+                app.handle().exit(0);
+                return Ok(());
+            }
             let started_minimized = autostart::has_minimized_arg(std::env::args());
             let build = BuildKind::current();
             let data_dir = resolve_data_dir(build)?;

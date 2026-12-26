@@ -7,6 +7,7 @@ use koma_core::engine::Engine;
 use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
 
 pub const TRAY_ID: &str = "koma-tray";
 const MENU_OPEN: &str = "tray-open";
@@ -89,6 +90,15 @@ pub fn focus_main_window(app: &AppHandle) {
     }
 }
 
+/// Exits Koma for good, past close-to-tray.
+pub fn quit(app: &AppHandle) {
+    app.fuzen_clear_notifications();
+    if let Some(runtime) = app.try_state::<TrayRuntime>() {
+        runtime.quit_requested.store(true, Ordering::SeqCst);
+    }
+    app.exit(0);
+}
+
 /// Left-click tray behavior: hide when already visible and focused, otherwise restore and focus.
 pub fn toggle_or_focus_main_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
@@ -160,14 +170,7 @@ pub fn sync_tray(
                 focus_main_window(app);
                 let _ = app.emit(crate::events::EVENT_TRAY_NEW_TASK, ());
             }
-            MENU_QUIT => {
-                use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
-                app.fuzen_clear_notifications();
-                app.state::<TrayRuntime>()
-                    .quit_requested
-                    .store(true, Ordering::SeqCst);
-                app.exit(0);
-            }
+            MENU_QUIT => quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
