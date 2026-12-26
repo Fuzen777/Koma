@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-173",
+  "aliases": [],
+  "title": "Update Fuzen-UI Repo URLs to Fuzen-Kit",
+  "description": "`Fuzen777/Fuzen-UI` was renamed to `Fuzen777/Fuzen-Kit`. The npm package name (`@fuzen/ui`), release tarball name (`fuzen-ui-X.Y.Z.tgz`), and `tauri-plugin-fuzen-*` crate names are unchanged; GitHub redirects keep existing lockfiles working in the meantime.\n\nWhen the working tree is ready, update `Fuzen-UI` references to `Fuzen-Kit` in:\n- `koma/package.json` (and `koma/package-lock.json`)\n- `koma/src-tauri/Cargo.toml` (and `koma/Cargo.lock`)\n- `AGENTS.md`\n- `FEATURES.md`",
+  "type": "chore",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "36407af0-6f30-44ca-bbd8-3578cad18a1e",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\nAccepted as *Already Clear*.\n\n**Current state**: Only `koma/package.json`, `koma/package-lock.json`, `koma/src-tauri/Cargo.toml` and `koma/Cargo.lock` still name `Fuzen-UI` (tracked files, `.tasks/` aside). `AGENTS.md` and `FEATURES.md` no longer do.\n\n**Assumed, not discussed**: Keep the pinned v0.7.0 and change only the repository address. Moving to a newer Fuzen-Kit belongs to KOMA-174, which another thread handles; check whether it already changed these lines before starting.\n\n**Effort (`xs`)**: Address change in four files plus lockfile verification.",
+      "created_at": "2026-12-26T14:18:15Z",
+      "updated_at": "2026-12-26T14:18:15Z"
+    },
+    {
+      "id": "060b89a1-0a3f-4960-9362-eb946db57b5d",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: The npm and Cargo manifests and lockfiles now point to `Fuzen777/Fuzen-Kit`, still pinned to v0.7.0 (v0.1.161).\n- **Verification**: The release file resolves at the new address, `npm ci --dry-run` and `cargo metadata --locked` succeed, and the locked commit matches the v0.7.0 tag. Formatting, Clippy, Rust tests, type-check, ESLint and Vitest all pass.",
+      "created_at": "2026-12-26T14:20:36Z",
+      "updated_at": "2026-12-26T14:20:36Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "chore",
+  "created_version": "0.1.160",
+  "done_version": "0.1.161",
+  "include_in_changelog": false,
+  "created_at": "2026-12-26T01:15:15Z",
+  "updated_at": "2026-12-26T14:20:36Z",
+  "closed_at": "2026-12-26T14:20:36Z"
+}

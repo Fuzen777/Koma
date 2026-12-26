@@ -2179,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "koma-cli"
-version = "0.1.160"
+version = "0.1.161"
 dependencies = [
  "clap",
  "koma-core",
@@ -2190,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "koma-core"
-version = "0.1.160"
+version = "0.1.161"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2209,7 +2209,7 @@ dependencies = [
 
 [[package]]
 name = "koma-desktop"
-version = "0.1.160"
+version = "0.1.161"
 dependencies = [
  "koma-core",
  "serde",
@@ -4174,7 +4174,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-fuzen-notifications"
 version = "0.7.0"
-source = "git+https://github.com/Fuzen777/Fuzen-UI?tag=v0.7.0#7fda705e73722b8e931456126553b617650d5bf6"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.7.0#7fda705e73722b8e931456126553b617650d5bf6"
 dependencies = [
  "serde",
  "tauri",
@@ -4185,7 +4185,7 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-fuzen-title-bar"
 version = "0.7.0"
-source = "git+https://github.com/Fuzen777/Fuzen-UI?tag=v0.7.0#7fda705e73722b8e931456126553b617650d5bf6"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.7.0#7fda705e73722b8e931456126553b617650d5bf6"
 dependencies = [
  "serde",
  "tauri",
