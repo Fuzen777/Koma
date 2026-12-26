@@ -7,13 +7,8 @@ import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
 import { clampMenuPosition } from "../menuPosition"
 import { POPOVER_MOTION } from "../motion"
 import { SIDEBAR_ACTIVITY_SCOPES, isSidebarSortFilterActive } from "../projectOrder"
+import { PROJECT_SORT_OPTIONS } from "../projectSortOptions"
 import { strings } from "../strings"
-
-const SORT_OPTIONS: ReadonlyArray<{ value: ProjectSort; label: string }> = [
-  { value: "manual", label: strings.projectSort.manual },
-  { value: "last_activity", label: strings.projectSort.lastActivity },
-  { value: "alphabetical", label: strings.projectSort.alphabetical },
-]
 
 function sortLabel(sort: ProjectSort): string {
   switch (sort) {
@@ -170,7 +165,7 @@ export function SidebarProjectFilterPopover({
                       {strings.projectSort.sortByHeading}
                     </p>
                     <div className="flex flex-col gap-0.5">
-                      {SORT_OPTIONS.map((option) => {
+                      {PROJECT_SORT_OPTIONS.map((option) => {
                         const selected = projectSort === option.value
                         return (
                           <button

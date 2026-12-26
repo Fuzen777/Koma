@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-179",
+  "aliases": [],
+  "title": "Add Context Menu to Empty Sidebar Space",
+  "description": "## Goal\n\nMake it useful, open to suggestions. Could supersede expand/collapse all from @KOMA-178\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 7000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-178"
+  ],
+  "comments": [
+    {
+      "id": "1a4f0d7c-6dcb-44e0-a6ac-b9614d432a6d",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Menu contents**: Expand All, Collapse All, Sort By (submenu), Rescan Projects, All Projects, Global Settings.\n2. **Expand All / Collapse All**: Live only in this menu, superseding the buttons proposed in KOMA-178.\n\n**Current state**: `koma/src/components/Sidebar.tsx` already uses the shared `ContextMenu` with submenus for projects, and already receives handlers for sorting, rescanning, All Projects and Global Settings. Expanding or collapsing everything needs one new handler over `sidebar_collapsed_projects`.\n\n**Assumed, not discussed**: The menu opens on empty space in the project list. Project and subproject rows keep their own menus. Expand All and Collapse All are disabled when they would change nothing, and the current sort is marked in the submenu.\n\n**Effort (`s`)**: One menu built from existing parts.",
+      "created_at": "2026-12-26T14:18:16Z",
+      "updated_at": "2026-12-26T14:18:16Z"
+    },
+    {
+      "id": "e0bc1ca5-cac5-447c-84d4-1fd14cc6ee54",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Right-clicking empty space in the project list opens a menu with Expand All, Collapse All, Sort By, Rescan Projects, All Projects and Global Defaults (v0.1.163).\n- **Verification**: New unit tests cover which projects expand or collapse. In the browser preview, the menu contents, Expand All, Collapse All and the Sort By submenu worked, and a subproject row still opened its own menu. The full Rust and frontend checks pass.\n- **Decided autonomously**: The last item is labeled Global Defaults rather than Global Settings, to match the button on the Projects page. Right-clicking the Projects heading opens the menu too, so it stays reachable when the list is full. Expand All and Collapse All apply to the projects listed and are disabled in the icon-only sidebar.",
+      "created_at": "2026-12-26T14:25:38Z",
+      "updated_at": "2026-12-26T14:25:38Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.160",
+  "done_version": "0.1.163",
+  "changelog_entry": "**Sidebar Menu** - Right-click empty space in the project list to expand or collapse every project, change the sort, rescan projects, or open All Projects and Global Defaults.",
+  "created_at": "2026-12-26T05:49:21Z",
+  "updated_at": "2026-12-26T14:25:38Z",
+  "closed_at": "2026-12-26T14:25:38Z"
+}

@@ -26,6 +26,8 @@ export const strings = {
     allProjects: "All Projects",
     allProjectsTooltip: "All Projects (Right-click for Global Defaults)",
     rescanProjects: "Rescan Projects",
+    expandAll: "Expand All",
+    collapseAll: "Collapse All",
     noProjects: "No tracked projects yet.",
     noMatchingProjects: (scopeLabel: string) => `No projects with tasks in ${scopeLabel}.`,
     noMatchingOpenProjects: "No projects with open tasks.",

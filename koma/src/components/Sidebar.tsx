@@ -11,10 +11,14 @@ import {
   type LucideIcon,
   AlertTriangle,
   Archive,
+  ArrowUpDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   FileText,
   FolderOpen,
+  Globe,
   LayoutDashboard,
   LayoutGrid,
   PackagePlus,
@@ -70,6 +74,8 @@ import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { canDragReorderProject } from "../projectOrder"
 import { createProjectRowClicks } from "../projectRowClick"
+import { PROJECT_SORT_OPTIONS } from "../projectSortOptions"
+import { getSidebarCollapseTargets } from "../sidebarCollapse"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon, SubprojectIcon } from "./ProjectIcon"
 import { SidebarProjectFilterPopover } from "./SidebarProjectFilterPopover"
@@ -88,6 +94,7 @@ interface SidebarProps {
   onSetWidth: (width: number | null) => void
   collapsedProjectUids: ReadonlyArray<string>
   onToggleProjectSubprojects: (projectUid: string) => void
+  onSetProjectsCollapsed: (projectUids: string[], collapse: boolean) => void
   route: Route
   projects: ProjectSummary[]
   totalProjectCount: number
@@ -420,6 +427,7 @@ export function Sidebar({
   onSetWidth,
   collapsedProjectUids,
   onToggleProjectSubprojects,
+  onSetProjectsCollapsed,
   route,
   projects,
   totalProjectCount,
@@ -459,6 +467,7 @@ export function Sidebar({
     x: number
     y: number
   } | null>(null)
+  const [listMenu, setListMenu] = useState<MenuPoint | null>(null)
   const [subprojectDialog, setSubprojectDialog] = useState<{
     project: ProjectSummary
     subproject: SubprojectDef | null
@@ -756,6 +765,84 @@ export function Sidebar({
       ],
     },
   ]
+
+  const collapseTargets = getSidebarCollapseTargets(projects, collapsedProjectUids)
+  const listMenuGroups: ContextMenuGroup[] = [
+    {
+      id: "collapse",
+      items: [
+        {
+          id: "expand-all",
+          label: strings.sidebar.expandAll,
+          icon: <ChevronsUpDown className="size-3.5" aria-hidden="true" />,
+          disabled: collapsed || collapseTargets.toExpand.length === 0,
+          onSelect: () => onSetProjectsCollapsed(collapseTargets.toExpand, false),
+        },
+        {
+          id: "collapse-all",
+          label: strings.sidebar.collapseAll,
+          icon: <ChevronsDownUp className="size-3.5" aria-hidden="true" />,
+          disabled: collapsed || collapseTargets.toCollapse.length === 0,
+          onSelect: () => onSetProjectsCollapsed(collapseTargets.toCollapse, true),
+        },
+      ],
+    },
+    {
+      id: "list",
+      items: [
+        {
+          id: "sort-by",
+          label: strings.projectSort.sortByHeading,
+          icon: <ArrowUpDown className="size-3.5" aria-hidden="true" />,
+          submenu: PROJECT_SORT_OPTIONS.map((option) => ({
+            id: `sort-${option.value}`,
+            label: option.label,
+            isCurrent: option.value === projectSort,
+            onSelect: () => onSetProjectSort(option.value),
+          })),
+        },
+        {
+          id: "rescan",
+          label: strings.sidebar.rescanProjects,
+          icon: <RefreshCw className="size-3.5" aria-hidden="true" />,
+          disabled: isRescanning,
+          onSelect: onRescanProjects,
+        },
+      ],
+    },
+    {
+      id: "pages",
+      items: [
+        {
+          id: "all-projects",
+          label: strings.sidebar.allProjects,
+          icon: <LayoutGrid className="size-3.5" aria-hidden="true" />,
+          onSelect: onSelectProjects,
+        },
+        {
+          id: "global-defaults",
+          label: strings.globalSettings.headerButton,
+          icon: <Globe className="size-3.5" aria-hidden="true" />,
+          onSelect: onSelectGlobalSettings,
+        },
+      ],
+    },
+  ]
+
+  /** Rows and buttons keep their own menus, and portaled popovers are not part of the list. */
+  const openListMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    const target = event.target
+    if (
+      !(target instanceof Element) ||
+      !event.currentTarget.contains(target) ||
+      target.closest("button")
+    ) {
+      return
+    }
+    event.preventDefault()
+    setListMenu({ x: event.clientX, y: event.clientY })
+  }
+
   const isCommandCenter = route.kind === "command-center"
   const isTemplates = route.kind === "templates"
   const isSettings = route.kind === "settings"
@@ -824,7 +911,7 @@ export function Sidebar({
           />
         </nav>
 
-        <div className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col" onContextMenu={openListMenu}>
           {!collapsed ? (
             <div className="mb-1 flex items-center justify-between gap-1">
               <h2 className="flex h-6 min-w-0 flex-1 items-center px-2 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
@@ -1010,6 +1097,18 @@ export function Sidebar({
                 ? subprojectMenuGroups(projectMenu.project, projectMenu.subproject)
                 : projectMenuGroups(projectMenu.project)
             }
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {listMenu ? (
+          <ContextMenu
+            key="sidebar-list-menu"
+            x={listMenu.x}
+            y={listMenu.y}
+            onClose={() => setListMenu(null)}
+            groups={listMenuGroups}
           />
         ) : null}
       </AnimatePresence>

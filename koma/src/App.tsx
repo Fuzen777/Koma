@@ -102,6 +102,7 @@ import {
   useGlobalShortcuts,
   type ShortcutHandlers,
 } from "./shortcuts"
+import { withProjectsCollapsed } from "./sidebarCollapse"
 import { strings } from "./strings"
 import {
   activeSubprojectForNewTask,
@@ -660,6 +661,21 @@ function KomaShell({
         sidebar_collapsed_projects: collapsedProjectUids.includes(projectUid)
           ? collapsedProjectUids.filter((uid) => uid !== projectUid)
           : [...collapsedProjectUids, projectUid],
+      })
+    },
+    [patchSettings, settings, collapsedProjectUids],
+  )
+  const setProjectsCollapsed = useCallback(
+    (projectUids: string[], collapse: boolean) => {
+      if (!settings) {
+        return
+      }
+      patchSettings.mutate({
+        sidebar_collapsed_projects: withProjectsCollapsed(
+          collapsedProjectUids,
+          projectUids,
+          collapse,
+        ),
       })
     },
     [patchSettings, settings, collapsedProjectUids],
@@ -1622,6 +1638,7 @@ function KomaShell({
             onSetWidth={handleSetSidebarWidth}
             collapsedProjectUids={collapsedProjectUids}
             onToggleProjectSubprojects={toggleProjectSubprojectsCollapsed}
+            onSetProjectsCollapsed={setProjectsCollapsed}
             route={nav.route}
             projects={sidebarProjects}
             totalProjectCount={visibleProjects.length}
