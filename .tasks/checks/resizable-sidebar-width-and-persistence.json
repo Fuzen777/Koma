@@ -2,8 +2,69 @@
   "schema_version": 1,
   "id": "resizable-sidebar-width-and-persistence",
   "title": "Resizable Sidebar Width and Persistence",
-  "steps": "1. Drag the right edge of the sidebar wider and narrower; verify it clamps between 180 px and 420 px without auto-collapsing.\n2. Narrow the application window and confirm the sidebar caps at 45% of the viewport width.\n3. Collapse the sidebar and verify the resize handle disappears; re-expand and verify the custom width returns.\n4. Restart Koma and confirm the custom width persists.\n5. Focus the handle and test ArrowLeft/ArrowRight stepping, then double-click (or press Enter) to reset to 240 px.",
-  "expected": "Dragging resizes smoothly without lag, clamped to 180–420 px and 45% of the viewport width; dragging stops at 180 px without auto-collapsing; handle is hidden while collapsed; custom width survives collapse/expand and restart; double-click and Enter reset to 240 px; arrow keys step by 16 px.",
+  "sections": {
+    "main": [
+      {
+        "header": "Drag Resize & Limits",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Drag the right edge of the sidebar wider and narrower.",
+            "expected": "Resizing feels smooth without lag and clamps between 180 px and 420 px."
+          },
+          {
+            "id": "m-2",
+            "text": "Drag the sidebar edge past the minimum width.",
+            "expected": "Dragging stops at 180 px without auto-collapsing the sidebar."
+          }
+        ]
+      },
+      {
+        "header": "Collapse & Persistence",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Collapse the sidebar, then re-expand it.",
+            "expected": "The resize handle is hidden while collapsed, and the custom width returns after re-expanding."
+          },
+          {
+            "id": "m-4",
+            "text": "Restart Koma after setting a custom sidebar width.",
+            "expected": "The custom width persists across restarts."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Viewport Cap & Controls",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Narrow the application window while the sidebar is wide.",
+            "expected": "The sidebar width caps at 45% of the viewport width."
+          },
+          {
+            "id": "s-2",
+            "text": "Focus the resize handle and press ArrowLeft and ArrowRight.",
+            "expected": "Each press steps the sidebar width by 16 px."
+          },
+          {
+            "id": "s-3",
+            "text": "Double-click the resize handle.",
+            "expected": "The sidebar resets to 240 px."
+          },
+          {
+            "id": "s-4",
+            "text": "Focus the resize handle and press Enter.",
+            "expected": "The sidebar resets to 240 px."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-152"
   ],
@@ -18,5 +79,5 @@
     }
   ],
   "created_at": "2026-12-25T01:33:54Z",
-  "updated_at": "2026-12-25T01:33:54Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

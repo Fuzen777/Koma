@@ -2,12 +2,42 @@
   "schema_version": 1,
   "id": "single-parked-status",
   "title": "Single Parked Status",
-  "steps": "Start the new Koma once. Open the Parked view of the Koma project, the Global configuration and a project's settings.",
-  "expected": "One Parked status everywhere (no Later or In Consideration status). Formerly In Consideration tasks (e.g. KOMA-083) are Parked with Maybe; formerly Later tasks are Parked with Later. Labels: Quick Win, Conditional, Maybe, Later, Design, Agent Ready, Breaking Change, with no If Necessary or In Consideration left.",
+  "sections": {
+    "main": [
+      {
+        "header": "Parked Status Migration",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Start the built Koma app once and open the Parked view of the Koma project.",
+            "expected": "There is one Parked status and no Later or In Consideration status."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect formerly In Consideration tasks such as KOMA-083 and formerly Later tasks in the Parked view.",
+            "expected": "Formerly In Consideration tasks are Parked with the Maybe label, and formerly Later tasks are Parked with the Later label."
+          }
+        ]
+      },
+      {
+        "header": "Global and Project Settings",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open Global configuration and a project's settings and inspect statuses and labels.",
+            "expected": "Only the Parked status appears with no Later or In Consideration status, and labels list Quick Win, Conditional, Maybe, Later, Design, Agent Ready, and Breaking Change with no If Necessary or In Consideration left."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-091"
   ],
   "runs": [],
   "created_at": "2026-12-06T20:57:29Z",
-  "updated_at": "2026-12-06T20:57:29Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-150",
+  "aliases": [],
+  "title": "Sidebar Project Sorting and Activity Filters",
+  "description": "## Goal\n\nThinking especially about recent activity, possibly with filters. (e.g. recent activity, but only in triage, etc.)\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 10000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "77e6c20c-753e-4f16-bf53-2e66d76d1586",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Sort Modes & Status-Group Filter**:\n   - Extend `ProjectSort` to support `Manual`, `Last Activity`, and `Alphabetical` (`manual` | `last_activity` | `alphabetical`).\n   - Add a sidebar status-group scope/filter (`All`, `Open` [non-`Done`/non-`Parked`], `Triage`, `Pending`, `In Progress`, `Review`; default `All`). When sorting by `Last Activity`, each project's activity timestamp is `MAX(task.updated_at)` across tasks currently in the selected scope (`All` retains today's all-tasks timestamp).\n2. **Hide Empty Projects Toggle**:\n   - Inside the sidebar sort/filter popover, include a **Hide Empty Projects** toggle (default `true`), active whenever a non-`All` status-group filter is chosen.\n   - When enabled, projects with `0` tasks in the active scope are hidden (showing a clear empty state with a 1-click Reset when none match). When disabled, non-matching projects stay visible at the bottom (falling back to manual/name order).\n3. **Persistence & Sync (All Global-Only in `AppSettings`)**:\n   - `project_sort: ProjectSort` (default `manual`) — global-only, persisted across restarts, and shared/synced between the Sidebar and `ProjectsView` (update `ProjectsView`'s `Sort Projects` control to include `Alphabetical`).\n   - `sidebar_activity_scope` (default `all`) and `sidebar_hide_empty_projects: bool` (default `true`) — global-only on `AppSettings`, **sidebar-only** in UI (does not filter `ProjectsView`), persisted across restarts, with an obvious active indicator on the sidebar header trigger and a 1-click **Reset** action.\n4. **Backend Summary Data**:\n   - Extend `ProjectSummary` in `koma/core/src/model.rs` and `koma/core/src/engine.rs` (exported via `ts-rs`, mirrored in `koma/src/standIns.ts`) to provide per-scope last-activity timestamps (`open`, `triage`, `pending`, `active`, `review`, alongside existing `last_activity`) and `pending_count` (joining existing `open_count`, `triage_count`, `active_count`, `review_count`) so sorting and empty-project filtering are exact without extra round-trips.\n\n**Current state**: `koma/src/components/Sidebar.tsx` (lines 578–594) already has a `History` toggle button (`Manual` ↔ `Last Activity`) synced with `koma/src/views/ProjectsView.tsx` (lines 450–459) via `AppSettings.project_sort` (`koma/core/src/model.rs`, `ProjectSort = Manual | LastActivity`) and `arrangeProjects` in `koma/src/projectOrder.ts`. `ProjectSummary.last_activity` in `koma/core/src/engine.rs` (lines 2678–2684) currently computes `MAX(task.updated_at)` across all tasks regardless of status group.\n\n**Assumed, not discussed**:\n- Replace the lone `History` icon in the sidebar `Projects` header with a compact Sort & Filter popover trigger button showing an accent dot/indicator whenever sort ≠ `Manual` or scope ≠ `All`, plus a 1-click Reset.\n- Drag-to-reorder remains enabled only in `Manual` sort when no hide-empty filter is hiding rows (or scope is `All`).\n- Pinned projects stay above the sidebar divider (sorted by the active sort mode, and obeying **Hide Empty Projects** when enabled so e.g. filtering to `Triage` shows only projects needing triage).\n- All new UI labels live in `koma/src/strings.ts` (Title Case for labels, sentence case for empty states/descriptions); update `FEATURES.md` and `koma/src/projectOrder.test.ts` + Rust tests for per-group timestamps.\n- Renamed from \"Sidebar projects sorting\" to \"Sidebar Project Sorting and Activity Filters\" for cleaner Title Case.\n\n**Effort (`m`)**: Spans `ProjectSort` / `AppSettings` / `ProjectSummary` in `koma-core` + `engine.rs` per-group activity & `pending_count` + regenerated `ts-rs` bindings + `projectOrder.ts` sort/filter helpers & tests + `Sidebar.tsx` sort/filter popover + `ProjectsView.tsx` `Alphabetical` option + `standIns.ts` + `strings.ts`.",
+      "created_at": "2026-12-25T00:31:36Z",
+      "updated_at": "2026-12-25T00:31:36Z"
+    },
+    {
+      "id": "e9a03b5d-fa54-47ee-ab35-ce1dd6ee8863",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Extended `ProjectSort` with `Alphabetical`, added `SidebarActivityScope` (`all` | `open` | `triage` | `pending` | `active` | `review`), added global-only `sidebar_activity_scope` (default `all`) and `sidebar_hide_empty_projects` (default `true`) on `AppSettings`, and added `pending_count` plus per-scope `*_last_activity` timestamps on `ProjectSummary` in `koma-core` (`model.rs`, `engine.rs`) with regenerated `ts-rs` bindings.\n  - Updated `projectOrder.ts` with `SIDEBAR_ACTIVITY_SCOPES`, scoped count/timestamp accessors, active-indicator/drag-guard helpers, alphabetical sorting, and scoped filtering with `hideEmpty` support (keeping pinned projects first in their own sorted bucket).\n  - Created `SidebarProjectFilterPopover.tsx` (with active indicator dot, tooltip summary, `Reset`, and scoped `Last Activity` hint), replaced the sidebar `History` icon in `Sidebar.tsx`, added filtered empty-state Reset and drag-reorder gating, synced `Alphabetical` on `ProjectsView.tsx`, kept `ProjectsView` unfiltered in `App.tsx`, aligned `Alt+1..9` project slots to visible sidebar projects, updated `standIns.ts`, `strings.ts`, `projectStats.ts`, test fixtures, and `FEATURES.md`, and bumped patch version to `0.1.138`.\n- **Verification**:\n  - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2 + 8 + 224/1 + 6 passed, including `project_summary_tracks_pending_count_and_scoped_last_activity`).\n  - `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, 51 files / 253 Vitest tests passed) and `npm --prefix koma run build` (`1.25s`).\n  - Created manual check **Sidebar Project Sorting and Activity Filters** with initial agent run evidence and moved task to `Review`.\n- **Decided autonomously**:\n  - Matched `Alt+1..9` slot jumps (`openProjectAtSlot`) to `sidebarProjects` so keyboard slots always match the visible sidebar rows.\n  - Used `project.pending_count ?? ...` in `projectStats.ts` so real summaries use the backend count directly while partial test mocks continue working.",
+      "created_at": "2026-12-25T02:25:51Z",
+      "updated_at": "2026-12-25T02:25:51Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_version": "0.1.127",
+  "review_since": "2026-12-25T02:25:51Z",
+  "changelog_entry": "**Sidebar Project Sorting and Activity Filters** - Added Alphabetical project sorting synced with the Projects page, plus a Sidebar Sort & Filter popover to scope Last Activity and filter projects by status group with Hide Empty Projects and one-click Reset.",
+  "created_at": "2026-12-24T22:30:08Z",
+  "updated_at": "2026-12-25T02:25:51Z",
+  "closed_at": null
+}

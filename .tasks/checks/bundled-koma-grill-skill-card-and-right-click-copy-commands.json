@@ -2,8 +2,84 @@
   "schema_version": 1,
   "id": "bundled-koma-grill-skill-card-and-right-click-copy-commands",
   "title": "Bundled koma-grill Skill Card and Right-Click Copy Commands",
-  "steps": "1. Open Settings > Agent and MCP Setup (and the Setup Wizard Agents step) and inspect the Bundled Agent Skill (koma-grill) card for Shared Agents, Claude Code, and Cursor targets.\\n2. Preview the skill (or Show Diff when an older copy exists), click Install / Update (or Update All), verify Details > Open Backup / Restore Backup, and toggle Refresh Installed Skills After Koma Updates.\\n3. Run `koma skill status` (after publishing via Build-Portable) to verify CLI parity.\\n4. Right-click a pending/active task card (plus a Done card and a Concern to confirm hidden), a sidebar project, and a sidebar subproject, and verify Copy /koma-grill Command copies the expected command with a toast.",
-  "expected": "1. The Bundled Agent Skill card lists Shared Agents (~/.agents), Claude Code (~/.claude), and Cursor (~/.cursor) with Detected badges, accurate CRLF-normalized statuses, diffs on outdated copies, and backup/restore under Details.\\n2. Update All and auto_refresh_skills refresh only already-installed outdated copies and never auto-install missing targets.\\n3. CLI `koma skill status --json` and `koma skill install --json` report matching states.\\n4. Right-clicking non-Done, non-Concern task cards copies `/koma-grill ID - Title`, projects copy `/koma-grill PREFIX`, and subprojects copy `/koma-grill PREFIX Subproject Name`, each confirmed with a toast.",
+  "sections": {
+    "main": [
+      {
+        "header": "Bundled Skill Card",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "After publishing the CLI via Build-Portable, open Settings > Agent and MCP Setup and inspect the Bundled Agent Skill (koma-grill) card.",
+            "expected": "Lists Shared Agents (~/.agents), Claude Code (~/.claude), and Cursor (~/.cursor) with Detected badges and accurate CRLF-normalized statuses."
+          },
+          {
+            "id": "m-2",
+            "text": "Preview the skill (or click Show Diff when an older copy exists), then click Install or Update.",
+            "expected": "Preview or diff renders accurately for outdated copies and the target installs or updates cleanly."
+          },
+          {
+            "id": "m-3",
+            "text": "Open Details and verify Open Backup and Restore Backup, then toggle Refresh Installed Skills After Koma Updates.",
+            "expected": "Backup and restore controls work under Details, and the auto-refresh toggle saves its state."
+          }
+        ]
+      },
+      {
+        "header": "Right-Click Copy Commands",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Right-click a pending or active task card and select Copy /koma-grill Command.",
+            "expected": "Copies /koma-grill ID - Title and shows a confirmation toast."
+          },
+          {
+            "id": "m-5",
+            "text": "Right-click a sidebar project and a sidebar subproject and select Copy /koma-grill Command for each.",
+            "expected": "Project copies /koma-grill PREFIX and subproject copies /koma-grill PREFIX Subproject Name, each confirmed with a toast."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Setup Wizard & Update Safety",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the Setup Wizard Agents step and inspect the Bundled Agent Skill card.",
+            "expected": "Matches the Settings card targets, Detected badges, and statuses."
+          },
+          {
+            "id": "s-2",
+            "text": "With one target outdated and another missing, run Update All and verify auto-refresh behavior.",
+            "expected": "Update All and auto_refresh_skills refresh only already-installed outdated copies and never auto-install missing targets."
+          }
+        ]
+      },
+      {
+        "header": "Hidden Menu Items",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Right-click a Done task card and a Concern task card.",
+            "expected": "Copy /koma-grill Command is hidden on both Done and Concern cards."
+          }
+        ]
+      },
+      {
+        "header": "CLI Parity",
+        "items": [
+          {
+            "id": "s-4",
+            "text": "Run koma skill status, koma skill status --json, and koma skill install --json in a terminal.",
+            "expected": "CLI reports matching target states and install results."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-122"
   ],
@@ -18,5 +94,5 @@
     }
   ],
   "created_at": "2026-12-19T18:10:44Z",
-  "updated_at": "2026-12-19T18:10:44Z"
+  "updated_at": "2026-12-26T01:12:15Z"
 }

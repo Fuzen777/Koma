@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "link-files-to-comments-in-task-drawer",
   "title": "Link Files to Comments in Task Drawer",
-  "steps": "1. Open a task drawer, focus the **Comments** composer, and press `Ctrl+V` with a screenshot or copied file (or click **Paste** / **Link File…**). Confirm it stages under the composer and does **not** attach directly to the task's Files section before posting.\n2. Confirm **Add Comment** stays disabled while the comment text is empty, then enter a note and click **Add Comment**. Confirm the file appears both inline inside the posted comment card and in the **Files** section with a comment author badge.\n3. Click the **Link File…** icon button in an already-posted comment's header and link an existing project file (including one already linked at the task level).\n4. Click the comment badge in the **Files** section and confirm the drawer scrolls to and briefly highlights the originating comment.\n5. Unlink the file from the comment card and confirm the file stays on disk and any separate task-level link remains intact.",
-  "expected": "Pasting or linking files in the comment composer stages them without attaching at the task level; posting saves comment and files together (still requiring non-empty comment text); existing comments allow linking a file from their header; comment-linked files appear both inline in their comment card (open, reveal, relink, unlink) and in the Files section with a clickable comment badge that scrolls to and highlights the originating comment; unlinking a comment link leaves the file on disk and any separate task-level link intact.",
+  "sections": {
+    "main": [
+      {
+        "header": "Composer Staging & Posting",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task drawer, focus the Comments composer, and press Ctrl+V with a screenshot or copied file (or click Paste or Link File…).",
+            "expected": "The file stages under the composer and does not attach directly to the task's Files section before posting."
+          },
+          {
+            "id": "m-2",
+            "text": "Verify Add Comment while the comment text is empty, then enter a note and click Add Comment.",
+            "expected": "Add Comment stays disabled while text is empty; after posting, the comment and file save together and the file appears both inline in the comment card and in the Files section with a comment author badge."
+          }
+        ]
+      },
+      {
+        "header": "Existing Comments & Navigation",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Click the Link File… icon button in an already-posted comment's header and link an existing project file.",
+            "expected": "The file links to the existing comment and shows inline with open, reveal, relink, and unlink actions."
+          },
+          {
+            "id": "m-4",
+            "text": "Click the comment badge in the Files section.",
+            "expected": "The drawer scrolls to and briefly highlights the originating comment."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Overlap & Unlinking",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Link an existing project file to a comment when that same file is already linked at the task level.",
+            "expected": "Both the task-level link and the comment-level link coexist cleanly."
+          },
+          {
+            "id": "s-2",
+            "text": "Unlink the file from the comment card.",
+            "expected": "The file stays on disk and any separate task-level link remains intact."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-127"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-20T02:42:18Z",
-  "updated_at": "2026-12-20T02:42:18Z"
+  "updated_at": "2026-12-26T01:12:20Z"
 }

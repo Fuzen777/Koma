@@ -2,8 +2,74 @@
   "schema_version": 1,
   "id": "look-and-feel-what-s-new-dialog-and-changelog-browser",
   "title": "Look and Feel: What's New Dialog and Changelog Browser",
-  "steps": "0.1.117.\n1. Launch Koma after updating from an earlier version → What's New modal opens showing Previous → Current tiles and user-facing 0.1.117 cards.\n2. Click Full Changelog (or open Settings → About → What's New / header version chip) → History Browser opens with search, Argus Semantic category filters, Expand/Collapse All, and clean unlabeled-bullet fallback on older patches.\n3. Switch between Dark, Light, and Mica/Acrylic backdrops → modal stays solid and legible.\n4. Turn off Show What's New After Updating in Settings → About → preference persists and falls back to a quiet toast on the next upgrade.",
-  "expected": "What's New opens cleanly after upgrading, History Browser filters/searches and collapses smoothly, modal stays solid across Dark/Light/Mica/Acrylic backdrops, and disabling auto-open persists and falls back to a quiet toast.",
+  "sections": {
+    "main": [
+      {
+        "header": "What's New Modal",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Launch Koma.exe at version 0.1.117 after updating from an earlier version.",
+            "expected": "The What's New modal opens automatically showing Previous → Current version tiles and the user-facing 0.1.117 change cards."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Full Changelog inside the What's New modal.",
+            "expected": "The History Browser opens and displays release entries cleanly."
+          }
+        ]
+      },
+      {
+        "header": "History Browser",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Test the search input, Argus Semantic category filters, and Expand/Collapse All controls in the History Browser.",
+            "expected": "Entries search, filter, expand, and collapse smoothly."
+          }
+        ]
+      },
+      {
+        "header": "Auto-Open Preference",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Turn off Show What's New After Updating in Settings → About, then restart or trigger the next upgrade.",
+            "expected": "The preference persists and upgrades fall back to a quiet toast instead of auto-opening the modal."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Entry Points & Legacy Content",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the History Browser via Settings → About → What's New and via the header version chip.",
+            "expected": "Both entry points open the History Browser cleanly."
+          },
+          {
+            "id": "s-2",
+            "text": "Expand an older patch release that contains unlabeled bullets.",
+            "expected": "Unlabeled bullets render cleanly with the fallback formatting."
+          }
+        ]
+      },
+      {
+        "header": "Themes & Backdrops",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Switch between Dark, Light, and Mica/Acrylic backdrops while the modal is open.",
+            "expected": "The modal background stays solid and all text remains legible."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-135"
   ],
@@ -18,5 +84,5 @@
     }
   ],
   "created_at": "2026-12-20T05:25:47Z",
-  "updated_at": "2026-12-20T05:25:47Z"
+  "updated_at": "2026-12-26T01:12:20Z"
 }

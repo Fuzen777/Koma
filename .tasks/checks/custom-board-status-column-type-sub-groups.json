@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "custom-board-status-column-type-sub-groups",
+  "title": "Custom Board Status Column Type Sub-Groups",
+  "sections": {
+    "main": [
+      {
+        "header": "Layout Editor Configuration",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Custom Board (or Project Settings → Custom Board with a project override) and inspect a Status column row.",
+            "expected": "The row shows a Sub-Group by Type checkbox alongside Hide When Empty, clickable and draggable type filter/order chips, and contextual hints."
+          },
+          {
+            "id": "m-2",
+            "text": "Enable Sub-Group by Type with no type chips selected, then open the project's Board → Group By Custom.",
+            "expected": "The Status column splits into sub-groups for all project types."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag a sub-group header on the Custom board to reorder it, then reload or revisit the board.",
+            "expected": "The new sub-group order persists across reloads via the unfiltered status sub-group order preference."
+          }
+        ]
+      },
+      {
+        "header": "Type Filter & Fallthrough",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "In the layout editor, select specific type chips (such as Bug and Feature) on that Status column, ensure a Type column exists for another type (such as Task), and open the Custom board.",
+            "expected": "The Status column shows only Bug and Feature sub-groups in chip order, while Task cards of that status fall through to the Task Type column instead of appearing under Tasks Not Shown."
+          },
+          {
+            "id": "m-5",
+            "text": "Reorder the selected type chips in the editor or by dragging the filtered sub-group headers on the board, then revisit the board.",
+            "expected": "The filtered sub-group order persists on the column's selected types list."
+          }
+        ]
+      },
+      {
+        "header": "Board Actions & Dragging",
+        "items": [
+          {
+            "id": "m-6",
+            "text": "Drag a card into a Type sub-group inside the Status column.",
+            "expected": "Both the card's status and type update to match the target sub-group."
+          },
+          {
+            "id": "m-7",
+            "text": "Drag a card onto the Status column header.",
+            "expected": "The card moves to that status while preserving its existing type."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Column Header Context Menu",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Right-click the Status column header on the Custom board and toggle Sub-Group by Type off and back on.",
+            "expected": "The column switches immediately between flat and sub-grouped views."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-154"
+  ],
+  "runs": [
+    {
+      "id": "331f4137-8c99-44a6-b789-482ac63766b1",
+      "result": "passed",
+      "evidence": "Passed automated checks: cargo fmt, clippy -D warnings, cargo test --workspace (2+8+227/1+6 Rust tests including custom_board_column_type_subgroup_fields_default_and_round_trip), npm run check (tsc -b, eslint --max-warnings 0, 51 files / 257 Vitest tests including Type sub-groups, fallthrough claiming, reordering, and toggle helper), and Vite production build (1.46s). Visual editor layout, right-click menu toggle, and drag-and-drop card/header interactions require manual verification in the app.",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:48:37Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:48:37Z",
+  "updated_at": "2026-12-26T01:12:17Z"
+}

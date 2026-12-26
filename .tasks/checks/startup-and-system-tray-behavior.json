@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "id": "startup-and-system-tray-behavior",
+  "title": "Startup and System Tray Behavior",
+  "sections": {
+    "main": [
+      {
+        "header": "System Tray Icon and Menu",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows desktop app, open Settings → Preferences → Startup & System Tray and enable System Tray Icon.",
+            "expected": "The Koma icon appears in the Windows notification area with a tooltip showing All Clear or live Review: N · Checks Waiting: M."
+          },
+          {
+            "id": "m-2",
+            "text": "Right-click the tray icon.",
+            "expected": "The menu shows Open Koma, New Task, a disabled status line matching the tooltip and live Review and waiting-check counts, and Quit."
+          },
+          {
+            "id": "m-3",
+            "text": "Click New Task from the tray menu while Koma is hidden or unfocused.",
+            "expected": "Koma comes to the front and opens the New Task modal."
+          }
+        ]
+      },
+      {
+        "header": "Close and Quit Behavior",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Enable Minimize to Tray on Close, click the window close button (×), then left-click the tray icon to restore and left-click again while focused.",
+            "expected": "Closing hides Koma to the tray instead of exiting, the first left-click restores it, and the second left-click hides it again."
+          },
+          {
+            "id": "m-5",
+            "text": "Open the tray menu and click Quit.",
+            "expected": "The Koma process exits cleanly and completely."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Windows Autostart",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "In a release or portable build (Koma.exe), toggle Start with Windows and Start Minimized to Tray, then inspect HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run\\\\Koma.",
+            "expected": "The registry entry updates with \\\"...\\\\Koma.exe\\\" --minimized when Start Minimized to Tray is selected, and omits --minimized when it is off."
+          },
+          {
+            "id": "s-2",
+            "text": "Check Start with Windows behavior in a dev build.",
+            "expected": "The Run registry entry is only registered in release builds."
+          },
+          {
+            "id": "s-3",
+            "text": "Launch Koma.exe manually with the --minimized argument.",
+            "expected": "Koma stays hidden in the tray until opened."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-146"
+  ],
+  "runs": [
+    {
+      "id": "c4fae61d-f427-4276-95a3-203d7a3f2ec3",
+      "result": "passed",
+      "evidence": "Passed automated checks: cargo fmt, clippy -D warnings, cargo test --workspace (2+8+222/1+6 Rust tests including autostart arg/command formatting, dev-build skip, tray status/tooltip formatting, and close-to-tray predicate), npm run check (tsc, eslint --max-warnings 0, 51 files / 249 Vitest tests), and Vite production build (1.60s). Real Windows tray icon, CloseRequested hide, and HKCU Run entry require manual verification in the built desktop app.",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:20:28Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:20:28Z",
+  "updated_at": "2026-12-26T01:12:25Z"
+}

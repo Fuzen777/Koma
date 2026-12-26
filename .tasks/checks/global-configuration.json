@@ -2,7 +2,53 @@
   "schema_version": 1,
   "id": "global-configuration",
   "title": "Global Configuration",
-  "steps": "On a copy of a real project, review and follow the global configuration (Keep for one difference, Use Global for another) and check project.json. Add a global type; it appears in the project and its file. Add, move, hide and show items in the project; hide a used one. Edit the Global page while the project folder is unavailable, then reopen it.",
+  "sections": {
+    "main": [
+      {
+        "header": "Follow Global Configuration",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app using a copy of a real project (not a real repo), review and follow the global configuration, choosing Keep for one difference and Use Global for another, then check project.json.",
+            "expected": "The kept difference stays overridden while the other follows the global configuration, and project.json reflects both choices."
+          },
+          {
+            "id": "m-2",
+            "text": "Add a global type on the Global page, then inspect the copied project and its project.json file.",
+            "expected": "The new global type appears in both the project UI and its project.json file."
+          }
+        ]
+      },
+      {
+        "header": "Project Item Actions",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Add, move, hide, and show items in the copied project.",
+            "expected": "Each item change applies cleanly in the project."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Edge Cases",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Hide an item that is currently used in the copied project.",
+            "expected": "The used item hides cleanly without error or data loss."
+          },
+          {
+            "id": "s-2",
+            "text": "Edit the Global page while the copied project folder is unavailable, then reopen the project.",
+            "expected": "The global edits reconcile cleanly when the project reopens."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-061"
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

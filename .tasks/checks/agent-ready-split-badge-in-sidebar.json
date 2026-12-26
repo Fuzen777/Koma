@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "agent-ready-split-badge-in-sidebar",
   "title": "Agent Ready Split Badge in Sidebar",
-  "steps": "1. Inspect sidebar project and subproject rows in both Dark and Light themes covering all 4 states: empty (no badge), all-green (green checkmark + count), partial (green Bot + count | amber ? + count), and all-unready (muted Bot 0 | amber ? + count).\n2. Confirm optical vertical alignment and breathing room between icons and tabular digits (especially `?` and its count).\n3. Verify tooltips read `All Green: N Agent Ready` or `N Agent Ready · M Need Grilling`.\n4. Confirm blocked tasks (including cross-project blockers), active/review/done/parked tasks, and concerns are excluded from both counts.\n5. Open Settings → Preferences → Sidebar Badges and toggle **Agent Ready** off and back on; verify all project and subproject badges hide and return immediately.",
-  "expected": "All 4 states render crisply with balanced icon-to-number spacing and exact tooltips in Dark and Light themes (hidden when 0/0, green check pill when all ready, green Bot | amber ? split pill when mixed, muted Bot 0 | amber ? split pill when all unready); counts exclude blocked, active, review, done, parked, and concern tasks; Settings toggle immediately hides/shows badges across projects and subprojects.",
+  "sections": {
+    "main": [
+      {
+        "header": "Badge States & Tooltips",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Inspect sidebar project and subproject rows covering all 4 states: empty (0/0), all-ready, partial (mixed), and all-unready.",
+            "expected": "Empty shows no badge; all-ready shows a green checkmark pill with count; mixed shows a green Bot and count beside an amber ? and count split pill; all-unready shows a muted Bot 0 beside an amber ? and count split pill."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover over all-ready, partial, and all-unready sidebar badges to check their tooltips.",
+            "expected": "Tooltips read \"All Green: N Agent Ready\" or \"N Agent Ready · M Need Grilling\" matching the exact counts."
+          },
+          {
+            "id": "m-3",
+            "text": "Compare badge counts on projects and subprojects containing blocked tasks (including cross-project blockers), active, review, done, parked tasks, and concerns.",
+            "expected": "Blocked, active, review, done, parked, and concern tasks are excluded from both counts."
+          }
+        ]
+      },
+      {
+        "header": "Visibility Toggle",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Open Settings → Preferences → Sidebar Badges and toggle Agent Ready off, then back on.",
+            "expected": "All project and subproject badges hide immediately when toggled off and return immediately when toggled back on."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Theme & Visual Polish",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Inspect all 4 badge states on sidebar project and subproject rows in both Dark and Light themes.",
+            "expected": "All 4 badge states render crisply with clear contrast in both themes."
+          },
+          {
+            "id": "s-2",
+            "text": "Check vertical alignment and spacing between icons and tabular digits, especially the ? icon and its count.",
+            "expected": "Icons and tabular digits align optically on the vertical axis with balanced breathing room and no crowding."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-153"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-25T02:06:34Z",
-  "updated_at": "2026-12-25T02:06:34Z"
+  "updated_at": "2026-12-26T01:12:13Z"
 }

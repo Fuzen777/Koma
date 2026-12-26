@@ -2,7 +2,48 @@
   "schema_version": 1,
   "id": "project-icons-and-colors",
   "title": "Project Icons and Colors",
-  "steps": "Pick an icon by search and a palette color, then a custom hex, in both themes. Check the sidebar, tile, board header, Command Center and palette ID prefixes. Clear both.",
+  "sections": {
+    "main": [
+      {
+        "header": "Icon and Color Selection",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows app, open a project's appearance settings, search for and pick an icon, and choose a palette color.",
+            "expected": "Both the chosen icon and palette color apply and save cleanly."
+          },
+          {
+            "id": "m-2",
+            "text": "Check the sidebar, project tile, board header, Command Center, and palette ID prefixes.",
+            "expected": "All five locations display the chosen icon and color consistently."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Custom Hex, Themes, and Reset",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Choose a custom hex color instead of a palette swatch.",
+            "expected": "The custom hex color applies across the sidebar, project tile, board header, Command Center, and palette ID prefixes."
+          },
+          {
+            "id": "s-2",
+            "text": "Check both Dark and Light themes, confirming Light theme rendering in the Windows app.",
+            "expected": "Icons and colors remain clean and legible in both Dark and Light themes in the built Windows app."
+          },
+          {
+            "id": "s-3",
+            "text": "Clear both the icon and the color.",
+            "expected": "Both revert cleanly to their default unstyled appearance across all locations."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-060"
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

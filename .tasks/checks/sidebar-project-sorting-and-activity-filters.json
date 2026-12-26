@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "sidebar-project-sorting-and-activity-filters",
+  "title": "Sidebar Project Sorting and Activity Filters",
+  "sections": {
+    "main": [
+      {
+        "header": "Sort and Filter Controls",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the sidebar Projects header, click the Sort & Filter Projects icon (replacing the old clock icon) and inspect the options.",
+            "expected": "Sort By offers Manual, Last Activity, and Alphabetical; Activity Filter offers All, Open, Triage, Pending, In Progress, and Review; Hide Empty Projects is checked by default and disabled when All is selected."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch Sort By to Alphabetical and check both the sidebar and All Projects → Sort Projects.",
+            "expected": "Projects sort A–Z case-insensitively with pinned projects above the divider, an accent dot appears on the trigger button, and Manual, Last Activity, and Alphabetical stay synced with All Projects → Sort Projects."
+          },
+          {
+            "id": "m-3",
+            "text": "Select Last Activity and an Activity Filter such as Triage or Review, then toggle Hide Empty Projects off and back on.",
+            "expected": "Projects reorder by the latest task update in that status group; projects with 0 tasks in that group hide when Hide Empty Projects is on and appear below matching projects when off."
+          }
+        ]
+      },
+      {
+        "header": "Persistence",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Restart Koma with a custom sort, Activity Filter, and Hide Empty Projects state active, then inspect both the sidebar and All Projects.",
+            "expected": "The chosen sort, scope, and Hide Empty Projects state persist across restarts in the sidebar while the All Projects grid remains unfiltered."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Empty State and Drag Guard",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Pick a status group with no matching tasks and click Reset Filter in the sidebar empty state.",
+            "expected": "The sidebar empty state shows a 1-click Reset Filter button that restores Manual, All, and Hide Empty Projects."
+          },
+          {
+            "id": "s-2",
+            "text": "Try dragging projects to reorder in the sidebar while sort is not Manual or Activity Filter is not All, then reset and try again.",
+            "expected": "Drag-to-reorder is disabled whenever sort is not Manual or scope is not All, and is re-enabled after clicking Reset."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-150"
+  ],
+  "runs": [
+    {
+      "id": "e021275e-d8b1-4dc8-bd55-21484c98e3a5",
+      "result": "passed",
+      "evidence": "Passed automated checks: cargo fmt, clippy -D warnings, cargo test --workspace (2+8+224/1+6 Rust tests including project_summary_tracks_pending_count_and_scoped_last_activity), npm run check (tsc -b, eslint --max-warnings 0, 51 files / 253 Vitest tests including Alphabetical, scoped Last Activity, Hide Empty on/off, fallback order, and drag-reorder eligibility), and Vite production build (1.25s). Visual popover layout, indicator dot, persistence across restarts, and sidebar drag-reorder guard require manual verification in the app.",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:25:50Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:25:50Z",
+  "updated_at": "2026-12-26T01:12:24Z"
+}

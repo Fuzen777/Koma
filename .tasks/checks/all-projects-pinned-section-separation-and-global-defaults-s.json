@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "all-projects-pinned-section-separation-and-global-defaults-s",
   "title": "All Projects Pinned Section Separation and Global Defaults Shortcuts",
-  "steps": "1. Open All Projects with 0 pinned projects and confirm no empty Pinned header or divider appears.\n2. Pin 1–2 projects and verify they appear under a dedicated Pinned section (with pin icon, count, and subtle pin badge on tiles) separated by a divider from the Projects section (with count), while Archive stays a single flat grid.\n3. Drag-reorder pinned tiles under both Manual and Last Activity/Alphabetical (with Exclude Pinned checked) and confirm pinned tiles reorder within Pinned while unpinned stay sorted.\n4. Click the Global Defaults button beside Rescan All in the Projects header (no dashed tile remains in the grid) and confirm it opens Global Configuration.\n5. Right-click All Projects in the sidebar and confirm it jumps immediately to Global Configuration with no context menu.",
-  "expected": "When no projects are pinned no empty Pinned header or divider appears; when pinned projects exist they sit inside a dedicated Pinned section with a pin icon, count, and subtle pin indicator separated by a divider from Projects; Global Defaults opens from the Projects header button and via direct right-click on All Projects in the sidebar with no context menu.",
+  "sections": {
+    "main": [
+      {
+        "header": "Pinned Section Layout",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open All Projects when 0 projects are pinned.",
+            "expected": "No empty Pinned header or divider appears."
+          },
+          {
+            "id": "m-2",
+            "text": "Pin 1 to 2 projects and inspect the All Projects view.",
+            "expected": "Pinned projects appear under a dedicated Pinned section (pin icon, count, and subtle pin badge on tiles) separated by a divider from the Projects section (with count)."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag-reorder pinned tiles under Manual sort and again under Last Activity or Alphabetical sort with Exclude Pinned checked.",
+            "expected": "Pinned tiles reorder within the Pinned section while unpinned projects remain sorted."
+          }
+        ]
+      },
+      {
+        "header": "Global Defaults Shortcuts",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Click the Global Defaults button beside Rescan All in the Projects header.",
+            "expected": "Global Configuration opens and no dashed Global Defaults tile remains in the grid."
+          },
+          {
+            "id": "m-5",
+            "text": "Right-click All Projects in the sidebar.",
+            "expected": "The view jumps immediately to Global Configuration with no context menu shown."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Archive Layout",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Switch to the Archive tab while 1 to 2 projects are pinned.",
+            "expected": "Archive remains a single flat grid without a Pinned section header or divider."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-163"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-25T19:48:48Z",
-  "updated_at": "2026-12-25T19:48:48Z"
+  "updated_at": "2026-12-26T01:12:13Z"
 }

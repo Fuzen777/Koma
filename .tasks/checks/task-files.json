@@ -2,7 +2,53 @@
   "schema_version": 1,
   "id": "task-files",
   "title": "Task Files",
-  "steps": "In the drawer, use New File… (pattern), then Link File… on an existing project file. Open and Reveal in Explorer each file. Move a linked file to another folder and reopen the task: it is relinked. Delete it: it shows Missing with Relink…. Delete a task with a created file: the confirm reads Delete Task and Its Files.",
+  "sections": {
+    "main": [
+      {
+        "header": "Create, Link, and Open Files",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app using a test task and project file, open the Task Drawer and use New File… with a pattern.",
+            "expected": "The new file is created from the pattern and listed in the drawer."
+          },
+          {
+            "id": "m-2",
+            "text": "Use Link File… to link an existing project file via the Windows file dialog.",
+            "expected": "The existing file appears in the task's files list."
+          },
+          {
+            "id": "m-3",
+            "text": "Run Open and Reveal in Explorer on both the created file and the linked file.",
+            "expected": "Open launches each file in its associated app, and Reveal in Explorer selects each file in Windows Explorer."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Relink, Missing, and Task Deletion",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Move the linked file to another folder in Explorer, then reopen the task in the drawer.",
+            "expected": "The moved file is automatically relinked."
+          },
+          {
+            "id": "s-2",
+            "text": "Delete the linked file from disk and inspect the task in the drawer.",
+            "expected": "The file entry shows Missing with a Relink… button."
+          },
+          {
+            "id": "s-3",
+            "text": "Delete a task that has a created file attached.",
+            "expected": "The confirmation prompt reads Delete Task and Its Files."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-030"
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:26Z"
 }

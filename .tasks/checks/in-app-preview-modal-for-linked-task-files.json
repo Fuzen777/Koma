@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "in-app-preview-modal-for-linked-task-files",
+  "title": "In-app preview modal for linked task files",
+  "sections": {
+    "main": [
+      {
+        "header": "Core Previews",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task with linked files in the Files section and inside a comment, click a linked PNG or SVG image title, and toggle Fit to View / Actual Size.",
+            "expected": "The image renders inside the centered preview modal and toggles cleanly between Fit to View and Actual Size."
+          },
+          {
+            "id": "m-2",
+            "text": "Click a linked Markdown file with a table, callout, Mermaid diagram, and @ID-### mention, switch Rendered / Source, and click Copy Content.",
+            "expected": "The table, callout, Mermaid diagram, and mention render cleanly, Rendered / Source toggles, and Copy Content copies the text."
+          },
+          {
+            "id": "m-3",
+            "text": "Click a linked code, log, or text file and toggle Word Wrap.",
+            "expected": "Monospace line numbers appear and Word Wrap toggles cleanly."
+          },
+          {
+            "id": "m-4",
+            "text": "Click a linked PDF file.",
+            "expected": "The PDF renders inside the modal via the embedded WebView2 PDF viewer."
+          },
+          {
+            "id": "m-5",
+            "text": "Click a linked HTML mockup and toggle Rendered / Source.",
+            "expected": "Interactive JS runs inside the sandboxed preview and Rendered / Source toggles cleanly."
+          }
+        ]
+      },
+      {
+        "header": "Navigation & Dismissal",
+        "items": [
+          {
+            "id": "m-6",
+            "text": "Use Prev/Next buttons and ArrowLeft/ArrowRight to cycle files, then press Esc.",
+            "expected": "Navigation cycles across deduplicated previewable files, and Esc closes only the preview modal while TaskDrawer stays open."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Actions & Comment Entry",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Click ExternalLink on a linked previewed image.",
+            "expected": "ExternalLink still opens the image in the default external app."
+          },
+          {
+            "id": "s-2",
+            "text": "Click an @ID-### mention inside a rendered Markdown preview.",
+            "expected": "The preview modal closes and the referenced task opens."
+          },
+          {
+            "id": "s-3",
+            "text": "Click a comment-attached file row.",
+            "expected": "The comment-attached file opens in the same preview modal."
+          }
+        ]
+      },
+      {
+        "header": "Fallbacks & Non-Previewable Files",
+        "items": [
+          {
+            "id": "s-4",
+            "text": "Click a linked binary file (.zip or .exe).",
+            "expected": "The binary opens externally directly instead of in the preview modal."
+          },
+          {
+            "id": "s-5",
+            "text": "Click an oversized or NUL-byte unsupported file.",
+            "expected": "The modal displays the file size along with Open in Default App and Reveal in Explorer actions."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-155"
+  ],
+  "runs": [
+    {
+      "id": "6827feb1-4294-410e-b458-6e1fa431f4d0",
+      "result": "passed",
+      "evidence": "Verified via cargo fmt --check, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace (2 + 8 + 230/1 + 6 passed, including read_task_file_preview_handles_kinds_truncation_binary_and_security), npm run check (52 files / 261 Vitest passed, zero TS/ESLint warnings), and Vite production build (1.40s).",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T03:01:37Z"
+    }
+  ],
+  "created_at": "2026-12-25T03:01:37Z",
+  "updated_at": "2026-12-26T01:12:20Z"
+}

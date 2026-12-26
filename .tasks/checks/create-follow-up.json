@@ -2,7 +2,38 @@
   "schema_version": 1,
   "id": "create-follow-up",
   "title": "Create Follow-Up",
-  "steps": "Set a Follow-Up Template in Settings and another in a project's settings. Right-click a done task on the Board and in the Archive, then choose Create Follow-Up…. New Task opens in that project with the done task as Parent Task and the project's follow-up template.",
+  "sections": {
+    "main": [
+      {
+        "header": "Follow-Up Template Precedence",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, set one Follow-Up Template in global Settings and a different Follow-Up Template in a project's settings.",
+            "expected": "Both Follow-Up Template settings save cleanly."
+          },
+          {
+            "id": "m-2",
+            "text": "Right-click a done task on the project Board and choose Create Follow-Up….",
+            "expected": "New Task opens in that project with the done task as Parent Task and the project's Follow-Up Template preselected."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Archive View",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the project's Archive view, right-click a done task, and choose Create Follow-Up….",
+            "expected": "New Task opens in that project with the done task as Parent Task and the project's Follow-Up Template preselected."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-059"
@@ -18,5 +49,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:17Z"
 }

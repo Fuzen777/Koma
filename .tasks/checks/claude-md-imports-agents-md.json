@@ -2,12 +2,43 @@
   "schema_version": 1,
   "id": "claude-md-imports-agents-md",
   "title": "CLAUDE.md Imports AGENTS.md",
-  "steps": "Pick a project with a CLAUDE.md that has no `@AGENTS.md` line. Open Settings → AGENTS.md and click Add @AGENTS.md to CLAUDE.md.",
-  "expected": "The row warns before; afterwards CLAUDE.md ends with `@AGENTS.md`, the warning disappears and clicking again adds nothing.",
+  "sections": {
+    "main": [
+      {
+        "header": "Import Action",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Pick a project whose CLAUDE.md has no @AGENTS.md line and open Settings > AGENTS.md.",
+            "expected": "The row displays a warning before adding the import."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Add @AGENTS.md to CLAUDE.md and inspect the file and row.",
+            "expected": "CLAUDE.md ends with @AGENTS.md and the warning disappears."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Idempotency",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Click Add @AGENTS.md to CLAUDE.md again.",
+            "expected": "Adds nothing further and leaves no duplicate line in CLAUDE.md."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-087"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:53:55Z",
-  "updated_at": "2026-12-06T13:53:55Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

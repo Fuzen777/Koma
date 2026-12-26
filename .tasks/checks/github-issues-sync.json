@@ -2,7 +2,53 @@
   "schema_version": 1,
   "id": "github-issues-sync",
   "title": "GitHub Issues Sync",
-  "steps": "On a throwaway repository only: turn on Sync With GitHub Issues in project settings, Sync Now, then check that open issues land in Triage once (rename one on GitHub and sync again), Publish to GitHub… on one task, edit it on both sides, mark it Done, close another issue on GitHub, and Post to GitHub on one comment.",
+  "sections": {
+    "main": [
+      {
+        "header": "Import & Updates",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "On a throwaway GitHub repository only in the desktop app, turn on Sync With GitHub Issues in Project Settings and click Sync Now.",
+            "expected": "Open GitHub issues land in Triage once without duplicates."
+          },
+          {
+            "id": "m-2",
+            "text": "Rename one imported issue on GitHub and click Sync Now again.",
+            "expected": "The renamed title updates on the existing task instead of importing a duplicate."
+          }
+        ]
+      },
+      {
+        "header": "Publishing & Syncing Changes",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Use Publish to GitHub… on one task, edit it on both Koma and GitHub, and click Sync Now.",
+            "expected": "The task is published as a GitHub issue and edits sync between both sides."
+          },
+          {
+            "id": "m-4",
+            "text": "Mark a linked task Done in Koma, close another linked issue on GitHub, and run Sync Now.",
+            "expected": "The Done task closes its linked GitHub issue, and the issue closed on GitHub moves its Koma task to Done."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Comments",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "On a linked task, add a comment and click Post to GitHub.",
+            "expected": "The comment is posted to the linked GitHub issue."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-041"
@@ -26,5 +72,5 @@
     }
   ],
   "created_at": "2026-12-05T19:00:47Z",
-  "updated_at": "2026-12-05T19:04:30Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "checks-page-groups-and-filters",
   "title": "Checks Page Groups and Filters",
-  "steps": "1. Open a project's Checks tab in Dark and Light themes.\n2. Filter by Status (Not Passed, Failed, Partial, Never Run, Passed) and by Linked Tasks (Needs Review, Active Tasks, Done Tasks, No Linked Tasks), plus type in the search box (`Ctrl+/`), then click Clear Filters.\n3. Switch Group By between None, Status, and Tasks, and collapse/expand a group.\n4. Combine Linked Tasks = Needs Review with Group By = Status, then switch to Board and back to Checks.",
-  "expected": "2. Only matching checks appear with the filtered count; Waiting on You steps aside while filtering and returns when cleared; Needs Review shows only checks still waiting on a human Passed run for Review, while Active Tasks includes open-task checks and hides Done-only checks.\n3. Non-empty groups appear in order with colored status/task headers and counts, and collapse/expand cleanly.\n4. Combining both dimensions works smoothly, and switching tabs within the session keeps the project's Checks grouping and filters.",
+  "sections": {
+    "main": [
+      {
+        "header": "Filtering & Search",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a project's Checks tab and filter by Status (Not Passed, Failed, Partial, Never Run, Passed).",
+            "expected": "Only matching checks appear with the filtered count; Waiting on You steps aside while filtering."
+          },
+          {
+            "id": "m-2",
+            "text": "Filter by Linked Tasks (Needs Review, Active Tasks, Done Tasks, No Linked Tasks).",
+            "expected": "Needs Review shows only checks still waiting on a human Passed run for Review; Active Tasks includes open-task checks and hides Done-only checks."
+          },
+          {
+            "id": "m-3",
+            "text": "Press Ctrl+/ to focus search, type a query, and then click Clear Filters.",
+            "expected": "Search narrows results live; Clear Filters resets filters and restores Waiting on You."
+          }
+        ]
+      },
+      {
+        "header": "Grouping & Combined View",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Switch Group By between None, Status, and Tasks, and collapse and expand a group.",
+            "expected": "Non-empty groups appear in order with colored status or task headers and counts, and collapse or expand cleanly."
+          },
+          {
+            "id": "m-5",
+            "text": "Combine Linked Tasks = Needs Review with Group By = Status.",
+            "expected": "Both dimensions combine smoothly and display matching checks inside status groups."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Theme & Tab Persistence",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Switch between Dark and Light themes while viewing Checks groups and filters.",
+            "expected": "Colored headers, badges, and controls remain legible in both themes."
+          },
+          {
+            "id": "s-2",
+            "text": "With filters and grouping active, switch to Board and back to Checks.",
+            "expected": "The project's Checks grouping and filters persist within the session."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-098"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-08T22:44:14Z",
-  "updated_at": "2026-12-08T22:44:37Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

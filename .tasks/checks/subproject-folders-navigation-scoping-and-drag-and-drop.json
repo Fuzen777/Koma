@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "subproject-folders-navigation-scoping-and-drag-and-drop",
   "title": "Subproject Folders Navigation, Scoping, and Drag-and-Drop",
-  "steps": "1. Open a project with subprojects in the sidebar, click a subproject, and verify only that subproject row has the active indicator while its parent icon stays tinted.\\n2. Switch across Board, List, Concerns, Parked, Archive, and Checks, verifying title-bar counts and tabs scope to the subproject while Checks and the sidebar/tab amber flask remain project-wide.\\n3. Drag and drop a card between columns inside the subproject folder and click Clear Filters on a search/effort filter.\\n4. Click the Parent link in the `Parent / Subproject` header breadcrumb (and test Back/Forward with Alt+Left/Alt+Right), then verify the parent project's ad-hoc Subproject filter dropdown still works cleanly.",
-  "expected": "Only the active subproject row highlights in the sidebar (switching to parent clears it cleanly); Back/Forward retraces folder changes while keeping the active tab; Parent / Subproject breadcrumb returns to the full project; Board, List, Concerns, Parked, Archive, and their counts scope to the open folder while Checks stay project-wide; board drag-and-drop works inside the folder; Clear Filters keeps you inside the folder; parent view retains the ad-hoc SubprojectFilterSelect dropdown.",
+  "sections": {
+    "main": [
+      {
+        "header": "Sidebar Selection and Scoping",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows desktop app, open a project with subprojects in the sidebar and click a subproject.",
+            "expected": "Only the active subproject row has the active indicator while the parent project icon stays tinted."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch across Board, List, Concerns, Parked, Archive, and Checks while inside the subproject.",
+            "expected": "Board, List, Concerns, Parked, Archive, and their title-bar counts scope to the subproject, while Checks and the sidebar/tab amber flask remain project-wide."
+          }
+        ]
+      },
+      {
+        "header": "Folder Actions and Breadcrumb",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Drag and drop a card between columns inside the subproject folder.",
+            "expected": "The card moves to the target column while remaining scoped inside the subproject folder."
+          },
+          {
+            "id": "m-4",
+            "text": "Click the Parent link in the Parent / Subproject header breadcrumb.",
+            "expected": "Navigation returns to the full parent project and clears the subproject row highlight in the sidebar."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Filters and History Navigation",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Apply a search or effort filter inside a subproject folder and click Clear Filters.",
+            "expected": "The filter clears while keeping you inside the same subproject folder."
+          },
+          {
+            "id": "s-2",
+            "text": "Press Alt+Left and Alt+Right to navigate Back and Forward between parent and subproject folders.",
+            "expected": "Back and Forward retrace folder changes while keeping the active tab."
+          },
+          {
+            "id": "s-3",
+            "text": "On the parent project view, open and use the ad-hoc Subproject filter dropdown (SubprojectFilterSelect).",
+            "expected": "The dropdown remains available and filters the parent view cleanly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-115"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-18T19:48:37Z",
-  "updated_at": "2026-12-18T19:48:37Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

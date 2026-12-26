@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "searchable-subproject-pickers",
   "title": "Searchable Subproject Pickers",
-  "steps": "1. On a project with several subprojects (including folders), open the **Subproject** filter on Board, List, and Changelog — type a mid-word fragment and a folder segment, confirm prefix matches appear before substring matches, and select **All Subprojects** / **No Subproject**.\n2. Open the Task Drawer, New Task dialog, and Templates view — focus the **Subproject** picker, navigate with `ArrowDown`/`ArrowUp` and pick with `Enter`.\n3. Press `Escape` while the dropdown is open inside New Task, Task Drawer, and Delete Subproject dialog — confirm only the dropdown closes (the parent dialog/drawer stays open).\n4. Verify `Tab` skips the clear (`X`) button while clicking it clears back to the default option.",
-  "expected": "Subproject pickers in Board, List, Changelog, Task Drawer, New Task, Templates, and Delete Subproject dialog match mid-word substrings, IDs, and folder paths case-insensitively with prefix matches ranked first; ArrowUp/ArrowDown/Enter select; Escape closes only the dropdown (never the parent dialog/drawer); Tab skips the clear button; All Subprojects and No Subproject remain selectable and clearable.",
+  "sections": {
+    "main": [
+      {
+        "header": "Search and Ranking",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "On a project with several subprojects (including folders), open the Subproject filter on Board, List, and Changelog and type a mid-word fragment, an ID, and a folder segment in mixed case.",
+            "expected": "Matches work case-insensitively across mid-word substrings, IDs, and folder paths, with prefix matches ranked before substring matches."
+          },
+          {
+            "id": "m-2",
+            "text": "Select All Subprojects and No Subproject in the Subproject filter.",
+            "expected": "All Subprojects and No Subproject remain selectable and filter the view properly."
+          }
+        ]
+      },
+      {
+        "header": "Keyboard Selection",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open the Task Drawer, New Task dialog, and Templates view, focus the Subproject picker, navigate with ArrowDown and ArrowUp, and select with Enter.",
+            "expected": "ArrowDown and ArrowUp move through options and Enter picks the highlighted subproject."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Escape and Clear Controls",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the Subproject dropdown inside New Task, Task Drawer, and the Delete Subproject dialog, then press Escape.",
+            "expected": "Only the dropdown closes; the parent dialog or drawer remains open."
+          },
+          {
+            "id": "s-2",
+            "text": "Press Tab across the Subproject picker, then click the clear (X) button.",
+            "expected": "Tab skips the clear button, and clicking X clears the selection (including All Subprojects or No Subproject) back to the default option."
+          },
+          {
+            "id": "s-3",
+            "text": "Search by mid-word fragment, ID, and folder segment in the Delete Subproject dialog picker.",
+            "expected": "Matching works case-insensitively across mid-word substrings, IDs, and folder paths, with prefix matches ranked first."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-130"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-20T15:36:17Z",
-  "updated_at": "2026-12-20T15:36:17Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

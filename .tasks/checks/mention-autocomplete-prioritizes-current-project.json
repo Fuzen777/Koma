@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "mention-autocomplete-prioritizes-current-project",
   "title": "@ Mention Autocomplete Prioritizes Current Project",
-  "steps": "1. Open a task in the Task Drawer (description and comment editors) and type `@` to open mention autocomplete.\n2. Type a query matching tasks in both the current project and another project; confirm current-project matches appear first above an Other Projects separator.\n3. Navigate across the separator with ArrowDown / ArrowUp and pick a task with Enter or Tab.\n4. Type another project's prefix (e.g. `@TSUN`) and confirm no leading separator appears; type a query matching only the current project and confirm no trailing separator appears.\n5. Repeat in New Task and switch the Project selector to confirm the prioritized project updates live.",
-  "expected": "Current-project matches appear first (up to 7), followed by an Other Projects separator and cross-project matches (up to 5). The separator hides when either group is empty. ArrowUp/ArrowDown/Enter/Tab smoothly skip the non-interactive separator and insert the highlighted task ID.",
+  "sections": {
+    "main": [
+      {
+        "header": "Task Drawer Mentions",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task in the Task Drawer, type @ in the description editor, and enter a query matching tasks in both the current project and another project.",
+            "expected": "Current-project matches appear first (up to 7), followed by an Other Projects separator and cross-project matches (up to 5)."
+          },
+          {
+            "id": "m-2",
+            "text": "Navigate across the Other Projects separator with ArrowDown and ArrowUp, then select a task with Enter.",
+            "expected": "Keyboard navigation smoothly skips the non-interactive separator and inserts the highlighted task ID."
+          }
+        ]
+      },
+      {
+        "header": "New Task Priority",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open New Task, type @ with a cross-project query, and switch the Project selector to another project.",
+            "expected": "The prioritized current-project group updates live to match the newly selected project."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Separator Edge Cases",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Repeat the @ mention autocomplete check inside the Task Drawer comment editor.",
+            "expected": "Grouping, caps (7 current, 5 other), separator behavior, and keyboard navigation match the description editor."
+          },
+          {
+            "id": "s-2",
+            "text": "Navigate across the Other Projects separator and confirm a mention selection using Tab instead of Enter.",
+            "expected": "Tab skips the separator when navigating and inserts the highlighted task ID."
+          },
+          {
+            "id": "s-3",
+            "text": "Type another project's prefix (for example @TSUN) so only cross-project matches remain.",
+            "expected": "No leading Other Projects separator appears when the current-project group is empty."
+          },
+          {
+            "id": "s-4",
+            "text": "Type a query matching only the current project so no cross-project matches remain.",
+            "expected": "No trailing Other Projects separator appears when the cross-project group is empty."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-147"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-25T01:38:21Z",
-  "updated_at": "2026-12-25T01:38:21Z"
+  "updated_at": "2026-12-26T01:12:13Z"
 }

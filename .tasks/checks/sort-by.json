@@ -2,7 +2,42 @@
   "schema_version": 1,
   "id": "sort-by",
   "title": "Sort By",
-  "steps": "On a board, pick Priority and flip the direction, turn on Ready First, then build Custom rules. Drag a card to another column. Open the List; it uses the same sort, and its headers change it.",
+  "sections": {
+    "main": [
+      {
+        "header": "Board Sorting",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open a board, select Priority as the sort option, and flip the sort direction.",
+            "expected": "Cards reorder by Priority in the selected direction."
+          },
+          {
+            "id": "m-2",
+            "text": "Turn on Ready First, then build Custom sort rules.",
+            "expected": "Ready cards move to the top when Ready First is enabled, and cards follow the custom rules in order."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag a card to another column while sorted.",
+            "expected": "The card moves to the target column and sorting remains intact."
+          }
+        ]
+      },
+      {
+        "header": "List Sort Sync",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Open the List view and click column headers to change the sort.",
+            "expected": "The List opens using the same sort configured on the board, and clicking column headers updates the sort order."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-032"
@@ -18,5 +53,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

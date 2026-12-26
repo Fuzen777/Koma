@@ -2,7 +2,32 @@
   "schema_version": 1,
   "id": "sidebar-badges",
   "title": "Sidebar Badges",
-  "steps": "Turn on Triage, Pending and Active in Sidebar Badges. Each project shows its counts in that order with a tooltip, zero counts hidden. Turn them off again.",
+  "sections": {
+    "main": [
+      {
+        "header": "Sidebar Badges",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Koma Windows app, turn on Triage, Pending, and Active in Sidebar Badges.",
+            "expected": "Each project displays its counts in Triage, Pending, Active order."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover over the badges on a project row and check a project with zero counts.",
+            "expected": "Tooltips describe the badge counts, and zero counts are hidden."
+          },
+          {
+            "id": "m-3",
+            "text": "Turn Triage, Pending, and Active off again in Sidebar Badges.",
+            "expected": "The badge counts disappear from the sidebar project rows."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-036"
@@ -18,5 +43,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-146",
+  "aliases": [],
+  "title": "Start with Windows + Tray",
+  "description": "## Goal\n\nEvaluate how useful that would be first.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "c1071349-7f92-4bdd-bb46-abf970efebeb",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-23)\n\n1. **Scope (Build Both)**: Implement both **Start with Windows** and **System Tray** support as opt-in desktop features configured under **Settings → Preferences**.\n2. **Settings & Defaults (All Global-Only in `AppSettings`)**:\n   - `tray_enabled: bool` (default `false`) — opt-in master toggle for the system tray icon.\n   - `minimize_to_tray_on_close: bool` (default `true`, active when `tray_enabled` is enabled) — clicking the window close button (`×`) hides the main window to the tray instead of quitting; exiting via the tray menu's **Quit** item exits cleanly.\n   - `start_with_windows: bool` (default `false`) — opt-in Windows autostart managed in `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` pointing to the current `Koma.exe` executable.\n   - `start_minimized_to_tray: bool` (default `true`, applies when launched via autostart) — passes a startup flag (e.g. `--minimized`) in the `Run` command so autostart launches hidden in the tray instead of popping the main window over the desktop.\n3. **Focused Tray Interactions & Menu**:\n   - **Left-click** on the tray icon toggles/focuses the main window (shows, unminimizes, and focuses when hidden/minimized; toggles hidden when already visible and focused, or restores reliably).\n   - **Right-click** menu contains:\n     1. **Open Koma** — restores, unminimizes, and focuses the main window.\n     2. **New Task** — focuses the main window and emits a Tauri event to open `NewTaskModal`.\n     3. **Read-only status summary** (disabled menu item, plus matching tray tooltip) showing live **Review** task count and waiting **Checks** count (e.g. `Review: N · Checks Waiting: M` or `All Clear`), refreshed when tasks/checks/watcher state updates.\n     4. Separator + **Quit** — exits the process cleanly, bypassing the close-to-tray intercept.\n4. **Window Lifecycle & Single-Instance Behavior**:\n   - Intercept `WindowEvent::CloseRequested` on the `main` window: when `tray_enabled && minimize_to_tray_on_close` and an explicit quit was not requested, call `api.prevent_close()` and `window.hide()`.\n   - When launched with `--minimized` (autostart with `start_minimized_to_tray`), keep the `main` window hidden on startup, skip the 3-second `show_main_window_if_still_hidden` fallback in `koma/src-tauri/src/lib.rs`, and ensure the tray icon is created even if `tray_enabled` were ever out of sync so the app cannot become unreachable.\n   - Relaunching `Koma.exe` manually via `tauri-plugin-single-instance` continues to call `focus_main_window(app)` so a hidden-in-tray window restores immediately.\n\n**Current state**: `koma/src-tauri/Cargo.toml` already includes `tauri-plugin-single-instance`, `tauri-plugin-window-state`, and `winreg = \"0.56\"` (on Windows), while `tauri` currently has `features = []` (needs `\"tray-icon\"` enabled for Tauri v2's `TrayIconBuilder`). `koma/src-tauri/src/lib.rs` defines `focus_main_window` and unconditionally schedules `show_main_window_if_still_hidden` after 3s. `koma mcp` and `koma` CLI already run headless independently of `Koma.exe`.\n\n**Assumed, not discussed**:\n- Keep `koma-core` free of Tauri and Windows registry dependencies: `AppSettings` in `koma/core/src/model.rs` holds the 4 global-only fields (exported via `ts-rs` and mirrored in `koma/src/standIns.ts`), while tray lifecycle and `HKCU\\...\\Run` registry syncing live in `koma/src-tauri/`.\n- Reconcile the `Run` registry value whenever `start_with_windows` or `start_minimized_to_tray` changes (and verify/clean it safely; guard or surface clearly in dev builds so `target/debug` paths aren't accidentally left registered if undesired).\n- All new Settings labels/descriptions live in `koma/src/strings.ts` (Title Case for labels, sentence case for descriptions), with dependent toggles disabled/indented cleanly when their parent toggle is off.\n- Update `FEATURES.md` and record real-app checks in Koma's checks library (tray hide/restore, New Task action, Quit exit, autostart registry toggle) during implementation.\n\n**Effort (`m`)**: Spans `AppSettings` + `ts-rs` bindings, `tauri` `tray-icon` setup + live status menu/tooltip updates, `CloseRequested` / `--minimized` startup guard in `src-tauri`, `winreg` `HKCU\\...\\Run` management, Settings UI toggles, `standIns.ts`, and manual/automated checks.",
+      "created_at": "2026-12-23T22:43:00Z",
+      "updated_at": "2026-12-23T22:43:00Z"
+    },
+    {
+      "id": "a2a8cdec-e93a-492e-bb7c-b3fe575039a0",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added 4 global-only settings on `AppSettings` (`tray_enabled: false`, `minimize_to_tray_on_close: true`, `start_with_windows: false`, `start_minimized_to_tray: true`) and regenerated `AppSettings.ts`.\n  - Enabled Tauri `tray-icon` feature and implemented `src-tauri/src/tray.rs` (left-click toggle/focus, right-click Open Koma / New Task / disabled live status summary / Quit, matching tooltip refreshed by watcher and mutation commands, close-to-tray intercept).\n  - Implemented `src-tauri/src/autostart.rs` (`--minimized` argument parsing, quoted `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` sync skipped in dev builds) and guarded startup window reveal (`reveal_startup_window` + skipping 3s fallback when `--minimized`).\n  - Wired `koma://tray-new-task` into `api.ts`, `queries.ts`, and `App.tsx` to open `NewTaskModal`, added **Startup & System Tray** controls with dependent disabled toggles and dev-build hint in `SettingsView.tsx`, updated `strings.ts`, `standIns.ts`, and `FEATURES.md`, and bumped patch version to `0.1.137`.\n- **Verification**:\n  - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2 + 8 + 222/1 + 6 passed).\n  - `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, 51 files / 249 Vitest tests passed) and `npm --prefix koma run build` (`1.60s`).\n  - Created manual check **Startup and System Tray Behavior** with initial agent run evidence and moved task to `Review`.\n- **Decided autonomously**:\n  - Used a dedicated `reveal_startup_window` Tauri command for `showMainWindow()` so `--minimized` launches stay hidden instead of being revealed by the frontend mount effect.\n  - Refreshed tray counts from `events::emit_watch_event` and Tauri mutation commands via `try_state` so unit tests or startup before state registration never panic.",
+      "created_at": "2026-12-25T02:20:28Z",
+      "updated_at": "2026-12-25T02:20:28Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_version": "0.1.126",
+  "review_since": "2026-12-25T02:20:28Z",
+  "changelog_entry": "**Start with Windows and System Tray** - Added opt-in Windows startup and system tray support with Minimize to Tray on Close, Start Minimized to Tray, quick New Task launch, and live Review and waiting-check counts in the tray menu.",
+  "created_at": "2026-12-23T22:24:04Z",
+  "updated_at": "2026-12-25T02:20:28Z",
+  "closed_at": null
+}

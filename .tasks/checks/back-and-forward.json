@@ -2,12 +2,58 @@
   "schema_version": 1,
   "id": "back-and-forward",
   "title": "Back and Forward",
-  "steps": "Visit Command Center, a project board, its List tab, then Settings. Use the title bar's Back arrow, Alt+Left, the mouse back button, then Forward / Alt+Right / mouse forward button.",
-  "expected": "Each step retraces the pages in order; the arrows are dimmed when there's nowhere to go; visiting a new page after going back clears Forward.",
+  "sections": {
+    "main": [
+      {
+        "header": "History Navigation",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Visit Command Center, a project board, its List tab, and then Settings in order.",
+            "expected": "The Forward arrow is dimmed at the end of history."
+          },
+          {
+            "id": "m-2",
+            "text": "Click the title bar Back arrow repeatedly back to Command Center.",
+            "expected": "Each step retraces the pages in reverse order, and the Back arrow dims when there is nowhere further back to go."
+          },
+          {
+            "id": "m-3",
+            "text": "Click the title bar Forward arrow repeatedly back to Settings.",
+            "expected": "Each step retraces the pages forward in order, and the Forward arrow dims again at Settings."
+          },
+          {
+            "id": "m-4",
+            "text": "Go back at least one page, then visit a new page.",
+            "expected": "Forward history clears and the Forward arrow becomes dimmed."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Shortcut & Mouse Inputs",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Retrace history backward using Alt+Left and the mouse back button.",
+            "expected": "Both step backward through the visited pages in the same order as the title bar Back arrow."
+          },
+          {
+            "id": "s-2",
+            "text": "Retrace history forward using Alt+Right and the mouse forward button.",
+            "expected": "Both step forward through the visited pages in the same order as the title bar Forward arrow."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-067"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:17:13Z",
-  "updated_at": "2026-12-06T13:17:13Z"
+  "updated_at": "2026-12-26T01:12:14Z"
 }

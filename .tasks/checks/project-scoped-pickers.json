@@ -2,7 +2,48 @@
   "schema_version": 1,
   "id": "project-scoped-pickers",
   "title": "Project-Scoped Pickers",
-  "steps": "In New Task and the drawer, open Parent Task, Blocked By and Related. Only the task's project is listed; All Projects lists every project and resets when the picker closes. Switch New Task's project; picked links stay.",
+  "sections": {
+    "main": [
+      {
+        "header": "Picker Scoping",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, open Parent Task, Blocked By, and Related in New Task.",
+            "expected": "Only tasks from the selected project are listed."
+          },
+          {
+            "id": "m-2",
+            "text": "Open Parent Task, Blocked By, and Related in the Task Drawer.",
+            "expected": "Only tasks from the task's project are listed."
+          },
+          {
+            "id": "m-3",
+            "text": "Toggle All Projects in a picker.",
+            "expected": "Tasks from every project are listed."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Reset & Retention",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Close and reopen the picker after toggling All Projects.",
+            "expected": "All Projects resets so only the task's project is listed again."
+          },
+          {
+            "id": "s-2",
+            "text": "Pick link items in New Task, then switch New Task's project.",
+            "expected": "The previously picked links stay attached."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-046"
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

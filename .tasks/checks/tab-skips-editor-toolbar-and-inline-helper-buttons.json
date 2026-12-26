@@ -2,8 +2,49 @@
   "schema_version": 1,
   "id": "tab-skips-editor-toolbar-and-inline-helper-buttons",
   "title": "Tab Skips Editor Toolbar and Inline Helper Buttons",
-  "steps": "1. Open New Task (with a structured template like Feature or Bug) and press `Tab` / `Shift+Tab` from Title through Type, Status, Priority (use Left/Right arrows), Subproject, Pickers, and Description boxes.\n2. In a `MarkdownEditor` containing a checklist and table, press `Tab` inside or past the editor and confirm toolbar buttons, `+ Row` / `+ Column` / `Edit Source`, and checklist checkboxes are skipped while table cells and fields remain tabbable.\n3. Verify all toolbar buttons, chip `×` buttons, and picker helper buttons still work on click.",
-  "expected": "`Tab` / `Shift+Tab` moves directly between actual form fields, `PrioritySlider` takes a single Tab stop (with arrow keys stepping 1–10 and moving focus), and `MarkdownEditor` toolbar buttons, table action buttons, checklists, `TaskPicker` clear/All Projects buttons, and chip `×` buttons are skipped by Tab while remaining mouse-clickable.",
+  "sections": {
+    "main": [
+      {
+        "header": "Form Field Tab Traversal",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows desktop app, open New Task with a structured template such as Feature or Bug and press Tab and Shift+Tab from Title through Type, Status, Priority, Subproject, Pickers, and Description boxes.",
+            "expected": "Tab and Shift+Tab move directly between actual form fields, skipping TaskPicker clear and All Projects buttons and chip × buttons."
+          },
+          {
+            "id": "m-2",
+            "text": "Focus the Priority slider with Tab and press Left and Right arrow keys.",
+            "expected": "The Priority slider takes a single Tab stop, and Left and Right arrow keys step from 1 to 10 while moving focus."
+          }
+        ]
+      },
+      {
+        "header": "Editor Tab Traversal",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "In a Markdown editor containing a checklist and a table, press Tab inside and past the editor.",
+            "expected": "Toolbar buttons, + Row, + Column, Edit Source, and checklist checkboxes are skipped, while table cells and surrounding form fields remain tabbable."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Mouse Clickability",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Click the Markdown editor toolbar buttons, table action buttons (+ Row, + Column, Edit Source), checklist checkboxes, chip × buttons, and TaskPicker clear and All Projects buttons.",
+            "expected": "All skipped helper controls remain fully clickable and work normally with the mouse."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-111"
   ],
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-18T19:07:14Z",
-  "updated_at": "2026-12-18T19:07:14Z"
+  "updated_at": "2026-12-26T01:12:26Z"
 }

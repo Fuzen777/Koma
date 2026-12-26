@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "delete-subprojects-dialog-and-route-cleanup",
   "title": "Delete Subprojects Dialog and Route Cleanup",
-  "steps": "1. Right-click an empty subproject in the Sidebar and choose **Delete Subproject…** — confirm the simple dialog appears without radio choices and removes it.\n2. Open Project Settings → Subprojects and click the trash icon on a subproject with open, parked, and Done tasks (plus at least one file in `.tasks/files/<ID>/`) — confirm the count summary and default **Move to No Subproject** option appear, plus the source-folder-safe notice when a folder is configured.\n3. Test **Move to Another Subproject**, then test **Delete Tasks** on another subproject (once keeping Done tasks and files, once checking **Also delete N Done tasks** and the `.tasks/files/` checkbox).\n4. Delete the currently open subproject folder view and verify Koma returns to the parent project view with the subproject filter cleared and the source folder on disk untouched.",
-  "expected": "Empty subprojects ask a simple confirm; non-empty subprojects show open/parked/done counts and default to Move to No Subproject; Move reassigns tasks and templates; Delete removes open/parked tasks (and concerns) while moving Done tasks to No Subproject unless Also delete N Done tasks is checked; files in .tasks/files/ are deleted only when checked; the source folder on disk is untouched; deleting an active subproject view/filter returns cleanly to the parent project.",
+  "sections": {
+    "main": [
+      {
+        "header": "Empty & Move Flows",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Right-click an empty subproject in the Sidebar and choose Delete Subproject….",
+            "expected": "A simple confirmation dialog appears without radio choices, and confirming removes the subproject."
+          },
+          {
+            "id": "m-2",
+            "text": "In Project Settings → Subprojects, click the trash icon on a subproject with open, parked, and Done tasks, at least one file in .tasks/files/<ID>/, and a configured source folder.",
+            "expected": "The dialog shows open, parked, and Done counts, defaults to Move to No Subproject, and displays the source-folder-safe notice."
+          },
+          {
+            "id": "m-3",
+            "text": "Choose Move to Another Subproject and confirm the deletion.",
+            "expected": "The subproject is deleted and its tasks and templates are reassigned to the chosen subproject."
+          }
+        ]
+      },
+      {
+        "header": "Delete Tasks Flow",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "On another non-empty subproject with files, choose Delete Tasks with Also delete N Done tasks and the .tasks/files/ checkbox left unchecked.",
+            "expected": "Open and parked tasks and concerns are removed, Done tasks move to No Subproject, and files in .tasks/files/ are kept."
+          },
+          {
+            "id": "m-5",
+            "text": "Delete another non-empty subproject with both Also delete N Done tasks and the .tasks/files/ checkbox checked.",
+            "expected": "Open, parked, and Done tasks along with their concerns and .tasks/files/ attachments are deleted, while the source folder on disk remains untouched."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Active View & Default Move",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open a subproject folder view (or apply its subproject filter) and delete that active subproject.",
+            "expected": "Koma returns cleanly to the parent project view with the subproject filter cleared and the source folder on disk untouched."
+          },
+          {
+            "id": "s-2",
+            "text": "Confirm deletion of a non-empty subproject using the default Move to No Subproject option.",
+            "expected": "The subproject is removed and its tasks and templates move to No Subproject."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-125"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-20T02:33:27Z",
-  "updated_at": "2026-12-20T02:33:27Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

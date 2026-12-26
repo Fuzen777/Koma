@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "referenced-tasks-chips-stay-single-line",
   "title": "Referenced Tasks Chips Stay Single-Line",
-  "steps": "1. Open a task in the Task Drawer whose description mentions a task with a long title (e.g. `@TSUN-022`).\n2. Inspect the **Referenced Tasks** chips below the description editor at normal and narrow drawer widths.\n3. Hover a truncated chip to confirm the hover preview card still shows the full title.",
-  "expected": "Each Referenced Tasks chip stays within its fixed height (`h-6`) border, keeps `@ID-###` on one unbroken line, and truncates long titles with an ellipsis while showing the full title on hover.",
+  "sections": {
+    "main": [
+      {
+        "header": "Single-Line Chip Layout",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task in the Task Drawer whose description mentions a task with a long title (for example @TSUN-022).",
+            "expected": "The Referenced Tasks section appears below the description editor with a chip for that task."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect the Referenced Tasks chips at normal drawer width.",
+            "expected": "The chip stays within its fixed-height border, keeps @ID-### on one unbroken line, and truncates the long title with an ellipsis."
+          },
+          {
+            "id": "m-3",
+            "text": "Hover a truncated Referenced Tasks chip.",
+            "expected": "The hover preview card shows the full title."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Narrow Drawer Width",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Narrow the Task Drawer and inspect the Referenced Tasks chips again.",
+            "expected": "Each chip stays within its fixed-height border, keeps @ID-### on one unbroken line, and truncates the long title with an ellipsis."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-113"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-18T18:43:00Z",
-  "updated_at": "2026-12-18T18:43:00Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

@@ -2,8 +2,38 @@
   "schema_version": 1,
   "id": "sidebar-collapse-states-persist-across-restart",
   "title": "Sidebar Collapse States Persist Across Restart",
-  "steps": "1. Expand a project with subprojects in the sidebar and collapse its subproject list.\n2. Collapse the main sidebar rail.\n3. Restart Koma and verify the rail stays collapsed.\n4. Expand the rail and verify that project's subproject list stayed collapsed while other projects remain expanded.\n5. Expand that project's subproject list and restart Koma to confirm it stays expanded.",
-  "expected": "Both the sidebar rail collapse state and per-project subproject collapse states persist across restarts without flicker; expanding the rail keeps individually collapsed subproject lists collapsed while leaving other projects expanded.",
+  "sections": {
+    "main": [
+      {
+        "header": "Collapse State Persistence",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Expand a project with subprojects in the sidebar, collapse its subproject list, and then collapse the main sidebar rail.",
+            "expected": "The project's subproject list collapses and the main sidebar shrinks to a rail."
+          },
+          {
+            "id": "m-2",
+            "text": "Restart Koma.",
+            "expected": "The sidebar rail stays collapsed with no flicker on startup."
+          },
+          {
+            "id": "m-3",
+            "text": "Expand the main sidebar rail.",
+            "expected": "That project's subproject list stays collapsed while other projects remain expanded."
+          },
+          {
+            "id": "m-4",
+            "text": "Expand that project's subproject list and restart Koma.",
+            "expected": "The subproject list stays expanded across the restart with no flicker."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-145"
   ],
@@ -18,5 +48,5 @@
     }
   ],
   "created_at": "2026-12-25T01:29:41Z",
-  "updated_at": "2026-12-25T01:29:41Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

@@ -2,8 +2,74 @@
   "schema_version": 1,
   "id": "obsidian-style-visual-markdown-editor",
   "title": "Obsidian-Style Visual Markdown Editor",
-  "steps": "1. Open Task Drawer, New Task, Structured templates, Comments, and TemplatesView; verify formatting renders live while syntax markers appear under the cursor, and Write/Preview toggles are gone.\n2. Test toolbar actions (`Bold`, `Italic`, `Strikethrough`, `Heading`, `Code`, `Code Block`, `Bullet List`, `Checklist`, `Quote`, `Link`, `Table`, `Callout`) and `Ctrl+B`/`Ctrl+I`/`Ctrl+E`, plus `@` task mention autocomplete and hovering `@ID-###`.\n3. Toggle a checklist `- [ ]` item directly inside the editor and in read-mode `MarkdownBody`, edit cells / `+ Row` / `+ Column` on a rendered table, and verify a `> [!warning]+ Title` callout and ```mermaid diagram render cleanly (clicking enters raw source).",
-  "expected": "Task descriptions (New Task, Drawer, Structured template boxes), comments, and template bodies render live-preview Markdown via CodeMirror 6 without Write/Preview toggles and keep raw Markdown source untouched except around explicit edits; toolbar buttons + Ctrl+B/Ctrl+I/Ctrl+E work safely on BÉPO; @ID-### autocomplete + hover preview cards + Ctrl+Click work; checklists click in both editor and read mode; tables render with inline cell edits/+ Row/+ Column; Obsidian callouts and lazy Mermaid diagrams render in both editor and read mode.",
+  "sections": {
+    "main": [
+      {
+        "header": "Live Preview Surfaces",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open task descriptions in New Task, Task Drawer, and Structured template boxes, plus Comments and TemplatesView.",
+            "expected": "All render live-preview Markdown via CodeMirror 6 with no Write/Preview toggles, show syntax markers only under the cursor, and leave raw Markdown source untouched except around explicit edits."
+          }
+        ]
+      },
+      {
+        "header": "Toolbar and Shortcuts",
+        "items": [
+          {
+            "id": "m-2",
+            "text": "Test each toolbar action: Bold, Italic, Strikethrough, Heading, Code, Code Block, Bullet List, Checklist, Quote, Link, Table, and Callout.",
+            "expected": "Each toolbar action applies or inserts its matching formatting cleanly in live preview."
+          },
+          {
+            "id": "m-3",
+            "text": "Press Ctrl+B, Ctrl+I, and Ctrl+E inside the editor.",
+            "expected": "Bold, italic, and inline code formatting toggle cleanly."
+          }
+        ]
+      },
+      {
+        "header": "Rich Elements",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Type @ to trigger task mention autocomplete and select a task, then hover the inserted @ID-### reference and Ctrl+Click it.",
+            "expected": "Autocomplete suggests tasks and inserts the mention, hovering shows a preview card, and Ctrl+Click opens the referenced task."
+          },
+          {
+            "id": "m-5",
+            "text": "Toggle a checklist item directly inside the editor and inside read-mode MarkdownBody.",
+            "expected": "The checkbox toggles cleanly in both the editor and read mode."
+          },
+          {
+            "id": "m-6",
+            "text": "In a rendered table, edit cell values inline and click + Row and + Column.",
+            "expected": "Cell edits persist and + Row and + Column add new rows and columns cleanly."
+          },
+          {
+            "id": "m-7",
+            "text": "Add or open an expanded-by-default warning Obsidian callout with a title and a Mermaid diagram block in both the editor and read mode.",
+            "expected": "Both render cleanly in the editor and read mode (Mermaid loads lazily), and clicking them in the editor enters raw source."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Keyboard Layout",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Test Ctrl+B, Ctrl+I, and Ctrl+E while using the BÉPO keyboard layout.",
+            "expected": "Shortcuts work safely on BÉPO without misfiring or disrupting normal typing."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-040"
   ],
@@ -34,5 +100,5 @@
     }
   ],
   "created_at": "2026-12-12T14:33:15Z",
-  "updated_at": "2026-12-13T00:52:47Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

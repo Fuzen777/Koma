@@ -2,7 +2,48 @@
   "schema_version": 1,
   "id": "setup-wizard",
   "title": "Setup Wizard",
-  "steps": "Open Settings → Run Setup Again…. Add a project, preview and write AGENTS.md for a project with and without an AGENTS.md, check the file, then change the theme and comment name. Start Koma with no projects; the wizard opens once.",
+  "sections": {
+    "main": [
+      {
+        "header": "Wizard Flow",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Koma Windows app, open Settings and choose Run Setup Again….",
+            "expected": "The Setup Wizard dialog opens cleanly."
+          },
+          {
+            "id": "m-2",
+            "text": "Add a project, then preview and write AGENTS.md both for a project without an AGENTS.md and for a project that already has one, and check each file.",
+            "expected": "The preview matches what is written, and inspecting each AGENTS.md file on disk confirms the expected contents."
+          },
+          {
+            "id": "m-3",
+            "text": "Change the theme and comment name inside the Setup Wizard.",
+            "expected": "The new theme and comment name take effect and persist after closing the wizard."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "First Run and Visual Check",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Start Koma with no configured projects.",
+            "expected": "The Setup Wizard opens automatically once."
+          },
+          {
+            "id": "s-2",
+            "text": "In Light mode, open Run Setup Again… and go to Agent Setup.",
+            "expected": "The dialog surface is opaque with a distinct border over the dimmed backdrop."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-024",
@@ -27,5 +68,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-06T09:00:18Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

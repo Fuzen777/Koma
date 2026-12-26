@@ -2,7 +2,38 @@
   "schema_version": 1,
   "id": "effort",
   "title": "Effort",
-  "steps": "Set Effort in the drawer, then check the card badge, the List column (sort both ways; Not Estimated stays last) and the Effort filter on Board and List.",
+  "sections": {
+    "main": [
+      {
+        "header": "Setting & Display",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, set an Effort value on a task in the Task Drawer.",
+            "expected": "The Effort badge appears on the task card and in the List view Effort column."
+          },
+          {
+            "id": "m-2",
+            "text": "Sort the List view Effort column both ways.",
+            "expected": "Tasks sort properly in both directions, and Not Estimated stays last."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Filtering",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Apply the Effort filter on both Board and List views.",
+            "expected": "Only tasks matching the selected Effort filter remain visible."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-019"
@@ -18,5 +49,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

@@ -5,7 +5,7 @@
   "title": "Add shared What's New dialog and Changelog browser",
   "description": "## Goal\n\nRoll out the shared `@fuzen/ui` (`v0.1.0`) What's New dialog and Changelog browser standardized in @APPS-008 and tracked in @APPS-009.\n\n## Behavior\n\n- **Rust core & Tauri (`koma/core` + `koma/src-tauri`)**:\n  - Add global-only `whats_new_seen_version: String` (default `\"\"`) and `whats_new_auto_open: bool` (default `true`) to `AppSettings` with legacy deserialization test and regenerated `ts-rs` bindings.\n  - Embed `CHANGELOG.md` and expose `get_app_changelog` IPC command (parsed on the frontend via `@fuzen/ui/core`).\n- **Frontend (`koma/src`)**:\n  - Pin `@fuzen/ui` (`v0.1.0` GitHub Release tarball) and import `@fuzen/ui/styles.css` with Koma's blue signature tokens (solid Surface default).\n  - Auto-open `WhatsNewModal` (`mode=\"post-update\"`) once after upgrading (never on fresh install or during Onboarding), or show one quiet fallback toast via `ToastStack` when auto-open is off.\n  - Existing pre-tracking installs detect upgrades via `last_run_version` fallback before `useStartupAgentsMdCheck` updates it.\n  - Add Settings → About (`WhatsNewAboutRow` with unseen dot and `Show What's New After Updating` switch) and make the top-right version badge open the History Browser.\n  - Add unit tests for startup trigger/fallback logic and update `AGENTS.md`, `FEATURES.md`, and user-facing `CHANGELOG.md` (`0.1.117`).\n\n## Out of Scope\n\n- Updating other apps (Tsundoku, TCC, Markdown BBCode, Budget App, Icon Picker) — tracked in @APPS-009.\n- Adding an in-app updater to Koma (Update Offer mode stays unused until Koma adds self-updating).",
   "type": "feature",
-  "status": "current",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
@@ -15,9 +15,20 @@
     "APPS-009",
     "APPS-008"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7ccd7c44-c021-4bb2-81f0-92bd9b0c1353",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Shipped in `v0.1.117` (commit `655e867`, tag `v0.1.117` pushed):\n- Integrated `@fuzen/ui` (`v0.1.0` tarball via npm 12 `.npmrc` `allow-remote=root`).\n- Added global-only `whats_new_seen_version` and `whats_new_auto_open` to `AppSettings` (legacy JSON test + regenerated `ts-rs` bindings) and `get_app_changelog` IPC command embedding `CHANGELOG.md`.\n- Wired `WhatsNewModal` (Post-Update single/multi-patch + History Browser), Settings → About `WhatsNewAboutRow`, clickable Settings version chip, and quiet fallback toast via `ToastStack`.\n- Updated `AGENTS.md`, `FEATURES.md`, and user-facing `CHANGELOG.md` (`**Label** - Definition`).\n- Verification: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace` (196 core + 7 CLI/MCP + 2 unit), `tsc -b`, `eslint --max-warnings 0`, and `vitest run` (47 suites, 220/220 tests including 7 new `whatsNew` tests) all passed.\n- Created manual visual check `look-and-feel-what-s-new-dialog-and-changelog-browser` (agent run recorded as `partial`).",
+      "created_at": "2026-12-20T05:26:31Z",
+      "updated_at": "2026-12-20T05:26:31Z"
+    }
+  ],
   "template": "feature",
+  "review_since": "2026-12-20T05:26:31Z",
+  "changelog_entry": "Added the shared What's New dialog and searchable Changelog browser, plus a Settings About card and auto-open toggle.",
   "created_at": "2026-12-20T05:10:02Z",
-  "updated_at": "2026-12-20T05:10:02Z",
+  "updated_at": "2026-12-20T05:26:31Z",
   "closed_at": null
 }

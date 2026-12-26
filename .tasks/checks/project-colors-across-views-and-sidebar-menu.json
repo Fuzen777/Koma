@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "project-colors-across-views-and-sidebar-menu",
   "title": "Project Colors Across Views and Sidebar Menu",
-  "steps": "1. Right-click a project in the Sidebar, open the Color submenu, and pick a hue (confirm the current hue is marked and persists after restart; later test Default (No Color)).\n2. Select that project (and one of its subprojects) and verify the active sidebar row wash and left indicator bar use the project's color.\n3. Verify the Project Header shows the subtle translucent color wash, top accent stripe, tinted prefix pill, and tinted active title-bar project tab while the Board/List canvas stays neutral.\n4. Open New Task and switch the Project selector to confirm the top accent bar and header project/prefix chip update live.\n5. Open a task in the Task Drawer and verify the top accent bar and tinted project chip with icon.\n6. Repeat checks in both Dark and Light themes and verify an uncolored project remains neutral everywhere.",
-  "expected": "Colored projects tint the active sidebar row/indicator (project and subproject), project header wash/prefix pill, active title-bar project tab, New Task dialog top accent + live-updating project chip, and Task Drawer top accent + project chip cleanly in both Light and Dark themes; the Sidebar right-click Color submenu persists changes immediately; uncolored projects and Board/List canvases remain neutral.",
+  "sections": {
+    "main": [
+      {
+        "header": "Sidebar Color Menu",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Right-click a project in the Sidebar, open the Color submenu, and pick a hue.",
+            "expected": "The selected hue applies immediately, the current hue is marked in the submenu, and the choice persists after restarting Koma."
+          },
+          {
+            "id": "m-2",
+            "text": "Select the colored project and then select one of its subprojects.",
+            "expected": "The active sidebar row wash and left indicator bar use the project's color for both the project and its subproject."
+          }
+        ]
+      },
+      {
+        "header": "Views and Dialogs",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Inspect the Project Header, active title-bar project tab, and Board/List canvas for the colored project.",
+            "expected": "The header shows a subtle translucent color wash, top accent stripe, and tinted prefix pill; the active title-bar project tab is tinted; the Board/List canvas stays neutral."
+          },
+          {
+            "id": "m-4",
+            "text": "Open New Task and switch the Project selector between projects.",
+            "expected": "The top accent bar and header project/prefix chip update live to match the selected project."
+          },
+          {
+            "id": "m-5",
+            "text": "Open a task from the colored project in the Task Drawer.",
+            "expected": "The drawer shows the top accent bar and a tinted project chip with icon."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Themes and Reset",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Repeat the sidebar, header, tab, New Task, and Task Drawer checks in both Dark and Light themes.",
+            "expected": "All colored surfaces render cleanly in both themes."
+          },
+          {
+            "id": "s-2",
+            "text": "Pick Default (No Color) in the Sidebar Color submenu and also inspect an uncolored project.",
+            "expected": "The project reverts to and remains neutral across all views and dialogs."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-143"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-25T01:55:37Z",
-  "updated_at": "2026-12-25T01:55:37Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

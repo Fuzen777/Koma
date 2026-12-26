@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "app-wide-motion-reduced-motion-behavior",
   "title": "App-Wide Motion & Reduced Motion Behavior",
-  "steps": "1. Open and dismiss Command Palette, New Task Modal, Task Drawer (toggle expand/collapse), Context Menu (including submenu), Hover Preview Card (rest pointer on a task chip), Color Picker popover, and trigger a Toast notification.\n2. Drag and drop cards across Board columns and within Manual columns, collapse/expand a Sub-Group section, and add/complete a task to watch enter/exit transitions.\n3. Switch between Command Center / All Projects / Projects / Settings, switch Board / List / Checks / Parked / Archive tabs, and toggle Sidebar collapse + subproject groups.\n4. Click SegmentedControl options, move cards to watch count badges tick, toggle checkboxes, hover ExpandingIconButtons, click PrioritySlider steps, and toggle the theme switch.\n5. Disable \"Animation effects\" in Windows Settings → Accessibility → Visual effects and repeat steps 1–4.",
-  "expected": "1. Overlays (modals, Task Drawer, Context Menus, Color Picker, Card Quick Actions, Hover Preview Cards, Toasts) enter and exit cleanly via AnimatePresence without clipping or viewport clamping bugs (NewTaskModal still ignores outside clicks).\n2. Board cards animate into/out of columns smoothly, siblings slide cleanly under layout updates without fighting @dnd-kit transforms during drag, DragOverlay glides smoothly into its landing slot on drop, and sub-group sections collapse smoothly.\n3. Top-level routes, ProjectWorkspace tabs, and Sidebar collapse/subproject toggles transition smoothly and never block clicks, typing, or shortcuts; only one left active bar animates via layoutId.\n4. Small interactions (SegmentedControl pills, title-bar tabs, AnimatedCount badges, ExpandingIconButton, PrioritySlider, checkboxes, and theme crossfade) animate smoothly with shared tokens.\n5. Disabling Windows \"Animation effects\" (prefers-reduced-motion: reduce) collapses spatial motion immediately while keeping all UI states functional.",
+  "sections": {
+    "main": [
+      {
+        "header": "Overlays & Card Motion",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open and dismiss Command Palette, New Task Modal (including clicking outside it), Task Drawer (toggle expand/collapse), Context Menu (including submenu), Card Quick Actions, Hover Preview Card (rest pointer on a task chip), Color Picker popover, and trigger a Toast notification.",
+            "expected": "All overlays enter and exit cleanly via AnimatePresence without clipping or viewport clamping bugs, and New Task Modal still ignores outside clicks."
+          },
+          {
+            "id": "m-2",
+            "text": "Drag and drop cards across Board columns and within Manual columns, collapse and expand a Sub-Group section, and add then complete a task.",
+            "expected": "Cards animate into and out of columns smoothly, siblings slide cleanly without fighting drag transforms, the dragged card preview glides into its landing slot on drop, and sub-group sections collapse smoothly."
+          }
+        ]
+      },
+      {
+        "header": "Navigation & Controls",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Switch between Command Center, All Projects, Projects, and Settings; switch Board, List, Checks, Parked, and Archive tabs; and toggle Sidebar collapse and subproject groups.",
+            "expected": "Routes, workspace tabs, and sidebar transitions run smoothly without blocking clicks, typing, or shortcuts, and only one left active bar animates at a time."
+          },
+          {
+            "id": "m-4",
+            "text": "Click SegmentedControl options and title-bar tabs, move cards to watch count badges tick, toggle checkboxes, hover ExpandingIconButtons, click PrioritySlider steps, and toggle the theme switch.",
+            "expected": "Pills, title-bar tabs, animated count badges, expanding icon buttons, priority slider steps, checkboxes, and theme crossfade animate smoothly with shared tokens."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Reduced Motion",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Disable Animation effects in Windows Settings → Accessibility → Visual effects and repeat the overlay, card, navigation, and control checks.",
+            "expected": "Reduced motion (prefers-reduced-motion: reduce) collapses spatial motion immediately while keeping all UI states and interactions functional."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-049"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-12T19:06:38Z",
-  "updated_at": "2026-12-12T19:06:38Z"
+  "updated_at": "2026-12-26T01:12:14Z"
 }

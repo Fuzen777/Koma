@@ -2,8 +2,49 @@
   "schema_version": 1,
   "id": "auto-grow-multi-line-text-boxes",
   "title": "Auto-Grow Multi-Line Text Boxes",
-  "steps": "1. Open a task using a structured template (e.g. Feature) and a free-form task or comment box, plus Templates and Settings → Global Addendum / Project Agent Notes.\n2. Focus a multi-line box and paste or type several lines, then add >30 lines to exceed ~45% viewport height.\n3. Click outside to blur and verify it returns cleanly to its compact resting height without scroll jumping.",
-  "expected": "Focusing any multi-line text box expands it to fit content up to ~45% of viewport height (scrolling internally past the cap without jumping outer scroll containers), and blurring collapses it back to its compact resting rows.",
+  "sections": {
+    "main": [
+      {
+        "header": "Focus Expand & Collapse",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the live desktop app, open a task using a structured template (for example Feature), focus a multi-line text box, and paste or type several lines.",
+            "expected": "The box expands automatically to fit its content."
+          },
+          {
+            "id": "m-2",
+            "text": "Add more than 30 lines so the content exceeds roughly 45% of the viewport height.",
+            "expected": "Height caps around 45% of viewport height and the box scrolls internally past the cap without jumping outer scroll containers."
+          },
+          {
+            "id": "m-3",
+            "text": "Click outside the text box to blur it.",
+            "expected": "The box returns cleanly to its compact resting row height without scroll jumping."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Other Multi-Line Inputs",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Repeat focus, multi-line input, more than 30 lines, and blur in a free-form task description and a comment box.",
+            "expected": "Both expand up to the 45% viewport cap, scroll internally past it, and collapse cleanly on blur."
+          },
+          {
+            "id": "s-2",
+            "text": "Repeat focus, multi-line input, more than 30 lines, and blur in Templates and in Settings → Global Addendum and Project Agent Notes.",
+            "expected": "All three inputs auto-grow up to the 45% viewport cap, scroll internally past it, and return to compact resting height on blur."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-101"
   ],
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-12T00:03:18Z",
-  "updated_at": "2026-12-12T00:06:06Z"
+  "updated_at": "2026-12-26T01:12:14Z"
 }

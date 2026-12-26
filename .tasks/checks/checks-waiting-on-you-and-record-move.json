@@ -2,8 +2,53 @@
   "schema_version": 1,
   "id": "checks-waiting-on-you-and-record-move",
   "title": "Checks Waiting on You and Record & Move",
-  "steps": "1. In a project, link two checks to a task and move the task to Review.\n2. Look at the sidebar and the Checks tab, then open the Checks tab.\n3. On the first card, Run → Failed with evidence → Record & Send Back. Open the task.\n4. Move the task back to Review. Run the first check → Passed → Record & Mark Done.\n5. In the dialog, Cancel; then Run the second check → Passed → Record & Mark Done.",
-  "expected": "2: an amber flask count beside the project and on the Checks tab; Waiting on You cards show the task, its In Review Since date, steps, and the latest agent run. 3: the task moves to the New Task Status with a \"Sent Back by Check\" comment carrying the evidence, and a Sent Back toast names it. 4: the Done dialog lists only the second check. 5: the task moves to Done with a Marked Done toast, and the counts disappear.",
+  "sections": {
+    "main": [
+      {
+        "header": "Waiting On You Indicators",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In a project, link two checks to a task and move the task to Review, then check the sidebar and Checks tab.",
+            "expected": "An amber flask count appears beside the project and on the Checks tab."
+          },
+          {
+            "id": "m-2",
+            "text": "Open the Checks tab and inspect the Waiting on You cards.",
+            "expected": "Cards show the linked task, its In Review Since date, steps, and the latest agent run."
+          }
+        ]
+      },
+      {
+        "header": "Record & Send Back",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "On the first card, click Run, choose Failed with evidence, and click Record & Send Back, then open the task.",
+            "expected": "The task moves to the New Task Status with a Sent Back by Check comment carrying the evidence, and a Sent Back toast names the task."
+          }
+        ]
+      },
+      {
+        "header": "Record & Mark Done",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Move the task back to Review, run the first check as Passed, click Record & Mark Done, and verify the confirmation dialog.",
+            "expected": "The Done dialog lists only the second check as still waiting."
+          },
+          {
+            "id": "m-5",
+            "text": "Click Cancel in the dialog, then run the second check as Passed and click Record & Mark Done.",
+            "expected": "Canceling leaves the task in Review; completing the second check moves the task to Done with a Marked Done toast, and the amber flask counts disappear."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-094"
   ],
@@ -18,5 +63,5 @@
     }
   ],
   "created_at": "2026-12-06T22:41:14Z",
-  "updated_at": "2026-12-06T22:41:20Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

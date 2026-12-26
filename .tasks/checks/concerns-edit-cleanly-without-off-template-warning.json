@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "concerns-edit-cleanly-without-off-template-warning",
   "title": "Concerns Edit Cleanly Without Off Template Warning",
-  "steps": "1. On a project whose Default Template is `Feature` (or similar), open **Concerns → New Concern…** and fill only Observation (leaving Why It Matters / Trigger to Act blank).\n2. Create the concern, then open it in the Task Drawer and verify it does not show **Off Template** or `Feature` headings.\n3. Also open an existing concern whose JSON had a mismatched template (or change a task's type in the Task Drawer) and confirm the template aligns without showing **Off Template**.",
-  "expected": "New concerns receive the `concern` template (not `feature`), editing a concern with blank sections does not show **Off Template**, and opening or editing an older concern with a mismatched `feature` template no longer shows **Off Template** or prepends `Goal / Behavior / Out of Scope`.",
+  "sections": {
+    "main": [
+      {
+        "header": "New Concern Template",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the desktop app on a project whose Default Template is Feature (or similar), open Concerns → New Concern… and fill only Observation, leaving Why It Matters and Trigger to Act blank.",
+            "expected": "The new concern receives the concern template rather than the feature template."
+          },
+          {
+            "id": "m-2",
+            "text": "Create the concern, open it in the Task Drawer, and edit it while leaving those sections blank.",
+            "expected": "The drawer does not show Off Template or Feature headings (such as Goal / Behavior / Out of Scope)."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Mismatched Template Alignment",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open or edit an existing concern whose stored JSON has a mismatched feature template.",
+            "expected": "The concern no longer shows Off Template and does not prepend Goal / Behavior / Out of Scope."
+          },
+          {
+            "id": "s-2",
+            "text": "Change a task's type in the Task Drawer.",
+            "expected": "The task's template aligns with the selected type without showing an Off Template warning."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-117"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-18T18:54:36Z",
-  "updated_at": "2026-12-18T18:54:36Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

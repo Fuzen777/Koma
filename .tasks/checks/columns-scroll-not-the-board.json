@@ -2,12 +2,48 @@
   "schema_version": 1,
   "id": "columns-scroll-not-the-board",
   "title": "Columns Scroll, Not the Board",
-  "steps": "Open a project board with a column holding many tasks (Status, Type with sub-groups, and Custom). Scroll with the wheel over the column and over empty board space; make the window short.",
-  "expected": "Only the column's cards scroll; the board itself never scrolls vertically into empty space.",
+  "sections": {
+    "main": [
+      {
+        "header": "Board Column Scrolling",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a project board grouped by Status with a column holding many tasks, then scroll with the mouse wheel over that column.",
+            "expected": "Only the column's cards scroll; the board itself stays still."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch to Group By Type (with sub-groups) and Group By Custom, and scroll with the mouse wheel over a tall column in each mode.",
+            "expected": "Only the column's cards scroll in both modes; the board never scrolls vertically into empty space."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Empty Space & Short Window",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Scroll with the mouse wheel over empty board space outside the columns.",
+            "expected": "The board does not scroll vertically into empty space."
+          },
+          {
+            "id": "s-2",
+            "text": "Resize the app window to be short and scroll again over both a tall column and empty board space.",
+            "expected": "Only the column's cards scroll; the board never scrolls vertically into empty space."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-071"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:01:11Z",
-  "updated_at": "2026-12-06T13:01:11Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

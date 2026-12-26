@@ -2,8 +2,89 @@
   "schema_version": 1,
   "id": "right-click-label-quick-edit-menu-in-task-drawer-and-new-tas",
   "title": "Right-click label quick-edit menu in Task Drawer and New Task",
-  "steps": "1. Open a task in the **Task Drawer** and open the **New Task** dialog in a project following Global Configuration.\n2. Right-click a **project-owned** custom label: open the **Color** submenu and pick a palette hue, then **Default (No Color)**; toggle **Make Ephemeral** / **Make Permanent** and test **Undo**; click **Rename…** and verify empty-name validation, **Enter** to save, and **Escape** closes only the rename dialog; click **Delete** on an unused label (immediate + Undo) and on a used label (confirmation showing task count).\n3. Right-click an **inherited global** custom label: confirm **Color (Global)**, **Make Ephemeral (Global)** / **Make Permanent (Global)**, **Rename (Global)…**, and **Hide in This Project** appear and update Global Configuration or hide in this project.\n4. Right-click a non-Quick-Win **built-in** label (e.g. **Agent Ready**, **Epic**, **Milestone**): confirm only **Hide in This Project** appears.\n5. Right-click **Quick Win**: confirm no custom label edit menu appears.\n6. Confirm **Delete** or **Hide** inside **New Task** removes that label from the unsaved draft cleanly.",
-  "expected": "Project-owned labels support Color, Ephemeral toggle (with Undo toast), Rename, and Delete (confirming with task count when used); inherited global custom labels show (Global) labels plus Hide in This Project; non-Quick-Win built-ins (including Epic and Milestone) show Hide in This Project only; Quick Win shows no menu; Escape and Enter inside Rename/Delete dialogs never close or submit the underlying drawer or New Task dialog.",
+  "sections": {
+    "main": [
+      {
+        "header": "Project-Owned Labels",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In a project following Global Configuration, open a task in the Task Drawer, right-click a project-owned custom label, open the Color submenu, pick a palette hue, and then pick Default (No Color).",
+            "expected": "The label color updates to the chosen palette hue and then resets to Default (No Color)."
+          },
+          {
+            "id": "m-2",
+            "text": "Right-click the project-owned custom label, toggle Make Ephemeral or Make Permanent, and click Undo in the toast.",
+            "expected": "The label toggles between ephemeral and permanent, and Undo restores the previous state."
+          },
+          {
+            "id": "m-3",
+            "text": "Right-click the project-owned custom label, click Rename…, enter a new name, and press Enter to save.",
+            "expected": "The label is renamed without submitting or closing the underlying Task Drawer."
+          },
+          {
+            "id": "m-4",
+            "text": "Right-click a used project-owned custom label, click Delete, and press Enter to confirm.",
+            "expected": "A confirmation dialog shows the affected task count, and confirming deletes the label without closing or submitting the underlying Task Drawer."
+          }
+        ]
+      },
+      {
+        "header": "Global and Built-In Labels",
+        "items": [
+          {
+            "id": "m-5",
+            "text": "Right-click an inherited global custom label and test its color, ephemeral toggle, rename, and hide actions.",
+            "expected": "Color (Global), Make Ephemeral (Global) or Make Permanent (Global), Rename (Global)…, and Hide in This Project appear; global actions update Global Configuration and Hide in This Project hides the label locally."
+          },
+          {
+            "id": "m-6",
+            "text": "Right-click non-Quick-Win built-in labels (such as Agent Ready, Epic, and Milestone).",
+            "expected": "Only Hide in This Project appears in the menu."
+          },
+          {
+            "id": "m-7",
+            "text": "Right-click the Quick Win label.",
+            "expected": "No custom label edit menu appears."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Validation, Keyboard, and Undo",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open Rename… on a project-owned custom label, clear the name to test empty-name validation, and press Escape.",
+            "expected": "Empty-name validation blocks saving, and Escape closes only the rename dialog without closing the Task Drawer or New Task dialog."
+          },
+          {
+            "id": "s-2",
+            "text": "Open Delete on a used label inside the Task Drawer or New Task dialog and press Escape.",
+            "expected": "Escape closes only the delete confirmation dialog without closing the Task Drawer or New Task dialog."
+          },
+          {
+            "id": "s-3",
+            "text": "Right-click an unused project-owned custom label, click Delete, and click Undo in the toast.",
+            "expected": "The unused label is deleted immediately without a confirmation dialog, and Undo restores it."
+          }
+        ]
+      },
+      {
+        "header": "New Task Draft Behavior",
+        "items": [
+          {
+            "id": "s-4",
+            "text": "Open the New Task dialog in the same project, repeat Rename… and Delete with Enter and Escape, and delete or hide a label assigned to the draft.",
+            "expected": "Enter and Escape inside Rename or Delete dialogs never submit or close New Task, and deleting or hiding removes that label from the unsaved draft cleanly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-128"
   ],
@@ -18,5 +99,5 @@
     }
   ],
   "created_at": "2026-12-20T15:56:00Z",
-  "updated_at": "2026-12-20T15:56:00Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

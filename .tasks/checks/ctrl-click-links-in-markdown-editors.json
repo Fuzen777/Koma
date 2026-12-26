@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "ctrl-click-links-in-markdown-editors",
   "title": "Ctrl+Click Links in Markdown Editors",
-  "steps": "1. Open a task description in Task Drawer, a New Task modal description, and the comment composer containing `[Docs](https://example.com)`, `<https://example.org>`, bare `https://example.net/a,`, `www.example.com`, `mailto:dev@example.com`, and a URL inside inline `` `code` ``.\\n2. Hover over each link (noting the tooltip) and hold Ctrl to verify the cursor switches to a pointer.\\n3. Ctrl+Click each link outside code and confirm it opens once without moving the caret or showing raw `[label](url)` syntax, while plain click places the caret for editing.\\n4. Save and verify the same links open properly in read-only MarkdownBody views.",
-  "expected": "1. Hovering a link shows its normalized target URL and Ctrl+Click to Open hint; holding Ctrl switches the cursor to a pointer.\\n2. Ctrl+Click opens `[label](url)`, `<url>`, bare `https://`, `http://`, `www.` (normalized to `https://www.`), and `mailto:` links cleanly once without placing the caret or expanding raw Markdown.\\n3. Plain clicks edit normally, links inside inline code or fenced code blocks stay plain text, and `MarkdownBody` handles `www.` and `mailto:` consistently.",
+  "sections": {
+    "main": [
+      {
+        "header": "Editor Link Activation",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the desktop app, open a task description in the Task Drawer containing [Docs](https://example.com), <https://example.org>, bare https://example.net/a,, a bare http:// URL, www.example.com, mailto:dev@example.com, and a URL inside inline code.",
+            "expected": "The description displays all test links inside the editor."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover over each link outside code while holding Ctrl.",
+            "expected": "The tooltip shows the normalized target URL (with www. normalized to https://www.) and the Ctrl+Click to Open hint, and the cursor switches to a pointer."
+          },
+          {
+            "id": "m-3",
+            "text": "Ctrl+Click each link outside code (Markdown link, angle-bracket URL, bare https://, bare http://, www., and mailto:).",
+            "expected": "Each link opens cleanly once in the system opener without moving the caret or expanding raw [label](url) syntax."
+          },
+          {
+            "id": "m-4",
+            "text": "Plain-click directly on a link inside the editor.",
+            "expected": "The caret is placed for normal editing without opening the link."
+          }
+        ]
+      },
+      {
+        "header": "Read-Only Rendering",
+        "items": [
+          {
+            "id": "m-5",
+            "text": "Save the task and open the same links (including www. and mailto:) in the read-only Markdown view.",
+            "expected": "The read-only view opens www., mailto:, and the other links consistently."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Other Editors & Code Blocks",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Repeat the hover and Ctrl+Click checks in the New Task modal description editor and the comment composer.",
+            "expected": "Both editors show the same tooltip, pointer cursor, single-open behavior, and plain-click editing."
+          },
+          {
+            "id": "s-2",
+            "text": "Check URLs placed inside inline code spans and fenced code blocks.",
+            "expected": "URLs inside inline code or fenced code blocks stay plain text and do not activate as links."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-121"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-19T18:04:49Z",
-  "updated_at": "2026-12-19T18:04:49Z"
+  "updated_at": "2026-12-26T01:12:17Z"
 }

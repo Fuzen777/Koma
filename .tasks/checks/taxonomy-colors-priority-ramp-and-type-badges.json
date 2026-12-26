@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "taxonomy-colors-priority-ramp-and-type-badges",
   "title": "Taxonomy Colors, Priority Ramp, and Type Badges",
-  "steps": "1. Inspect Board cards, List View (Type column dropdown trigger), Task Drawer header, Hover Preview Card, Command Center, and Archive in both Dark and Light modes.\n2. Check Global Configuration and Project Settings taxonomy rows: confirm built-in hues are locked, then assign a palette or #rrggbb color to a custom type/label/status and confirm badges update across views.\n3. Switch Board to Group By Type (without sub-groups) and confirm cards show a colored StatusPill beside the ID.",
-  "expected": "Built-in types, labels, status groups, and the 1–10 priority ramp display tinted badges in Dark and Light modes; built-in color swatches are locked; custom items save and propagate chosen palette or #rrggbb colors; List Type cells show a compact clickable TypeBadge; Drawer headers show TypeBadge; Type board cards show StatusPill.",
+  "sections": {
+    "main": [
+      {
+        "header": "Built-In Colors & Badges",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built desktop app in Dark mode, inspect Board cards, Command Center, Hover Preview Card, and Archive.",
+            "expected": "Built-in types, labels, status groups, and the 1–10 priority ramp display tinted badges."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect the Type column dropdown trigger in List View and the header of an open Task Drawer.",
+            "expected": "List Type cells show a compact clickable TypeBadge and Task Drawer headers show a TypeBadge."
+          },
+          {
+            "id": "m-3",
+            "text": "Switch the Board to Group By Type with no sub-groups selected.",
+            "expected": "Cards show a colored StatusPill beside the task ID."
+          }
+        ]
+      },
+      {
+        "header": "Taxonomy Settings",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Open Global Configuration and Project Settings and inspect the taxonomy rows for built-in items.",
+            "expected": "Built-in hues and color swatches are locked and cannot be changed."
+          },
+          {
+            "id": "m-5",
+            "text": "Assign a palette color to a custom type, label, or status in Global Configuration or Project Settings, then inspect the affected views.",
+            "expected": "The chosen palette color saves and updates badges across views."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Light Mode & Custom Hex",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Switch to Light mode and inspect Board cards, List View Type column, Task Drawer header, Hover Preview Card, Command Center, and Archive.",
+            "expected": "Built-in types, labels, status groups, and the 1–10 priority ramp remain clearly tinted and legible in Light mode."
+          },
+          {
+            "id": "s-2",
+            "text": "Assign a custom #rrggbb color to a custom type, label, or status in Global Configuration or Project Settings, then inspect the affected views.",
+            "expected": "The custom hex color saves and propagates to badges across views."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-002",
     "KOMA-014"
@@ -19,5 +75,5 @@
     }
   ],
   "created_at": "2026-12-12T00:04:38Z",
-  "updated_at": "2026-12-12T00:04:38Z"
+  "updated_at": "2026-12-26T01:12:26Z"
 }

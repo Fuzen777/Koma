@@ -2,12 +2,48 @@
   "schema_version": 1,
   "id": "refresh-agents-md-after-koma-updates",
   "title": "Refresh AGENTS.md After Koma Updates",
-  "steps": "Tick Refresh After Koma Updates in Settings → AGENTS.md. Make a project's Koma section out of date, then install a newer Koma build and start it.",
-  "expected": "A toast says the sections were refreshed for the new version; the rows are Up to Date and each has a backup. Restarting the same version shows nothing new.",
+  "sections": {
+    "main": [
+      {
+        "header": "Auto-Refresh Setup & Run",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In Settings under AGENTS.md, tick Refresh After Koma Updates.",
+            "expected": "The setting is enabled."
+          },
+          {
+            "id": "m-2",
+            "text": "Make a project's Koma section out of date, then install and start a newer Koma build.",
+            "expected": "A toast reports that the sections were refreshed for the new version."
+          },
+          {
+            "id": "m-3",
+            "text": "Open Settings under AGENTS.md after the update.",
+            "expected": "The refreshed rows show Up to Date and each has a backup."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Same-Version Restart",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Restart Koma on the same version without updating again.",
+            "expected": "No refresh toast or new backup appears."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-088"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:57:16Z",
-  "updated_at": "2026-12-06T13:57:16Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "quick-create-and-ephemeral-labels",
   "title": "Quick-Create and Ephemeral Labels",
-  "steps": "1. Open New Task and the Task Drawer, click `+` next to Labels, and add a new label with Ephemeral checked.\n2. Observe it attaches immediately and appears in Board/List filters while in use.\n3. Open Project Settings and verify the label shows an `Ephemeral` badge and a `Make Permanent` action.\n4. Remove the ephemeral label from all tasks and verify it disappears from New Task, Task Drawer, Templates, and List label selectors, while a promoted label stays visible.",
-  "expected": "The `[+]` button opens an inline popover in New Task and the drawer to add a new label (Ephemeral checked by default) and immediately applies it; ephemeral labels used by no task stay hidden from filters/pickers, while used ones appear and show an Ephemeral badge + Make Permanent button in Project Settings.",
+  "sections": {
+    "main": [
+      {
+        "header": "Quick-Create Popover",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open New Task and click the + button next to Labels.",
+            "expected": "An inline popover opens to add a new label with Ephemeral checked by default."
+          },
+          {
+            "id": "m-2",
+            "text": "Enter a new label name with Ephemeral checked and submit.",
+            "expected": "The label is created and attached to the task immediately."
+          },
+          {
+            "id": "m-3",
+            "text": "Open the Task Drawer and add an ephemeral label using the + button next to Labels.",
+            "expected": "The inline popover opens with Ephemeral checked by default and attaches the new label immediately."
+          }
+        ]
+      },
+      {
+        "header": "Visibility & Promotion",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Check Board and List filters while the ephemeral label is attached to at least one task.",
+            "expected": "The in-use ephemeral label appears in the filters."
+          },
+          {
+            "id": "m-5",
+            "text": "Open Project Settings and inspect the labels list.",
+            "expected": "The ephemeral label shows an Ephemeral badge and a Make Permanent action."
+          },
+          {
+            "id": "m-6",
+            "text": "Remove an ephemeral label from all tasks.",
+            "expected": "The unused ephemeral label disappears from New Task, Task Drawer, Templates, and List label selectors and filters."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Promoted Label Retention",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Click Make Permanent on an ephemeral label in Project Settings, then remove it from all tasks.",
+            "expected": "The promoted label stays visible in filters and pickers."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-099"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-12T04:05:26Z",
-  "updated_at": "2026-12-12T04:05:26Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

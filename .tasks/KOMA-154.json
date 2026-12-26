@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-154",
+  "aliases": [],
+  "title": "Type Sub-Groups for Status Columns on Custom Board",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 14000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "67c2eda1-f8a8-4e99-a1e2-1cd332902446",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Per-Column Model (`CustomBoardColumn`, Global Default + Project Override)**:\n   - Add two fields to `CustomBoardColumn` in `koma/core/src/model.rs` (exported via `ts-rs`, mirrored in `koma/src/standIns.ts`), used for `kind == CustomColumnKind::Status` (and ignored on `Type` columns):\n     - `sub_group_by_type: bool` (`#[serde(default, skip_serializing_if = \"std::ops::Not::not\")]`, default `false`) — splits the Status column into Type sub-groups.\n     - `types: Vec<String>` (`#[serde(default, skip_serializing_if = \"Vec::is_empty\")]`, default `[]`) — optional ordered list of type IDs to filter/order the column. When empty, **all** project types are included (preserving all-types behavior without risking hidden tasks); when non-empty, only those types are shown (and in that exact order when `sub_group_by_type` is enabled).\n   - Because both fields live on `CustomBoardColumn`, they automatically follow Koma's existing global-default (`AppSettings.board_custom_layout`) + per-project override (`BoardViewPrefs.custom_layout`) model, defaulting to off/empty for all existing layouts.\n2. **Board Claiming & Sub-Group Ordering (`koma/src/boardMath.ts`)**:\n   - Status columns still run before Type columns in `buildCustomBoard`, but claim only the tasks they actually display: all tasks of that status when `types` is empty, or only tasks matching both `status` and `types` when `types` is non-empty. Unclaimed tasks of that status can fall through to a `Type` column (if present) rather than being dropped into `hiddenTasks`.\n   - When `sub_group_by_type` is `true` on a Status column:\n     - If `types` is non-empty: render those listed types (that exist in project config) as `subGroups` in chip order; dragging sub-group headers on the board reorders `column.types` in the active custom layout (global or project override).\n     - If `types` is empty: render all project types (ordered via `defaultSubGroups(\"status\", ...)` + `viewPrefs.sub_group_order.status`) as `subGroups`; dragging sub-group headers on the board persists to `viewPrefs.sub_group_order.status` rather than populating `column.types` so unlisted/future types are never accidentally filtered out.\n3. **Configuration Surfaces (Both Layout Editor & Board Context Menu)**:\n   - **Custom Layout Editor (`koma/src/components/CustomLayoutEditor.tsx`)**: For `kind === \"status\"` rows, add a **Sub-Group by Type** checkbox alongside **Hide When Empty**, plus the optional draggable/clickable type filter/order chips (reusing the same `SortableStatusChip` / unselected-button pattern used for `Type` columns' statuses, with a clear hint explaining empty = all types vs selected chips = filtered/ordered subset).\n   - **Board Column Context Menu (`koma/src/views/ProjectBoardView.tsx`)**: On Custom board Status columns, add a quick toggle item (**Sub-Group by Type**) in the column's right-click context menu that toggles `sub_group_by_type` on that column in the active layout (project override if present, else global `board_custom_layout`).\n\n**Current state**: `CustomBoardColumn` (`koma/core/src/model.rs` lines 1372–1383) only stores `statuses` (for Type columns) and `hide_when_empty`. `buildCustomBoard` (`koma/src/boardMath.ts` lines 445–515) always returns `subGroups: null` for Status columns and marks entire statuses in `claimedStatuses`. `ProjectBoardView.tsx` (lines 1134–1168) already handles dropping cards onto sub-groups on either axis via `resolveDropFields` (updating both `status` and `type`).\n\n**Assumed, not discussed**:\n- Match existing sub-group rendering and DnD behavior: hide empty Type sub-groups unless dragging a card (revealing drop targets during drag); dropping on a Type sub-group sets both `status` and `type`; dropping on the column header keeps the card's existing type.\n- Update `koma/src/strings.ts` (Title Case labels, sentence case hints), `FEATURES.md`, Rust serde/roundtrip tests, and `koma/src/boardMath.test.ts` (covering all-types sub-groups, filtered type chips, fallthrough claiming to Type columns, and sub-group reordering).\n- Renamed from \"Custom Board, if column is status, enable type subgroups\" to \"Type Sub-Groups for Status Columns on Custom Board\" for Title Case.\n\n**Effort (`m`)**: Spans `CustomBoardColumn` in `koma-core` + `ts-rs` bindings + `standIns.ts`, updated claiming/sub-group/reorder logic in `boardMath.ts`, `CustomLayoutEditor.tsx` checkbox & type chips, `ProjectBoardView.tsx` context-menu toggle & reorder wiring, `strings.ts`, and unit tests.",
+      "created_at": "2026-12-25T01:00:35Z",
+      "updated_at": "2026-12-25T01:00:35Z"
+    },
+    {
+      "id": "a492de24-d75f-47b6-8560-902f1cfe18fa",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Extended `CustomBoardColumn` in `koma/core/src/model.rs` with `sub_group_by_type: bool` (default `false`) and `types: Vec<String>` (default `[]`, omitted when default) with serde round-trip unit test and regenerated `CustomBoardColumn.ts`.\n  - Updated `buildCustomBoard` in `koma/src/boardMath.ts` to run two passes (Status columns claim only displayed types so unclaimed tasks fall through to matching Type columns instead of `hiddenTasks`; empty `types` includes all project types ordered by `savedStatusSubGroupOrder`, non-empty `types` preserves exact chip order), generalized `reorderCustomColumnSubGroups` with `columnKind`, and added `toggleCustomColumnSubGroupByType`.\n  - Generalized `SortableStatusChip` to `SortableFilterChip` in `CustomLayoutEditor.tsx` and added **Sub-Group by Type** checkbox + draggable/clickable type filter/order chips + contextual hints for Status column rows.\n  - Updated `ProjectBoardView.tsx` to pass `viewPrefs.sub_group_order?.status` to `buildCustomBoard`, fixed `toSubGroups` to use `otherAxis(content.axis)` instead of hardcoded `\"status\"`, wired sub-group header reordering to `viewPrefs.sub_group_order.status` (unfiltered) or `saveActiveCustomLayout` (filtered), and added **Sub-Group by Type** to the Status column right-click menu on the Custom board.\n  - Updated `strings.ts`, `boardMath.test.ts`, `FEATURES.md`, and bumped patch version to `0.1.140`.\n- **Verification**:\n  - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (2 + 8 + 227/1 + 6 passed, including `custom_board_column_type_subgroup_fields_default_and_round_trip`).\n  - `npm --prefix koma run check` (`tsc -b`, `eslint --max-warnings 0`, 51 files / 257 Vitest tests passed) and `npm --prefix koma run build` (`1.46s`).\n  - Created manual check **Custom Board Status Column Type Sub-Groups** with initial agent run evidence and moved task to `Review`.\n- **Decided autonomously**:\n  - Extracted `saveActiveCustomLayout` in `ProjectBoardView.tsx` so both sub-group header reordering and the column right-click **Sub-Group by Type** toggle share the same project-override vs global persistence path.",
+      "created_at": "2026-12-25T02:48:37Z",
+      "updated_at": "2026-12-25T02:48:37Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_version": "0.1.127",
+  "review_since": "2026-12-25T02:48:37Z",
+  "changelog_entry": "**Custom Board Status Sub-Groups** - Added optional Type sub-groups and type filter/order chips to Status columns on the Custom board, with a quick Sub-Group by Type toggle in the column right-click menu.",
+  "created_at": "2026-12-25T00:37:42Z",
+  "updated_at": "2026-12-25T02:48:37Z",
+  "closed_at": null
+}

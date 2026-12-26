@@ -2,8 +2,79 @@
   "schema_version": 1,
   "id": "expandable-check-details-in-task-drawer-and-run-check-modal",
   "title": "Expandable check details in Task Drawer and Run Check modal",
-  "steps": "1. Open a task with linked manual checks in **Task Drawer**: confirm rows start collapsed, clicking the header expands **Steps**, **Expected**, **Latest Agent Run**, and **Run History**, and clicking **Run** / **Unlink** does not toggle expansion.\n2. Click **Run** from **Task Drawer**, from a **Waiting on You** card in the **Checks** tab, and from a library row: confirm the **Run Check** modal opens with a scrollable body and a sticky footer that stays visible while scrolling long steps.\n3. Confirm **Passed** (green), **Partial** (amber), and **Failed** (red) use color-coded active highlights, and pressing **Ctrl+Enter** inside **Evidence** records the run.\n4. For a check whose **Steps** include Markdown checklist items (`- [ ]`), tick some items: confirm the live progress pill updates (e.g. `2 / 5 Checked`), switch to **Partial** or **Failed**, click **Insert Unchecked into Evidence**, confirm existing notes are preserved, and reopen the modal to confirm saved check steps on disk were not mutated.\n5. Press **Escape** or click the backdrop while running a check from **Task Drawer**: confirm only the modal closes, leaving the drawer open.\n6. In the **Checks** tab library, confirm **Expected** renders Markdown formatting and clicking **Delete Check** opens a confirmation dialog showing linked task and run counts.",
-  "expected": "Task Drawer check rows expand inline showing Steps, Expected, Latest Agent Run, and Run History; Run opens the Run Check modal with a pinned result footer, color-coded Passed/Partial/Failed controls, Ctrl+Enter recording, ephemeral checklist ticking with live progress and non-destructive Insert Unchecked into Evidence, and Escape/backdrop closing only the modal; Checks library rows render Expected as Markdown and confirm before deleting with linked task and run counts.",
+  "sections": {
+    "main": [
+      {
+        "header": "Task Drawer Check Rows",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task with linked manual checks in the Task Drawer and inspect the check rows.",
+            "expected": "Rows start collapsed."
+          },
+          {
+            "id": "m-2",
+            "text": "Click a check row header to expand it, then click Run and Unlink on a row.",
+            "expected": "Clicking the header expands Steps, Expected, Latest Agent Run, and Run History inline, while clicking Run or Unlink does not toggle expansion."
+          }
+        ]
+      },
+      {
+        "header": "Run Check Modal",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Click Run from the Task Drawer, from a Waiting on You card in the Checks tab, and from a Checks library row, then scroll through long steps.",
+            "expected": "The Run Check modal opens each time with a scrollable body and a sticky result footer that stays pinned while scrolling."
+          },
+          {
+            "id": "m-4",
+            "text": "Toggle Passed, Partial, and Failed in the modal, type into Evidence, and press Ctrl+Enter.",
+            "expected": "Passed highlights green, Partial amber, and Failed red, and Ctrl+Enter records the run."
+          },
+          {
+            "id": "m-5",
+            "text": "For a check whose Steps include Markdown checklist items, tick several items, enter existing notes in Evidence, switch to Partial or Failed, and click Insert Unchecked into Evidence.",
+            "expected": "The live progress pill updates (for example 2 / 5 Checked), and unchecked items insert into Evidence while preserving existing notes."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Modal Dismissal & Persistence",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Reopen the checklist check in the Run Check modal after ticking items.",
+            "expected": "Checklist ticking is ephemeral and the saved check steps on disk are not mutated."
+          },
+          {
+            "id": "s-2",
+            "text": "Press Escape or click the backdrop while running a check from the Task Drawer.",
+            "expected": "Only the Run Check modal closes, leaving the Task Drawer open."
+          }
+        ]
+      },
+      {
+        "header": "Checks Library",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Open the Checks tab library and inspect a check whose Expected text uses Markdown formatting.",
+            "expected": "Expected renders Markdown formatting."
+          },
+          {
+            "id": "s-4",
+            "text": "Click Delete Check on a check row in the Checks library.",
+            "expected": "A confirmation dialog opens showing the linked task count and run count."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-138"
   ],
@@ -18,5 +89,5 @@
     }
   ],
   "created_at": "2026-12-20T19:58:24Z",
-  "updated_at": "2026-12-20T19:58:24Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

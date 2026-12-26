@@ -2,8 +2,69 @@
   "schema_version": 1,
   "id": "new-task-template-type-sync-comment-ctrl-enter-changelog-aut",
   "title": "New Task Template-Type Sync, Comment Ctrl+Enter & Changelog Auto-Grow",
-  "steps": "1. Type a comment in Task Drawer and press Ctrl+Enter (and press Ctrl+Enter inside New Task's Markdown description).\n2. Open a task with a multi-line Changelog Entry and verify it expands fully without focusing.\n3. Click `+` on a Type column (e.g. Bug or Improvement), verify matching template + Type are selected, switch Templates back and forth, then manually pick a Type and switch Template again.",
-  "expected": "1. Pressing Ctrl+Enter inside the Task Drawer comment MarkdownEditor submits the comment cleanly without inserting a blank line, and New Task description editors submit cleanly once.\n2. Changelog Entry box expands automatically to show multi-line entries without clicking into it and refits on drawer resize.\n3. Opening New Task from a Type column `+` selects its matching template + Type; changing Template syncs Type one-way until Type is manually changed, and switching templates never snaps back to the original column's Type.",
+  "sections": {
+    "main": [
+      {
+        "header": "Ctrl+Enter Submit",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Type a comment in the Task Drawer comment editor and press Ctrl+Enter.",
+            "expected": "The comment submits cleanly without inserting a blank line."
+          },
+          {
+            "id": "m-2",
+            "text": "Press Ctrl+Enter inside New Task's Markdown description editor.",
+            "expected": "The description editor submits cleanly once."
+          }
+        ]
+      },
+      {
+        "header": "Changelog Auto-Grow",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open a task with a multi-line Changelog Entry without focusing the field.",
+            "expected": "The Changelog Entry box expands automatically to show the full multi-line entry without clicking into it."
+          }
+        ]
+      },
+      {
+        "header": "Template & Type Sync",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Click + on a Type column such as Bug or Improvement to open New Task.",
+            "expected": "The matching template and Type are selected."
+          },
+          {
+            "id": "m-5",
+            "text": "Switch Templates back and forth before changing Type manually.",
+            "expected": "Type syncs one-way with the selected template and never snaps back to the original column's Type."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Manual Override & Resize",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Manually pick a different Type after opening from a Type column +, then switch Template again.",
+            "expected": "The manually selected Type stays put instead of syncing back to the template."
+          },
+          {
+            "id": "s-2",
+            "text": "Resize the Task Drawer while viewing a multi-line Changelog Entry.",
+            "expected": "The Changelog Entry box refits its height to match the new drawer width."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-106",
     "KOMA-107",
@@ -20,5 +81,5 @@
     }
   ],
   "created_at": "2026-12-13T02:46:56Z",
-  "updated_at": "2026-12-13T02:46:56Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "expanding-icon-buttons-and-preferences",
   "title": "Expanding Icon Buttons and Preferences",
-  "steps": "1. Open Board, List, Command Center, and Task Drawer to see unlearned action buttons with full labels.\n2. Hover one action (e.g., Quick Win) and move the pointer away; verify it collapses to icon-only across views sharing that action ID and expands smoothly on hover or keyboard focus.\n3. In Settings → Preferences → Icon Buttons, toggle `Always Show Button Labels` and click `Reset Learned Icons` to confirm labels lock open or reset as expected.",
-  "expected": "Supported toolbar filter buttons, Quick Actions, and Command Center row actions start expanded until hovered or focused once, then collapse to icon-only and re-expand smoothly on hover/focus; Always Show Button Labels keeps labels visible everywhere, and Reset Learned Icons restores all buttons to unlearned.",
+  "sections": {
+    "main": [
+      {
+        "header": "Expanding Action Buttons",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Board, List, Command Center, and Task Drawer before interacting with the action buttons.",
+            "expected": "Unlearned supported toolbar filter buttons, Quick Actions, and Command Center row actions start expanded with full labels visible."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover one unlearned action (such as Quick Win), then move the pointer away.",
+            "expected": "The button collapses to icon-only across views sharing that action ID and re-expands smoothly on hover or keyboard focus."
+          }
+        ]
+      },
+      {
+        "header": "Icon Button Preferences",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open Settings → Preferences → Icon Buttons and toggle Always Show Button Labels on.",
+            "expected": "Button labels stay locked open and visible across all views."
+          },
+          {
+            "id": "m-4",
+            "text": "Turn Always Show Button Labels off and click Reset Learned Icons.",
+            "expected": "All buttons reset to unlearned with their full labels visible again."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Keyboard Focus",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Focus an unlearned action button with the keyboard and then move focus away.",
+            "expected": "The button learns on first focus, collapses to icon-only when blurred, and expands smoothly on subsequent keyboard focus."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-045"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-12T04:05:26Z",
-  "updated_at": "2026-12-12T04:05:26Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

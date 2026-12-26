@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "changelog-visual-auto-growing-markdown-editor",
   "title": "Changelog Visual Auto-Growing Markdown Editor",
-  "steps": "1. Open a project's Changelog tab and inspect the Release Rollup Draft editor.\n2. Verify the slim toolbar shows H3, Bold, Italic, Code, Bullet List, Link, Entry (`- **Label** - `), Features, Improved, and Fixed — and omits task-only tools (Strikethrough, H2, Code Block, Checklist, Quote, Table, Callout).\n3. Type `@` and confirm no task-mention autocomplete popup opens.\n4. Click Entry (with and without selected text) and Features/Improved/Fixed to confirm clean Markdown insertion and live preview formatting.\n5. Paste a long list of entries and resize the window vertically to verify auto-grow scales cleanly and caps around ~60vh with internal scrolling.\n6. Expand a Published Release card and confirm it uses the same visual changelog editor.",
-  "expected": "Both the Release Rollup Draft editor and expanded Published Release editors render live-preview Markdown with the slim changelog toolbar (no task-only tools, no `@` task-mention popup), scale smoothly with window size up to ~60vh with internal scrolling keeping Save Draft / Publish Release accessible, and preserve dirty/refresh/collapse confirmation state.",
+  "sections": {
+    "main": [
+      {
+        "header": "Slim Toolbar & Live Preview",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a project's Changelog tab and inspect the Release Rollup Draft editor toolbar.",
+            "expected": "Shows H3, Bold, Italic, Code, Bullet List, Link, Entry, Features, Improved, and Fixed, and omits task-only tools (Strikethrough, H2, Code Block, Checklist, Quote, Table, Callout)."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Entry (both with and without text selected) and click Features, Improved, and Fixed.",
+            "expected": "Entry inserts a bold Label bullet with trailing dash cleanly, and section buttons insert headings with live-preview Markdown formatting."
+          },
+          {
+            "id": "m-3",
+            "text": "Expand a Published Release card.",
+            "expected": "Uses the same live-preview visual changelog editor and slim toolbar, and preserves dirty, refresh, and collapse confirmation state."
+          }
+        ]
+      },
+      {
+        "header": "Auto-Grow Sizing",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Paste a long list of entries into the editor and resize the window vertically.",
+            "expected": "The editor scales smoothly with window height up to roughly 60vh, then scrolls internally so Save Draft and Publish Release remain accessible."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Disabled Task Mentions",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Type @ inside the changelog editor.",
+            "expected": "No task-mention autocomplete popup opens."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-140"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-25T01:47:23Z",
-  "updated_at": "2026-12-25T01:47:23Z"
+  "updated_at": "2026-12-26T01:12:15Z"
 }

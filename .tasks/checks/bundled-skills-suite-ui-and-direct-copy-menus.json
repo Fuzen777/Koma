@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "bundled-skills-suite-ui-and-direct-copy-menus",
   "title": "Bundled Skills Suite UI and Direct Copy Menus",
-  "steps": "1. Open **Settings → Agent and MCP Setup → Bundled Agent Skills** (and optionally the Setup Wizard) and verify the 3 compact target rows (`Shared Agents`, `Claude Code`, `Cursor`) show aggregate status counts (`3/3 Up to Date`, `N Outdated`, or `M/3 Installed`).\n2. Expand one target row and verify `/koma-grill`, `/koma-work`, and `/koma-cycle` appear with summaries, **Show Skill** / **Show Diff**, individual **Install** / **Update**, and **Details** (when a backup exists).\n3. Right-click a sidebar project and subproject and verify **Copy /koma-grill Command**, **Copy /koma-work Command**, and **Copy /koma-cycle Command** appear directly at the top level (no submenu) and copy the right command.\n4. Right-click an unready open task (expect `/koma-grill` and `/koma-cycle` only) and an `agent-ready` open task (expect all 3, including `/koma-work`).",
-  "expected": "All 3 target rows (Shared Agents, Claude Code, Cursor) show compact aggregate status and Install All / Update All, expand cleanly to reveal /koma-grill, /koma-work, and /koma-cycle with individual Show Skill / Show Diff, Install / Update, and backup restore controls, and context menus expose flat Copy /koma-grill, /koma-work, and /koma-cycle items directly without submenus (/koma-work shown only on agent-ready tasks).",
+  "sections": {
+    "main": [
+      {
+        "header": "Bundled Skills Card",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings > Agent and MCP Setup > Bundled Agent Skills and check the 3 target rows (Shared Agents, Claude Code, Cursor).",
+            "expected": "Each compact row shows aggregate status counts (3/3 Up to Date, N Outdated, or M/3 Installed) plus Install All or Update All."
+          },
+          {
+            "id": "m-2",
+            "text": "Expand one target row.",
+            "expected": "Reveals /koma-grill, /koma-work, and /koma-cycle with summaries, Show Skill or Show Diff, individual Install or Update, and Details with backup restore controls when a backup exists."
+          }
+        ]
+      },
+      {
+        "header": "Direct Copy Menus",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Right-click a sidebar project and a sidebar subproject.",
+            "expected": "Copy /koma-grill Command, Copy /koma-work Command, and Copy /koma-cycle Command appear flat at the top level with no submenu and copy the right command."
+          },
+          {
+            "id": "m-4",
+            "text": "Right-click an agent-ready open task and select each Copy command.",
+            "expected": "All 3 items appear directly at the top level, including /koma-work, and copy the right command."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Task Readiness & Setup Wizard",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Right-click an unready open task.",
+            "expected": "Only /koma-grill and /koma-cycle appear; /koma-work is hidden."
+          },
+          {
+            "id": "s-2",
+            "text": "Open the Setup Wizard and inspect the Bundled Agent Skills section.",
+            "expected": "Shows the same 3 compact target rows, aggregate counts, and expandable skill controls."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-157"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-25T08:24:16Z",
-  "updated_at": "2026-12-25T08:24:16Z"
+  "updated_at": "2026-12-26T01:12:15Z"
 }

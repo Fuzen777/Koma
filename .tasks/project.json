@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Koma",
   "prefix": "KOMA",
-  "next_id": 134,
+  "next_id": 173,
   "default_template": "feature",
   "types": [
     {
@@ -110,7 +110,31 @@
     {
       "id": "later",
       "label": "Later"
+    },
+    {
+      "id": "epic",
+      "label": "Epic"
+    },
+    {
+      "id": "milestone",
+      "label": "Milestone"
     }
   ],
-  "templates": []
+  "templates": [],
+  "subprojects": [
+    {
+      "id": "changelog",
+      "name": "Changelog"
+    },
+    {
+      "id": "sidebar",
+      "name": "Sidebar"
+    }
+  ],
+  "icon": "file:folder-icon.ico",
+  "color": "cyan",
+  "version_source": {
+    "path": "koma/package.json"
+  },
+  "agent_notes": "- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.\n- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand."
 }

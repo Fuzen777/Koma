@@ -2,7 +2,53 @@
   "schema_version": 1,
   "id": "manual-checks",
   "title": "Manual Checks",
-  "steps": "Open a project's Checks tab, add a check, then link it to a task in Review from the drawer. Board card and Command Center show Needs Testing. Set the task to Done: the Checks Not Passed Yet question lists it; Cancel keeps Review. Record a Passed run: the marker and bucket clear.",
+  "sections": {
+    "main": [
+      {
+        "header": "Create & Link Check",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, open a project's Checks tab and add a new check.",
+            "expected": "The new check appears in the project's Checks list."
+          },
+          {
+            "id": "m-2",
+            "text": "Open a task in Review and link the new check from the task drawer.",
+            "expected": "Both the Board card and Command Center show Needs Testing."
+          }
+        ]
+      },
+      {
+        "header": "Done Gate & Pass",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Set the task status to Done while the linked check has no Passed run.",
+            "expected": "The Checks Not Passed Yet prompt opens and lists the unpassed check."
+          },
+          {
+            "id": "m-4",
+            "text": "Record a Passed run on the linked check.",
+            "expected": "The Needs Testing marker on the Board card and the Command Center bucket both clear."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Cancel Guard",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Click Cancel on the Checks Not Passed Yet prompt.",
+            "expected": "The task remains in Review."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-035"
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:20Z"
 }

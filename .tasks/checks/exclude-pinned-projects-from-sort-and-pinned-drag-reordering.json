@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "exclude-pinned-projects-from-sort-and-pinned-drag-reordering",
   "title": "Exclude Pinned Projects from Sort and Pinned Drag Reordering",
-  "steps": "1. Pin 2+ projects in a custom manual order.\n2. Open the Sidebar Sort & Filter popover and confirm Exclude Pinned is checked and dimmed while Sort By is Manual.\n3. Switch Sort By to Last Activity or Alphabetical (in either Sidebar or All Projects) and confirm pinned projects stay in manual order while unpinned projects sort.\n4. Drag-reorder the pinned projects in both Sidebar and All Projects while unpinned projects stay locked.\n5. Apply an Activity Filter (e.g. Triage) with Hide Empty on and confirm empty pinned projects still hide while matching pinned projects remain in manual order.\n6. Uncheck Exclude Pinned to confirm pinned projects sort too, then click Reset to confirm it returns to checked.",
-  "expected": "Exclude Pinned defaults checked, stays dimmed under Manual sort, keeps pinned projects in manual order and drag-reorderable among themselves under Last Activity/Alphabetical across Sidebar and All Projects while sorting unpinned projects, still applies Activity Filter + Hide Empty to pinned projects, and Reset restores checked state.",
+  "sections": {
+    "main": [
+      {
+        "header": "Default & Sorted Behavior",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Pin 2 or more projects in a custom manual order, then open the Sidebar Sort & Filter popover while Sort By is Manual.",
+            "expected": "Exclude Pinned defaults to checked and stays dimmed while Sort By is Manual."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch Sort By to Last Activity or Alphabetical in both Sidebar and All Projects.",
+            "expected": "Pinned projects stay in their manual order while unpinned projects sort."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag-reorder the pinned projects in both Sidebar and All Projects while a non-manual sort is active.",
+            "expected": "Pinned projects reorder among themselves while unpinned projects stay locked to the active sort."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Filtering, Toggle & Reset",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Apply an Activity Filter (such as Triage) with Hide Empty turned on.",
+            "expected": "Empty pinned projects still hide, and matching pinned projects stay in manual order."
+          },
+          {
+            "id": "s-2",
+            "text": "Uncheck Exclude Pinned in the Sort & Filter popover.",
+            "expected": "Pinned projects sort alongside unpinned projects."
+          },
+          {
+            "id": "s-3",
+            "text": "Click Reset in the Sort & Filter popover.",
+            "expected": "Exclude Pinned returns to checked."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-160"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-25T19:44:41Z",
-  "updated_at": "2026-12-25T19:44:41Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

@@ -2,7 +2,58 @@
   "schema_version": 1,
   "id": "task-hover-cards",
   "title": "Task Hover Cards",
-  "steps": "Hover a task in the command palette, a picker, the drawer's Blocked By and Related chips, a Markdown mention and a sync conflict row. Each shows the hover card after a short pause. Press Enter in the palette; the card closes with it. Drag a board card; no card opens.",
+  "sections": {
+    "main": [
+      {
+        "header": "Hover Triggers",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows app, hover a task row in the command palette.",
+            "expected": "The hover card opens after a short pause."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover a task inside a task picker.",
+            "expected": "The hover card opens after a short pause."
+          },
+          {
+            "id": "m-3",
+            "text": "Open a task drawer and hover its Blocked By chip and Related chip.",
+            "expected": "Each chip shows the hover card after a short pause."
+          },
+          {
+            "id": "m-4",
+            "text": "Hover a task mention inside Markdown text.",
+            "expected": "The hover card opens after a short pause."
+          },
+          {
+            "id": "m-5",
+            "text": "Hover a task in a sync conflict row.",
+            "expected": "The hover card opens after a short pause."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Dismissal & Drag Behavior",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the command palette, pause until a task hover card appears, and press Enter.",
+            "expected": "The hover card closes together with the command palette."
+          },
+          {
+            "id": "s-2",
+            "text": "Drag a card on the board.",
+            "expected": "No hover card opens while dragging."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-056"
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:26Z"
 }

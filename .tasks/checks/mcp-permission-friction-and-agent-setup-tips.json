@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "mcp-permission-friction-and-agent-setup-tips",
   "title": "MCP Permission Friction and Agent Setup Tips",
-  "steps": "1. Open Settings → Agent and MCP Setup (and Setup Wizard → Agent Setup) in Dark and Light themes, and expand Reduce Permission Prompts.\n2. Copy the Claude Code allowlist snippet and confirm it copies cleanly.\n3. Rebuild the release CLI (`cargo build --release -p koma-cli` inside `koma/`) and reconnect an MCP client (e.g. Antigravity or Claude Code), then ask an agent to inspect a task (`koma_prime` / `koma_get_task`) and update it with a comment.",
-  "expected": "1–2. The collapsible tips card renders cleanly in both themes, expands/collapses cleanly, and copies valid JSON.\n3. The rebuilt MCP server advertises 20 tools with annotations (`readOnlyHint: true` on read tools), `koma_prime` works over MCP, `koma_update_task` accepts `status: \"in_progress\"` and `comment` in one call, and read-only calls require fewer or no client prompts.",
+  "sections": {
+    "main": [
+      {
+        "header": "Setup Tips Card",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Agent and MCP Setup and expand Reduce Permission Prompts.",
+            "expected": "The collapsible tips card expands and collapses cleanly."
+          },
+          {
+            "id": "m-2",
+            "text": "Copy the Claude Code allowlist snippet from the tips card.",
+            "expected": "Valid JSON copies cleanly to the clipboard."
+          }
+        ]
+      },
+      {
+        "header": "Rebuilt MCP Server",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Rebuild the release CLI (cargo build --release -p koma-cli inside koma/) and reconnect an MCP client such as Antigravity or Claude Code.",
+            "expected": "The rebuilt MCP server advertises 20 tools with annotations, including readOnlyHint: true on read tools."
+          },
+          {
+            "id": "m-4",
+            "text": "Ask the connected agent to inspect a task using koma_prime or koma_get_task.",
+            "expected": "koma_prime works over MCP and read-only calls require fewer or no client prompts."
+          },
+          {
+            "id": "m-5",
+            "text": "Ask the connected agent to call koma_update_task with status set to \"in_progress\" and a comment in one call.",
+            "expected": "The task updates to in_progress and saves the comment in that single call."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Themes & Wizard Surface",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open Setup Wizard → Agent Setup and expand Reduce Permission Prompts.",
+            "expected": "The collapsible tips card renders, expands, and collapses cleanly."
+          },
+          {
+            "id": "s-2",
+            "text": "Inspect the Reduce Permission Prompts card in both Dark and Light themes.",
+            "expected": "The tips card renders cleanly with legible contrast in both themes."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-096"
   ],
@@ -34,5 +90,5 @@
     }
   ],
   "created_at": "2026-12-08T12:16:36Z",
-  "updated_at": "2026-12-13T03:02:03Z"
+  "updated_at": "2026-12-26T01:12:20Z"
 }

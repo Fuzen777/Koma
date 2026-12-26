@@ -2,12 +2,32 @@
   "schema_version": 1,
   "id": "hide-empty-custom-columns",
   "title": "Hide Empty Custom Columns",
-  "steps": "In the Custom Board layout, tick Hide When Empty on a status column with no tasks (e.g. Triage). Open a board grouped by Custom, then drag a card.",
-  "expected": "The empty column is hidden; it appears while dragging and stays once a card lands in it.",
+  "sections": {
+    "main": [
+      {
+        "header": "Custom Board Visibility",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Custom Board layout, tick Hide When Empty on a status column with no tasks (such as Triage), then open a board grouped by Custom.",
+            "expected": "The empty column is hidden."
+          },
+          {
+            "id": "m-2",
+            "text": "Drag a card on the Custom board and drop it into the revealed column.",
+            "expected": "The hidden column appears while dragging and stays visible once a card lands in it."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-068"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:07:31Z",
-  "updated_at": "2026-12-06T13:07:31Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

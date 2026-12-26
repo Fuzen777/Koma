@@ -2,7 +2,32 @@
   "schema_version": 1,
   "id": "preferences-auto-save",
   "title": "Preferences Auto-Save",
-  "steps": "Change each Board and Keyboard preference, leave Settings, and return. Each value is kept.",
+  "sections": {
+    "main": [
+      {
+        "header": "Settings Persistence",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows app, open Settings and change each Board preference.",
+            "expected": "Each Board preference updates and saves automatically."
+          },
+          {
+            "id": "m-2",
+            "text": "Change each Keyboard preference in Settings.",
+            "expected": "Each Keyboard preference updates and saves automatically."
+          },
+          {
+            "id": "m-3",
+            "text": "Leave Settings and then return to it.",
+            "expected": "Every changed Board and Keyboard preference retains its updated value."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-006"
@@ -18,5 +43,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

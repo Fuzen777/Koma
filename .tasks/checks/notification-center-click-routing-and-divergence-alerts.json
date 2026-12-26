@@ -2,8 +2,74 @@
   "schema_version": 1,
   "id": "notification-center-click-routing-and-divergence-alerts",
   "title": "Notification Center Click Routing and Divergence Alerts",
-  "steps": "1. Trigger a workspace sync divergence in a tracked project (edit a .tasks/*.json file externally while Koma is open and while unfocused); confirm both the in-app and desktop notifications include the affected project's name and do not spam repeated duplicate rows for the same project while divergence stays active.\n2. Click Review Sync on the live toast, then click the Divergence entry inside the Notification Center (and desktop overlay); confirm Koma switches to that project and opens its Divergence review modal directly (and simply switches to the project once divergence is already resolved).\n3. Create a task, move a task, or open the Notification Center on a Task Created / Ready for Review entry; click it and confirm Koma switches to the task's project and opens the Task Drawer.\n4. Click a project-scoped notification (e.g. GitHub Sync / Sync Resolved), Updated to v..., or AGENTS.md / skills refresh notification in the Notification Center and confirm it navigates to the relevant project, What's New dialog, or Settings.",
-  "expected": "Every entity notification names its affected project where relevant, avoids duplicate divergence spam per project while divergence stays active, and navigates cleanly to the relevant project, Sync Divergence modal, Task Drawer, What's New dialog, or Settings when clicked from the Notification Center or desktop overlay.",
+  "sections": {
+    "main": [
+      {
+        "header": "Divergence Alerts",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "While Koma is open, edit a .tasks JSON file externally in a tracked project to trigger a workspace sync divergence.",
+            "expected": "The in-app notification names the affected project."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Review Sync on the live divergence toast.",
+            "expected": "Koma switches to that project and opens its Sync Divergence review modal directly."
+          },
+          {
+            "id": "m-3",
+            "text": "Open the Notification Center and click the Divergence entry.",
+            "expected": "Koma switches to that project and opens its Sync Divergence review modal directly."
+          }
+        ]
+      },
+      {
+        "header": "Notification Click Routing",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Create or move a task, then click the resulting Task Created or Ready for Review entry in the Notification Center.",
+            "expected": "The entry names its affected project, and clicking it switches to that project and opens the Task Drawer."
+          },
+          {
+            "id": "m-5",
+            "text": "Click a project-scoped notification such as GitHub Sync or Sync Resolved in the Notification Center.",
+            "expected": "The entry names its affected project, and clicking it navigates to that project."
+          },
+          {
+            "id": "m-6",
+            "text": "Click an Updated to version notification and an AGENTS.md or skills refresh notification in the Notification Center.",
+            "expected": "The Updated notification opens the What's New dialog, and the AGENTS.md or skills refresh notification opens Settings."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Unfocused, Duplicates, and Resolved State",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Trigger a workspace sync divergence while Koma is unfocused.",
+            "expected": "The desktop notification names the affected project, and clicking the Divergence entry in the desktop overlay switches to that project and opens its Sync Divergence review modal."
+          },
+          {
+            "id": "s-2",
+            "text": "Leave the divergence active and observe incoming alerts.",
+            "expected": "No repeated duplicate divergence rows are added for the same project while divergence remains active."
+          },
+          {
+            "id": "s-3",
+            "text": "Resolve the divergence, then click its earlier Divergence entry in the Notification Center.",
+            "expected": "Koma switches to the project without reopening a Sync Divergence review modal."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-161"
   ],
@@ -18,5 +84,5 @@
     }
   ],
   "created_at": "2026-12-25T19:55:43Z",
-  "updated_at": "2026-12-25T19:55:43Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

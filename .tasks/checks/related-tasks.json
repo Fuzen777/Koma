@@ -2,7 +2,43 @@
   "schema_version": 1,
   "id": "related-tasks",
   "title": "Related Tasks",
-  "steps": "Link two tasks from the drawer, then open the other task. The link shows there and can be removed from either side.",
+  "sections": {
+    "main": [
+      {
+        "header": "Bidirectional Related Links",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, open a task in the Task Drawer and link a second task under Related.",
+            "expected": "The related link appears on the first task."
+          },
+          {
+            "id": "m-2",
+            "text": "Open the second task in the Task Drawer.",
+            "expected": "The related link back to the first task is shown there."
+          },
+          {
+            "id": "m-3",
+            "text": "Remove the related link from the second task's drawer.",
+            "expected": "The link is removed from both tasks."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Reverse-Side Removal",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Re-link the two tasks and remove the link from the first task's drawer.",
+            "expected": "The link is removed from both tasks from the first side as well."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-015"
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

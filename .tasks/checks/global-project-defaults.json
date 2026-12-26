@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "global-project-defaults",
   "title": "Global Project Defaults",
-  "steps": "On the Global Configuration page, set a Default Template and a Board View (Group By Type, sub-groups, Sort By Priority). Open New Task in a project without its own default template, then open the board of a project whose view was never changed. Change one project's view, then change the global default again.",
-  "expected": "New Task starts from the global template; untouched projects show the global board view; the project whose view was changed keeps its own.",
+  "sections": {
+    "main": [
+      {
+        "header": "Global Defaults",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, open the Global Configuration page and set a Default Template and a Board View (Group By Type, sub-groups, Sort By Priority).",
+            "expected": "Both global defaults save cleanly."
+          },
+          {
+            "id": "m-2",
+            "text": "Open New Task in a project without its own default template.",
+            "expected": "New Task starts from the global template."
+          },
+          {
+            "id": "m-3",
+            "text": "Open the board of a project whose view was never changed.",
+            "expected": "The board shows the global board view (Group By Type, sub-groups, Sort By Priority)."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Project Override Retention",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Change one project's board view, then change the global Board View default again.",
+            "expected": "The project whose view was changed keeps its own view instead of adopting the updated global default."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-055"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-05T19:01:29Z",
-  "updated_at": "2026-12-05T19:01:29Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

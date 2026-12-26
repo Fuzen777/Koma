@@ -2,7 +2,32 @@
   "schema_version": 1,
   "id": "new-task-keys",
   "title": "New Task Keys",
-  "steps": "In New Task, press F2, Ctrl+F3, then Ctrl+Enter. The template and type change, then the task is created.",
+  "sections": {
+    "main": [
+      {
+        "header": "New Task Keyboard Shortcuts",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open New Task in the Windows app (to verify WebView2 function keys) and press F2.",
+            "expected": "The selected template changes."
+          },
+          {
+            "id": "m-2",
+            "text": "Press Ctrl+F3 inside New Task.",
+            "expected": "The selected type changes."
+          },
+          {
+            "id": "m-3",
+            "text": "Press Ctrl+Enter inside New Task.",
+            "expected": "The task is created."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-018"
@@ -18,5 +43,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

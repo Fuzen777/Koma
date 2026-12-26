@@ -2,12 +2,43 @@
   "schema_version": 1,
   "id": "sync-latest",
   "title": "Sync Latest",
-  "steps": "Edit one task's JSON in .tasks/ by hand and another task in the app while Koma is closed or the watcher can't merge (to get divergences). Click Sync Latest on the banner.",
-  "expected": "Each task keeps its most recently changed side; the toast shows pushed/pulled counts and how many are left (deletions, missing on disk). The banner disappears when nothing is left.",
+  "sections": {
+    "main": [
+      {
+        "header": "Divergence Resolution",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "On a test project or backup copy only, edit one task's JSON in .tasks/ by hand and edit another task in the app while Koma is closed (or while the watcher cannot merge) to create divergences, then open Koma.",
+            "expected": "The divergence banner appears with a Sync Latest action."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Sync Latest on the banner.",
+            "expected": "Each task keeps its most recently changed side, and a toast shows pushed/pulled counts and how many divergences remain (such as deletions or missing files on disk)."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Banner Dismissal",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Verify the banner state once all divergences are resolved and nothing remains.",
+            "expected": "The divergence banner disappears automatically when nothing is left."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-074"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:14:49Z",
-  "updated_at": "2026-12-06T13:14:49Z"
+  "updated_at": "2026-12-26T01:12:26Z"
 }

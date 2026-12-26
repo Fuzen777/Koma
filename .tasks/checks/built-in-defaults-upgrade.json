@@ -2,12 +2,47 @@
   "schema_version": 1,
   "id": "built-in-defaults-upgrade",
   "title": "Built-In Defaults Upgrade",
-  "steps": "Start the new Koma once. Open the Global configuration, Templates, and the Koma project's settings.",
-  "expected": "Global: In Progress; types include Chore, Docs, Idea, Concern; labels Quick Win, If Necessary, Design, Agent Ready, Breaking Change (no Only If Proven Necessary, no duplicates). Templates: one per type with the agreed sections. Every project shows the same types and labels plus its own extras (Koma keeps In Consideration). New Bug task shows the Steps to Reproduce / Expected / Actual form.",
+  "sections": {
+    "main": [
+      {
+        "header": "Global Defaults",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Start the new Koma build once and open Global configuration.",
+            "expected": "Statuses include In Progress; types include Chore, Docs, Idea, and Concern; labels include Quick Win, If Necessary, Design, Agent Ready, and Breaking Change with no Only If Proven Necessary label and no duplicates."
+          },
+          {
+            "id": "m-2",
+            "text": "Open the Templates section in Global configuration.",
+            "expected": "There is one template per type with the agreed sections."
+          }
+        ]
+      },
+      {
+        "header": "Project Defaults & Bug Form",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open the Koma project settings and another project's settings.",
+            "expected": "Every project shows the same types and labels plus its own extras, and Koma keeps In Consideration."
+          },
+          {
+            "id": "m-4",
+            "text": "Create a new Bug task.",
+            "expected": "The form shows Steps to Reproduce, Expected, and Actual sections."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-057"
   ],
   "runs": [],
   "created_at": "2026-12-06T20:21:43Z",
-  "updated_at": "2026-12-06T20:21:43Z"
+  "updated_at": "2026-12-26T01:12:15Z"
 }

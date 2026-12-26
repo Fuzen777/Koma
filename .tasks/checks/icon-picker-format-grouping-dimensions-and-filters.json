@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "icon-picker-format-grouping-dimensions-and-filters",
   "title": "Icon Picker Format Grouping, Dimensions, and Filters",
-  "steps": "1. Open Project Settings → Choose Icon… (and a subproject icon picker) on a project containing multiple icon formats (e.g. Koma with .svg, .ico, .exe, and .png files).\n2. Confirm Found in Folder displays compact file rows grouped under SVG, ICO, EXE, PNG headers with counts, SVG listed first and accent-tinted.\n3. Verify each row shows the icon preview, filename, muted parent folder, and size readout (Vector for SVG, W×H for raster), sorted largest-first within each format.\n4. Click the format filter chips (All / SVG / ICO / EXE / PNG) and search by filename/extension.\n5. Hover and keyboard-focus rows to verify the live monospace path readout updates, hover Browse File… to confirm the supported-formats tooltip, and confirm Lucide icons stay reachable below.",
-  "expected": "Every discovered icon's format, filename, parent folder, and size (Vector or W×H) is immediately readable without hovering individual tiles; SVG is listed first; raster icons sort largest-first; filter chips and the live hover/focus path readout work cleanly.",
+  "sections": {
+    "main": [
+      {
+        "header": "Format Grouping & Metadata",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Project Settings → Choose Icon… on a project containing multiple icon formats (such as Koma with .svg, .ico, .exe, and .png files).",
+            "expected": "Found in Folder displays compact file rows grouped under SVG, ICO, EXE, and PNG headers with counts, SVG listed first and accent-tinted."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect the rows within each format group.",
+            "expected": "Every row shows the icon preview, filename, muted parent folder, and size readout (Vector for SVG, W×H for raster) without hovering, with raster icons sorted largest-first within each format."
+          }
+        ]
+      },
+      {
+        "header": "Filters & Readout",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Click the format filter chips (All, SVG, ICO, EXE, PNG) and search by filename or extension.",
+            "expected": "Filter chips and search narrow the visible icon list cleanly."
+          },
+          {
+            "id": "m-4",
+            "text": "Hover and keyboard-focus icon rows.",
+            "expected": "The live monospace path readout updates cleanly for the hovered or focused row."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Secondary UI & Entry Points",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open a subproject icon picker on a project containing multiple icon formats.",
+            "expected": "The same grouped format layout, metadata, and sorting appear cleanly."
+          },
+          {
+            "id": "s-2",
+            "text": "Hover Browse File… and scroll below the discovered files.",
+            "expected": "Browse File… displays the supported-formats tooltip and Lucide icons stay reachable below."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-159"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-25T19:38:58Z",
-  "updated_at": "2026-12-25T19:38:58Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

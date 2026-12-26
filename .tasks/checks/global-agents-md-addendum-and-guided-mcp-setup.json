@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "global-agents-md-addendum-and-guided-mcp-setup",
   "title": "Global AGENTS.md Addendum and Guided MCP Setup",
-  "steps": "1. Open Settings → Agent and MCP Setup and Setup Wizard → Agent Setup; switch across Claude Code, Antigravity, Codex, Cursor, and Other tabs and test Copy Setup Prompt.\n2. Edit Global Addendum in Settings → Agent and MCP Setup, verify tracked repos show Out of Date, click Update All, then edit the addendum again and re-run Update All.\n3. Toggle Skip Global Addendum in one project's settings, update its AGENTS.md, and confirm global lines are removed without leaking into Project Agent Notes.",
-  "expected": "Both Settings → Agent and MCP Setup and Setup Wizard → Agent Setup show the 5 client tabs with tailored instructions and Copy Setup Prompt; editing Global Addendum marks tracked projects Out of Date, Update All writes cleanly, and Skip Global Addendum excludes a project without copying global lines into its Agent Notes.",
+  "sections": {
+    "main": [
+      {
+        "header": "Guided MCP Setup",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Agent and MCP Setup, switch across Claude Code, Antigravity, Codex, Cursor, and Other tabs, and click Copy Setup Prompt.",
+            "expected": "All 5 client tabs display tailored instructions and Copy Setup Prompt copies the prompt."
+          },
+          {
+            "id": "m-2",
+            "text": "Open Setup Wizard → Agent Setup, switch across the same 5 client tabs, and click Copy Setup Prompt.",
+            "expected": "All 5 client tabs display tailored instructions and Copy Setup Prompt copies the prompt."
+          }
+        ]
+      },
+      {
+        "header": "Global Addendum",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Edit Global Addendum in Settings → Agent and MCP Setup.",
+            "expected": "Tracked projects show as Out of Date."
+          },
+          {
+            "id": "m-4",
+            "text": "Click Update All, then edit Global Addendum again and re-run Update All.",
+            "expected": "Both runs write the updated addendum cleanly to tracked repositories."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Per-Project Opt-Out",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Toggle Skip Global Addendum in one project's settings and update its AGENTS.md.",
+            "expected": "Global addendum lines are removed from the project's AGENTS.md without leaking into Project Agent Notes."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-089",
     "KOMA-093"
@@ -19,5 +65,5 @@
     }
   ],
   "created_at": "2026-12-12T00:03:18Z",
-  "updated_at": "2026-12-12T00:06:06Z"
+  "updated_at": "2026-12-26T01:12:19Z"
 }

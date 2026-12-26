@@ -2,8 +2,99 @@
   "schema_version": 1,
   "id": "split-inbox-structured-checks-and-tri-state-rmb-runner",
   "title": "Split Inbox Structured Checks and Tri-State RMB Runner",
-  "steps": "1. Open a project's Checks tab in Dark and Light themes and inspect the Split Inbox left rail (Waiting on You, Library, search, Has Untested Items toggle, status/tasks filters, and Group By).\n2. Hover the split Target/GitBranch coverage pills, color-coded Bot agent pills, CircleDashed untested counts, and FileText legacy v1 badges to confirm styled tooltips appear with exact details.\n3. On a structured check in the Run tab: left-click an item to toggle Passed, right-click (RMB) another item row to toggle Failed and enter an inline note, verify right-clicking inside the note input keeps normal text-field behavior, and test Pass All Main and Reset Ticks.\n4. Expand Sub · Edge Cases, leave at least one Sub item untested while passing all Main items, and confirm the derived result is Passed and clears Review while Recording preserves untested items in History.\n5. Switch to the Edit tab, add a subheader/item, move an item between Main and Sub, save, and confirm the prior History run snapshot still reflects the original item text.\n6. Test a Legacy v1 check's auto-checklist and 1-click Convert to Structured button.\n7. Open a task with linked checks in the Task Drawer, confirm icon badges and RunCheckModal (Run / History / Edit) match, and verify Done Gate Mark Done & Validate Checks records a Quick Validated run with items marked Untested.",
-  "expected": "1. Left rail shows scannable icon pills (Target/GitBranch split coverage, color-coded Bot only with hover tooltip, CircleDashed untested count, FileText legacy badge) and Has Untested Items filters accurately. 2. Right pane switches cleanly between Run, History, and Edit with zero modals; left-click passes, Fail button or RMB anywhere on a row toggles Failed and focuses the inline note without opening a browser context menu. 3. Passing all Main items derives Passed and clears Review while keeping skipped Sub items logged as Untested in History; editing a check later leaves past snapshots untouched. 4. Legacy checks render numbered steps interactively and Convert to Structured saves them cleanly. 5. Task Drawer launches RunCheckModal with matching tabs and icons, and Done Gate quick-validation marks skipped items Untested.",
+  "sections": {
+    "main": [
+      {
+        "header": "Split Inbox Rail",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows desktop app, open a project's Checks tab and inspect the Split Inbox left rail controls (Waiting on You, Library, search, Has Untested Items toggle, status/tasks filters, and Group By).",
+            "expected": "Rows display scannable icon pills (Target/GitBranch split coverage, color-coded Bot icon, CircleDashed untested count, and FileText legacy badge), and Has Untested Items filters accurately."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch the right pane between Run, History, and Edit tabs.",
+            "expected": "The pane switches cleanly between all three tabs with zero modals."
+          }
+        ]
+      },
+      {
+        "header": "Tri-State Runner and History",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "On a structured check in the Run tab, left-click an item to toggle Passed, then use the Fail button or right-click another item row to toggle Failed and enter an inline note.",
+            "expected": "Left-click toggles Passed; Fail button or right-click anywhere on a row toggles Failed and focuses the inline note without opening a browser context menu."
+          },
+          {
+            "id": "m-4",
+            "text": "Expand Sub · Edge Cases, leave at least one Sub item untested while passing all Main items, and record the run.",
+            "expected": "The derived result is Passed and clears Review, while the recorded History entry preserves skipped Sub items as Untested."
+          },
+          {
+            "id": "m-5",
+            "text": "Switch to the Edit tab, add a subheader or item, move an item between Main and Sub, save, and inspect the prior History run.",
+            "expected": "The edit saves cleanly and the prior History snapshot still shows the original item text."
+          }
+        ]
+      },
+      {
+        "header": "Task Drawer and Done Gate",
+        "items": [
+          {
+            "id": "m-6",
+            "text": "Open a task with linked checks in the Task Drawer and launch RunCheckModal.",
+            "expected": "Icon badges and Run, History, and Edit tabs match the Checks view."
+          },
+          {
+            "id": "m-7",
+            "text": "Trigger Done Gate Mark Done & Validate Checks on a task with unrun checks.",
+            "expected": "A Quick Validated run is recorded with skipped items marked Untested."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Themes and Tooltips",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Inspect the Checks Split Inbox in both Dark and Light themes.",
+            "expected": "Pills, badges, rows, and panes remain legible and properly styled in both themes."
+          },
+          {
+            "id": "s-2",
+            "text": "Hover the split Target/GitBranch coverage pills, color-coded Bot agent pills, CircleDashed untested counts, and FileText legacy v1 badges.",
+            "expected": "Styled tooltips appear showing exact details for each pill or badge, with Bot pills showing icon-only in the row and details on hover."
+          }
+        ]
+      },
+      {
+        "header": "Runner Controls and Legacy Conversion",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Right-click inside an open inline failure note input.",
+            "expected": "Normal text-field context menu behavior is preserved."
+          },
+          {
+            "id": "s-4",
+            "text": "Click Pass All Main and Reset Ticks in the Run tab.",
+            "expected": "Pass All Main marks all Main items Passed, and Reset Ticks clears all current ticks."
+          },
+          {
+            "id": "s-5",
+            "text": "Open a Legacy v1 check, test its auto-checklist of numbered steps, and click the one-click Convert to Structured button.",
+            "expected": "Numbered steps render interactively as a checklist, and Convert to Structured saves the check in structured format cleanly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-164"
   ],
@@ -18,5 +109,5 @@
     }
   ],
   "created_at": "2026-12-25T21:12:55Z",
-  "updated_at": "2026-12-25T21:12:55Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

@@ -2,7 +2,38 @@
   "schema_version": 1,
   "id": "custom-board",
   "title": "Custom Board",
-  "steps": "In Settings → Custom Board, add Triage, Feature (Pending and Current) and Review. Pick Group By Custom on a board and drag cards into each kind of column. Give a project its own layout without one of those columns, then open Tasks Not Shown.",
+  "sections": {
+    "main": [
+      {
+        "header": "Global Custom Board Setup",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open Settings → Custom Board and add Triage, Feature (Pending and Current), and Review columns.",
+            "expected": "All three columns appear in the global Custom Board layout."
+          },
+          {
+            "id": "m-2",
+            "text": "Open a project board, pick Group By Custom, and drag cards into each kind of column.",
+            "expected": "Cards move into Triage, Feature, and Review and stay in their dropped columns."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Project Override & Unshown Tasks",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Give a project its own Custom Board layout that omits one of those columns, then open Tasks Not Shown on the board.",
+            "expected": "Tasks that do not match any column in the project's layout appear under Tasks Not Shown."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-054",
@@ -19,5 +50,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-06T13:03:24Z"
+  "updated_at": "2026-12-26T01:12:17Z"
 }

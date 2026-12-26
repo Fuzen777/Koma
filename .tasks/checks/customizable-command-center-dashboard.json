@@ -2,8 +2,59 @@
   "schema_version": 1,
   "id": "customizable-command-center-dashboard",
   "title": "Customizable Command Center Dashboard",
-  "steps": "1. Open the Command Center and verify the Summary Strip counts (including Done This Week) update when toggling multi-select project chips, and confirm selected project chips persist across reloads while Search and Quick Win reset.\n2. Click `Customize`, add presets (e.g., `Ready to Start`, `Recently Done`, `Stale`) plus a `Custom Section`, edit filters and title, drag sections to reorder, and exit Customize mode.\n3. Confirm sections render with status-aware quick actions, show `Show More` / `Show Less` when exceeding Max Rows, exclude archived projects, and click `Reset to Defaults` in Customize mode to restore the default layout.",
-  "expected": "Summary Strip shows Triage/Pending/Active/Review and Done This Week counts; multi-select project chips persist across sessions while Search and Quick Win reset; Customize mode lets you add from all 8 presets (Needs Review, Active, Needs Triage, Ready to Start, Quick Wins, Recently Done, Stale, Needs Testing) or add Custom Sections with filters, drag-to-reorder, remove, or Reset to Defaults; sections respect row limits with Show More / Show Less and status-aware inline actions.",
+  "sections": {
+    "main": [
+      {
+        "header": "Summary Strip & Filters",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open the Command Center and toggle multiple project filter chips while checking the Summary Strip counts.",
+            "expected": "Triage, Pending, Active, Review, and Done This Week counts update to match the selected projects, excluding archived projects."
+          },
+          {
+            "id": "m-2",
+            "text": "Enter a Search term, enable Quick Win, and reload Koma.",
+            "expected": "Selected project chips persist across reloads and sessions, while Search and Quick Win reset."
+          }
+        ]
+      },
+      {
+        "header": "Customize Mode & Sections",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Click Customize and add preset sections (such as Ready to Start, Recently Done, and Stale) plus a Custom Section.",
+            "expected": "All 8 presets are available (Needs Review, Active, Needs Triage, Ready to Start, Quick Wins, Recently Done, Stale, Needs Testing), and the Custom Section accepts a custom title and filters."
+          },
+          {
+            "id": "m-4",
+            "text": "Edit a section title and filters, drag sections to reorder them, and exit Customize mode.",
+            "expected": "Sections render in the new order with updated titles, filters, and status-aware inline quick actions."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Limits, Removal & Reset",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Check a section whose matching tasks exceed Max Rows, then expand and collapse it.",
+            "expected": "Sections respect row limits and display Show More and Show Less controls."
+          },
+          {
+            "id": "s-2",
+            "text": "In Customize mode, remove a section and then click Reset to Defaults.",
+            "expected": "The section is removed cleanly, and Reset to Defaults restores the default Command Center layout."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-022"
   ],
@@ -18,5 +69,5 @@
     }
   ],
   "created_at": "2026-12-12T13:06:33Z",
-  "updated_at": "2026-12-12T13:06:33Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "new-task-modal-stays-open-on-outside-click",
   "title": "New Task Modal Stays Open on Outside Click",
-  "steps": "1. Open the New Task dialog (from the title bar or Ctrl+Shift+N) and type some text into the title or description.\n2. Click the dimmed backdrop outside the dialog, then drag-select text inside a field and release the mouse outside the dialog.\n3. Close the dialog with Escape, reopen it and close with the × button, then reopen it and close with Cancel.",
-  "expected": "2. The dialog stays open and keeps your text.\n3. Escape, the × button, and Cancel each close the dialog.",
+  "sections": {
+    "main": [
+      {
+        "header": "Backdrop Click Protection",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open the New Task dialog from the title bar or Ctrl+Shift+N and type text into the title or description.",
+            "expected": "The typed text appears in the dialog fields."
+          },
+          {
+            "id": "m-2",
+            "text": "Click the dimmed backdrop outside the dialog.",
+            "expected": "The dialog stays open and keeps your text."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag-select text inside a field and release the mouse outside the dialog.",
+            "expected": "The dialog stays open and keeps your text."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Explicit Close Controls",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Press Escape while the New Task dialog is open.",
+            "expected": "The dialog closes."
+          },
+          {
+            "id": "s-2",
+            "text": "Reopen the New Task dialog and click the × button.",
+            "expected": "The dialog closes."
+          },
+          {
+            "id": "s-3",
+            "text": "Reopen the New Task dialog and click Cancel.",
+            "expected": "The dialog closes."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-095"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-08T11:16:22Z",
-  "updated_at": "2026-12-08T11:16:31Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

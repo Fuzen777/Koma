@@ -2,7 +2,43 @@
   "schema_version": 1,
   "id": "sub-group-by",
   "title": "Sub-Group By",
-  "steps": "On the Type board, pick Sub-Group By Status. Drag a card into another column's section, then onto a column header, then within a section. Drag a section header above another and collapse one. Repeat on the Status board with Type.",
+  "sections": {
+    "main": [
+      {
+        "header": "Type Board Sub-Grouping",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open the Type board and select Sub-Group By Status.",
+            "expected": "Cards inside each Type column are grouped into Status sections."
+          },
+          {
+            "id": "m-2",
+            "text": "Drag a card into another column's section, then onto a column header, then within a section.",
+            "expected": "Each drop moves the card to the intended column and section."
+          },
+          {
+            "id": "m-3",
+            "text": "Drag a section header above another section header, then collapse a section.",
+            "expected": "Sections reorder cleanly and the collapsed section hides its cards."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Status Board Sub-Grouping",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Repeat the Sub-Group By, card drag, section header reorder, and collapse actions on the Status board with Sub-Group By Type.",
+            "expected": "All sub-grouping, drag-and-drop, reordering, and collapse actions behave the same as on the Type board."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-053"
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

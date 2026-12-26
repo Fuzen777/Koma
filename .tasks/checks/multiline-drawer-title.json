@@ -2,12 +2,43 @@
   "schema_version": 1,
   "id": "multiline-drawer-title",
   "title": "Multiline Drawer Title",
-  "steps": "Open a task drawer and type a title long enough to need two or three lines, then press Enter. Resize the drawer.",
-  "expected": "The title wraps and the field grows with it (no sideways scrolling); Enter saves without adding a line break; resizing the drawer refits the height.",
+  "sections": {
+    "main": [
+      {
+        "header": "Multiline Title Editing",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task drawer and type a title long enough to wrap across two or three lines.",
+            "expected": "The title wraps and the field grows vertically with no sideways scrolling."
+          },
+          {
+            "id": "m-2",
+            "text": "Press Enter to save the title.",
+            "expected": "The title saves cleanly without adding a line break."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Drawer Resize",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Resize the task drawer while viewing the multiline title.",
+            "expected": "The title field height refits automatically."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-072"
   ],
   "runs": [],
   "created_at": "2026-12-06T12:56:21Z",
-  "updated_at": "2026-12-06T12:56:21Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

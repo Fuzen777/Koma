@@ -2,7 +2,43 @@
   "schema_version": 1,
   "id": "priority-colors",
   "title": "Priority Colors",
-  "steps": "In New Task, the drawer and a template, hover priority steps, then click one. The hovered range previews in ramp colors and the click fills it with a short wave. Check both themes, and with Windows animation effects off.",
+  "sections": {
+    "main": [
+      {
+        "header": "Priority Ramp Interaction",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the built Windows app, open New Task, hover across the priority steps, and click one.",
+            "expected": "The hovered range previews in ramp colors and clicking fills the range with a short wave animation."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover and click priority steps in the Task Drawer and inside a task template.",
+            "expected": "Hover previews and click fill waves match the New Task behavior in both places."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Themes and Reduced Motion",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Check priority hover previews and click fills in both Light and Dark themes.",
+            "expected": "Ramp colors display cleanly and remain legible in both Light and Dark themes."
+          },
+          {
+            "id": "s-2",
+            "text": "Turn off Windows animation effects and click a priority step.",
+            "expected": "The selected priority range fills cleanly without wave motion."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-050"
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

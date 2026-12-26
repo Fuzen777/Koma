@@ -2,7 +2,48 @@
   "schema_version": 1,
   "id": "archive-projects",
   "title": "Archive Projects",
-  "steps": "Right-click a project in the sidebar and archive it, then Undo. Archive it again from its tile, check the Command Center and search, then restore it from the Archive tab. Run `koma projects list` and `koma ready --all`.",
+  "sections": {
+    "main": [
+      {
+        "header": "Archive & Restore Flow",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, right-click a project in the sidebar, archive it, and click Undo.",
+            "expected": "The project leaves the active sidebar when archived and returns immediately after Undo."
+          },
+          {
+            "id": "m-2",
+            "text": "Archive the project again from its tile on All Projects.",
+            "expected": "The project moves out of the active grid into the Archive tab."
+          },
+          {
+            "id": "m-3",
+            "text": "Check the Command Center and search while the project is archived.",
+            "expected": "Command Center and search reflect the archived state (excluded from active views)."
+          },
+          {
+            "id": "m-4",
+            "text": "Open the Archive tab and restore the project.",
+            "expected": "The project returns to active views and the sidebar."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "CLI Check",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Republish the CLI, then run koma projects list and koma ready --all while the project is archived and after restoring it.",
+            "expected": "Both commands succeed and reflect the project's archived or active state consistently with the app."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-027"
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:14Z"
 }

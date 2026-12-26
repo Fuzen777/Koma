@@ -2,7 +2,27 @@
   "schema_version": 1,
   "id": "discard-untouched-description",
   "title": "Discard Untouched Description",
-  "steps": "Turn on Discard Untouched Description for a template with a description, then create a task from it without touching the description, and another after editing it. The first has no description; the second keeps the edit.",
+  "sections": {
+    "main": [
+      {
+        "header": "Template Behavior",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, turn on Discard Untouched Description for a template that has a description, then create a task from it without touching the description.",
+            "expected": "The created task has no description."
+          },
+          {
+            "id": "m-2",
+            "text": "Create another task from the same template after editing the description.",
+            "expected": "The created task keeps the edited description."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-051"
@@ -18,5 +38,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:18Z"
 }

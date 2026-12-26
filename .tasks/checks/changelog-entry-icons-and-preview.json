@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "changelog-entry-icons-and-preview",
+  "title": "Changelog Entry Icons and Preview",
+  "sections": {
+    "main": [
+      {
+        "header": "Task Drawer & Release Notes Picker",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a task in the Task Drawer and click Icon beside Changelog Entry.",
+            "expected": "The portaled picker displays Suggested (59 curated icons) above All Icons."
+          },
+          {
+            "id": "m-2",
+            "text": "Search for a non-curated Lucide icon (for example, rocket) and select it.",
+            "expected": "The icon chip updates and persists the chosen changelog_icon."
+          },
+          {
+            "id": "m-3",
+            "text": "Open the project's Changelog tab (Release Notes) and check that task's row beside the inline entry input.",
+            "expected": "The same icon appears; clicking it lets you switch icons or clear with No Icon."
+          }
+        ]
+      },
+      {
+        "header": "Editor Toolbar & What's New Preview",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "In the Release Rollup Draft editor, place the caret on a bullet line, click the toolbar Icon button, and pick an icon.",
+            "expected": "A trailing <!-- icon: <name> --> comment is appended to the line, and picking another icon replaces it cleanly."
+          },
+          {
+            "id": "m-5",
+            "text": "Click Preview What's New.",
+            "expected": "Inline 14px icons render next to matching labeled bullets for both curated and non-curated Lucide icons."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Plain Dev Ledger & Shared Picker",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the Dev Ledger tab and inspect .tasks/ledger.md.",
+            "expected": "Entries remain plain with no <!-- icon: ... --> comments; icon comments appear only in user-facing changelogs."
+          },
+          {
+            "id": "s-2",
+            "text": "Open Project Settings > Icon and choose a project icon.",
+            "expected": "Opens the same shared picker and updates the project icon normally."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-151"
+  ],
+  "runs": [
+    {
+      "id": "5d2e7238-d978-4845-90b9-851753c98078",
+      "result": "passed",
+      "evidence": "Passed automated checks: cargo fmt, clippy -D warnings, cargo test --workspace (2+8+226/1+6 Rust tests including changelog_icon_validation_and_emission_keep_ledger_plain and changelog_icon_mcp_round_trip), npm run check (tsc -b, eslint --max-warnings 0, 51 files / 255 Vitest tests including PascalCase-to-kebab conversion, curated pinning, and trailing icon comment editing), and Vite production build with @fuzen/ui/vite fuzenChangelogIcons (2.02s). Popover positioning, visual icon rendering, and live What's New preview require manual verification in the app.",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:43:45Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:43:45Z",
+  "updated_at": "2026-12-26T01:12:15Z"
+}

@@ -2,8 +2,33 @@
   "schema_version": 1,
   "id": "new-task-title-ctrl-enter-creates-single-task",
   "title": "New Task Title Ctrl+Enter Creates Single Task",
-  "steps": "1. Open the New Task modal (`N` or `Ctrl+N`).\n2. Type a task title in the Title field, keeping focus inside Title.\n3. Press `Ctrl+Enter` to submit and check the board/list and toast notification.",
-  "expected": "Pressing Ctrl+Enter while focused in the New Task Title textarea creates exactly one task and closes the modal cleanly.",
+  "sections": {
+    "main": [
+      {
+        "header": "Submit With Ctrl+Enter",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open the New Task modal using N or Ctrl+N and type a task title while keeping focus inside the Title field.",
+            "expected": "The modal opens with focus in the Title textarea and accepts the typed text."
+          },
+          {
+            "id": "m-2",
+            "text": "Press Ctrl+Enter while focus remains inside the Title field.",
+            "expected": "The modal closes cleanly and a toast notification confirms creation."
+          },
+          {
+            "id": "m-3",
+            "text": "Check the board or list for the newly created task.",
+            "expected": "Exactly one task with that title was created."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-109"
   ],
@@ -18,5 +43,5 @@
     }
   ],
   "created_at": "2026-12-13T02:26:56Z",
-  "updated_at": "2026-12-13T02:26:56Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

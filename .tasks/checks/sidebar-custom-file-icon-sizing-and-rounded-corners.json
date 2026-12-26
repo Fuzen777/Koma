@@ -2,8 +2,49 @@
   "schema_version": 1,
   "id": "sidebar-custom-file-icon-sizing-and-rounded-corners",
   "title": "Sidebar Custom File Icon Sizing and Rounded Corners",
-  "steps": "1. Open Koma with a mix of custom file-icon projects (e.g. Koma, Kotodama, Enshrouded) and Lucide-icon projects (e.g. General, Hodoku).\n2. Check that custom project icons render at 22 px in 36 px rows and subproject custom icons render at 18 px in 32 px rows.\n3. Verify project and subproject labels align vertically between custom file-icon and Lucide-icon rows, and chrome nav items (Command Center, All Projects, Templates, Settings) remain 16 px.\n4. Collapse the sidebar rail and confirm custom icons remain readable at 22 px inside the 56 px rail.\n5. Open Settings → Preferences → Sidebar Icons and toggle Round Custom File Icons off and back on; confirm sharp square icons switch between unclipped and soft 4 px rounded corners immediately.",
-  "expected": "Custom project and subproject file icons render crisply at 22 px / 18 px, Lucide icons stay 16 px / 14 px centered in matching slots so all names align vertically, chrome nav items remain 16 px, and toggling Round Custom File Icons immediately switches between soft 4 px rounded corners and unclipped corners.",
+  "sections": {
+    "main": [
+      {
+        "header": "Icon Sizing and Alignment",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Koma with a mix of custom file-icon projects (such as Koma, Kotodama, and Enshrouded) and Lucide-icon projects (such as General and Hodoku).",
+            "expected": "Custom project icons render crisply at 22 px in 36 px rows, custom subproject icons render at 18 px in 32 px rows, and Lucide icons stay at 16 px and 14 px centered in matching slots."
+          },
+          {
+            "id": "m-2",
+            "text": "Compare vertical label alignment across custom file-icon and Lucide-icon rows, and check the chrome navigation items (Command Center, All Projects, Templates, Settings).",
+            "expected": "Project and subproject names align vertically across custom file-icon and Lucide-icon rows, and chrome navigation icons remain 16 px."
+          }
+        ]
+      },
+      {
+        "header": "Rounded Corners Setting",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open Settings, go to Preferences and then Sidebar Icons, and toggle Round Custom File Icons off and back on.",
+            "expected": "Sharp square custom icons switch immediately between unclipped corners and soft 4 px rounded corners."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Collapsed Rail",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Collapse the sidebar rail and inspect the custom file-icon projects.",
+            "expected": "Custom project icons remain crisp and readable at 22 px inside the 56 px rail."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-158"
   ],
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-25T19:30:10Z",
-  "updated_at": "2026-12-25T19:30:10Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

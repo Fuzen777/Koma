@@ -2,7 +2,43 @@
   "schema_version": 1,
   "id": "resize-columns",
   "title": "Resize Columns",
-  "steps": "Drag the edge between two board columns, then double-click it. The column widens while the others share the rest, then returns to auto. Switch projects and back; the width is kept.",
+  "sections": {
+    "main": [
+      {
+        "header": "Column Resizing",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Koma Windows app, drag the edge between two board columns.",
+            "expected": "The dragged column widens or narrows while the other columns share the remaining space."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch to another project and switch back.",
+            "expected": "The custom column width is kept for that project."
+          },
+          {
+            "id": "m-3",
+            "text": "Double-click the edge between the two board columns.",
+            "expected": "The column returns to automatic width."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Keyboard Resizing",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Focus the divider between two board columns, press the arrow keys, and then press Enter.",
+            "expected": "Arrow keys adjust the column width and Enter resets it to automatic width."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-038"
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-05T18:51:31Z"
+  "updated_at": "2026-12-26T01:12:24Z"
 }

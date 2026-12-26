@@ -2,12 +2,37 @@
   "schema_version": 1,
   "id": "pin-and-sort-projects",
   "title": "Pin and Sort Projects",
-  "steps": "Right-click a project in the sidebar → Pin to Top. Toggle the clock button beside Rescan, then switch Sort Projects on the Projects page. Restart Koma.",
-  "expected": "The pinned project stays first (a line separates it in the sidebar); Last Activity orders the rest by most recent task change and disables dragging; both choices survive a restart.",
+  "sections": {
+    "main": [
+      {
+        "header": "Pin and Sort",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Right-click a project in the sidebar and choose Pin to Top.",
+            "expected": "The pinned project stays first with a divider line separating it in the sidebar."
+          },
+          {
+            "id": "m-2",
+            "text": "Toggle the clock button beside Rescan, then switch Sort Projects on the Projects page.",
+            "expected": "Last Activity orders the unpinned projects by most recent task change and disables dragging."
+          },
+          {
+            "id": "m-3",
+            "text": "Restart Koma and inspect the sidebar and Projects page.",
+            "expected": "Both the pinned project and the selected sort order survive the restart."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-066"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:23:26Z",
-  "updated_at": "2026-12-06T13:23:26Z"
+  "updated_at": "2026-12-26T01:12:22Z"
 }

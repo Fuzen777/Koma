@@ -2,8 +2,69 @@
   "schema_version": 1,
   "id": "configurable-keybinds-and-card-shortcuts",
   "title": "Configurable Keybinds and Card Shortcuts",
-  "steps": "1. Verify default bindings: press `F1`–`F10` to jump views, `N` or `Ctrl+N` to open New Task, `Alt+1`–`Alt+9` to switch projects, and verify New Task modal still uses `F1`–`F12` and `Ctrl+Enter`.\n2. Hover (or focus via Tab) a task card or List row and test `Enter` (open), `D` (Mark Done), `M` (status picker), `T` (type picker), `P` (1–10 priority picker + number keys), and `C` (copy ID).\n3. Open Settings → Keyboard Shortcuts, click an action to rebind, test conflict detection, Unbind, Reset, Reset All, and verify single-key shortcuts never fire inside inputs/textareas.",
-  "expected": "Navigation (F1–F10, Ctrl+K, Ctrl+/, N, Ctrl+N, Alt+1–Alt+9) and hovered/focused Card Actions (Enter, D, M, T, P, C) work with the new sensible defaults; Settings → Keyboard Shortcuts supports click-to-record rebinding, inline conflict warnings, per-action Unbind/Reset, and Reset All; modal/drawer shortcuts stay fixed; BÉPO physical-key Ctrl chords work safely without triggering AltGr or clipboard chords.",
+  "sections": {
+    "main": [
+      {
+        "header": "Default Navigation & Modal Shortcuts",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Test the default navigation shortcuts: press F1–F10 to jump between views, Ctrl+K and Ctrl+/ for quick navigation and help, N or Ctrl+N to open New Task, and Alt+1–Alt+9 to switch projects.",
+            "expected": "Each default shortcut triggers its matching view, dialog, or project switch."
+          },
+          {
+            "id": "m-2",
+            "text": "Open the New Task modal and test its F1–F12 and Ctrl+Enter shortcuts.",
+            "expected": "Modal and drawer shortcuts stay fixed and continue to work as expected."
+          }
+        ]
+      },
+      {
+        "header": "Card & Row Shortcuts",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Hover or Tab-focus a task card or List row and press Enter, D, M, T, P (followed by a number key 1–10), and C.",
+            "expected": "Enter opens the task, D marks it Done, M opens the status picker, T opens the type picker, P opens the 1–10 priority picker accepting number keys, and C copies the task ID."
+          }
+        ]
+      },
+      {
+        "header": "Keyboard Shortcuts Settings",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Open Settings → Keyboard Shortcuts, click an action to record a new binding, and test assigning a key already bound to another action.",
+            "expected": "Click-to-record rebinding updates the shortcut and displays an inline conflict warning when a binding collides with another action."
+          },
+          {
+            "id": "m-5",
+            "text": "Use per-action Unbind, per-action Reset, and Reset All in Settings → Keyboard Shortcuts.",
+            "expected": "Unbind clears the binding, Reset restores that single action's default, and Reset All restores every default."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Input & Keyboard Layout Safety",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Focus an input or textarea and press single-key shortcuts such as N, D, M, T, P, or C.",
+            "expected": "Single-key shortcuts never fire inside inputs or textareas."
+          },
+          {
+            "id": "s-2",
+            "text": "On a BÉPO layout (or equivalent split Ctrl layout), test Ctrl letter chords, AltGr characters, and standard clipboard shortcuts.",
+            "expected": "Ctrl chords use physical keys safely without triggering AltGr or interfering with clipboard shortcuts."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-023"
   ],
@@ -18,5 +79,5 @@
     }
   ],
   "created_at": "2026-12-12T13:45:04Z",
-  "updated_at": "2026-12-12T13:45:04Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

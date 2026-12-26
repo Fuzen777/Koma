@@ -2,7 +2,58 @@
   "schema_version": 1,
   "id": "projects-page",
   "title": "Projects Page",
-  "steps": "Click Projects in the sidebar (also collapsed). Reorder tiles, use New Task and Configure on a tile, then go back. Settings shows only app preferences.",
+  "sections": {
+    "main": [
+      {
+        "header": "Projects Page Navigation",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows app, click Projects in the expanded sidebar.",
+            "expected": "The Projects page opens with project tiles."
+          },
+          {
+            "id": "m-2",
+            "text": "Reorder the project tiles.",
+            "expected": "Tiles move into the new order."
+          },
+          {
+            "id": "m-3",
+            "text": "Click New Task on a project tile.",
+            "expected": "New Task opens for that project."
+          },
+          {
+            "id": "m-4",
+            "text": "Click Configure on a project tile, then go back.",
+            "expected": "The project's configuration opens and navigating back returns to the Projects page."
+          }
+        ]
+      },
+      {
+        "header": "Settings Separation",
+        "items": [
+          {
+            "id": "m-5",
+            "text": "Open Settings.",
+            "expected": "Settings shows only app preferences."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Collapsed Sidebar",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Collapse the sidebar and click the Projects button.",
+            "expected": "The Projects page opens from the collapsed sidebar as well."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-028",
@@ -19,5 +70,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:31Z",
-  "updated_at": "2026-12-06T13:09:22Z"
+  "updated_at": "2026-12-26T01:12:23Z"
 }

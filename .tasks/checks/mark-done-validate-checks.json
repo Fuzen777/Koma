@@ -2,12 +2,48 @@
   "schema_version": 1,
   "id": "mark-done-validate-checks",
   "title": "Mark Done & Validate Checks",
-  "steps": "1. Link a check to a task in Review that has no Passed run.\n2. Drag the task to Done.\n3. Click Mark Done & Validate Checks.",
-  "expected": "The dialog recaps each check's steps and expected result. Validating records a Passed run (yours) on each check, then the task lands in Done. Mark Done Anyway moves it without runs; Cancel leaves it in Review.",
+  "sections": {
+    "main": [
+      {
+        "header": "Validate From Prompt",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Link a check with no Passed run to a task in Review, then drag the task to Done.",
+            "expected": "The dialog recaps each linked check's steps and expected result."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Mark Done & Validate Checks in the dialog.",
+            "expected": "A Passed run attributed to you is recorded on each check, and the task lands in Done."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Alternative Dialog Actions",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Drag a task in Review with an unpassed linked check to Done and click Mark Done Anyway.",
+            "expected": "The task moves to Done without recording any Passed runs."
+          },
+          {
+            "id": "s-2",
+            "text": "Repeat the drag to Done and click Cancel.",
+            "expected": "The task stays in Review and no runs are recorded."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-081"
   ],
   "runs": [],
   "created_at": "2026-12-06T12:49:00Z",
-  "updated_at": "2026-12-06T12:49:00Z"
+  "updated_at": "2026-12-26T01:12:20Z"
 }

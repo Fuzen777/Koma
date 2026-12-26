@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "custom-file-icons-for-projects-and-subprojects",
   "title": "Custom File Icons for Projects and Subprojects",
-  "steps": "1. Open **Project Settings → Icon** on a project that contains `.ico`, `.exe`, or icon-named `.svg`/`.png` files; confirm **Found in Folder** lists them and selecting one renders it in its native colors across the sidebar, Projects tile, header, New Task, and Task Drawer.\n2. Click **Browse File…** and pick an external `.exe` (or `.ico`) outside the project folder; confirm a PNG is extracted into `.tasks/icons/` and persists as `file:.tasks/icons/...` in `.tasks/project.json`.\n3. Set a custom icon for a subproject both from **Project Settings → Subprojects** and from the **Edit Subproject** dialog; confirm it renders in sidebar rows, the `Parent › Subproject` header breadcrumb, subproject pickers, and `SubprojectBadge` pills on task cards/rows.\n4. Cancel **Edit Subproject** after importing an external file (without saving) and switch/clear an active icon; confirm unused files under `.tasks/icons/` are removed automatically (and the empty folder disappears).\n5. Point a project or subproject icon at a missing relative file (or move the file); confirm Koma falls back cleanly to the default Lucide icon (`FolderGit2` / `Boxes`) and shows the missing-file warning in settings/`IconPicker`.",
-  "expected": "Detected icons appear in Found in Folder and render in native colors without project-color tinting across sidebar rows, project tiles, headers, breadcrumbs, New Task, Task Drawer, pickers, and task badges. External files are extracted/copied into .tasks/icons/, orphaned imports are cleaned up when replaced/cleared/deleted, and missing files fall back cleanly to the default Lucide icon with an amber note.",
+  "sections": {
+    "main": [
+      {
+        "header": "Project Icons",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Project Settings → Icon on a project containing .ico, .exe, or icon-named .svg or .png files.",
+            "expected": "Found in Folder lists the detected icons."
+          },
+          {
+            "id": "m-2",
+            "text": "Select a detected icon from Found in Folder and check where it appears across Koma.",
+            "expected": "It renders in its native colors without project-color tinting in the sidebar, Projects tile, header, New Task, and Task Drawer."
+          },
+          {
+            "id": "m-3",
+            "text": "Click Browse File… and pick an external .exe or .ico outside the project folder.",
+            "expected": "A PNG is extracted or copied into .tasks/icons/ and persists as a file:.tasks/icons/ reference in .tasks/project.json."
+          }
+        ]
+      },
+      {
+        "header": "Subproject Icons",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Set a custom icon for a subproject from both Project Settings → Subprojects and the Edit Subproject dialog.",
+            "expected": "The icon renders in native colors without project-color tinting in sidebar rows, the Parent › Subproject header breadcrumb, subproject pickers, and subproject badge pills on task cards and rows."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Cleanup & Fallbacks",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Import an external icon file in Edit Subproject, then cancel without saving.",
+            "expected": "The unused imported file is removed from .tasks/icons/, and the folder disappears when empty."
+          },
+          {
+            "id": "s-2",
+            "text": "Replace or clear an active imported icon, or delete the project or subproject using it.",
+            "expected": "Orphaned files under .tasks/icons/ are removed automatically, and the empty folder disappears."
+          },
+          {
+            "id": "s-3",
+            "text": "Point a project or subproject icon at a missing relative file, or move the referenced file away.",
+            "expected": "Koma falls back cleanly to the default Lucide icon (FolderGit2 or Boxes) and shows an amber missing-file warning in settings and IconPicker."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-156"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-25T04:24:50Z",
-  "updated_at": "2026-12-25T04:24:50Z"
+  "updated_at": "2026-12-26T01:12:17Z"
 }

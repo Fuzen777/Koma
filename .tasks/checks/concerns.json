@@ -2,7 +2,38 @@
   "schema_version": 1,
   "id": "concerns",
   "title": "Concerns",
-  "steps": "Open a project's Concerns tab (Add Concern Type if asked), create a concern with a Trigger to Act, then Create Task From Concern. The new task opens, related to the concern, and the concern shows Closed. The board hides concerns until its Concerns toggle is on.",
+  "sections": {
+    "main": [
+      {
+        "header": "Concern Workflow",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open a project's Concerns tab (clicking Add Concern Type if prompted) and create a concern with a Trigger to Act.",
+            "expected": "The concern is created and listed on the Concerns tab."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Create Task From Concern on the new concern.",
+            "expected": "The new task opens linked as related to the concern, and the concern shows Closed."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Board Visibility",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the project board with the Concerns toggle off, then turn the Concerns toggle on.",
+            "expected": "Concerns remain hidden on the board until the Concerns toggle is enabled."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-033"
@@ -18,5 +49,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }

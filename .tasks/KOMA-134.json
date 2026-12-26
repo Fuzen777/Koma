@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-134",
+  "aliases": [],
+  "title": "Changelog Tab",
+  "description": "## Goal\n\nNew tab where the changelog entries are shown. Those are the lines from Koma’s tasks. \n\nI’m thinking of adding checkboxes for including them to changelog.md/what’s new, though it would mostly be a review tool.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-135"
+  ],
+  "comments": [
+    {
+      "id": "19458afc-edd3-412a-82b4-fe90783a5862",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-20)\n\n1. **Single home (replaces `ChangelogModal`)**: Add a dedicated **Changelog** project tab in `koma/src/navigation.ts` (`PROJECT_VIEW_TABS` order: `Board | List | Concerns | Checks | Changelog | Parked | Archive`), wired into Back/Forward history and Command Palette navigation, and retire the List view's `ChangelogModal` button so reviewing, copying, and writing `CHANGELOG.md` all live in one place.\n2. **Shown tasks & inline editing**:\n   - Group entries by **Version** (newest first, with current/Unreleased at top) and **Type** (`Features`, `Improvements`, `Fixes`, then other project types — matching `koma/core/src/changelog.rs`).\n   - Show **Done** tasks with a non-empty `changelog_entry` by default, with quick toggles for **Include Review** (preview upcoming entries written before closing) and **Show Done Missing Entry** (spot & fill gaps).\n   - Support inline editing of each task's `changelog_entry` directly in the Changelog tab, with clicking the task ID opening `TaskDrawer`.\n   - Include range controls (*Since Last Publish*, *Since Version*, *Since Date*, *All History*) and text search.\n3. **Persisted `CHANGELOG.md` & `What's New` checkboxes (opt-out defaults)**:\n   - Store two persisted boolean flags on `Task` in `.tasks/<ID>.json` (`include_in_changelog` and `include_in_whats_new`, both defaulting to `true` via `serde` default and omitted from JSON when `true` for zero noise on existing task files; effective whenever `changelog_entry` is non-empty so users opt minor items out of *What's New* or *CHANGELOG.md*).\n   - Mirror both checkboxes compactly in `TaskDrawer` (`koma/src/components/ChangelogEntryField.tsx`) whenever `changelog_entry` is non-empty, staying in sync with the Changelog tab.\n4. **Export, MCP & CLI parity (no `WHATS_NEW.md` writer yet)**:\n   - **Write to CHANGELOG.md** writes only Done tasks in range whose `include_in_changelog` is `true` (preserving existing `changelog_publishes` tracking).\n   - **Copy Markdown** in the Changelog tab lets the user switch between copying **CHANGELOG.md** entries (`include_in_changelog`) and **What's New** entries (`include_in_whats_new`). Do NOT add a `WHATS_NEW.md` file writer in this task (deferred until the cross-app changelog refactor / `KOMA-132`).\n   - Expose both flags in `koma_update_task` / `koma update` and `koma_get_task`, and add a target filter (`changelog` | `whats_new`, defaulting to `changelog`) to `ChangelogRange`, `koma_changelog`, and `koma changelog`.\n5. **Subproject folder behavior**: Keep the Changelog tab **project-wide** (like Checks, since `CHANGELOG.md` is a single root project file) even when navigating inside a subproject folder, while displaying each task's `SubprojectBadge` and offering an optional subproject filter dropdown.\n\n**Current state**: `Task` in `koma/core/src/model.rs` already stores `changelog_entry`, `created_version`, `done_version`, and `closed_at` (edited in `TaskDrawer` via `ChangelogEntryField.tsx`). `koma/core/src/changelog.rs` implements `changelog_preview`, `publish_changelog`, `render_markdown`, and `insert_section`. `koma/src/views/ChangelogModal.tsx` (opened only from `ProjectListView.tsx`) renders a plain `<pre>` Markdown preview with Copy and Write to `CHANGELOG.md`. `PROJECT_VIEW_TABS` in `koma/src/navigation.ts` currently lists `board | list | concerns | checks | parked | archive`.\n\n**Assumed, not discussed**:\n- Checking/unchecking `include_in_changelog` or `include_in_whats_new` updates via existing task update mutations (preserving `.tasks/<ID>.json` + SQLite sync).\n- When `Show Done Missing Entry` is enabled, rows without a `changelog_entry` show an inline input so entering text immediately populates the entry (with both flags defaulting to checked).\n- Linked `KOMA-132` (*What’s New in App*, parked) in `related`.\n- Title tightened from *\"Changelog view\"* to *\"Changelog Tab\"*.\n\n**Effort (`l`)**: Full-stack feature spanning `koma-core` (`Task` opt-out flags, `UpdateTaskInput`, `ChangelogRange` target filter, `ts-rs` bindings, MCP & CLI parity), new `ChangelogView.tsx` project tab (retiring `ChangelogModal.tsx`), `ChangelogEntryField.tsx` checkboxes, navigation/Command Palette/shortcut wiring, `standIns.ts`, `strings.ts`, Rust & Vitest tests, `FEATURES.md`, and `CHANGELOG.md`.",
+      "created_at": "2026-12-20T05:08:10Z",
+      "updated_at": "2026-12-20T05:08:10Z"
+    },
+    {
+      "id": "fe8d2c27-3833-4d3e-a5ca-a4330c199b65",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "## Updated Design Decisions (2026-12-20 — Single User-Facing CHANGELOG.md + Live `.tasks/ledger.md`)\n\nRevises items 3–4 of the earlier design comment to align with `@fuzen/ui` (`KOMA-135`) and avoid maintaining two separate root release files:\n\n1. **Single user-facing opt-out checkbox (drop `include_in_whats_new`)**:\n   - Store one persisted boolean opt-out flag on `Task` (`include_in_changelog`, defaulting to `true` via `serde` and omitted from JSON when `true`, effective whenever `changelog_entry` is non-empty). Keep a single `changelog_entry` field per task; user-facing polishing happens at release time (`KOMA-136`).\n   - Mirror the single **Include in Changelog** checkbox compactly in `TaskDrawer` (`ChangelogEntryField.tsx`).\n2. **Two views inside the Changelog Tab**:\n   - **Release Notes** (default): reviews/curates what ships in user-facing `CHANGELOG.md` (and therefore in-app What's New via `@fuzen/ui`), including a **Preview What's New** toggle/modal rendered directly with `@fuzen/ui`.\n   - **Dev Ledger**: read-only automatic chronological view of **every** Done task (including internal/unchecked tasks, task IDs, versions, dates, subprojects; falls back to task title when `changelog_entry` is empty — zero checkboxes).\n3. **Live auto-generated `.tasks/ledger.md`**:\n   - Automatically regenerate `<project>/.tasks/ledger.md` atomically whenever a task moves to/from Done, a Done task's `changelog_entry`/`title`/`type`/`subproject`/`done_version` changes, or a Done task is deleted/moved/synced from disk.\n   - Deterministic, uncollapsed across all patches, includes task IDs and internal tasks, skips disk write when bytes are unchanged, and avoids creating an empty file on projects with zero Done tasks. Ignored automatically by the `.json`-only `.tasks/` watcher and `list_task_files`.\n4. **User-facing `@fuzen/ui` & `/user-docs` formatting + configurable output path**:\n   - `CHANGELOG.md` output never prefixes task IDs, uses canonical `@fuzen/ui` headings (`Features`, `Improved`, `Fixed`, `Breaking`, `Upgrading`, `Known`), and auto-routes `breaking-change`-labeled tasks to `### Breaking`.\n   - Add optional `changelog_path` on `ProjectConfig` (defaulting to `CHANGELOG.md`, editable in Project Settings → Changelog) so projects like Kotodama (`DOCUMENTATION/User/Changelog.md`) can override the output path.\n5. **CLI & MCP parity**:\n   - Expose `include_in_changelog` on `koma_update_task` / `koma update` / `koma_get_task`, and add a `view` (`changelog` | `ledger`, defaulting to `changelog`) option to `ChangelogRange`, `koma_changelog`, and `koma changelog`.\n6. **Relation cleanup**: Linked `KOMA-135` (shipped `@fuzen/ui` What's New in Koma `v0.1.117`) in place of superseded `KOMA-132`.",
+      "created_at": "2026-12-20T05:52:12Z",
+      "updated_at": "2026-12-20T05:52:12Z"
+    },
+    {
+      "id": "0bedbd4b-3268-4223-be9e-c8d36dc39a2f",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "Implemented in Koma v0.1.118 (`7832cf2`). Added `include_in_changelog` on `Task` (default true, omitted from JSON when true), `changelog_path` on `ProjectConfig`, canonical `@fuzen/ui` user-facing Markdown rendering without task IDs (`breaking-change` routed to `### Breaking`), live `.tasks/ledger.md` updated atomically across all task/sync mutations, dedicated project-wide **Changelog** tab (retiring `ChangelogModal`), Command Palette entry, and full CLI/MCP parity. Verified: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --workspace` (211 core + 7 CLI/MCP + 2 CLI + 1 lib), `npm run check` (48/48 suites, 224/224 tests), and `npm run build`.",
+      "created_at": "2026-12-20T06:19:32Z",
+      "updated_at": "2026-12-20T06:19:32Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "review_since": "2026-12-20T06:19:32Z",
+  "changelog_entry": "**Changelog Tab & Live Dev Ledger** - Added a dedicated project-wide Changelog tab with Release Notes and Dev Ledger views, a single Include in Changelog toggle, an optional Changelog File path in Project Settings, inline entry editing, live `@fuzen/ui` What's New preview, and an automatic live `.tasks/ledger.md` dev ledger.",
+  "created_at": "2026-12-20T04:53:13Z",
+  "updated_at": "2026-12-20T06:19:32Z",
+  "closed_at": null
+}

@@ -2,13 +2,48 @@
   "schema_version": 1,
   "id": "agents-md-card-and-backups",
   "title": "AGENTS.md Card and Backups",
-  "steps": "1. Edit a line inside a project's Koma section by hand, then restart Koma.\n2. Click Review on the toast, then Update All.\n3. Open the row's Details → Open Backup, then Restore Backup and confirm.",
-  "expected": "1. A warning toast says one section is out of date.\n2. Settings shows the count; Update All makes every row Up to Date and keeps the hand-added line in Agent Notes.\n3. The backup opens in the editor; restoring puts the previous file back and the row is out of date again.",
+  "sections": {
+    "main": [
+      {
+        "header": "Out-of-Date Detection",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Edit a line inside a project's AGENTS.md Koma section by hand, then restart Koma.",
+            "expected": "A warning toast appears saying one section is out of date."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Review on the warning toast, then click Update All in Settings.",
+            "expected": "Settings shows the out-of-date count; Update All switches every row to Up to Date and keeps the hand-added line in Agent Notes."
+          }
+        ]
+      },
+      {
+        "header": "Backup & Restore",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Open the updated row's Details → Open Backup.",
+            "expected": "The backup file opens in the editor showing the previous version."
+          },
+          {
+            "id": "m-4",
+            "text": "Click Restore Backup and confirm the restore prompt.",
+            "expected": "The previous file is restored and the row shows as out of date again."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-082",
     "KOMA-085"
   ],
   "runs": [],
   "created_at": "2026-12-06T13:37:53Z",
-  "updated_at": "2026-12-06T13:43:50Z"
+  "updated_at": "2026-12-26T01:12:13Z"
 }

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "look-and-feel-changelog-tab-live-dev-ledger-and-release-roll",
+  "title": "Look and feel: Changelog Tab, live dev ledger, and release rollups",
+  "sections": {
+    "main": [
+      {
+        "header": "Changelog & Dev Ledger",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In Koma.exe, open a project with a version file configured and switch to the Changelog tab.",
+            "expected": "The Changelog tab opens with Release Notes and Dev Ledger views."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch between Release Notes and Dev Ledger and compare Dev Ledger against .tasks/ledger.md.",
+            "expected": "Dev Ledger mirrors .tasks/ledger.md and lists all Done tasks (including internal ones) with task IDs, internal markers, and no checkboxes."
+          }
+        ]
+      },
+      {
+        "header": "Release Notes Editing",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "In Release Notes, toggle Include in Changelog and edit an entry inline.",
+            "expected": "Release Notes shows inline-editable entries, the single Include in Changelog checkbox, merge clusters, and a live @fuzen/ui What's New preview (cards for labeled Features, dot rows for others)."
+          }
+        ]
+      },
+      {
+        "header": "Rollups & Post-Publish",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Enter a Minor target version, click Copy Rollup Prompt and Preview What's New, save a draft, and publish a Minor or Major rollup over intermediate patches.",
+            "expected": "CHANGELOG.md collapses the intermediate patch sections while .tasks/ledger.md stays uncollapsed."
+          },
+          {
+            "id": "m-5",
+            "text": "Expand a published release, edit its text, and click Update in Changelog.",
+            "expected": "The published section updates in place without duplicating."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Entry Points & Sync",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the Command Palette and check the List view header.",
+            "expected": "Changelog appears in the Command Palette and the old List view Changelog button is gone."
+          },
+          {
+            "id": "s-2",
+            "text": "Enable Include Review and Show Done Missing Entry in Release Notes, then check the Task Drawer's Include in Changelog checkbox.",
+            "expected": "Review and missing-entry tasks display as toggled, and the Task Drawer checkbox stays in sync."
+          }
+        ]
+      },
+      {
+        "header": "Empty Patch Behavior",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Enter an empty Patch target version and check CHANGELOG.md output.",
+            "expected": "An empty Patch keeps CHANGELOG.md silent."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "KOMA-134",
+    "KOMA-136"
+  ],
+  "runs": [
+    {
+      "id": "f40e3745-1301-4b7d-8fb5-987690f58400",
+      "result": "partial",
+      "evidence": "Automated verification passed on v0.1.118 (7832cf2): cargo fmt, clippy -D warnings, 211 core + 7 CLI/MCP + 2 CLI + 1 lib Rust tests, tsc -b, eslint --max-warnings 0, 48 Vitest suites (224 tests), and Vite production build. Visual/interactive desktop verification still needs a human run in Koma.exe.",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "ran_at": "2026-12-20T06:19:33Z"
+    }
+  ],
+  "created_at": "2026-12-20T06:19:33Z",
+  "updated_at": "2026-12-26T01:12:20Z"
+}

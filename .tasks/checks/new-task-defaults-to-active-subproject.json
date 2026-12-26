@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "new-task-defaults-to-active-subproject",
   "title": "New Task Defaults to Active Subproject",
-  "steps": "1. Select a subproject in a project (or filter to one) and trigger New Task via Title Bar `+`, `N` / `Ctrl+N`, Command Palette *New Task*, Board column `+`, and column right-click.\n2. Switch templates (including one with a `default_subproject`) and verify the active folder subproject stays selected unless you manually change Subproject or Project.\n3. On a done task belonging to a subproject, click **Create Follow-Up…** and confirm it inherits that subproject.",
-  "expected": "Every New Task trigger inside a subproject preselects that subproject (unless viewing parent or No Subproject), switching templates preserves the active folder or manual subproject pick, switching projects clears the override, and **Create Follow-Up…** inherits the parent task's subproject.",
+  "sections": {
+    "main": [
+      {
+        "header": "Active Subproject Preselection",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Select or filter to a subproject in a project, then trigger New Task via the Title Bar + button.",
+            "expected": "The New Task modal preselects the active subproject."
+          },
+          {
+            "id": "m-2",
+            "text": "Switch templates inside New Task, including a template with a default_subproject.",
+            "expected": "The active folder subproject stays selected instead of being replaced by the template."
+          },
+          {
+            "id": "m-3",
+            "text": "On a done task belonging to a subproject, click Create Follow-Up….",
+            "expected": "The follow-up task inherits the parent task's subproject."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Other Entry Points",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "While inside a subproject, trigger New Task using N, Ctrl+N, Command Palette New Task, Board column +, and column right-click.",
+            "expected": "Every trigger preselects the active subproject."
+          }
+        ]
+      },
+      {
+        "header": "Overrides & Empty Context",
+        "items": [
+          {
+            "id": "s-2",
+            "text": "Open New Task while viewing the parent project or the No Subproject view.",
+            "expected": "No subproject is preselected."
+          },
+          {
+            "id": "s-3",
+            "text": "Manually change the Subproject field in New Task, then switch templates.",
+            "expected": "The manual subproject selection stays preserved."
+          },
+          {
+            "id": "s-4",
+            "text": "Switch the Project field in New Task after a subproject is selected.",
+            "expected": "The subproject override clears."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-114"
   ],
@@ -18,5 +74,5 @@
     }
   ],
   "created_at": "2026-12-18T19:01:03Z",
-  "updated_at": "2026-12-18T19:01:03Z"
+  "updated_at": "2026-12-26T01:12:21Z"
 }

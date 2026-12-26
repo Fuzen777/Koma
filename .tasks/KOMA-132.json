@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-132",
+  "aliases": [],
+  "title": "What’s New in App",
+  "description": "",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "conditional"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-135"
+  ],
+  "comments": [
+    {
+      "id": "1d9ccfcb-7681-466b-b2f2-0b734321e1c5",
+      "author": "agent",
+      "author_type": "agent",
+      "body": "**Deferred**\n\n- **Why Deferred:** Postponed while refactoring how changelogs work across apps.\n- **Trigger:** Once the cross-app changelog format and workflow refactor is finalized.",
+      "created_at": "2026-12-20T04:58:44Z",
+      "updated_at": "2026-12-20T04:58:44Z"
+    },
+    {
+      "id": "473196a9-ca7c-4477-8c6e-0e5cbbf4bb5b",
+      "author": "Antigravity",
+      "author_type": "agent",
+      "body": "Superseded by KOMA-135, which shipped the shared @fuzen/ui What's New dialog and full Changelog browser in Koma v0.1.117.",
+      "created_at": "2026-12-20T05:52:12Z",
+      "updated_at": "2026-12-20T05:52:12Z"
+    }
+  ],
+  "template": "feature",
+  "created_at": "2026-12-20T03:28:08Z",
+  "updated_at": "2026-12-20T05:52:12Z",
+  "closed_at": "2026-12-20T05:52:12Z"
+}

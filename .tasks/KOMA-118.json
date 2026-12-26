@@ -5,7 +5,7 @@
   "title": "Fix AGENTS.md CRLF False-Positives and Show Focused Inline Diffs",
   "description": "",
   "type": "improvement",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready",
@@ -42,9 +42,10 @@
   ],
   "effort": "s",
   "template": "improvement",
+  "done_version": "0.1.119",
   "review_since": "2026-12-18T19:38:24Z",
   "changelog_entry": "Fixed false out-of-date AGENTS.md detection on Windows CRLF files while preserving existing line endings, and focused AGENTS.md update diffs on changed lines with inline word highlights and live custom-line preview.",
   "created_at": "2026-12-18T01:01:00Z",
-  "updated_at": "2026-12-18T19:38:24Z",
-  "closed_at": null
+  "updated_at": "2026-12-20T15:29:02Z",
+  "closed_at": "2026-12-20T15:29:02Z"
 }

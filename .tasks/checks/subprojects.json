@@ -2,7 +2,48 @@
   "schema_version": 1,
   "id": "subprojects",
   "title": "Subprojects",
-  "steps": "Add two subprojects in project settings, set one on a task in New Task and in the drawer, then click it under the project in the sidebar. The board opens filtered to it, the List keeps the filter, and deleting a used subproject asks for an inline Confirm.",
+  "sections": {
+    "main": [
+      {
+        "header": "Setup and Assignment",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open project settings and add two subprojects.",
+            "expected": "Both subprojects save and appear under the project in the sidebar."
+          },
+          {
+            "id": "m-2",
+            "text": "Assign a subproject when creating a task in New Task, and assign or change one in the Task Drawer.",
+            "expected": "Both New Task and the Task Drawer save the selected subproject on the task."
+          }
+        ]
+      },
+      {
+        "header": "Sidebar Filtering",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Click one of the subprojects under the project in the sidebar, then switch from Board to List.",
+            "expected": "The Board opens filtered to that subproject, and the List keeps the same filter."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Deletion Confirmation",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Delete a subproject that is currently assigned to a task in project settings.",
+            "expected": "An inline Confirm prompt appears before deleting."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
   "expected": "",
   "tasks": [
     "KOMA-003"
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-05T18:51:30Z",
-  "updated_at": "2026-12-05T18:51:30Z"
+  "updated_at": "2026-12-26T01:12:25Z"
 }

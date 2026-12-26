@@ -2,8 +2,49 @@
   "schema_version": 1,
   "id": "command-line-on-path",
   "title": "Command Line on PATH",
-  "steps": "1. Open Settings → Agent and MCP Setup (or the setup wizard's Agent Setup step) and read the Command Line row.\n2. If it says `koma` opens the app, click Add to PATH.\n3. Open a new terminal and run `koma --help`.\n4. Open Agent Setup and refresh a project's AGENTS.md section.",
-  "expected": "Before the fix the row names D:\\Apps\\Fuzen\\Koma\\Koma.exe. After Add to PATH it shows a green check and the command-line tool; the new terminal prints the CLI help. The user PATH starts with the cli folder and no longer lists the app folder, and %VAR% entries still expand. The refreshed AGENTS.md section includes the line about changing tasks only through Koma.",
+  "sections": {
+    "main": [
+      {
+        "header": "CLI Path Setup",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the Windows desktop app, open Settings → Agent and MCP Setup (or the setup wizard's Agent Setup step) and read the Command Line row.",
+            "expected": "Before the fix, the row warns that koma opens the app and names D:\\Apps\\Fuzen\\Koma\\Koma.exe."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Add to PATH on the Command Line row.",
+            "expected": "The row updates to show a green check and the command-line tool."
+          },
+          {
+            "id": "m-3",
+            "text": "Open a new terminal and run koma --help.",
+            "expected": "The terminal prints the Koma CLI help output."
+          },
+          {
+            "id": "m-4",
+            "text": "Return to Agent Setup and refresh a project's AGENTS.md section.",
+            "expected": "The refreshed AGENTS.md section includes the line about changing tasks only through Koma."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "User PATH Entry",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Inspect the Windows user PATH environment variable after clicking Add to PATH.",
+            "expected": "The user PATH starts with the cli folder, no longer lists the app folder, and existing %VAR% entries still expand properly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "KOMA-077"
   ],
@@ -18,5 +59,5 @@
     }
   ],
   "created_at": "2026-12-06T08:41:15Z",
-  "updated_at": "2026-12-06T08:41:24Z"
+  "updated_at": "2026-12-26T01:12:16Z"
 }
