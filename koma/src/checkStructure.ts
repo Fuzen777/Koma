@@ -290,6 +290,34 @@ export function hasUntestedItemsInLatestHumanRun(summary: CheckSummary): boolean
   return coverage !== null && coverage.untested > 0
 }
 
+/** Tri-state untested filter mode for the Checks queue rail. */
+export type ChecksUntestedFilter = "off" | "main" | "all"
+
+/**
+ * Matches checks against the tri-state **Has Untested Items** filter:
+ * - `off`: matches every check.
+ * - `main`: checks with untested Main items (including Waiting on You or never-run-by-human checks).
+ * - `all`: checks with untested Main or Sub items (including Waiting on You or never-run-by-human checks).
+ * Items marked `failed` count as tested (not untested).
+ */
+export function matchesUntestedFilter(
+  summary: CheckSummary,
+  mode: ChecksUntestedFilter,
+): boolean {
+  if (mode === "off") {
+    return true
+  }
+  if (summary.outstanding_for.length > 0) {
+    return true
+  }
+  const run = latestHumanRunWithItems(summary.check)
+  const coverage = computeRunCoverage(run)
+  if (!coverage) {
+    return true
+  }
+  return mode === "main" ? coverage.main.untested > 0 : coverage.untested > 0
+}
+
 /** Ghost-hint map (`item_id` -> `"failed"` or `"untested"`) from the previous human run. */
 export function buildLastHumanItemHints(check: Check): Map<string, "failed" | "untested"> {
   const hints = new Map<string, "failed" | "untested">()

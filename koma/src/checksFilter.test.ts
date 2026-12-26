@@ -249,7 +249,7 @@ describe("checksFilter", () => {
     expect(loadChecksFilter("proj-a")).toEqual({
       search: "",
       status: "failed",
-      hasUntestedOnly: false,
+      untested: "off",
     })
     expect(loadChecksFilter("proj-b")).toEqual(base)
 
@@ -263,14 +263,14 @@ describe("checksFilter", () => {
     ])
   })
 
-  it("filters by Has Untested Items and searches inside structured sections", () => {
+  it("filters by tri-state Has Untested Items (Off / Main / All) and searches inside structured sections", () => {
     const base = createDefaultChecksFilter()
-    const withUntested = makeCheck("c-untested", { title: "Skills Suite", lastResult: "passed" })
-    withUntested.check.sections = {
+    const subOnlyUntested = makeCheck("c-sub-untested", { title: "Skills Suite", lastResult: "passed" })
+    subOnlyUntested.check.sections = {
       main: [{ header: "Target Rows", items: [{ id: "m-1", text: "Expand row", expected: "Shows 3 skills" }] }],
       sub: [{ header: "Edge", items: [{ id: "s-1", text: "Narrow width" }] }],
     }
-    withUntested.check.runs = [
+    subOnlyUntested.check.runs = [
       {
         id: "r1",
         result: "passed",
@@ -282,6 +282,68 @@ describe("checksFilter", () => {
           { item_id: "m-1", tier: "main", header: "Target Rows", text: "Expand row", status: "passed" },
           { item_id: "s-1", tier: "sub", header: "Edge", text: "Narrow width", status: "untested" },
         ],
+      },
+    ]
+
+    const mainUntested = makeCheck("c-main-untested", { title: "Main Partial", lastResult: "partial" })
+    mainUntested.check.runs = [
+      {
+        id: "r-mp",
+        result: "partial",
+        evidence: "",
+        author: "Fuzen",
+        author_type: "human",
+        ran_at: "2026-12-25T10:00:00Z",
+        item_results: [
+          { item_id: "m-1", tier: "main", text: "Core flow", status: "untested" },
+          { item_id: "s-1", tier: "sub", text: "Edge", status: "passed" },
+        ],
+      },
+    ]
+
+    const failedOnly = makeCheck("c-failed-only", { title: "Failed Tested", lastResult: "failed" })
+    failedOnly.check.runs = [
+      {
+        id: "r-fail",
+        result: "failed",
+        evidence: "",
+        author: "Fuzen",
+        author_type: "human",
+        ran_at: "2026-12-25T10:00:00Z",
+        item_results: [
+          { item_id: "m-1", tier: "main", text: "Core flow", status: "failed" },
+          { item_id: "s-1", tier: "sub", text: "Edge", status: "passed" },
+        ],
+      },
+    ]
+
+    const neverRunAgentOnly = makeCheck("c-agent-only", { title: "Agent Only", lastResult: "passed" })
+    neverRunAgentOnly.check.runs = [
+      {
+        id: "r-agent",
+        result: "passed",
+        evidence: "Automated",
+        author: "Gemini",
+        author_type: "agent",
+        ran_at: "2026-12-25T10:00:00Z",
+      },
+    ]
+
+    const waiting = makeCheck("c-waiting", {
+      title: "Waiting Re-Verify",
+      tasks: ["KOMA-001"],
+      outstandingFor: ["KOMA-001"],
+      lastResult: "passed",
+    })
+    waiting.check.runs = [
+      {
+        id: "r-old-human",
+        result: "passed",
+        evidence: "",
+        author: "Fuzen",
+        author_type: "human",
+        ran_at: "2026-12-24T10:00:00Z",
+        item_results: [{ item_id: "m-1", tier: "main", text: "Core", status: "passed" }],
       },
     ]
 
@@ -298,13 +360,37 @@ describe("checksFilter", () => {
       },
     ]
 
-    expect(hasActiveChecksFilter({ ...base, hasUntestedOnly: true })).toBe(true)
+    const all = [
+      subOnlyUntested,
+      mainUntested,
+      failedOnly,
+      neverRunAgentOnly,
+      waiting,
+      fullyCovered,
+    ]
+
+    expect(hasActiveChecksFilter({ ...base, untested: "off" })).toBe(false)
+    expect(hasActiveChecksFilter({ ...base, untested: "main" })).toBe(true)
+    expect(hasActiveChecksFilter({ ...base, untested: "all" })).toBe(true)
+
     expect(
-      [withUntested, fullyCovered]
-        .filter((c) => matchesChecksFilter(c, { ...base, hasUntestedOnly: true }, taskIndex))
-        .map((c) => c.check.id),
-    ).toEqual(["c-untested"])
-    expect(matchesChecksFilter(withUntested, { ...base, search: "shows 3 skills" }, taskIndex)).toBe(true)
-    expect(matchesChecksFilter(withUntested, { ...base, search: "narrow width" }, taskIndex)).toBe(true)
+      all.filter((c) => matchesChecksFilter(c, { ...base, untested: "off" }, taskIndex)).map((c) => c.check.id),
+    ).toEqual([
+      "c-sub-untested",
+      "c-main-untested",
+      "c-failed-only",
+      "c-agent-only",
+      "c-waiting",
+      "c-full",
+    ])
+    expect(
+      all.filter((c) => matchesChecksFilter(c, { ...base, untested: "main" }, taskIndex)).map((c) => c.check.id),
+    ).toEqual(["c-main-untested", "c-agent-only", "c-waiting"])
+    expect(
+      all.filter((c) => matchesChecksFilter(c, { ...base, untested: "all" }, taskIndex)).map((c) => c.check.id),
+    ).toEqual(["c-sub-untested", "c-main-untested", "c-agent-only", "c-waiting"])
+
+    expect(matchesChecksFilter(subOnlyUntested, { ...base, search: "shows 3 skills" }, taskIndex)).toBe(true)
+    expect(matchesChecksFilter(subOnlyUntested, { ...base, search: "narrow width" }, taskIndex)).toBe(true)
   })
 })

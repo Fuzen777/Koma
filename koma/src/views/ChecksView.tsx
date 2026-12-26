@@ -31,6 +31,7 @@ import {
   type ChecksFilterState,
   type ChecksGroup,
   type ChecksGroupBy,
+  type ChecksUntestedFilter,
 } from "../checksFilter"
 import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
 import {
@@ -165,7 +166,7 @@ export function ChecksView({
   }
 
   const clearFilters = () =>
-    updateFilters({ search: "", status: "all", hasUntestedOnly: false })
+    updateFilters({ search: "", status: "all", untested: "off" })
 
   const setGroupBy = (nextGroupBy: ChecksGroupBy) => {
     patchSettings.mutate({ checks_group_by: nextGroupBy })
@@ -378,22 +379,23 @@ export function ChecksView({
             </button>
           </div>
 
-          <button
-            type="button"
-            aria-pressed={filters.hasUntestedOnly}
-            onClick={() => updateFilters({ hasUntestedOnly: !filters.hasUntestedOnly })}
-            className={`koma-pressable flex h-7 w-full items-center justify-between rounded-md border px-2 text-[11px] font-medium transition-colors ${
-              filters.hasUntestedOnly
-                ? "border-warning-border bg-warning-soft text-warning"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <CircleDashed className="size-3 shrink-0" aria-hidden="true" />
-              <span>{strings.checks.hasUntestedItems}</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
+              <CircleDashed className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
+              <span className="truncate">{strings.checks.hasUntestedItems}</span>
             </span>
-            <span>{filters.hasUntestedOnly ? "On" : "Off"}</span>
-          </button>
+            <SegmentedControl<ChecksUntestedFilter>
+              label={strings.checks.hasUntestedItems}
+              hideLabel
+              options={[
+                { value: "off", label: strings.checks.untestedFilterModes.off },
+                { value: "main", label: strings.checks.untestedFilterModes.main },
+                { value: "all", label: strings.checks.untestedFilterModes.all },
+              ]}
+              value={filters.untested}
+              onChange={(untested) => updateFilters({ untested })}
+            />
+          </div>
 
           <div className="flex items-center gap-1.5">
             <select

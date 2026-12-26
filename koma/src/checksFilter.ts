@@ -2,9 +2,13 @@ import type { CheckResult } from "./bindings/CheckResult"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { ChecksGroupBy } from "./bindings/ChecksGroupBy"
 import type { TaskRecord } from "./bindings/TaskRecord"
-import { flattenSectionItems, hasUntestedItemsInLatestHumanRun } from "./checkStructure"
+import {
+  flattenSectionItems,
+  matchesUntestedFilter,
+  type ChecksUntestedFilter,
+} from "./checkStructure"
 
-export type { ChecksGroupBy }
+export type { ChecksGroupBy, ChecksUntestedFilter }
 
 export type CheckStatusBucket = CheckResult | "none"
 export type CheckStatusFilter = "all" | "not_passed" | CheckStatusBucket
@@ -14,7 +18,7 @@ export type CheckTasksBucket = "needs_review" | "active" | "done" | "unlinked"
 export interface ChecksFilterState {
   search: string
   status: CheckStatusFilter
-  hasUntestedOnly: boolean
+  untested: ChecksUntestedFilter
 }
 
 export type ChecksGroup =
@@ -42,7 +46,7 @@ export function createDefaultChecksFilter(): ChecksFilterState {
   return {
     search: "",
     status: "all",
-    hasUntestedOnly: false,
+    untested: "off",
   }
 }
 
@@ -59,7 +63,7 @@ export function hasActiveChecksFilter(state: ChecksFilterState): boolean {
   return (
     state.search.trim().length > 0 ||
     state.status !== "all" ||
-    state.hasUntestedOnly
+    state.untested !== "off"
   )
 }
 
@@ -127,7 +131,7 @@ export function matchesChecksFilter(
     return false
   }
 
-  if (filter.hasUntestedOnly && !hasUntestedItemsInLatestHumanRun(summary)) {
+  if (!matchesUntestedFilter(summary, filter.untested)) {
     return false
   }
 

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-171",
+  "aliases": [],
+  "title": "Tri-State Has Untested Items Filter (Off / Main / All)",
+  "description": "",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-164"
+  ],
+  "comments": [
+    {
+      "id": "fd3b9ec9-322b-4f0f-b507-9715a8a27984",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Tri-State Untested Semantics (`off` / `main` / `all`)**:\n   - `off`: no untested filter applied.\n   - `main`: matches checks with at least one untested **Main** item — including checks that have **never been run by a human** (no human `item_results` snapshot, e.g., new or agent-run-only) OR are currently **Waiting on You** (`outstanding_for.length > 0`, needing a fresh human verification run).\n   - `all` (Main + Sub): matches checks with at least one untested **Main** or **Sub** item (also including never-run-by-human and `Waiting on You` checks).\n   - **Strictly untested**: items marked `failed` count as tested (not untested), keeping this filter distinct from `Status: Failed` / `Not Passed`. Legacy v1 checks treat parsed steps as `main` items via `getEffectiveSections`.\n2. **Control UI**: Replace the boolean **Has Untested Items** toggle button in `ChecksView.tsx` with a compact 3-way `SegmentedControl` showing **`Off` | `Main` | `All`** alongside the `Has Untested Items` label and `CircleDashed` icon.\n3. **Session State & Reset**: Store `untested: ChecksUntestedFilter` (`\"off\" | \"main\" | \"all\"`) per project in `ChecksFilterState`, count non-`\"off\"` as an active filter in `hasActiveChecksFilter`, and reset to `\"off\"` on **Clear Filters**.\n\n**Current state**: `hasUntestedItemsInLatestHumanRun` in `koma/src/checkStructure.ts` checks `coverage.untested > 0` across both tiers combined and returns `false` when no human `item_results` run exists.\n\n**Assumed, not discussed**: Tightened title to `Tri-State Has Untested Items Filter (Off / Main / All)`; if a structured check somehow has 0 `main` items, `main` mode does not falsely match it unless it is never-run/waiting with `sub` items (or `all` mode catches `sub`).\n\n**Effort (`s`)**: Pure filter logic in `checkStructure.ts` + `checksFilter.ts` with unit tests, `SegmentedControl` swap in `ChecksView.tsx`, and `strings.ts`.",
+      "created_at": "2026-12-26T00:59:55Z",
+      "updated_at": "2026-12-26T00:59:55Z"
+    },
+    {
+      "id": "76a732a9-b464-4ea7-9202-4abdd35af622",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**:\n  - Added `ChecksUntestedFilter` (`\"off\" | \"main\" | \"all\"`) and `matchesUntestedFilter` in `koma/src/checkStructure.ts` (treating never-run-by-human and `Waiting on You` checks as matching `main`/`all`, and counting `failed` items as tested).\n  - Replaced `hasUntestedOnly: boolean` with `untested: ChecksUntestedFilter` in `koma/src/checksFilter.ts` and updated `koma/src/views/ChecksView.tsx` to render a 3-way `SegmentedControl` (`Off` | `Main` | `All`) next to **Has Untested Items**.\n  - Updated `koma/src/strings.ts`, `koma/src/checksFilter.test.ts` (covering `off`/`main`/`all`, sub-only untested, failed-only tested, agent-only never-run, and Waiting on You), `FEATURES.md`, and bumped version to `0.1.159` (`package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`).\n- **Verification**:\n  - `cargo check --workspace`, `npm run check` (`tsc -b`, `eslint . --max-warnings 0`, Vitest `57/57` files / `291/291` tests), and `npm run build` passed.",
+      "created_at": "2026-12-26T01:11:54Z",
+      "updated_at": "2026-12-26T01:11:54Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.157",
+  "done_version": "0.1.159",
+  "changelog_entry": "**Tri-State Untested Checks Filter** - Replaced the Has Untested Items toggle with Off, Main, and All modes so you can filter strictly by untested Main items or Main and Sub items (including never-run and Waiting on You checks).",
+  "changelog_icon": "circle-dashed",
+  "created_at": "2026-12-26T00:29:00Z",
+  "updated_at": "2026-12-26T01:11:54Z",
+  "closed_at": "2026-12-26T01:11:54Z"
+}

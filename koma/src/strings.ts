@@ -334,6 +334,11 @@ export const strings = {
     rmbHint: "Click to pass · Right-click to fail",
     evidenceSummaryPlaceholder: "Optional summary note (item states and untested items save automatically).",
     hasUntestedItems: "Has Untested Items",
+    untestedFilterModes: {
+      off: "Off",
+      main: "Main",
+      all: "All",
+    },
     libraryHeading: "Library",
     verifiedBadge: "Verified",
     quickValidatedBadge: "Quick Validated",
