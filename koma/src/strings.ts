@@ -1011,6 +1011,7 @@ export const strings = {
     searchPlaceholder: "Filter Board…",
     quickWinsOnly: "Quick Win",
     emptyColumn: "No cards here yet.",
+    hiddenColumns: "Hidden Columns",
     noColumnsTitle: "No Board Columns Configured",
     noColumnsBody: "Enable at least one visible column in project settings.",
     dragDisabledNotice: "Drag reordering is paused while filters are active.",

@@ -48,6 +48,7 @@ import type { SortPrefs } from "../bindings/SortPrefs"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
+  HIDDEN_COLUMN_DRAG_KIND,
   applyOptimisticBoardReorder,
   buildCustomBoard,
   collectOffBoardMatches,
@@ -84,6 +85,7 @@ import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
+import { HiddenColumnStrip } from "../components/HiddenColumnStrip"
 import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortControl } from "../components/SortControl"
@@ -147,10 +149,11 @@ function dragKindOf(data: { current?: Record<string, unknown> } | null | undefin
 }
 
 /**
- * A dragged card prefers what is under the pointer: cards, then sub-groups, then columns, so a
- * card dragged into the neighbouring column targets that column instead of the closest corner
- * left behind in its own. Falls back to the closest corners when the pointer is outside every
- * droppable. A dragged sub-group only targets the other sub-groups of its own column.
+ * A dragged card prefers what is under the pointer: floating hidden columns first, as they cover
+ * the board, then cards, then sub-groups, then columns, so a card dragged into the neighbouring
+ * column targets that column instead of the closest corner left behind in its own. Falls back to
+ * the closest corners when the pointer is outside every droppable. A dragged sub-group only
+ * targets the other sub-groups of its own column.
  */
 const boardCollisionDetection: CollisionDetection = (args) => {
   if (dragKindOf(args.active.data) === "sub-group") {
@@ -162,9 +165,28 @@ const boardCollisionDetection: CollisionDetection = (args) => {
       ),
     })
   }
+  const floatingIds = new Set(
+    args.droppableContainers
+      .filter((container) => container.data.current?.kind === HIDDEN_COLUMN_DRAG_KIND)
+      .map((container) => container.id),
+  )
   const pointerHits = pointerWithin(args)
   if (pointerHits.length === 0) {
-    return closestCorners(args)
+    // The keyboard has no pointer and may reach the floating columns; a pointer has to be on them.
+    return closestCorners(
+      args.pointerCoordinates
+        ? {
+            ...args,
+            droppableContainers: args.droppableContainers.filter(
+              (container) => !floatingIds.has(container.id),
+            ),
+          }
+        : args,
+    )
+  }
+  const floatingHits = pointerHits.filter((hit) => floatingIds.has(hit.id))
+  if (floatingHits.length > 0) {
+    return floatingHits
   }
   const cardHits = pointerHits.filter((hit) => {
     const id = String(hit.id)
@@ -199,9 +221,10 @@ interface RenderedColumn {
   columnSort: SortPrefs
   hasSortOverride: boolean
   manualOrder: boolean
-  /** Left out while empty; Custom columns set `revealOnDrag: true`, Triage keeps it `false`. */
+  /** Left out while empty. */
   hideWhenEmpty?: boolean
-  revealOnDrag?: boolean
+  /** Offers a floating drop target during a drag while left out (Custom columns, not Triage). */
+  isDropTargetWhenHidden?: boolean
 }
 
 /** A sub-group as shown inside one column. */
@@ -892,7 +915,7 @@ export function ProjectBoardView({
           hiddenDoneCount: partition.hiddenCount,
           ...sortState,
           hideWhenEmpty: entry?.hide_when_empty ?? false,
-          revealOnDrag: true,
+          isDropTargetWhenHidden: true,
         }
       })
       return { renderedColumns: columns, hiddenTasks: custom.hiddenTasks }
@@ -933,7 +956,6 @@ export function ProjectBoardView({
         hiddenDoneCount: partition.hiddenCount,
         ...sortState,
         hideWhenEmpty: grouping === "status" && hideEmptyTriage && column.statusGroup === "triage",
-        revealOnDrag: false,
       }
     })
     return { renderedColumns: columns, hiddenTasks: [] as TaskRecord[] }
@@ -1268,10 +1290,13 @@ export function ProjectBoardView({
         : null
 
   const isDragging = activeTaskId !== null || activeSubGroup !== null
-  // Custom Hide When Empty columns reappear during a drag; empty Triage stays hidden to avoid shifting columns.
-  const shownColumns = renderedColumns.filter((rendered) =>
-    isBoardColumnVisible(rendered, isDragging),
-  )
+  const shownColumns = renderedColumns.filter(isBoardColumnVisible)
+  const floatingColumns =
+    activeTaskId === null
+      ? []
+      : renderedColumns
+          .filter((rendered) => rendered.isDropTargetWhenHidden && !isBoardColumnVisible(rendered))
+          .map((rendered) => rendered.column)
   const subAxis = boardAxis === null ? null : otherAxis(boardAxis)
 
   return (
@@ -1501,53 +1526,62 @@ export function ProjectBoardView({
           onDragCancel={clearDrag}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
-          <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-2">
-            {shownColumns.map((rendered, columnIndex) => {
-              const { column } = rendered
-              const widthKey = columnWidthKey(grouping, column.id)
-              return (
-                <BoardColumn
-                  key={column.id}
-                  column={column}
-                  projectConfig={project.config}
-                  cards={rendered.cards}
-                  subGroups={rendered.subGroups}
-                  manualOrder={rendered.manualOrder}
-                  columnSort={rendered.columnSort}
-                  hasSortOverride={rendered.hasSortOverride}
-                  sectionsReorderable
-                  collapsedSubGroups={collapsedSubGroups}
-                  showEmptySubGroups={isDragging}
-                  dropTarget={dropTarget}
-                  totalCount={rendered.totalCount}
-                  hiddenDoneCount={rendered.hiddenDoneCount}
-                  allTasks={blockerTasks}
-                  dragDisabled={isFiltered}
-                  isBoardDragging={isDragging}
-                  isDropTarget={
-                    activeTaskId !== null &&
-                    dropTarget?.columnId.toLowerCase() === column.id.toLowerCase()
-                  }
-                  onOpenArchive={onOpenArchive}
-                  onSelectTask={onSelectTask}
-                  onNewTask={() => openNewTaskInColumn(column)}
-                  onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
-                  onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
-                  onToggleSubGroup={toggleSubGroupCollapsed}
-                  onFlipColumnDirection={() =>
-                    updateColumnSort(column, {
-                      ...rendered.columnSort,
-                      descending: !rendered.columnSort.descending,
-                    })
-                  }
-                  onResetColumnSort={() => updateColumnSort(column, null)}
-                  minWidth={columnMinWidth(widthKey)}
-                  isLastColumn={columnIndex === shownColumns.length - 1}
-                  onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
-                  onCommitWidth={(width) => saveColumnWidth(widthKey, width)}
-                />
-              )
-            })}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="koma-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-2">
+              {shownColumns.map((rendered, columnIndex) => {
+                const { column } = rendered
+                const widthKey = columnWidthKey(grouping, column.id)
+                return (
+                  <BoardColumn
+                    key={column.id}
+                    column={column}
+                    projectConfig={project.config}
+                    cards={rendered.cards}
+                    subGroups={rendered.subGroups}
+                    manualOrder={rendered.manualOrder}
+                    columnSort={rendered.columnSort}
+                    hasSortOverride={rendered.hasSortOverride}
+                    sectionsReorderable
+                    collapsedSubGroups={collapsedSubGroups}
+                    showEmptySubGroups={isDragging}
+                    dropTarget={dropTarget}
+                    totalCount={rendered.totalCount}
+                    hiddenDoneCount={rendered.hiddenDoneCount}
+                    allTasks={blockerTasks}
+                    dragDisabled={isFiltered}
+                    isBoardDragging={isDragging}
+                    isDropTarget={
+                      activeTaskId !== null &&
+                      dropTarget?.columnId.toLowerCase() === column.id.toLowerCase()
+                    }
+                    onOpenArchive={onOpenArchive}
+                    onSelectTask={onSelectTask}
+                    onNewTask={() => openNewTaskInColumn(column)}
+                    onOpenCardMenu={(record, point) => setCardMenu({ record, ...point })}
+                    onOpenColumnMenu={(point) => setColumnMenu({ column, ...point })}
+                    onToggleSubGroup={toggleSubGroupCollapsed}
+                    onFlipColumnDirection={() =>
+                      updateColumnSort(column, {
+                        ...rendered.columnSort,
+                        descending: !rendered.columnSort.descending,
+                      })
+                    }
+                    onResetColumnSort={() => updateColumnSort(column, null)}
+                    minWidth={columnMinWidth(widthKey)}
+                    isLastColumn={columnIndex === shownColumns.length - 1}
+                    onPreviewWidth={(width) => setDraftWidth({ key: widthKey, width })}
+                    onCommitWidth={(width) => saveColumnWidth(widthKey, width)}
+                  />
+                )
+              })}
+            </div>
+            {floatingColumns.length > 0 ? (
+              <HiddenColumnStrip
+                columns={floatingColumns}
+                projectConfig={project.config}
+                dropColumnId={dropTarget?.columnId ?? null}
+              />
+            ) : null}
           </div>
 
           <DragOverlay dropAnimation={getBoardDropAnimation(reducedMotion)}>

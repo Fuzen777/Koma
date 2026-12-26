@@ -688,19 +688,18 @@ export function customLayoutOptions(configs: ReadonlyArray<ProjectConfig>): {
   return { statuses: [...statuses.values()], types: [...types.values()] }
 }
 
+/** Droppable kind of a hidden column's floating target, which wins over the board beneath it. */
+export const HIDDEN_COLUMN_DRAG_KIND = "hidden-column"
+
 /**
- * Whether a board column should be rendered. Custom Hide When Empty columns reappear while
- * dragging (`revealOnDrag: true`); auto-hidden Status-board Triage columns stay hidden during
- * drags (`revealOnDrag: false`) so cards never shift laterally under the pointer.
+ * Whether a board column has a place in the row. This never depends on a drag: a column that
+ * appeared mid-drag would push the others, and the dragged card, away from the pointer.
  */
-export function isBoardColumnVisible(
-  column: { hideWhenEmpty?: boolean; revealOnDrag?: boolean; totalCount: number },
-  isDragging: boolean,
-): boolean {
-  if (!column.hideWhenEmpty || column.totalCount > 0) {
-    return true
-  }
-  return Boolean(column.revealOnDrag) && isDragging
+export function isBoardColumnVisible(column: {
+  hideWhenEmpty?: boolean
+  totalCount: number
+}): boolean {
+  return !column.hideWhenEmpty || column.totalCount > 0
 }
 
 export type OffBoardBucket = "done" | "parked" | "other" | "concern"

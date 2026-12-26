@@ -365,23 +365,11 @@ describe("custom board", () => {
     expect(reorderCustomColumnSubGroups(layout, "bug", "done", "pending")).toBeNull()
   })
 
-  it("controls empty column visibility separately during drag for custom vs status triage", () => {
-    expect(isBoardColumnVisible({ hideWhenEmpty: false, totalCount: 0 }, false)).toBe(true)
-    expect(
-      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: true, totalCount: 0 }, false),
-    ).toBe(false)
-    expect(
-      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: true, totalCount: 0 }, true),
-    ).toBe(true)
-    expect(
-      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 0 }, false),
-    ).toBe(false)
-    expect(
-      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 0 }, true),
-    ).toBe(false)
-    expect(
-      isBoardColumnVisible({ hideWhenEmpty: true, revealOnDrag: false, totalCount: 1 }, false),
-    ).toBe(true)
+  it("leaves out only empty columns set to hide", () => {
+    expect(isBoardColumnVisible({ hideWhenEmpty: false, totalCount: 0 })).toBe(true)
+    expect(isBoardColumnVisible({ totalCount: 0 })).toBe(true)
+    expect(isBoardColumnVisible({ hideWhenEmpty: true, totalCount: 0 })).toBe(false)
+    expect(isBoardColumnVisible({ hideWhenEmpty: true, totalCount: 1 })).toBe(true)
   })
 
   it("supports Type sub-groups and type filters with fallthrough on Status columns", () => {

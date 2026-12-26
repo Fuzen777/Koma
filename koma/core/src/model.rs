@@ -1513,7 +1513,7 @@ pub struct CustomBoardColumn {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub types: Vec<String>,
-    /// Hides the column while it has no tasks (it still shows during a drag, as a drop target).
+    /// Hides the column while it has no tasks (during a drag it is offered as a floating drop target).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_when_empty: bool,
 }

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-176",
+  "aliases": [],
+  "title": "Keep Custom Board Still When Hidden Columns Appear During Drag",
+  "description": "",
+  "type": "bug",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "40b904e9-cc33-416c-b885-4e697d74af0f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Hidden columns during a drag**: The board layout stays still. Hidden empty columns appear as compact drop targets in a strip floating over the board while a card is dragged, and dropping on one moves the card there. They no longer pop in between the visible columns.\n\n**Current state**: In `koma/src/views/ProjectBoardView.tsx`, `isBoardColumnVisible(rendered, isDragging)` puts Custom columns with `revealOnDrag: true` back in the row when a drag starts, which pushes the others sideways. This is the likely cause from reading the code; it has not been reproduced yet, so reproduce it first. The Status board's empty Triage uses `revealOnDrag: false` and stays hidden.\n\n**Assumed, not discussed**: Status board Triage behavior is unchanged. The strip shows only for card drags, not sub-group drags, and only when there are hidden columns.\n\n**Effort (`m`)**: New drop strip plus collision handling and drag verification.",
+      "created_at": "2026-12-26T14:18:15Z",
+      "updated_at": "2026-12-26T14:18:15Z"
+    },
+    {
+      "id": "96acb6c0-3548-4c9f-afab-b74119dac047",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Hidden empty columns on the Custom board no longer join the row when a drag starts. They appear as drop targets in a \"Hidden Columns\" strip floating over the board while a card is dragged, and dropping on one moves the card there (v0.1.165). The strip doesn't show for sub-group drags, and the Status board's empty Triage column still stays hidden.\n- **Verification**: Reproduced first in the browser preview: the columns moved and the dragged card jumped about 260 px away from the pointer. After the fix, the columns and the card stay in place, the target under the pointer is highlighted, dropping on it moves the card, and Escape cancels and removes the strip. The visibility test was rewritten for the new rule. The full Rust and frontend checks pass. Dragging with the keyboard was not tried.\n- **Decided autonomously**: The strip sits above the dragged card, because the card covered the column names otherwise.",
+      "created_at": "2026-12-26T14:31:37Z",
+      "updated_at": "2026-12-26T14:31:37Z"
+    }
+  ],
+  "effort": "m",
+  "template": "bug",
+  "created_version": "0.1.160",
+  "done_version": "0.1.165",
+  "changelog_entry": "**Steady Custom Board While Dragging** - Hidden empty columns now appear as drop targets in a strip over the board while you drag a card, so the other columns stay where they are.",
+  "created_at": "2026-12-26T03:56:24Z",
+  "updated_at": "2026-12-26T14:31:37Z",
+  "closed_at": "2026-12-26T14:31:37Z"
+}

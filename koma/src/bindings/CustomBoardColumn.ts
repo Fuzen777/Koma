@@ -24,6 +24,6 @@ sub_group_by_type?: boolean,
  */
 types?: Array<string>, 
 /**
- * Hides the column while it has no tasks (it still shows during a drag, as a drop target).
+ * Hides the column while it has no tasks (during a drag it is offered as a floating drop target).
  */
 hide_when_empty?: boolean, };
