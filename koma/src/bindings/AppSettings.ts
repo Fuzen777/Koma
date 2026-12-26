@@ -65,11 +65,20 @@ hide_empty_triage_column: boolean,
  */
 top_pinned_projects: Array<string>, 
 /**
- * How the sidebar and the Projects page order projects.
+ * Global-only: subproject IDs per project UID, in the order the sidebar shows them; unlisted
+ * subprojects follow in the project's order.
+ */
+subproject_order: { [key in string]: Array<string> }, 
+/**
+ * Global-only: subproject IDs per project UID kept above their project's other subprojects.
+ */
+pinned_subprojects: { [key in string]: Array<string> }, 
+/**
+ * How the sidebar and the Projects page order projects; the sidebar's subprojects follow it.
  */
 project_sort: ProjectSort, 
 /**
- * Global-only: keep pinned projects in manual order while sorting unpinned projects.
+ * Global-only: keep pinned projects and subprojects in manual order while sorting the rest.
  */
 project_sort_exclude_pinned: boolean, 
 /**

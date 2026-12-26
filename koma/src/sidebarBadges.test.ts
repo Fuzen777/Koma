@@ -15,7 +15,7 @@ const project = {
   agent_ready_count: 2,
   agent_unready_count: 3,
   subproject_counts: [
-    { subproject: "android", triage: 1, pending: 0, active: 2, review: 0, agent_ready: 1, agent_unready: 0 },
+    { subproject: "android", triage: 1, pending: 0, active: 2, review: 0, agent_ready: 1, agent_unready: 0, last_activity: null },
   ],
 } as ProjectSummary
 

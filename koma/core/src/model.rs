@@ -1731,10 +1731,17 @@ pub struct AppSettings {
     /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
     #[serde(default)]
     pub top_pinned_projects: Vec<String>,
-    /// How the sidebar and the Projects page order projects.
+    /// Global-only: subproject IDs per project UID, in the order the sidebar shows them; unlisted
+    /// subprojects follow in the project's order.
+    #[serde(default)]
+    pub subproject_order: BTreeMap<String, Vec<String>>,
+    /// Global-only: subproject IDs per project UID kept above their project's other subprojects.
+    #[serde(default)]
+    pub pinned_subprojects: BTreeMap<String, Vec<String>>,
+    /// How the sidebar and the Projects page order projects; the sidebar's subprojects follow it.
     #[serde(default)]
     pub project_sort: ProjectSort,
-    /// Global-only: keep pinned projects in manual order while sorting unpinned projects.
+    /// Global-only: keep pinned projects and subprojects in manual order while sorting the rest.
     #[serde(default = "default_true")]
     pub project_sort_exclude_pinned: bool,
     /// Global-only: status-group scope for sidebar project activity sorting and filtering.
@@ -1918,6 +1925,8 @@ impl Default for AppSettings {
             comment_author_name: String::new(),
             project_order: Vec::new(),
             top_pinned_projects: Vec::new(),
+            subproject_order: BTreeMap::new(),
+            pinned_subprojects: BTreeMap::new(),
             auto_refresh_agents_md: false,
             auto_refresh_skills: false,
             last_run_version: String::new(),
@@ -2060,6 +2069,9 @@ pub struct SubprojectCounts {
     pub agent_ready: u32,
     #[serde(default)]
     pub agent_unready: u32,
+    /// Latest `updated_at` among all the subproject's tasks, if it has any.
+    #[serde(default)]
+    pub last_activity: Option<String>,
 }
 
 /// Full task record paired with mirror/project metadata.
@@ -2726,6 +2738,29 @@ mod tests {
         let encoded = serde_json::to_string(&sort_all).expect("serialize");
         let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
         assert!(!decoded.project_sort_exclude_pinned);
+    }
+
+    #[test]
+    fn subproject_order_and_pins_default_empty_and_round_trip() {
+        let legacy: AppSettings = serde_json::from_str(
+            r#"{"watched_roots":[],"pinned_projects":[],"global_templates":[],"done_board_days":14,"done_board_limit":25}"#,
+        )
+        .expect("deserialize legacy AppSettings without subproject order");
+        assert!(legacy.subproject_order.is_empty());
+        assert!(legacy.pinned_subprojects.is_empty());
+
+        let arranged = AppSettings {
+            subproject_order: BTreeMap::from([(
+                "project".to_string(),
+                vec!["cli".to_string(), "core".to_string()],
+            )]),
+            pinned_subprojects: BTreeMap::from([("project".to_string(), vec!["core".to_string()])]),
+            ..AppSettings::default()
+        };
+        let encoded = serde_json::to_string(&arranged).expect("serialize");
+        let decoded: AppSettings = serde_json::from_str(&encoded).expect("deserialize");
+        assert_eq!(decoded.subproject_order, arranged.subproject_order);
+        assert_eq!(decoded.pinned_subprojects, arranged.pinned_subprojects);
     }
 
     #[test]

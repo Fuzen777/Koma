@@ -2725,10 +2725,19 @@ impl Engine {
                 review: 0,
                 agent_ready: 0,
                 agent_unready: 0,
+                last_activity: None,
             })
             .collect();
 
         for row in &rows {
+            let mut subproject = row.task.subproject.as_deref().and_then(|id| {
+                subproject_counts
+                    .iter_mut()
+                    .find(|counts| counts.subproject.eq_ignore_ascii_case(id))
+            });
+            if let Some(counts) = subproject.as_mut() {
+                record_latest_timestamp(&mut counts.last_activity, &row.task.updated_at);
+            }
             let is_concern = row
                 .task
                 .task_type
@@ -2750,11 +2759,7 @@ impl Engine {
                         agent_unready_count += 1;
                     }
                 }
-                if let Some(counts) = row.task.subproject.as_deref().and_then(|id| {
-                    subproject_counts
-                        .iter_mut()
-                        .find(|counts| counts.subproject.eq_ignore_ascii_case(id))
-                }) {
+                if let Some(counts) = subproject {
                     match row.status_group {
                         StatusGroup::Triage => counts.triage += 1,
                         StatusGroup::Pending => counts.pending += 1,
@@ -4887,6 +4892,19 @@ mod tests {
         let engine = Engine::open(&db).unwrap();
         let project = engine.init_project(&proj_dir, "Scoped", "SCP").unwrap();
 
+        let mut config = project.config.clone();
+        for id in ["ui", "docs"] {
+            config.subprojects.push(crate::model::SubprojectDef {
+                id: id.to_string(),
+                name: id.to_string(),
+                folder: None,
+                description: None,
+                icon: None,
+                archived: false,
+            });
+        }
+        engine.update_project_config(&project.uid, config).unwrap();
+
         let make = |title: &str, status: &str, task_type: &str, ts: &str| {
             let mut created = engine
                 .create_task(CreateTaskInput {
@@ -4894,6 +4912,9 @@ mod tests {
                     title: title.to_string(),
                     status: Some(status.to_string()),
                     task_type: Some(task_type.to_string()),
+                    subproject: ["pending", "done"]
+                        .contains(&status)
+                        .then(|| "ui".to_string()),
                     ..Default::default()
                 })
                 .unwrap();
@@ -4943,6 +4964,12 @@ mod tests {
         assert_eq!(summary.pending_count, 1);
         assert_eq!(summary.active_count, 1);
         assert_eq!(summary.review_count, 1);
+        // Subprojects count every task's activity, Done included, like the project itself.
+        assert_eq!(
+            summary.subproject_counts[0].last_activity.as_deref(),
+            Some("2026-01-05T10:00:00Z")
+        );
+        assert_eq!(summary.subproject_counts[1].last_activity, None);
         assert_eq!(
             summary.last_activity.as_deref(),
             Some("2026-01-06T10:00:00Z")

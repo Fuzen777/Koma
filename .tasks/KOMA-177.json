@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-177",
+  "aliases": [],
+  "title": "Reorder, Auto-Sort, and Pin Subprojects in the Sidebar",
+  "description": "## Goal\n\nPin so they always appear above the rest, impacted by the exclude pinned autosort toggle.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "1b5af381-4bd0-4b69-b6bd-f4ded48be83b",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Storage**: Subproject order and pins are saved on this PC only (`AppSettings`), like project order and pins. Nothing is written to `.tasks/`.\n2. **Auto-sort**: Subprojects follow the sidebar's existing project sort and its Exclude Pinned toggle. No separate setting.\n\n**Current state**: `arrangeProjects` and `canDragReorderProject` in `koma/src/projectOrder.ts` hold the project rules to share. `Sidebar.tsx` renders `activeSubprojects(project.config)` in config order with no dragging. `SubprojectCounts` has no last-activity value, so Last Activity sorting needs one added in `koma-core` (and regenerated bindings).\n\n**Assumed, not discussed**: Pinned subprojects stay above the rest within their own project. Dragging works in Manual sort, and among pinned subprojects when they are excluded from sorting. Status filters do not hide subprojects. Pin and Unpin sit in the subproject's context menu.\n\n**Effort (`m`)**: Settings, a new core activity value, and nested sidebar dragging.",
+      "created_at": "2026-12-26T14:18:15Z",
+      "updated_at": "2026-12-26T14:18:15Z"
+    },
+    {
+      "id": "44a744d1-cc9e-4983-a2d4-91e186ade2ad",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Subprojects in the sidebar can be dragged to reorder them and pinned from their right-click menu (Pin to Top / Unpin), with a line under the pinned ones (v0.1.166). They follow the sidebar's project sort and Exclude Pinned choice. Order and pins are global-only settings on this PC (`subproject_order`, `pinned_subprojects`), and `SubprojectCounts` now carries `last_activity`. Projects and subprojects share the same ordering rules in `projectOrder.ts`.\n- **Verification**: New Rust and frontend tests cover the settings, the activity value, ordering, moving and pinning. The full Rust and frontend checks pass. In the browser preview I tested dragging in Manual, dragging among pinned ones under a sort, a blocked drag of an unpinned one under a sort, pin and unpin, all three sorts, cancelling a drag, and opening a subproject with a click.\n- **Decided autonomously**: Last Activity uses a subproject's latest update of any status, even when the sidebar is filtered to one status group. Pickers and project settings keep the project's own subproject order, so only the sidebar changes.",
+      "created_at": "2026-12-26T14:36:10Z",
+      "updated_at": "2026-12-26T14:36:10Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_version": "0.1.160",
+  "done_version": "0.1.166",
+  "changelog_entry": "**Arrange Subprojects** - Drag subprojects to reorder them in the sidebar, or right-click one to pin it above the rest. They also follow the project sort and its Exclude Pinned choice.",
+  "created_at": "2026-12-26T05:42:53Z",
+  "updated_at": "2026-12-26T14:36:10Z",
+  "closed_at": "2026-12-26T14:36:10Z"
+}

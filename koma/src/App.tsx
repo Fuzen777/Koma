@@ -94,7 +94,9 @@ import {
   arrangeProjects,
   canMoveProjectPair,
   moveProjectUid,
+  moveSubproject,
   orderProjects,
+  togglePinnedSubproject,
 } from "./projectOrder"
 import {
   formatNewTaskShortcutLabel,
@@ -614,6 +616,20 @@ function KomaShell({
           : [...pinnedProjectUids, projectUid],
       }),
     [patchSettings, pinnedProjectUids],
+  )
+  const toggleSubprojectPinned = useCallback(
+    (projectUid: string, subprojectId: string) => {
+      if (settings) {
+        patchSettings.mutate({
+          pinned_subprojects: togglePinnedSubproject(
+            settings.pinned_subprojects,
+            projectUid,
+            subprojectId,
+          ),
+        })
+      }
+    },
+    [patchSettings, settings],
   )
   const setProjectSort = useCallback(
     (sort: ProjectSort) => patchSettings.mutate({ project_sort: sort }),
@@ -1428,6 +1444,42 @@ function KomaShell({
     ],
   )
 
+  const handleReorderSubprojects = useCallback(
+    (project: ProjectSummary, activeId: string, overId: string) => {
+      if (
+        !settings ||
+        !canMoveProjectPair(activeId, overId, {
+          sort: projectSort,
+          pinned: settings.pinned_subprojects[project.uid] ?? [],
+          excludePinned: projectSortExcludePinned,
+        })
+      ) {
+        return
+      }
+      const nextOrder = moveSubproject(
+        project,
+        settings.subproject_order[project.uid],
+        activeId,
+        overId,
+      )
+      if (!nextOrder) {
+        return
+      }
+      patchSettings.mutate(
+        { subproject_order: { ...settings.subproject_order, [project.uid]: nextOrder } },
+        {
+          onError: (error) =>
+            pushToast({
+              tone: "error",
+              title: strings.projectOrder.reorderSubprojectsFailedTitle,
+              message: formatApiError(error),
+            }),
+        },
+      )
+    },
+    [settings, patchSettings, pushToast, projectSort, projectSortExcludePinned],
+  )
+
   const handleRescanProjects = useCallback(() => {
     void scanRoots
       .mutateAsync()
@@ -1673,6 +1725,10 @@ function KomaShell({
             onReorderProjects={(activeUid, overUid) =>
               handleReorderProjects(activeUid, overUid, sidebarActivityScope)
             }
+            subprojectOrder={settings?.subproject_order ?? {}}
+            pinnedSubprojects={settings?.pinned_subprojects ?? {}}
+            onReorderSubprojects={handleReorderSubprojects}
+            onToggleSubprojectPinned={toggleSubprojectPinned}
             onArchiveProject={(project) => handleArchiveProject(project, true)}
             onNewTaskInProject={openNewTaskInProject}
             onOpenProjectSettings={(uid, section) =>

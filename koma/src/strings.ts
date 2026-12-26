@@ -84,7 +84,7 @@ export const strings = {
     popoverHeading: "Sort & Filter",
     sortByHeading: "Sort By",
     excludePinned: "Exclude Pinned",
-    excludePinnedHint: "Keep pinned projects in manual order while sorting.",
+    excludePinnedHint: "Keep pinned projects and subprojects in manual order while sorting.",
     excludePinnedManualHint: "Only applies when sorting by Last Activity or Alphabetical.",
     activityFilterHeading: "Activity Filter",
     hideEmptyProjects: "Hide Empty Projects",
@@ -789,6 +789,7 @@ export const strings = {
     dragHandle: "Drag to Reorder",
     templateReorderFailedTitle: "Could Not Reorder Templates",
     reorderFailedTitle: "Could Not Reorder Projects",
+    reorderSubprojectsFailedTitle: "Could Not Reorder Subprojects",
   },
 
   taskPicker: {

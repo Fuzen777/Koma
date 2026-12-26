@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import {
   arrangeProjects,
+  arrangeSubprojects,
   canDragReorderProject,
   canDragReorderSidebarProjects,
   canMoveProjectPair,
   isSidebarSortFilterActive,
   moveProjectUid,
+  moveSubproject,
   orderProjects,
+  togglePinnedSubproject,
 } from "./projectOrder"
 
 function project(uid: string): ProjectSummary {
@@ -274,5 +277,80 @@ describe("arrangeProjects", () => {
         excludePinned: false,
       }),
     ).toBe(false)
+  })
+})
+
+describe("subproject order", () => {
+  const counts = (subproject: string, last_activity: string | null) => ({ subproject, last_activity })
+  const withSubprojects = {
+    uid: "p",
+    config: {
+      subprojects: [
+        { id: "core", name: "Core" },
+        { id: "old", name: "Old", archived: true },
+        { id: "app", name: "App" },
+        { id: "docs", name: "Docs" },
+        { id: "cli", name: "CLI" },
+      ],
+    },
+    subproject_counts: [
+      counts("core", "2026-01-02T00:00:00Z"),
+      counts("app", "2026-01-01T00:00:00Z"),
+      counts("docs", null),
+      counts("cli", "2026-01-03T00:00:00Z"),
+    ],
+  } as unknown as ProjectSummary
+  const arrange = (options: Partial<Parameters<typeof arrangeSubprojects>[1]>) =>
+    arrangeSubprojects(withSubprojects, {
+      savedOrder: undefined,
+      sort: "manual",
+      pinned: [],
+      excludePinned: true,
+      ...options,
+    }).map((sub) => sub.id)
+
+  it("keeps the project's order until one is saved, without archived subprojects", () => {
+    expect(arrange({})).toEqual(["core", "app", "docs", "cli"])
+    expect(arrange({ savedOrder: ["cli", "gone", "app"] })).toEqual(["cli", "app", "core", "docs"])
+  })
+
+  it("follows the project sort", () => {
+    expect(arrange({ sort: "alphabetical" })).toEqual(["app", "cli", "core", "docs"])
+    expect(arrange({ sort: "last_activity" })).toEqual(["cli", "core", "app", "docs"])
+  })
+
+  it("keeps pinned subprojects first, sorted only when they are not excluded", () => {
+    const pinned = ["docs", "app"]
+    const savedOrder = ["docs", "app", "core", "cli"]
+    expect(arrange({ pinned })).toEqual(["app", "docs", "core", "cli"])
+    expect(arrange({ pinned, savedOrder, sort: "alphabetical" })).toEqual([
+      "docs",
+      "app",
+      "cli",
+      "core",
+    ])
+    expect(arrange({ pinned, savedOrder, sort: "alphabetical", excludePinned: false })).toEqual([
+      "app",
+      "docs",
+      "cli",
+      "core",
+    ])
+  })
+
+  it("saves every subproject's place when one moves", () => {
+    expect(moveSubproject(withSubprojects, undefined, "cli", "core")).toEqual([
+      "cli",
+      "core",
+      "old",
+      "app",
+      "docs",
+    ])
+    expect(moveSubproject(withSubprojects, undefined, "cli", "cli")).toBeNull()
+  })
+
+  it("pins and unpins within one project", () => {
+    const pinned = togglePinnedSubproject({ other: ["x"] }, "p", "cli")
+    expect(pinned).toEqual({ other: ["x"], p: ["cli"] })
+    expect(togglePinnedSubproject(pinned, "p", "cli")).toEqual({ other: ["x"] })
   })
 })

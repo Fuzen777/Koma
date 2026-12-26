@@ -1,6 +1,8 @@
 import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { SidebarActivityScope } from "./bindings/SidebarActivityScope"
+import type { SubprojectDef } from "./bindings/SubprojectDef"
+import { activeSubprojects, projectSubprojects } from "./subprojects"
 
 export const SIDEBAR_ACTIVITY_SCOPES: ReadonlyArray<SidebarActivityScope> = [
   "all",
@@ -109,25 +111,51 @@ export function canMoveProjectPair(
 }
 
 /**
- * Applies the user's saved project order. Projects missing from it (newly added) keep their
- * incoming order after the ordered ones; stale IDs in the saved order are ignored.
+ * Applies a saved order of IDs. Items missing from it (newly added) keep their incoming order
+ * after the ordered ones; stale IDs in the saved order are ignored.
  */
+function orderByIds<Item>(
+  items: ReadonlyArray<Item>,
+  idOf: (item: Item) => string,
+  savedOrder: ReadonlyArray<string> | undefined,
+): Item[] {
+  const rank = new Map((savedOrder ?? []).map((id, index) => [id, index]))
+  return items
+    .map((item, incomingIndex) => ({ item, incomingIndex }))
+    .sort((a, b) => {
+      const rankA = rank.get(idOf(a.item)) ?? Number.MAX_SAFE_INTEGER
+      const rankB = rank.get(idOf(b.item)) ?? Number.MAX_SAFE_INTEGER
+      return rankA - rankB || a.incomingIndex - b.incomingIndex
+    })
+    .map((entry) => entry.item)
+}
+
+/** Applies the user's saved project order. */
 export function orderProjects(
   projects: ReadonlyArray<ProjectSummary>,
   savedOrder: ReadonlyArray<string> | undefined,
 ): ProjectSummary[] {
-  if (!savedOrder || savedOrder.length === 0) {
-    return [...projects]
+  return orderByIds(projects, (project) => project.uid, savedOrder)
+}
+
+/** Sorts items already in manual order, which breaks ties; items without activity go last. */
+function sortByProjectSort<Item extends { name: string }>(
+  items: ReadonlyArray<Item>,
+  sort: ProjectSort,
+  activityOf: (item: Item) => string | null,
+): Item[] {
+  switch (sort) {
+    case "manual":
+      return [...items]
+    case "alphabetical":
+      return [...items].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      )
+    case "last_activity":
+      return [...items].sort((a, b) =>
+        (activityOf(b) ?? "").localeCompare(activityOf(a) ?? ""),
+      )
   }
-  const rank = new Map(savedOrder.map((uid, index) => [uid, index]))
-  return projects
-    .map((project, incomingIndex) => ({ project, incomingIndex }))
-    .sort((a, b) => {
-      const rankA = rank.get(a.project.uid) ?? Number.POSITIVE_INFINITY
-      const rankB = rank.get(b.project.uid) ?? Number.POSITIVE_INFINITY
-      return rankA - rankB || a.incomingIndex - b.incomingIndex
-    })
-    .map((entry) => entry.project)
 }
 
 /**
@@ -150,49 +178,23 @@ export function arrangeProjects(
   const hideEmpty = options.hideEmpty ?? false
   const excludePinned = options.excludePinned ?? false
   const manual = orderProjects(projects, options.savedOrder)
-  const manualRank = new Map(manual.map((project, index) => [project.uid, index]))
-
-  const compareFallback = (a: ProjectSummary, b: ProjectSummary): number => {
-    const rankA = manualRank.get(a.uid) ?? 0
-    const rankB = manualRank.get(b.uid) ?? 0
-    if (sort === "alphabetical") {
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || rankA - rankB
-    }
-    return rankA - rankB
-  }
-
-  const compareItems = (a: ProjectSummary, b: ProjectSummary): number => {
-    const rankA = manualRank.get(a.uid) ?? 0
-    const rankB = manualRank.get(b.uid) ?? 0
-    if (sort === "alphabetical") {
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || rankA - rankB
-    }
-    if (sort === "last_activity") {
-      const tsA = getScopeLastActivity(a, scope) ?? ""
-      const tsB = getScopeLastActivity(b, scope) ?? ""
-      if (tsA !== tsB) {
-        if (!tsA) return 1
-        if (!tsB) return -1
-        return tsB.localeCompare(tsA)
-      }
-      return rankA - rankB
-    }
-    return rankA - rankB
-  }
+  const sortItems = (items: ProjectSummary[]) =>
+    sortByProjectSort(items, sort, (project) => getScopeLastActivity(project, scope))
 
   const sortBucket = (bucket: ProjectSummary[], keepManualOrder: boolean): ProjectSummary[] => {
     if (scope === "all") {
-      return keepManualOrder ? [...bucket] : [...bucket].sort(compareItems)
+      return keepManualOrder ? [...bucket] : sortItems(bucket)
     }
     const matching = bucket.filter((project) => getScopeTaskCount(project, scope) > 0)
     const empty = bucket.filter((project) => getScopeTaskCount(project, scope) === 0)
-    const sortedMatching = keepManualOrder ? [...matching] : [...matching].sort(compareItems)
+    const sortedMatching = keepManualOrder ? [...matching] : sortItems(matching)
     if (hideEmpty) {
       return sortedMatching
     }
     return [
       ...sortedMatching,
-      ...(keepManualOrder ? [...empty] : [...empty].sort(compareFallback)),
+      // Without matching tasks there is no activity to sort by, so those keep the manual order.
+      ...(keepManualOrder ? empty : sortByProjectSort(empty, sort, () => null)),
     ]
   }
 
@@ -200,6 +202,71 @@ export function arrangeProjects(
   const pinnedProjects = manual.filter((project) => pinned.has(project.uid))
   const unpinnedProjects = manual.filter((project) => !pinned.has(project.uid))
   return [...sortBucket(pinnedProjects, excludePinned), ...sortBucket(unpinnedProjects, false)]
+}
+
+/**
+ * Orders a project's active subprojects for the sidebar by the project sort, pinned ones first.
+ * The status-group filter doesn't apply to them.
+ */
+export function arrangeSubprojects(
+  project: ProjectSummary,
+  options: {
+    savedOrder: ReadonlyArray<string> | undefined
+    sort: ProjectSort
+    pinned: ReadonlyArray<string>
+    excludePinned: boolean
+  },
+): SubprojectDef[] {
+  const manual = orderByIds(activeSubprojects(project.config), (sub) => sub.id, options.savedOrder)
+  const activity = new Map(
+    project.subproject_counts.map((counts) => [
+      counts.subproject.toLowerCase(),
+      counts.last_activity,
+    ]),
+  )
+  const sortItems = (subprojects: SubprojectDef[]) =>
+    sortByProjectSort(
+      subprojects,
+      options.sort,
+      (sub) => activity.get(sub.id.toLowerCase()) ?? null,
+    )
+  const pinned = manual.filter((sub) => options.pinned.includes(sub.id))
+  const unpinned = manual.filter((sub) => !options.pinned.includes(sub.id))
+  return [...(options.excludePinned ? pinned : sortItems(pinned)), ...sortItems(unpinned)]
+}
+
+/** The full saved order after dropping one subproject on another; null when nothing moves. */
+export function moveSubproject(
+  project: ProjectSummary,
+  savedOrder: ReadonlyArray<string> | undefined,
+  activeId: string,
+  overId: string,
+): string[] | null {
+  const manualIds = orderByIds(
+    projectSubprojects(project.config),
+    (sub) => sub.id,
+    savedOrder,
+  ).map((sub) => sub.id)
+  return moveProjectUid(manualIds, activeId, overId)
+}
+
+/** Pins or unpins a subproject, leaving out projects with none pinned. */
+export function togglePinnedSubproject(
+  pinnedByProject: Readonly<Record<string, string[] | undefined>>,
+  projectUid: string,
+  subprojectId: string,
+): Record<string, string[]> {
+  const pinned = pinnedByProject[projectUid] ?? []
+  const nextPinned = pinned.includes(subprojectId)
+    ? pinned.filter((id) => id !== subprojectId)
+    : [...pinned, subprojectId]
+  const next: Record<string, string[]> = {}
+  for (const [uid, ids] of Object.entries({ ...pinnedByProject, [projectUid]: nextPinned })) {
+    if (ids && ids.length > 0) {
+      next[uid] = ids
+    }
+  }
+  return next
 }
 
 /** Moves `activeUid` to the position of `overUid` and returns the full new UID order. */

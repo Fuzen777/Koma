@@ -33,6 +33,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { formatApiError, openProjectFolder } from "../api"
+import type { AppSettings } from "../bindings/AppSettings"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
@@ -46,7 +47,6 @@ import {
   type Route,
 } from "../navigation"
 import { strings } from "../strings"
-import { activeSubprojects } from "../subprojects"
 import {
   hasVisibleSidebarSubprojects,
   sidebarProjectRowPaddingClass,
@@ -72,7 +72,7 @@ import {
 } from "../sidebarBadges"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
-import { canDragReorderProject } from "../projectOrder"
+import { arrangeSubprojects, canDragReorderProject } from "../projectOrder"
 import { createProjectRowClicks } from "../projectRowClick"
 import { PROJECT_SORT_OPTIONS } from "../projectSortOptions"
 import { getSidebarCollapseTargets } from "../sidebarCollapse"
@@ -117,6 +117,11 @@ interface SidebarProps {
   activityScope: SidebarActivityScope
   hideEmptyProjects: boolean
   onTogglePinned: (projectUid: string) => void
+  /** Saved subproject order and pins, by project UID. */
+  subprojectOrder: AppSettings["subproject_order"]
+  pinnedSubprojects: AppSettings["pinned_subprojects"]
+  onReorderSubprojects: (project: ProjectSummary, activeId: string, overId: string) => void
+  onToggleSubprojectPinned: (projectUid: string, subprojectId: string) => void
   onSetProjectSort: (sort: ProjectSort) => void
   onSetExcludePinnedFromSort: (exclude: boolean) => void
   onSetActivityScope: (scope: SidebarActivityScope) => void
@@ -200,8 +205,88 @@ function SidebarBadges({ badges }: { badges: SidebarBadge[] }) {
   )
 }
 
+function SidebarSubprojectRow({
+  project,
+  subproject,
+  isCurrent,
+  draggable,
+  badgeGroups,
+  showAgentReadyBadge,
+  roundFileIcons,
+  onSelect,
+  onOpenMenu,
+}: {
+  project: ProjectSummary
+  subproject: SubprojectDef
+  isCurrent: boolean
+  draggable: boolean
+  badgeGroups: AppSettings["sidebar_badge_groups"]
+  showAgentReadyBadge: boolean
+  roundFileIcons: boolean
+  onSelect: () => void
+  onOpenMenu: (point: MenuPoint) => void
+}) {
+  const { rowProps, handleProps, isDragging } = useSortableRow(subproject.id, !draggable)
+  const projectColor = getProjectColor(project.config)
+  return (
+    <div {...rowProps} className="flex">
+      <button
+        {...handleProps}
+        type="button"
+        onClick={onSelect}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onOpenMenu({ x: event.clientX, y: event.clientY })
+        }}
+        aria-current={isCurrent ? "page" : undefined}
+        title={subproject.folder ? `${subproject.name} — ${subproject.folder}` : subproject.name}
+        style={isCurrent ? projectColorStyle(projectColor) : undefined}
+        className={`relative flex h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
+          isCurrent
+            ? projectColor
+              ? "koma-project-sidebar-active font-medium text-fg"
+              : "bg-active font-medium text-fg"
+            : "text-fg-secondary hover:bg-input hover:text-fg"
+        } ${isDragging ? "bg-input shadow-lg" : ""}`}
+      >
+        {isCurrent ? (
+          <motion.span
+            layoutId="sidebar-active-indicator"
+            transition={MOTION_SPRING.settle}
+            aria-hidden="true"
+            style={projectColor ? { backgroundColor: projectColor } : undefined}
+            className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
+              projectColor ? "" : "bg-accent"
+            }`}
+          />
+        ) : null}
+        <span className="flex min-w-0 items-center gap-2">
+          <SubprojectIcon
+            projectUid={project.uid}
+            subproject={subproject}
+            className="size-3.5"
+            slotClassName="size-[18px]"
+            roundedFileIcon={roundFileIcons}
+            muted={!isCurrent}
+          />
+          <span className="truncate">{subproject.name}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          {showAgentReadyBadge ? (
+            <AgentReadyBadge {...getSubprojectAgentReadyCounts(project, subproject.id)} />
+          ) : null}
+          <SidebarBadges badges={getSubprojectBadges(project, subproject.id, badgeGroups)} />
+        </span>
+      </button>
+    </div>
+  )
+}
+
 function SidebarProjectButton({
   project,
+  subprojects,
+  pinnedSubprojectIds,
+  draggableSubprojectIds,
   active,
   activeSubproject,
   collapsed,
@@ -213,8 +298,13 @@ function SidebarProjectButton({
   onSelectSubproject,
   onOpenMenu,
   onOpenSubprojectMenu,
+  onReorderSubprojects,
 }: {
   project: ProjectSummary
+  /** Active subprojects in the order to show them; empty while the sidebar is collapsed. */
+  subprojects: SubprojectDef[]
+  pinnedSubprojectIds: ReadonlyArray<string>
+  draggableSubprojectIds: string[]
   active: boolean
   activeSubproject: string | null
   collapsed: boolean
@@ -226,6 +316,7 @@ function SidebarProjectButton({
   onSelectSubproject: (subprojectId: string) => void
   onOpenMenu: (point: MenuPoint) => void
   onOpenSubprojectMenu: (subproject: SubprojectDef, point: MenuPoint) => void
+  onReorderSubprojects: (activeId: string, overId: string) => void
 }) {
   const { data: settings } = useSettings()
   const badgeGroups = settings?.sidebar_badge_groups ?? ["review"]
@@ -234,7 +325,6 @@ function SidebarProjectButton({
   const { data: outstanding = [] } = useOutstandingChecks()
   const waitingChecks = waitingCountsByProject(outstanding).get(project.uid) ?? 0
   const { rowProps, handleProps, isDragging } = useSortableRow(project.uid, !draggable)
-  const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   const projectColor = getProjectColor(project.config)
   const rowButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -358,61 +448,35 @@ function SidebarProjectButton({
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-0.5 py-0.5 pl-5">
-              {subprojects.map((sub) => {
-                const isCurrent = activeSubproject?.toLowerCase() === sub.id.toLowerCase()
-                return (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => onSelectSubproject(sub.id)}
-                    onContextMenu={(event) => {
-                      event.preventDefault()
-                      onOpenSubprojectMenu(sub, { x: event.clientX, y: event.clientY })
-                    }}
-                    aria-current={isCurrent ? "page" : undefined}
-                    title={sub.folder ? `${sub.name} — ${sub.folder}` : sub.name}
-                    style={isCurrent ? projectColorStyle(projectColor) : undefined}
-                    className={`relative flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
-                      isCurrent
-                        ? projectColor
-                          ? "koma-project-sidebar-active font-medium text-fg"
-                          : "bg-active font-medium text-fg"
-                        : "text-fg-secondary hover:bg-input hover:text-fg"
-                    }`}
-                  >
-                    {isCurrent ? (
-                      <motion.span
-                        layoutId="sidebar-active-indicator"
-                        transition={MOTION_SPRING.settle}
-                        aria-hidden="true"
-                        style={projectColor ? { backgroundColor: projectColor } : undefined}
-                        className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
-                          projectColor ? "" : "bg-accent"
-                        }`}
-                      />
+              <SortableList
+                itemIds={draggableSubprojectIds}
+                withKeyboard={false}
+                disabled={draggableSubprojectIds.length < 2}
+                onReorder={onReorderSubprojects}
+              >
+                {subprojects.map((sub, index) => (
+                  <Fragment key={sub.id}>
+                    {index > 0 &&
+                    pinnedSubprojectIds.includes(subprojects[index - 1].id) &&
+                    !pinnedSubprojectIds.includes(sub.id) ? (
+                      <div aria-hidden="true" className="mx-2 my-0.5 border-t border-line" />
                     ) : null}
-                    <span className="flex min-w-0 items-center gap-2">
-                      <SubprojectIcon
-                        projectUid={project.uid}
-                        subproject={sub}
-                        className="size-3.5"
-                        slotClassName="size-[18px]"
-                        roundedFileIcon={roundFileIcons}
-                        muted={!isCurrent}
-                      />
-                      <span className="truncate">{sub.name}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      {showAgentReadyBadge ? (
-                        <AgentReadyBadge
-                          {...getSubprojectAgentReadyCounts(project, sub.id)}
-                        />
-                      ) : null}
-                      <SidebarBadges badges={getSubprojectBadges(project, sub.id, badgeGroups)} />
-                    </span>
-                  </button>
-                )
-              })}
+                    <SidebarSubprojectRow
+                      project={project}
+                      subproject={sub}
+                      isCurrent={activeSubproject?.toLowerCase() === sub.id.toLowerCase()}
+                      draggable={
+                        draggableSubprojectIds.length > 1 && draggableSubprojectIds.includes(sub.id)
+                      }
+                      badgeGroups={badgeGroups}
+                      showAgentReadyBadge={showAgentReadyBadge}
+                      roundFileIcons={roundFileIcons}
+                      onSelect={() => onSelectSubproject(sub.id)}
+                      onOpenMenu={(point) => onOpenSubprojectMenu(sub, point)}
+                    />
+                  </Fragment>
+                ))}
+              </SortableList>
             </div>
           </motion.div>
         ) : null}
@@ -449,6 +513,10 @@ export function Sidebar({
   activityScope,
   hideEmptyProjects,
   onTogglePinned,
+  subprojectOrder,
+  pinnedSubprojects,
+  onReorderSubprojects,
+  onToggleSubprojectPinned,
   onSetProjectSort,
   onSetExcludePinnedFromSort,
   onSetActivityScope,
@@ -682,89 +750,102 @@ export function Sidebar({
   const subprojectMenuGroups = (
     project: ProjectSummary,
     subproject: SubprojectDef,
-  ): ContextMenuGroup[] => [
-    {
-      id: "subproject",
-      items: [
-        {
-          id: "new-task",
-          label: strings.projectMenu.newTask,
-          icon: <Plus className="size-3.5" aria-hidden="true" />,
-          onSelect: () => onNewTaskInProject(project.uid, subproject.id),
-        },
-        {
-          id: "rename",
-          label: strings.projectMenu.renameSubproject,
-          icon: <Pencil className="size-3.5" aria-hidden="true" />,
-          onSelect: () => setSubprojectDialog({ project, subproject }),
-        },
-      ],
-    },
-    {
-      id: "agent-commands",
-      items: [
-        {
-          id: "copy-grill-command",
-          label: strings.projectMenu.copyGrillCommand,
-          icon: <Copy className="size-3.5" aria-hidden="true" />,
-          onSelect: () =>
-            copyText(
-              formatSkillSubprojectCommand("koma-grill", project.prefix, subproject.name),
-              strings.projectMenu.copiedGrillCommandTitle,
+  ): ContextMenuGroup[] => {
+    const isPinned = (pinnedSubprojects[project.uid] ?? []).includes(subproject.id)
+    return [
+      {
+        id: "subproject",
+        items: [
+          {
+            id: "new-task",
+            label: strings.projectMenu.newTask,
+            icon: <Plus className="size-3.5" aria-hidden="true" />,
+            onSelect: () => onNewTaskInProject(project.uid, subproject.id),
+          },
+          {
+            id: "rename",
+            label: strings.projectMenu.renameSubproject,
+            icon: <Pencil className="size-3.5" aria-hidden="true" />,
+            onSelect: () => setSubprojectDialog({ project, subproject }),
+          },
+          {
+            id: "pin",
+            label: isPinned ? strings.projectMenu.unpin : strings.projectMenu.pinToTop,
+            icon: isPinned ? (
+              <PinOff className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Pin className="size-3.5" aria-hidden="true" />
             ),
-        },
-        {
-          id: "copy-work-command",
-          label: strings.projectMenu.copyWorkCommand,
-          icon: <Copy className="size-3.5" aria-hidden="true" />,
-          onSelect: () =>
-            copyText(
-              formatSkillSubprojectCommand("koma-work", project.prefix, subproject.name),
-              strings.projectMenu.copiedWorkCommandTitle,
-            ),
-        },
-        {
-          id: "copy-cycle-command",
-          label: strings.projectMenu.copyCycleCommand,
-          icon: <Copy className="size-3.5" aria-hidden="true" />,
-          onSelect: () =>
-            copyText(
-              formatSkillSubprojectCommand("koma-cycle", project.prefix, subproject.name),
-              strings.projectMenu.copiedCycleCommandTitle,
-            ),
-        },
-      ],
-    },
-    {
-      id: "settings",
-      items: [
-        {
-          id: "settings",
-          label: strings.projectMenu.subprojectSettings,
-          icon: <Settings className="size-3.5" aria-hidden="true" />,
-          onSelect: () => onOpenProjectSettings(project.uid, "subprojects"),
-        },
-      ],
-    },
-    {
-      id: "delete",
-      items: [
-        {
-          id: "archive-subproject",
-          label: strings.projectMenu.archiveSubproject,
-          icon: <Archive className="size-3.5" aria-hidden="true" />,
-          onSelect: () => onArchiveSubproject(project, subproject),
-        },
-        {
-          id: "delete-subproject",
-          label: strings.projectMenu.deleteSubproject,
-          icon: <Trash2 className="size-3.5" aria-hidden="true" />,
-          danger: true,
-          onSelect: () => onDeleteSubproject(project, subproject),
-        },
-      ],
-    },
-  ]
+            onSelect: () => onToggleSubprojectPinned(project.uid, subproject.id),
+          },
+        ],
+      },
+      {
+        id: "agent-commands",
+        items: [
+          {
+            id: "copy-grill-command",
+            label: strings.projectMenu.copyGrillCommand,
+            icon: <Copy className="size-3.5" aria-hidden="true" />,
+            onSelect: () =>
+              copyText(
+                formatSkillSubprojectCommand("koma-grill", project.prefix, subproject.name),
+                strings.projectMenu.copiedGrillCommandTitle,
+              ),
+          },
+          {
+            id: "copy-work-command",
+            label: strings.projectMenu.copyWorkCommand,
+            icon: <Copy className="size-3.5" aria-hidden="true" />,
+            onSelect: () =>
+              copyText(
+                formatSkillSubprojectCommand("koma-work", project.prefix, subproject.name),
+                strings.projectMenu.copiedWorkCommandTitle,
+              ),
+          },
+          {
+            id: "copy-cycle-command",
+            label: strings.projectMenu.copyCycleCommand,
+            icon: <Copy className="size-3.5" aria-hidden="true" />,
+            onSelect: () =>
+              copyText(
+                formatSkillSubprojectCommand("koma-cycle", project.prefix, subproject.name),
+                strings.projectMenu.copiedCycleCommandTitle,
+              ),
+          },
+        ],
+      },
+      {
+        id: "settings",
+        items: [
+          {
+            id: "settings",
+            label: strings.projectMenu.subprojectSettings,
+            icon: <Settings className="size-3.5" aria-hidden="true" />,
+            onSelect: () => onOpenProjectSettings(project.uid, "subprojects"),
+          },
+        ],
+      },
+      {
+        id: "delete",
+        items: [
+          {
+            id: "archive-subproject",
+            label: strings.projectMenu.archiveSubproject,
+            icon: <Archive className="size-3.5" aria-hidden="true" />,
+            onSelect: () => onArchiveSubproject(project, subproject),
+          },
+          {
+            id: "delete-subproject",
+            label: strings.projectMenu.deleteSubproject,
+            icon: <Trash2 className="size-3.5" aria-hidden="true" />,
+            danger: true,
+            onSelect: () => onDeleteSubproject(project, subproject),
+          },
+        ],
+      },
+    ]
+  }
 
   const collapseTargets = getSidebarCollapseTargets(projects, collapsedProjectUids)
   const listMenuGroups: ContextMenuGroup[] = [
@@ -987,39 +1068,60 @@ export function Sidebar({
                   disabled={draggableProjectIds.length < 2}
                   onReorder={onReorderProjects}
                 >
-                  {projects.map((project, index) => (
-                    <Fragment key={project.uid}>
-                      {index > 0 &&
-                      pinnedProjectUids.includes(projects[index - 1].uid) &&
-                      !pinnedProjectUids.includes(project.uid) ? (
-                        <div aria-hidden="true" className="mx-2 my-1 border-t border-line" />
-                      ) : null}
-                      <SidebarProjectButton
-                        key={project.uid}
-                        project={project}
-                        active={isProjectActive(route, project.uid)}
-                        activeSubproject={activeSubprojectOf(route, project.uid)}
-                        collapsed={collapsed}
-                        reserveSubprojectSlot={reserveSubprojectSlot}
-                        draggable={canDragReorderProject(project.uid, {
-                          sort: projectSort,
-                          scope: activityScope,
-                          pinned: pinnedProjectUids,
-                          excludePinned: excludePinnedFromSort,
-                        })}
-                        subprojectsOpen={!collapsedProjectUids.includes(project.uid)}
-                        onToggleSubprojects={() => onToggleProjectSubprojects(project.uid)}
-                        onSelect={() => onSelectProject(project.uid)}
-                        onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
-                        onOpenMenu={(point) =>
-                          setProjectMenu({ project, subproject: null, ...point })
-                        }
-                        onOpenSubprojectMenu={(subproject, point) =>
-                          setProjectMenu({ project, subproject, ...point })
-                        }
-                      />
-                    </Fragment>
-                  ))}
+                  {projects.map((project, index) => {
+                    const subprojectSort = {
+                      sort: projectSort,
+                      pinned: pinnedSubprojects[project.uid] ?? [],
+                      excludePinned: excludePinnedFromSort,
+                    }
+                    const subprojects = collapsed
+                      ? []
+                      : arrangeSubprojects(project, {
+                          ...subprojectSort,
+                          savedOrder: subprojectOrder[project.uid],
+                        })
+                    return (
+                      <Fragment key={project.uid}>
+                        {index > 0 &&
+                        pinnedProjectUids.includes(projects[index - 1].uid) &&
+                        !pinnedProjectUids.includes(project.uid) ? (
+                          <div aria-hidden="true" className="mx-2 my-1 border-t border-line" />
+                        ) : null}
+                        <SidebarProjectButton
+                          key={project.uid}
+                          project={project}
+                          subprojects={subprojects}
+                          pinnedSubprojectIds={subprojectSort.pinned}
+                          draggableSubprojectIds={subprojects
+                            .filter((sub) => canDragReorderProject(sub.id, subprojectSort))
+                            .map((sub) => sub.id)}
+                          onReorderSubprojects={(activeId, overId) =>
+                            onReorderSubprojects(project, activeId, overId)
+                          }
+                          active={isProjectActive(route, project.uid)}
+                          activeSubproject={activeSubprojectOf(route, project.uid)}
+                          collapsed={collapsed}
+                          reserveSubprojectSlot={reserveSubprojectSlot}
+                          draggable={canDragReorderProject(project.uid, {
+                            sort: projectSort,
+                            scope: activityScope,
+                            pinned: pinnedProjectUids,
+                            excludePinned: excludePinnedFromSort,
+                          })}
+                          subprojectsOpen={!collapsedProjectUids.includes(project.uid)}
+                          onToggleSubprojects={() => onToggleProjectSubprojects(project.uid)}
+                          onSelect={() => onSelectProject(project.uid)}
+                          onSelectSubproject={(subId) => onSelectSubproject(project.uid, subId)}
+                          onOpenMenu={(point) =>
+                            setProjectMenu({ project, subproject: null, ...point })
+                          }
+                          onOpenSubprojectMenu={(subproject, point) =>
+                            setProjectMenu({ project, subproject, ...point })
+                          }
+                        />
+                      </Fragment>
+                    )
+                  })}
                 </SortableList>
               )
             })()}

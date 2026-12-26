@@ -196,6 +196,8 @@ function initialSettings(): AppSettings {
     comment_author_name: "",
     project_order: [],
     top_pinned_projects: [],
+    subproject_order: {},
+    pinned_subprojects: {},
     auto_refresh_agents_md: false,
     auto_refresh_skills: false,
     last_run_version: "",
@@ -740,6 +742,12 @@ function recalculateProjectCounts(): void {
     proj.agent_ready_count = actionable.filter(isStandInAgentReady).length
     proj.agent_unready_count = actionable.length - proj.agent_ready_count
     proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
+    const latestUpdated = (items: TaskRecord[]): string | null =>
+      items.reduce<string | null>(
+        (latest, t) =>
+          latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
+        null,
+      )
     proj.subproject_counts = (proj.config.subprojects ?? []).map((sub) => {
       const mine = work.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase())
       const mineActionable = mine.filter(
@@ -756,14 +764,11 @@ function recalculateProjectCounts(): void {
         review: inGroup("review"),
         agent_ready: ready,
         agent_unready: mineActionable.length - ready,
+        last_activity: latestUpdated(
+          owned.filter((t) => t.task.subproject?.toLowerCase() === sub.id.toLowerCase()),
+        ),
       }
     })
-    const latestUpdated = (items: TaskRecord[]): string | null =>
-      items.reduce<string | null>(
-        (latest, t) =>
-          latest && Date.parse(latest) >= Date.parse(t.task.updated_at) ? latest : t.task.updated_at,
-        null,
-      )
     proj.last_activity = latestUpdated(owned)
     proj.open_last_activity = latestUpdated(
       work.filter((t) => t.status_group !== "done" && t.status_group !== "parked"),
