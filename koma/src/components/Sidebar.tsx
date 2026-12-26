@@ -69,6 +69,7 @@ import {
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
 import { canDragReorderProject } from "../projectOrder"
+import { createProjectRowClicks } from "../projectRowClick"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { ProjectIcon, SubprojectIcon } from "./ProjectIcon"
 import { SidebarProjectFilterPopover } from "./SidebarProjectFilterPopover"
@@ -229,13 +230,39 @@ function SidebarProjectButton({
   const subprojects = collapsed ? [] : activeSubprojects(project.config)
   const parentHighlighted = active || ((collapsed || !subprojectsOpen) && activeSubproject !== null)
   const projectColor = getProjectColor(project.config)
+  const rowButtonRef = useRef<HTMLButtonElement | null>(null)
+  const [rowClicks] = useState(createProjectRowClicks)
+
+  // Pressing anywhere else opens the waiting project first, so clicks keep their order.
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Node && rowButtonRef.current?.contains(event.target))) {
+        rowClicks.flush()
+      }
+    }
+    window.addEventListener("pointerdown", handlePointerDown, true)
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown, true)
+      rowClicks.cancel()
+    }
+  }, [rowClicks])
+
   return (
     <div {...rowProps} className="flex flex-col">
       <div className="group/project relative flex items-center">
         <button
           {...handleProps}
+          ref={rowButtonRef}
           type="button"
-          onClick={onSelect}
+          onClick={(event) =>
+            rowClicks.click({
+              clickCount: event.detail,
+              isActive: active,
+              hasSubprojects: subprojects.length > 0,
+              open: onSelect,
+              toggle: onToggleSubprojects,
+            })
+          }
           onContextMenu={(event) => {
             event.preventDefault()
             onOpenMenu({ x: event.clientX, y: event.clientY })

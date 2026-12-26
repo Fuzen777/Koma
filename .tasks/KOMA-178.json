@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-178",
+  "aliases": [],
+  "title": "Expand or Collapse Sidebar Projects by Click and Double-Click",
+  "description": "",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-179"
+  ],
+  "comments": [
+    {
+      "id": "712437a8-7242-4855-880a-227cdacfef3b",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-26)\n\n1. **Click on a project that isn't active**: Opens it.\n2. **Double-click on a project that isn't active**: Expands or collapses its subprojects without opening it.\n3. **Click on the project that is already active**: Expands or collapses its subprojects. A double-click does the same, as a single toggle rather than two, to match muscle memory.\n4. **Expand All / Collapse All**: Moved to the empty-space menu in KOMA-179. No header button.\n\n**Current state**: `SidebarProjectButton` in `koma/src/components/Sidebar.tsx` calls `onSelect` on every click; only the chevron calls `onToggleSubprojects`. Collapsed state is saved in `sidebar_collapsed_projects`.\n\n**Assumed, not discussed**: Not opening on a double-click means a single click must wait briefly (about 250 ms) to rule out a second one. That wait applies only to inactive projects that have subprojects; all others open at once. Keyboard activation never waits. When one of a project's subprojects is the open page, the project itself counts as not active, so a click opens it. The chevron is unchanged, and in the icon-only sidebar a click just opens.\n\n**Effort (`s`)**: Contained click handling in one component, with tests.",
+      "created_at": "2026-12-26T14:18:15Z",
+      "updated_at": "2026-12-26T14:18:15Z"
+    },
+    {
+      "id": "72ef97b3-b0de-4f95-94e0-d60b17f4a6d0",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: The sidebar follows the agreed click rules (v0.1.162). A click opens a closed project, a double-click expands or collapses it without opening it, and a click or double-click on the open project toggles its subprojects once.\n- **Verification**: Seven new unit tests cover the click rules. Real clicks in the browser preview confirmed each rule. The full Rust and frontend checks pass.\n- **Decided autonomously**: Clicking somewhere else during the 250 ms wait opens the waiting project first, so a quick second click on another project still wins. A slow double-click (over 250 ms) opens the project and also toggles it.",
+      "created_at": "2026-12-26T14:22:24Z",
+      "updated_at": "2026-12-26T14:22:24Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "created_version": "0.1.160",
+  "done_version": "0.1.162",
+  "changelog_entry": "**Click to Expand Projects** - Double-click a sidebar project to show or hide its subprojects without opening it, or click the project you already have open.",
+  "created_at": "2026-12-26T05:48:37Z",
+  "updated_at": "2026-12-26T14:22:24Z",
+  "closed_at": "2026-12-26T14:22:24Z"
+}
