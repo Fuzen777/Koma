@@ -16,7 +16,8 @@ use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
 use crate::id::normalize_lookup_key;
 use crate::model::{
-    AuthorType, Comment, LABEL_AGENT_READY, StatusGroup, TaskRecord, new_task_defaults,
+    AuthorType, CheckReturnComment, CheckReturnItem, Comment, LABEL_AGENT_READY, StatusGroup,
+    TaskRecord, new_task_defaults,
 };
 
 /// Folder under `.tasks/` holding one JSON file per check.
@@ -873,26 +874,56 @@ impl Engine {
         if !evidence.is_empty() {
             sections_out.push(evidence.to_string());
         }
-        let failed_items: Vec<String> = recorded_run
+        let mut failed_items_md: Vec<String> = Vec::new();
+        let mut failed_return_items: Vec<CheckReturnItem> = Vec::new();
+        for item in recorded_run
             .item_results
             .iter()
             .filter(|item| item.status == CheckItemStatus::Failed)
-            .map(|item| {
-                let tier_label = match item.tier {
-                    CheckTier::Main => "Main",
-                    CheckTier::Sub => "Sub",
-                };
-                match item.note.as_deref() {
-                    Some(note) if !note.trim().is_empty() => {
-                        format!("- [{tier_label}] {} — {}", item.text, note.trim())
-                    }
-                    _ => format!("- [{tier_label}] {}", item.text),
-                }
-            })
-            .collect();
-        if !failed_items.is_empty() {
-            sections_out.push(format!("**Failed items:**\n{}", failed_items.join("\n")));
+        {
+            let tier_label = match item.tier {
+                CheckTier::Main => "Main",
+                CheckTier::Sub => "Sub",
+            };
+            let header = item
+                .header
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            let note = item
+                .note
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            let line_prefix = match header.as_deref() {
+                Some(h) => format!("- [{tier_label}] [{h}] {}", item.text),
+                None => format!("- [{tier_label}] {}", item.text),
+            };
+            let line = match note.as_deref() {
+                Some(n) => format!("{line_prefix}\n  > {}", n.replace('\n', "\n  > ")),
+                None => line_prefix,
+            };
+            failed_items_md.push(line);
+            failed_return_items.push(CheckReturnItem {
+                tier: item.tier,
+                header,
+                text: item.text.clone(),
+                note,
+            });
         }
+        if !failed_items_md.is_empty() {
+            sections_out.push(format!("**Failed items:**\n{}", failed_items_md.join("\n")));
+        }
+        let check_return = CheckReturnComment {
+            check_id: check.id.clone(),
+            check_title: check.title.clone(),
+            run_id: recorded_run.id.clone(),
+            result: recorded_run.result,
+            evidence: (!evidence.is_empty()).then(|| evidence.to_string()),
+            failed_items: failed_return_items,
+        };
         let comment_body = sections_out.join("\n\n");
         let comment_author = if author.eq_ignore_ascii_case("human")
             && recorded_run.author_type == AuthorType::Human
@@ -950,6 +981,7 @@ impl Engine {
                 updated_at: now.clone(),
                 github_comment_id: None,
                 reasoning_effort: None,
+                check_return: Some(check_return.clone()),
             });
             task.updated_at = now;
             task.validate()?;
@@ -1439,7 +1471,7 @@ mod tests {
                 .last()
                 .unwrap()
                 .body
-                .contains("- [Main] Right-click row — Context menu still opened")
+                .contains("- [Main] [Core Flow] Right-click row\n  > Context menu still opened")
         );
 
         // Editing the check later does NOT mutate the historical run snapshot.
@@ -1583,5 +1615,107 @@ mod tests {
         assert_eq!(latest.item_results[0].status, CheckItemStatus::Untested);
         assert_eq!(latest.item_results[1].text, "Toggle dark mode.");
         assert_eq!(latest.item_results[1].status, CheckItemStatus::Untested);
+    }
+
+    #[test]
+    fn send_back_attaches_structured_check_return_and_indented_markdown() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("Koma");
+        let engine = Engine::open_in_memory().unwrap();
+        let koma = engine.init_project(&root, "Koma", "KOMA").unwrap();
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: koma.uid.clone(),
+                title: "Verify landscape sidebar".to_string(),
+                status: Some("review".to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        let check = engine
+            .create_check(
+                &koma.uid,
+                CreateCheckInput {
+                    title: "Landscape Sidebar Check".to_string(),
+                    sections: Some(CheckSections {
+                        main: vec![CheckGroup {
+                            header: Some("Sidebar".to_string()),
+                            items: vec![CheckItem {
+                                id: "m1".to_string(),
+                                text: "Collapse on entry.".to_string(),
+                                expected: None,
+                            }],
+                        }],
+                        sub: vec![CheckGroup {
+                            header: None,
+                            items: vec![CheckItem {
+                                id: "s1".to_string(),
+                                text: "Reverse landscape.".to_string(),
+                                expected: None,
+                            }],
+                        }],
+                    }),
+                    tasks: Some(vec![task.task.id.clone()]),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let updated_check = engine
+            .record_check_run(
+                &koma.uid,
+                &check.id,
+                RecordRunInput {
+                    result: CheckResult::Failed,
+                    evidence: "Needs polish.".to_string(),
+                    author: "Fuzen".to_string(),
+                    author_type: AuthorType::Human,
+                    item_results: Some(vec![
+                        RecordRunItemInput {
+                            item_id: "m1".to_string(),
+                            tier: Some(CheckTier::Main),
+                            header: Some("Sidebar".to_string()),
+                            text: Some("Collapse on entry.".to_string()),
+                            expected: None,
+                            status: CheckItemStatus::Failed,
+                            note: Some("Line 1\nLine 2".to_string()),
+                        },
+                        RecordRunItemInput {
+                            item_id: "s1".to_string(),
+                            tier: Some(CheckTier::Sub),
+                            header: None,
+                            text: Some("Reverse landscape.".to_string()),
+                            expected: None,
+                            status: CheckItemStatus::Failed,
+                            note: Some("   ".to_string()),
+                        },
+                    ]),
+                    quick_validated: None,
+                    send_back_tasks: Some(vec![task.task.id.clone()]),
+                },
+            )
+            .unwrap();
+
+        let fetched = engine.get_task(&task.task.id, Some(&koma.uid)).unwrap();
+        let comment = fetched.task.comments.last().unwrap();
+        let meta = comment
+            .check_return
+            .as_ref()
+            .expect("check_return metadata");
+        assert_eq!(meta.check_id, check.id);
+        assert_eq!(meta.check_title, "Landscape Sidebar Check");
+        assert_eq!(meta.run_id, updated_check.runs.last().unwrap().id);
+        assert_eq!(meta.result, CheckResult::Failed);
+        assert_eq!(meta.evidence.as_deref(), Some("Needs polish."));
+        assert_eq!(meta.failed_items.len(), 2);
+        assert_eq!(meta.failed_items[0].tier, CheckTier::Main);
+        assert_eq!(meta.failed_items[0].header.as_deref(), Some("Sidebar"));
+        assert_eq!(meta.failed_items[0].note.as_deref(), Some("Line 1\nLine 2"));
+        assert_eq!(meta.failed_items[1].tier, CheckTier::Sub);
+        assert_eq!(meta.failed_items[1].header, None);
+        assert_eq!(meta.failed_items[1].note, None);
+        assert_eq!(
+            comment.body,
+            "**Sent Back by Check:** Landscape Sidebar Check (Failed)\n\nNeeds polish.\n\n**Failed items:**\n- [Main] [Sidebar] Collapse on entry.\n  > Line 1\n  > Line 2\n- [Sub] Reverse landscape."
+        );
     }
 }

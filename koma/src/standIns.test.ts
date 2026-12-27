@@ -143,9 +143,16 @@ describe("stand-in workspace fixtures", () => {
     const updated = await getTask(task.task.id, koto.uid)
     expect(updated.task.status).toBe("pending")
     expect(updated.task.labels).toEqual(["quick-win"])
-    expect(updated.task.comments.at(-1)?.body).toBe(
+    const lastComment = updated.task.comments.at(-1)
+    expect(lastComment?.body).toBe(
       "**Sent Back by Check:** Audio Playback (Failed)\n\nDistorted output",
     )
+    expect(lastComment?.check_return).toMatchObject({
+      check_id: check.id,
+      check_title: "Audio Playback",
+      result: "failed",
+      evidence: "Distorted output",
+    })
   })
 
   it("manages bundled agent skills status, update-only refresh, single/suite install, and backup restore", async () => {

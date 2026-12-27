@@ -126,11 +126,13 @@ export function ChecksView({
   project,
   tasks,
   searchFocusTrigger = 0,
+  focusCheckTarget = null,
   onSelectTask,
 }: {
   project: ProjectSummary
   tasks: TaskRecord[]
   searchFocusTrigger?: number
+  focusCheckTarget?: { checkId: string; nonce: number } | null
   onSelectTask: (record: TaskRecord) => void
 }) {
   const { data: checks = [] } = useChecks(project.uid)
@@ -151,6 +153,13 @@ export function ChecksView({
   const [selectedCheckId, setSelectedCheckId] = useState<string | null>(null)
   const [tab, setTab] = useState<WorkspaceTab>("run")
   const [composing, setComposing] = useState(false)
+  const [prevFocusNonce, setPrevFocusNonce] = useState(0)
+  if (focusCheckTarget && focusCheckTarget.nonce !== prevFocusNonce) {
+    setPrevFocusNonce(focusCheckTarget.nonce)
+    setComposing(false)
+    setSelectedCheckId(focusCheckTarget.checkId)
+    setTab("run")
+  }
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
   const [liveStatesByCheck, setLiveStatesByCheck] = useState<
     Record<string, Record<string, CheckItemStatus>>

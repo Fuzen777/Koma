@@ -179,6 +179,7 @@ function ProjectWorkspace({
   doneBoardDays,
   doneBoardLimit,
   searchFocusTrigger,
+  focusCheckTarget = null,
   openDivergenceNonce = 0,
   onReturnToParent,
   onSelectTab,
@@ -196,6 +197,7 @@ function ProjectWorkspace({
   doneBoardDays: number
   doneBoardLimit: number
   searchFocusTrigger: number
+  focusCheckTarget?: { checkId: string; nonce: number } | null
   openDivergenceNonce?: number
   onReturnToParent: () => void
   onSelectTab: (tab: ProjectViewTab) => void
@@ -367,6 +369,7 @@ function ProjectWorkspace({
             project={project}
             tasks={tasks}
             searchFocusTrigger={searchFocusTrigger}
+            focusCheckTarget={focusCheckTarget}
             onSelectTask={onSelectTask}
           />
         ) : activeTab === "changelog" ? (
@@ -485,6 +488,27 @@ function KomaShell({
     idOrAlias: string
     projectUid: string | null
   } | null>(null)
+  const [focusCheckTarget, setFocusCheckTarget] = useState<{
+    projectUid: string
+    checkId: string
+    nonce: number
+  } | null>(null)
+  const handleOpenCheck = useCallback(
+    (projectUid: string, checkId: string) => {
+      setDrawerTarget(null)
+      setFocusCheckTarget((prev) => ({
+        projectUid,
+        checkId,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }))
+      setNav((prev) => ({
+        ...prev,
+        route: { kind: "project", projectUid, tab: "checks" },
+        tabByProject: { ...prev.tabByProject, [projectUid]: "checks" },
+      }))
+    },
+    [setNav],
+  )
   const [cardPopover, setCardPopover] = useState<CardQuickActionPopover | null>(null)
   const [deleteSubprojectTarget, setDeleteSubprojectTarget] = useState<{
     project: ProjectSummary
@@ -1849,6 +1873,11 @@ function KomaShell({
                   doneBoardDays={settings?.done_board_days ?? 14}
                   doneBoardLimit={settings?.done_board_limit ?? 15}
                   searchFocusTrigger={searchFocusTrigger}
+                  focusCheckTarget={
+                    focusCheckTarget?.projectUid === selectedProject.uid
+                      ? { checkId: focusCheckTarget.checkId, nonce: focusCheckTarget.nonce }
+                      : null
+                  }
                   openDivergenceNonce={
                     divergenceRequest?.projectUid === selectedProject.uid
                       ? divergenceRequest.nonce
@@ -2072,6 +2101,7 @@ function KomaShell({
               allTasks={allTasks}
               onClose={() => setDrawerTarget(null)}
               onOpenTask={handleOpenTaskById}
+              onOpenCheck={handleOpenCheck}
               onMovedTask={handleMovedTask}
               onDeletedTask={() => setDrawerTarget(null)}
             />

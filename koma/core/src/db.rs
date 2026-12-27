@@ -1053,6 +1053,7 @@ mod tests {
                 updated_at: "2026-11-27T17:00:00Z".to_string(),
                 github_comment_id: None,
                 reasoning_effort: None,
+                check_return: None,
             }],
             created_at: "2026-11-27T17:00:00Z".to_string(),
             updated_at: "2026-11-27T17:00:00Z".to_string(),

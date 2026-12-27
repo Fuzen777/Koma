@@ -1,5 +1,6 @@
 import { isOngoing } from "./ongoing"
 import type { Check } from "./bindings/Check"
+import type { CheckReturnComment } from "./bindings/CheckReturnComment"
 import type { CheckRunItemResult } from "./bindings/CheckRunItemResult"
 import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
 import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
@@ -2943,8 +2944,9 @@ export function standInRecordCheckRun(
     }))
   }
 
+  const runId = crypto.randomUUID()
   check.runs.push({
-    id: crypto.randomUUID(),
+    id: runId,
     result: input.result,
     evidence: input.evidence,
     author,
@@ -2964,15 +2966,34 @@ export function standInRecordCheckRun(
       proj?.config.statuses.find((s) => s.id === targetStatus)?.group ?? "pending"
     const resultLabel =
       input.result === "passed" ? "Passed" : input.result === "failed" ? "Failed" : "Partial"
+    const trimmedEvidence = input.evidence.trim()
     const baseBody = sentBackComment("Sent Back by Check", check.title, resultLabel, input.evidence)
-    const failedLines = itemResults
-      .filter((item) => item.status === "failed")
-      .map((item) => {
-        const tierLabel = item.tier === "main" ? "Main" : "Sub"
-        return item.note ? `- [${tierLabel}] ${item.text} — ${item.note}` : `- [${tierLabel}] ${item.text}`
-      })
+    const failedItems = itemResults.filter((item) => item.status === "failed")
+    const failedLines = failedItems.map((item) => {
+      const tierLabel = item.tier === "main" ? "Main" : "Sub"
+      const header = item.header?.trim()
+      const note = item.note?.trim()
+      const prefix = header ? `- [${tierLabel}] [${header}] ${item.text}` : `- [${tierLabel}] ${item.text}`
+      return note ? `${prefix}\n  > ${note.replace(/\n/g, "\n  > ")}` : prefix
+    })
     const body =
       failedLines.length > 0 ? `${baseBody}\n\n**Failed items:**\n${failedLines.join("\n")}` : baseBody
+    const checkReturn: CheckReturnComment = {
+      check_id: check.id,
+      check_title: check.title,
+      run_id: runId,
+      result: input.result,
+      evidence: trimmedEvidence || undefined,
+      failed_items:
+        failedItems.length > 0
+          ? failedItems.map((item) => ({
+              tier: item.tier,
+              header: item.header?.trim() || undefined,
+              text: item.text,
+              note: item.note?.trim() || undefined,
+            }))
+          : undefined,
+    }
     for (const taskId of input.send_back_tasks) {
       const row = findStandInTask(taskId, projectUid)
       row.task.status = targetStatus
@@ -2986,6 +3007,7 @@ export function standInRecordCheckRun(
         body,
         created_at: now,
         updated_at: now,
+        check_return: structuredClone(checkReturn),
       })
       row.task.updated_at = now
     }

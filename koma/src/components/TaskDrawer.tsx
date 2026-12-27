@@ -57,6 +57,8 @@ import { useToast } from "../toast"
 import { projectNotificationTarget, taskNotificationTarget } from "../notificationTargets"
 import { MarkdownBody } from "./MarkdownBody"
 import { MarkdownEditor } from "./MarkdownEditor"
+import { CheckReturnCommentCard } from "./CheckReturnCommentCard"
+import { resolveCheckReturnComment } from "../checkReturnComment"
 import { EffortSelect } from "./EffortBadge"
 import { ReasoningEffortMeter } from "./ReasoningEffortMeter"
 import { ChangelogEntryField } from "./ChangelogEntryField"
@@ -100,6 +102,7 @@ interface TaskDrawerProps {
   allTasks: TaskRecord[]
   onClose: () => void
   onOpenTask: (idOrAlias: string, projectUid: string | null) => void
+  onOpenCheck?: (projectUid: string, checkId: string) => void
   onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
   onDeletedTask: () => void
 }
@@ -112,6 +115,7 @@ function DrawerBody({
   onToggleExpand,
   onClose,
   onOpenTask,
+  onOpenCheck,
   onMovedTask,
   onDeletedTask,
 }: {
@@ -122,6 +126,7 @@ function DrawerBody({
   onToggleExpand: () => void
   onClose: () => void
   onOpenTask: (idOrAlias: string, projectUid: string | null) => void
+  onOpenCheck?: (projectUid: string, checkId: string) => void
   onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
   onDeletedTask: () => void
 }) {
@@ -1078,6 +1083,7 @@ function DrawerBody({
             <div className="flex flex-col gap-2.5">
               {task.comments.map((comment) => {
                 const isAgent = comment.author_type === "agent"
+                const checkReturn = resolveCheckReturnComment(comment, detail.checks)
                 const commentFiles = (detail.files ?? []).filter(
                   (file) => file.comment_id === comment.id,
                 )
@@ -1120,6 +1126,17 @@ function DrawerBody({
                         </span>
                         <span className="text-xs font-medium text-fg">{comment.author}</span>
                         <ReasoningEffortMeter effort={comment.reasoning_effort} />
+                        {checkReturn ? (
+                          <span
+                            className={`inline-flex h-5 items-center rounded border px-1.5 text-[10px] leading-none font-medium ${
+                              checkReturn.result === "partial"
+                                ? "border-warning-border bg-warning-soft text-warning"
+                                : "border-danger-border bg-danger-soft text-danger"
+                            }`}
+                          >
+                            {strings.checks.sentBackBadge}
+                          </span>
+                        ) : null}
                       </div>
 
                       <span className="flex items-center gap-1.5">
@@ -1145,10 +1162,21 @@ function DrawerBody({
                       </span>
                     </div>
 
-                    <MarkdownBody
-                      content={comment.body}
-                      onOpenTask={(id) => onOpenTask(id, null)}
-                    />
+                    {checkReturn ? (
+                      <CheckReturnCommentCard
+                        data={checkReturn}
+                        onOpenCheck={
+                          onOpenCheck
+                            ? (checkId) => onOpenCheck(record.project_uid, checkId)
+                            : undefined
+                        }
+                      />
+                    ) : (
+                      <MarkdownBody
+                        content={comment.body}
+                        onOpenTask={(id) => onOpenTask(id, null)}
+                      />
+                    )}
 
                     {commentFiles.length > 0 ? (
                       <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg">
@@ -1317,6 +1345,7 @@ export function TaskDrawer({
   allTasks,
   onClose,
   onOpenTask,
+  onOpenCheck,
   onMovedTask,
   onDeletedTask,
 }: TaskDrawerProps) {
@@ -1342,6 +1371,7 @@ export function TaskDrawer({
           onToggleExpand={() => setExpanded((prev) => !prev)}
           onClose={onClose}
           onOpenTask={onOpenTask}
+          onOpenCheck={onOpenCheck}
           onMovedTask={onMovedTask}
           onDeletedTask={onDeletedTask}
         />

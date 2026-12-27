@@ -2190,6 +2190,7 @@ impl Engine {
             updated_at: now.clone(),
             github_comment_id: None,
             reasoning_effort,
+            check_return: None,
         });
         if !input.files.is_empty() {
             crate::task_files::apply_task_file_inputs(
