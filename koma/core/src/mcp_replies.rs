@@ -11,7 +11,10 @@ use crate::checks::{
 use crate::error::KomaResult;
 use crate::model::{AuthorType, ResolvedTaskFile, StatusGroup, Task, TaskRecord};
 use crate::releases::{ReleaseKind, ReleaseRecord, ReleaseStatus, ReleaseWorkspace};
-use crate::similar::SimilarTask;
+use crate::similar::{DuplicatePair, SimilarTask};
+
+/// How many suspected duplicate pairs a scan returns unless a limit is passed.
+pub const DEFAULT_DUPLICATE_LIMIT: usize = 20;
 
 /// Task fields a caller clears by passing `null`; for any other field `null` means "not passed".
 const CLEARABLE_TASK_FIELDS: [&str; 5] = [
@@ -43,6 +46,24 @@ impl From<SimilarTask> for McpSimilarTask {
             status_group: similar.task.status_group,
             score: similar.score,
         }
+    }
+}
+
+/// The most alike pairs of a duplicate scan, with how many there are in all.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct McpDuplicatePairs {
+    pub total: usize,
+    pub pairs: Vec<DuplicatePair>,
+}
+
+impl McpDuplicatePairs {
+    /// Keeps the first `limit` pairs, which `find_duplicates` sorts most alike first; 0 keeps all.
+    pub fn new(mut pairs: Vec<DuplicatePair>, limit: usize) -> Self {
+        let total = pairs.len();
+        if limit > 0 {
+            pairs.truncate(limit);
+        }
+        Self { total, pairs }
     }
 }
 

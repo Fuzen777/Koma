@@ -123,12 +123,24 @@ fn cli_end_to_end_workflow() {
     let ready = run_koma(&data_dir, &nested, &["ready", "--json"]);
     let ready_arr = ready.as_array().expect("ready array");
     assert_eq!(ready_arr.len(), 2);
-    assert_eq!(ready_arr[0]["task"]["id"], "KOTO-003");
-    assert_eq!(ready_arr[1]["task"]["id"], "KOTO-001");
+    assert_eq!(ready_arr[0]["id"], "KOTO-003");
+    assert_eq!(ready_arr[1]["id"], "KOTO-001");
+    assert!(ready_arr[0].get("description").is_none());
+    let full_ready = run_koma(&data_dir, &nested, &["ready", "--full", "--json"]);
+    assert_eq!(full_ready[0]["task"]["id"], "KOTO-003");
+    assert!(full_ready[0]["task"]["description"].is_string());
 
     // 4. Filter list by --quick-win and append comment.
     let quick_wins = run_koma(&data_dir, &nested, &["list", "--quick-win", "--json"]);
     assert_eq!(quick_wins.as_array().unwrap().len(), 1);
+    assert_eq!(quick_wins[0]["comment_count"], 0);
+    let full_quick_wins = run_koma(
+        &data_dir,
+        &nested,
+        &["list", "--quick-win", "--full", "--json"],
+    );
+    assert_eq!(full_quick_wins[0]["task"]["id"], quick_wins[0]["id"]);
+    assert!(full_quick_wins[0]["task"]["comments"].is_array());
 
     let commented = run_koma(
         &data_dir,
@@ -686,7 +698,7 @@ fn cli_subproject_archive_and_unarchive_keeps_tasks_visible() {
 
     let listed_tasks = run_koma(&data_dir, &proj, &["list", "--json"]);
     assert_eq!(listed_tasks.as_array().unwrap().len(), 1);
-    assert_eq!(listed_tasks[0]["task"]["subproject"], "legacy");
+    assert_eq!(listed_tasks[0]["subproject"], "legacy");
     let ready = run_koma(&data_dir, &proj, &["ready", "--json"]);
     assert_eq!(ready.as_array().unwrap().len(), 1);
 
@@ -829,7 +841,7 @@ fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|row| row["task"]["id"].as_str().unwrap())
+        .map(|row| row["id"].as_str().unwrap())
         .collect();
     assert!(!ids.contains(&open_id.as_str()));
     assert!(!ids.contains(&parked_id.as_str()));
@@ -1177,4 +1189,26 @@ fn cli_structured_check_add_and_update() {
     assert_eq!(full.as_array().unwrap().len(), 1);
     assert_eq!(full[0]["sections"]["main"][0]["header"], "Core");
     assert_eq!(full[0]["runs"], json!([]));
+}
+
+#[test]
+fn cli_duplicates_report_the_total_when_limited() {
+    let dir = TempDir::new().expect("tempdir");
+    let data_dir = dir.path().join("data");
+    let proj = dir.path().join("proj");
+    fs::create_dir_all(&proj).expect("create proj dir");
+    run_koma(&data_dir, &proj, &["init", "--prefix", "DUP", "--json"]);
+    for _ in 0..3 {
+        run_koma(
+            &data_dir,
+            &proj,
+            &["create", "Sort the playback queue", "--json"],
+        );
+    }
+    let all = run_koma(&data_dir, &proj, &["duplicates", "--json"]);
+    assert_eq!(all["total"], 3);
+    assert_eq!(all["pairs"].as_array().unwrap().len(), 3);
+    let limited = run_koma(&data_dir, &proj, &["duplicates", "--limit", "1", "--json"]);
+    assert_eq!(limited["total"], 3);
+    assert_eq!(limited["pairs"].as_array().unwrap().len(), 1);
 }

@@ -16,7 +16,8 @@ use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
-use koma_core::mcp_replies::McpCheckSummary;
+use koma_core::mcp_core::McpTaskSummary;
+use koma_core::mcp_replies::{DEFAULT_DUPLICATE_LIMIT, McpCheckSummary, McpDuplicatePairs};
 use koma_core::model::{
     AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
     DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectTasks, Effort, MoveTaskInput,
@@ -89,6 +90,10 @@ enum Command {
         /// Keep only these effort sizes (xs, s, m, l, xl, or none; repeatable or comma-separated).
         #[arg(long, value_delimiter = ',')]
         effort: Vec<String>,
+
+        /// With `--json`, include each task's description, comments and every other field.
+        #[arg(long)]
+        full: bool,
     },
 
     /// Show full task JSON, comments, blockers, and resolved `@ID-###` links.
@@ -157,7 +162,12 @@ enum Command {
     },
 
     /// List suspected duplicate pairs among the project's open tasks.
-    Duplicates,
+    Duplicates {
+        /// Maximum number of pairs, most alike first (0 for all). Defaults to 20 with `--json`, and
+        /// to all of them otherwise.
+        #[arg(long)]
+        limit: Option<usize>,
+    },
 
     /// Manage the project's manual checks library (`.tasks/checks/`).
     Check {
@@ -753,6 +763,9 @@ struct ListArgs {
     /// Span all tracked projects instead of scoping to the active CWD project.
     #[arg(long)]
     all: bool,
+    /// With `--json`, include each task's description, comments and every other field.
+    #[arg(long)]
+    full: bool,
 }
 
 #[derive(Debug, Args)]
@@ -1206,6 +1219,16 @@ fn format_projects_human(projects: &[ProjectSummary]) -> String {
     lines.join("\n")
 }
 
+/// Renders a task list: compact summaries in JSON, as the MCP tools return, unless `full`.
+fn render_tasks(tasks: Vec<TaskRecord>, full: bool) -> KomaResult<RenderedOutput> {
+    let human = format_tasks_human(&tasks);
+    if full {
+        return RenderedOutput::from_data(tasks, human);
+    }
+    let summaries: Vec<McpTaskSummary> = tasks.into_iter().map(McpTaskSummary::from).collect();
+    RenderedOutput::from_data(summaries, human)
+}
+
 fn format_tasks_human(tasks: &[TaskRecord]) -> String {
     if tasks.is_empty() {
         return "No matching tasks.".to_string();
@@ -1543,11 +1566,14 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 effort: (!args.effort.is_empty()).then_some(args.effort),
                 subproject: args.subproject,
             };
-            let tasks = engine.list_tasks(filter)?;
-            let human = format_tasks_human(&tasks);
-            RenderedOutput::from_data(tasks, human)
+            render_tasks(engine.list_tasks(filter)?, args.full)
         }
-        Command::Ready { limit, all, effort } => {
+        Command::Ready {
+            limit,
+            all,
+            effort,
+            full,
+        } => {
             let (engine, cwd) = open_engine()?;
             let project_uid = if all {
                 None
@@ -1555,9 +1581,10 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 Some(engine.resolve_project_for_cwd(&cwd, project_flag)?.uid)
             };
             let effort = (!effort.is_empty()).then_some(effort);
-            let tasks = engine.ready_tasks_with_effort(project_uid.as_deref(), effort, limit)?;
-            let human = format_tasks_human(&tasks);
-            RenderedOutput::from_data(tasks, human)
+            render_tasks(
+                engine.ready_tasks_with_effort(project_uid.as_deref(), effort, limit)?,
+                full,
+            )
         }
         Command::Show { id } => {
             let (engine, cwd) = open_engine()?;
@@ -2077,14 +2104,16 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 }
             }
         }
-        Command::Duplicates => {
+        Command::Duplicates { limit } => {
             let (engine, cwd) = open_engine()?;
             let project = engine.resolve_project_for_cwd(&cwd, project_flag)?;
-            let pairs = engine.find_duplicates(&project.uid)?;
-            let human = if pairs.is_empty() {
+            let found = engine.find_duplicates(&project.uid)?;
+            let shown = McpDuplicatePairs::new(found.clone(), limit.unwrap_or(0));
+            let mut human = if found.is_empty() {
                 "No suspected duplicates.".to_string()
             } else {
-                pairs
+                shown
+                    .pairs
                     .iter()
                     .map(|p| {
                         format!(
@@ -2097,12 +2126,19 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         )
                     })
                     .collect::<Vec<_>>()
-                    .join(
-                        "
-",
-                    )
+                    .join("\n")
             };
-            RenderedOutput::from_data(pairs, human)
+            if shown.pairs.len() < shown.total {
+                human.push_str(&format!(
+                    "\nShowing {} of {} pairs.",
+                    shown.pairs.len(),
+                    shown.total
+                ));
+            }
+            RenderedOutput::from_data(
+                McpDuplicatePairs::new(found, limit.unwrap_or(DEFAULT_DUPLICATE_LIMIT)),
+                human,
+            )
         }
         Command::File { action } => {
             let (engine, cwd) = open_engine()?;

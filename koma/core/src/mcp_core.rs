@@ -13,8 +13,9 @@ use crate::checks::{
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::mcp_replies::{
-    McpCheckConfirmation, McpCheckSummary, McpSimilarTask, McpTaskConfirmation,
-    changed_task_fields, created_task_fields, passed_fields, release_workspace_reply,
+    DEFAULT_DUPLICATE_LIMIT, McpCheckConfirmation, McpCheckSummary, McpDuplicatePairs,
+    McpSimilarTask, McpTaskConfirmation, changed_task_fields, created_task_fields, passed_fields,
+    release_workspace_reply,
 };
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
@@ -738,6 +739,14 @@ struct ListChecksArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct FindDuplicatesArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize)]
 struct OptionalProjectArgs {
     #[serde(default)]
     project: Option<String>,
@@ -798,6 +807,25 @@ fn resolve_query_project_uid(
             .resolve_project_for_cwd(default_cwd, None)
             .ok()
             .map(|p| p.uid)),
+    }
+}
+
+/// Resolves project scope for task lists. Outside a project, every project's tasks come back only
+/// when asked for with `"all"`: they fill an agent's context without it noticing.
+fn resolve_task_list_project_uid(
+    engine: &Engine,
+    default_cwd: &Path,
+    project_arg: Option<&str>,
+) -> KomaResult<Option<String>> {
+    match project_arg.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(selector) => resolve_query_project_uid(engine, default_cwd, Some(selector)),
+        None => match engine.resolve_project_for_cwd(default_cwd, None) {
+            Ok(project) => Ok(Some(project.uid)),
+            Err(KomaError::ProjectNotFound(message)) => Err(KomaError::ProjectNotFound(format!(
+                "{message}. Pass project (UID, name, or prefix; see koma_list_projects), or project: \"all\" for every project's tasks"
+            ))),
+            Err(error) => Err(error),
+        },
     }
 }
 
@@ -880,7 +908,7 @@ fn dispatch_tool(
         "koma_list_tasks" => {
             let args: ListTasksArgs = parse_tool_args(arguments)?;
             let project_uid =
-                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+                resolve_task_list_project_uid(engine, default_cwd, args.project.as_deref())?;
             let filter = TaskFilter {
                 project_uid,
                 status: args.status,
@@ -912,7 +940,7 @@ fn dispatch_tool(
         "koma_ready_tasks" => {
             let args: ReadyTasksArgs = parse_tool_args(arguments)?;
             let project_uid =
-                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+                resolve_task_list_project_uid(engine, default_cwd, args.project.as_deref())?;
             let tasks: Vec<McpTaskSummary> = engine
                 .ready_tasks_with_effort(project_uid.as_deref(), args.effort, args.limit)?
                 .into_iter()
@@ -1316,15 +1344,12 @@ fn dispatch_tool(
             )?)?)
         }
         "koma_find_duplicates" => {
-            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
-            let project = engine.resolve_project_for_cwd(
-                default_cwd,
-                args.project
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty()),
-            )?;
-            Ok(serde_json::to_value(engine.find_duplicates(&project.uid)?)?)
+            let args: FindDuplicatesArgs = parse_tool_args(arguments)?;
+            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
+            Ok(serde_json::to_value(McpDuplicatePairs::new(
+                engine.find_duplicates(&project)?,
+                args.limit.unwrap_or(DEFAULT_DUPLICATE_LIMIT),
+            ))?)
         }
         "koma_attach_file" => {
             let args: AttachFileArgs = parse_tool_args(arguments)?;
@@ -1545,7 +1570,7 @@ pub fn tool_definitions() -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' to span all projects)." },
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project; 'all' spans every project). Required outside a project." },
                     "status": { "type": "string", "description": "Project status ID or label (e.g. current, In Progress, or in_progress)." },
                     "group": { "type": "string", "enum": ["triage", "pending", "active", "review", "done", "parked"] },
                     "type": { "type": "string", "description": "Task type ID or label (e.g. bug, feature, improvement, task)." },
@@ -1567,7 +1592,7 @@ pub fn tool_definitions() -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (pass 'all' for all projects)." },
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project; 'all' spans every project). Required outside a project." },
                     "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of ready tasks to return." },
                     "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." }
                 },
@@ -2013,12 +2038,13 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_find_duplicates",
-            "description": "Scan one project's open tasks for suspected duplicate pairs (similar titles), most alike first. Returns [{first, second, score}] with task previews. Pairs linked as Related or marked Not a Duplicate are left out.",
+            "description": "Scan one project's open tasks for suspected duplicate pairs (similar titles), most alike first. Returns {total, pairs: [{first, second, score}]} with task previews; total counts every pair found, including those over limit. Pairs linked as Related or marked Not a Duplicate are left out.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
+                    "limit": { "type": "integer", "minimum": 0, "description": "Maximum number of pairs to return (default 20; 0 for all)." }
                 },
                 "additionalProperties": false
             }
@@ -2990,6 +3016,77 @@ mod tests {
             json!({ "id": "KOTO-002", "status": "done" }),
         );
         assert_eq!(done["outstanding_checks"], json!(["Queue Order"]));
+    }
+
+    #[test]
+    fn task_lists_outside_a_project_ask_for_one_instead_of_returning_everything() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Sort the queue" }),
+        );
+        let outside = dir.path();
+        for name in ["koma_list_tasks", "koma_ready_tasks"] {
+            let error = dispatch_tool(&engine, outside, name, json!({}), McpOptions::default())
+                .expect_err("no project");
+            assert_eq!(error.code(), "PROJECT_NOT_FOUND");
+            assert!(error.to_string().contains("project: \"all\""), "{error}");
+            for (cwd, arguments) in [
+                (outside, json!({ "project": "all" })),
+                (outside, json!({ "project": "KOTO" })),
+                (proj.as_path(), json!({})),
+            ] {
+                let listed = tool_payload(&tool_call(&engine, cwd, name, arguments));
+                assert_eq!(listed[0]["id"], "KOTO-001");
+            }
+        }
+        for name in ["koma_sync_status", "koma_list_templates"] {
+            assert_eq!(
+                tool_call(&engine, outside, name, json!({}))["isError"],
+                false,
+                "{name} still covers everything"
+            );
+        }
+    }
+
+    #[test]
+    fn duplicate_scans_are_capped_and_give_the_total() {
+        const TASK_COUNT: usize = 8;
+        const PAIR_COUNT: usize = TASK_COUNT * (TASK_COUNT - 1) / 2;
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        for _ in 0..TASK_COUNT {
+            tool_call(
+                &engine,
+                &proj,
+                "koma_create_task",
+                json!({ "title": "Sort the playback queue" }),
+            );
+        }
+        let scan = |arguments: Value| {
+            let reply = tool_payload(&tool_call(
+                &engine,
+                &proj,
+                "koma_find_duplicates",
+                arguments,
+            ));
+            assert_eq!(reply["total"], PAIR_COUNT);
+            reply["pairs"].as_array().unwrap().len()
+        };
+        assert_eq!(scan(json!({})), DEFAULT_DUPLICATE_LIMIT);
+        assert_eq!(scan(json!({ "limit": 3 })), 3);
+        assert_eq!(scan(json!({ "limit": 0 })), PAIR_COUNT);
     }
 
     #[test]

@@ -5,7 +5,7 @@
   "title": "Guard Unscoped Bulk Queries and Align CLI JSON Summaries",
   "description": "## Goal\n\nPrevent accidental 19k–170k token spikes when MCP runs from a non-repo working directory or when agents fall back to CLI JSON output.\n\n## Current\n\n- When `koma mcp` launches outside a Koma project directory (as in Antigravity), omitting `project` on `koma_ready_tasks` or `koma_list_tasks` silently queries all 11 projects (~62 KB / ~19.3k tokens for ready; ~251 KB / ~78.5k tokens for list).\n- `koma_find_duplicates` has no result limit and returns 114 pairs (~90 KB / ~28.1k tokens) in Koma; `koma_list_tasks` has no default `limit`.\n- CLI `koma list --json` dumps full `TaskRecord`s with all descriptions and comments (~557 KB / ~170k tokens for 131 Koma tasks), 10.8× larger than MCP's `McpTaskSummary` (~51 KB / ~16k tokens).\n\n## Proposed\n\n- Require explicit `project: \"all\"` (or return a clear `PROJECT_NOT_FOUND` hint) when CWD is not inside a Koma project instead of silently returning every project.\n- Add sensible default `limit` caps (overridable) on `koma_find_duplicates` and `koma_list_tasks`.\n- Default CLI `koma list --json` to compact task summaries matching MCP, with an opt-in `--full` flag for full descriptions and comments.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "done",
   "priority": 7,
   "labels": [
     "agent-ready"
@@ -33,12 +33,23 @@
       "created_at": "2026-12-27T20:07:50Z",
       "updated_at": "2026-12-27T20:07:50Z",
       "reasoning_effort": "xhigh"
+    },
+    {
+      "id": "452a7760-2f3d-4106-92e8-f77e1f2f84f8",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n> [!abstract] TL;DR\n> An agent started outside a project no longer gets every project's tasks by accident, and the biggest list outputs are capped or shortened.\n\n- **What changed**:\n  - Asking for tasks or ready tasks outside a project now returns a short message saying to name a project, or to ask for all of them. Sync status and templates still work everywhere.\n  - The duplicate scan returns the 20 most alike pairs and the total found. On this project that is 14,952 characters instead of 95,843.\n  - The command line's JSON task lists are now short summaries, 54,116 characters instead of 571,991 here. An option gives the full tasks.\n  - Task lists themselves stay complete, and the command line's plain text and the app are unchanged.\n- **Decided autonomously**:\n  - The command line's duplicate scan got the same limit option. Its JSON shows 20 pairs by default like the agent tool, while its plain text still shows them all.\n  - The message outside a project also points to the project list.\n\n> [!note]- Technical Details\n> - **Implementation**: `resolve_task_list_project_uid` in `koma/core/src/mcp_core.rs`, used by `koma_list_tasks` and `koma_ready_tasks` (`PROJECT_NOT_FOUND` with the hint); `McpDuplicatePairs` and `DEFAULT_DUPLICATE_LIMIT` in `koma/core/src/mcp_replies.rs`; `limit` on `koma_find_duplicates` and `koma duplicates`; `--full` on `koma list` and `koma ready`.\n> - **Verification**: `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (307 passed, 1 ignored) and `npm run check` (322 passed) all succeeded. New tests cover the guard on both tools, the global tools it leaves alone, and the cap with its total in both the agent tool and the command line. Sizes measured on this project with the built program. Version 0.2.4.\n\n> [!tip] **Now:** Verified locally — marked Done.",
+      "created_at": "2026-12-27T20:34:30Z",
+      "updated_at": "2026-12-27T20:34:30Z",
+      "reasoning_effort": "xhigh"
     }
   ],
   "effort": "s",
   "template": "improvement",
   "created_version": "0.2.0",
+  "done_version": "0.2.4",
+  "changelog_entry": "**No More Accidental Everything Lists** - An agent working outside a project is asked which one it means instead of getting every project's tasks, duplicate scans show the 20 closest pairs with the total, and the command line's JSON lists are about ten times shorter.",
   "created_at": "2026-12-27T18:54:04Z",
-  "updated_at": "2026-12-27T20:07:50Z",
-  "closed_at": null
+  "updated_at": "2026-12-27T20:34:30Z",
+  "closed_at": "2026-12-27T20:34:30Z"
 }
