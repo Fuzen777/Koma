@@ -4,11 +4,13 @@ import type { CustomBoardColumn } from "./CustomBoardColumn";
 import type { SortPrefs } from "./SortPrefs";
 
 /**
- * One project's personal board view choices, remembered on this PC.
+ * One project's personal board view choices, remembered on this PC. Only what was changed on the
+ * project is set; everything else follows the global `default_board_view` (KOMA-180).
  */
 export type BoardViewPrefs = { 
 /**
- * What the board's columns show; `None` falls back to `board_type_view_projects`.
+ * What the board's columns show; `None` falls back to `board_type_view_projects`, then the
+ * global view.
  */
 group_by: BoardGrouping | null, 
 /**
@@ -16,9 +18,10 @@ group_by: BoardGrouping | null,
  */
 custom_layout: Array<CustomBoardColumn> | null, 
 /**
- * Groupings whose columns are split into sub-groups (the Status board by type, the Type board by status).
+ * Groupings whose columns are split into sub-groups (the Status board by type, the Type
+ * board by status); `None` follows the global view.
  */
-sub_grouped: Array<BoardGrouping>, 
+sub_grouped?: Array<BoardGrouping>, 
 /**
  * Sub-group order per column grouping (`"status"` or `"type"`), by status or type ID.
  * Sub-groups missing from the list follow in their default order.
@@ -29,9 +32,9 @@ sub_group_order: { [key in string]: Array<string> },
  */
 collapsed_sub_groups: Array<string>, 
 /**
- * Sort By, shared by the Board and the List.
+ * Sort By, shared by the Board and the List; `None` follows the global view.
  */
-sort: SortPrefs, 
+sort?: SortPrefs, 
 /**
  * Per-column Sort By overrides, keyed by `"<grouping>:<column id>"` (lowercase).
  * Columns absent from this map follow the board-wide `sort`.

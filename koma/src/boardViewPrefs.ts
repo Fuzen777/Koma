@@ -13,7 +13,11 @@ export const DEFAULT_SORT_PREFS: SortPrefs = {
   custom_rules: [],
 }
 
-export const EMPTY_BOARD_VIEW_PREFS: BoardViewPrefs = {
+/** A board view with nothing left to look up in the global one. */
+export type ResolvedBoardViewPrefs = BoardViewPrefs &
+  Required<Pick<BoardViewPrefs, "sub_grouped" | "sort" | "column_sorts">>
+
+export const EMPTY_BOARD_VIEW_PREFS: ResolvedBoardViewPrefs = {
   group_by: null,
   custom_layout: null,
   sub_grouped: [],
@@ -23,43 +27,59 @@ export const EMPTY_BOARD_VIEW_PREFS: BoardViewPrefs = {
   column_sorts: {},
 }
 
-/** A project's view choices, with defaults filled in for projects never changed. */
+/** The global view, with defaults filled in when it was never changed. */
+export function globalBoardViewPrefs(settings: AppSettings | undefined): ResolvedBoardViewPrefs {
+  const global = settings?.default_board_view
+  return {
+    ...EMPTY_BOARD_VIEW_PREFS,
+    group_by: global?.group_by ?? null,
+    sub_grouped: global?.sub_grouped ?? EMPTY_BOARD_VIEW_PREFS.sub_grouped,
+    sort: global?.sort ?? EMPTY_BOARD_VIEW_PREFS.sort,
+  }
+}
+
+/** A project's view choices; whatever was not changed on the project follows the global view. */
 export function boardViewPrefsOf(
   settings: AppSettings | undefined,
   projectUid: string,
-): BoardViewPrefs {
-  const saved = settings?.board_views?.[projectUid]
-  if (saved) {
-    return {
-      ...EMPTY_BOARD_VIEW_PREFS,
-      ...saved,
-      sort: saved.sort ?? DEFAULT_SORT_PREFS,
-      column_sorts: saved.column_sorts ?? {},
-    }
+): ResolvedBoardViewPrefs {
+  const global = globalBoardViewPrefs(settings)
+  const own = settings?.board_views?.[projectUid]
+  // The older per-project Type board choice comes before the global grouping.
+  const hasOlderTypeChoice = (settings?.board_type_view_projects ?? []).includes(projectUid)
+  return {
+    ...global,
+    ...own,
+    group_by: own?.group_by ?? (hasOlderTypeChoice ? null : global.group_by),
+    sub_grouped: own?.sub_grouped ?? global.sub_grouped,
+    sort: own?.sort ?? global.sort,
+    column_sorts: own?.column_sorts ?? {},
   }
-  // A project whose view was never changed follows the global default (KOMA-055), unless it
-  // still has the older per-project Type board choice.
-  const fallback = settings?.default_board_view
-  if (fallback && !(settings?.board_type_view_projects ?? []).includes(projectUid)) {
-    return {
-      ...EMPTY_BOARD_VIEW_PREFS,
-      group_by: fallback.group_by,
-      sub_grouped: fallback.sub_grouped,
-      sort: fallback.sort ?? DEFAULT_SORT_PREFS,
-    }
-  }
-  return EMPTY_BOARD_VIEW_PREFS
 }
 
-/** Returns every project's view choices with one project's patched. */
+/** True when a project has its own Sort By instead of following the global one. */
+export function hasOwnSort(settings: AppSettings | undefined, projectUid: string): boolean {
+  return Boolean(settings?.board_views?.[projectUid]?.sort)
+}
+
+/**
+ * Returns every project's view choices with one project's patched. Only the patched choices are
+ * saved, so the others keep following the global view; an `undefined` choice follows it again.
+ */
 export function withBoardViewPrefs(
   settings: AppSettings | undefined,
   projectUid: string,
   patch: Partial<BoardViewPrefs>,
 ): Record<string, BoardViewPrefs> {
+  const unchanged: BoardViewPrefs = {
+    group_by: null,
+    custom_layout: null,
+    sub_group_order: {},
+    collapsed_sub_groups: [],
+  }
   return {
     ...(settings?.board_views ?? {}),
-    [projectUid]: { ...boardViewPrefsOf(settings, projectUid), ...patch },
+    [projectUid]: { ...unchanged, ...settings?.board_views?.[projectUid], ...patch },
   }
 }
 
@@ -71,7 +91,7 @@ export function resolveHideEmptyTriageColumn(
   return prefs?.hide_empty_triage_column ?? settings?.hide_empty_triage_column ?? true
 }
 
-/** A project's view choices (Group By, sub-groups, Sort By) and a saver that reports failures. */
+/** A project's view choices (Group By, sub-groups, Sort By), a way back to the global sort, and a saver that reports failures. */
 export function useBoardViewPrefs(projectUid: string) {
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
@@ -89,5 +109,9 @@ export function useBoardViewPrefs(projectUid: string) {
           }),
       },
     )
-  return { settings, prefs, save }
+  /** Drops the project's own sort; undefined while it follows the global one. */
+  const followGlobalSort = hasOwnSort(settings, projectUid)
+    ? () => save({ sort: undefined })
+    : undefined
+  return { settings, prefs, save, followGlobalSort }
 }

@@ -1562,19 +1562,23 @@ pub struct SortPrefs {
     pub custom_rules: Vec<SortRule>,
 }
 
-/// One project's personal board view choices, remembered on this PC.
+/// One project's personal board view choices, remembered on this PC. Only what was changed on the
+/// project is set; everything else follows the global `default_board_view` (KOMA-180).
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct BoardViewPrefs {
-    /// What the board's columns show; `None` falls back to `board_type_view_projects`.
+    /// What the board's columns show; `None` falls back to `board_type_view_projects`, then the
+    /// global view.
     #[serde(default)]
     pub group_by: Option<BoardGrouping>,
     /// This project's own Custom layout; `None` uses the global `board_custom_layout`.
     #[serde(default)]
     pub custom_layout: Option<Vec<CustomBoardColumn>>,
-    /// Groupings whose columns are split into sub-groups (the Status board by type, the Type board by status).
-    #[serde(default)]
-    pub sub_grouped: Vec<BoardGrouping>,
+    /// Groupings whose columns are split into sub-groups (the Status board by type, the Type
+    /// board by status); `None` follows the global view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sub_grouped: Option<Vec<BoardGrouping>>,
     /// Sub-group order per column grouping (`"status"` or `"type"`), by status or type ID.
     /// Sub-groups missing from the list follow in their default order.
     #[serde(default)]
@@ -1582,9 +1586,10 @@ pub struct BoardViewPrefs {
     /// Collapsed sub-groups, as `"<grouping>:<column id>:<sub-group id>"`.
     #[serde(default)]
     pub collapsed_sub_groups: Vec<String>,
-    /// Sort By, shared by the Board and the List.
-    #[serde(default)]
-    pub sort: SortPrefs,
+    /// Sort By, shared by the Board and the List; `None` follows the global view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sort: Option<SortPrefs>,
     /// Per-column Sort By overrides, keyed by `"<grouping>:<column id>"` (lowercase).
     /// Columns absent from this map follow the board-wide `sort`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

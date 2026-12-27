@@ -3,6 +3,7 @@ import type { AppSettings } from "./bindings/AppSettings"
 import type { SortPrefs } from "./bindings/SortPrefs"
 import {
   boardViewPrefsOf,
+  hasOwnSort,
   resolveHideEmptyTriageColumn,
   withBoardViewPrefs,
 } from "./boardViewPrefs"
@@ -34,14 +35,40 @@ describe("global default board view", () => {
     expect(boardViewPrefsOf(settings, "legacy-type").group_by).toBeNull()
   })
 
-  it("is copied into a project's own view once it changes, then kept", () => {
+  it("keeps applying to everything a project did not change", () => {
     const own = withBoardViewPrefs(settings, "fresh", { collapsed_sub_groups: ["type:bug:done"] })
     const changed = {
       ...settings,
       board_views: own,
-      default_board_view: { ...settings.default_board_view!, group_by: "status" },
+      default_board_view: {
+        ...settings.default_board_view!,
+        group_by: "status",
+        sub_grouped: [],
+        sort: { ...sort, key: "effort" },
+      },
     } as AppSettings
-    expect(boardViewPrefsOf(changed, "fresh").group_by).toBe("type")
+    const prefs = boardViewPrefsOf(changed, "fresh")
+    expect(prefs.group_by).toBe("status")
+    expect(prefs.sub_grouped).toEqual([])
+    expect(prefs.sort.key).toBe("effort")
+    expect(prefs.collapsed_sub_groups).toEqual(["type:bug:done"])
+    expect(hasOwnSort(changed, "fresh")).toBe(false)
+  })
+
+  it("keeps a project's own sort until it goes back to the global one", () => {
+    const own = {
+      ...settings,
+      board_views: withBoardViewPrefs(settings, "fresh", { sort: { ...sort, key: "title" } }),
+    } as AppSettings
+    expect(hasOwnSort(own, "fresh")).toBe(true)
+    expect(boardViewPrefsOf(own, "fresh").sort.key).toBe("title")
+
+    const back = {
+      ...own,
+      board_views: withBoardViewPrefs(own, "fresh", { sort: undefined }),
+    } as AppSettings
+    expect(hasOwnSort(back, "fresh")).toBe(false)
+    expect(boardViewPrefsOf(back, "fresh").sort.key).toBe("priority")
   })
 
   it("fills column_sorts as empty object when missing and preserves saved column_sorts", () => {

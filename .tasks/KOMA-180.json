@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-180",
+  "aliases": [],
+  "title": "Keep Projects Following the Global Board View",
+  "description": "## Steps to Reproduce\n\n## Expected\n\n## Actual\n\n## Notes\n\n- Probably unliked from global after a change\n- Missing a surface to convey that, and one to reset to global.\n",
+  "type": "bug",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "26c34eb5-438e-45ed-b832-1c80110f5af0",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n1. **Inheritance**: A project saves only the view choices changed on it (sort, grouping, sub-groups) and follows the global Board View for the rest.\n2. **Marker**: A \"Project Only\" marker with a \"Use Global\" button beside Sort By, shown only when the project has its own sort (lab `koma/parked-sort-ongoing`, 2A).\n3. **Existing projects**: Keep their saved sort; Use Global puts one back.\n\n**Current state**: `withBoardViewPrefs` in `koma/src/boardViewPrefs.ts` writes a full copy of the resolved view on any change, even collapsing a sub-group, so the project stops following `default_board_view`. Found in the code, not checked against Kotodama's saved settings.\n\n**Assumed, not discussed**: A saved sort equal to the global one goes back to following it, since nothing visible changes.\n\n**Effort (`m`)**: Settings model, one-time upgrade, resolver and a small control.",
+      "created_at": "2026-12-27T07:40:29Z",
+      "updated_at": "2026-12-27T07:40:29Z"
+    },
+    {
+      "id": "71876233-03b5-4774-8515-0efc3d2d364c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Changes**: A project saves only the view choices changed on it and follows the global Board View for the rest. The Board and the List show a Project Only marker with Use Global while a project has its own sort. A one-time upgrade (built-in defaults 6) relinks saved sorts and groupings that match the global ones and keeps the rest as they are.\n- **Verification**: `Scripts\\Check.cmd` passed. In the browser preview, changing a project's sort showed the marker, and Use Global removed it and restored the global sort. The upgrade is covered by a unit test, not run on the installed app's settings.\n- **Decided autonomously**: Existing sub-group choices stay the project's own. The marker covers the sort only.",
+      "created_at": "2026-12-27T07:43:57Z",
+      "updated_at": "2026-12-27T07:43:57Z"
+    }
+  ],
+  "effort": "m",
+  "template": "bug",
+  "created_version": "0.1.166",
+  "done_version": "0.1.167",
+  "changelog_entry": "**Projects Keep Following Global Sorting** - Changing one thing on a project's board no longer cuts it off from the global Board View, and a project with its own sort now shows Project Only with a Use Global button.",
+  "created_at": "2026-12-27T04:39:49Z",
+  "updated_at": "2026-12-27T07:43:57Z",
+  "closed_at": "2026-12-27T07:43:57Z"
+}

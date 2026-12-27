@@ -196,14 +196,17 @@ function CustomRulesPopover({
 
 /**
  * Sort By, shared by the Board and the List: a key, its direction, Ready First, and the rule
- * list when the key is Custom.
+ * list when the key is Custom. With `onUseGlobal`, it says the sort is the project's own and offers
+ * the global one back.
  */
 export function SortControl({
   sort,
   onChange,
+  onUseGlobal,
 }: {
   sort: SortPrefs
   onChange: (next: SortPrefs) => void
+  onUseGlobal?: () => void
 }) {
   const isManual = sort.key === "manual"
   return (
@@ -245,6 +248,23 @@ export function SortControl({
         disabled={isManual}
         onClick={() => onChange({ ...sort, ready_first: !sort.ready_first })}
       />
+      {onUseGlobal ? (
+        <>
+          <span
+            data-tooltip={strings.sort.projectOnlyHint}
+            className="inline-flex h-5 items-center rounded border border-line px-1.5 text-[11px] font-medium text-fg-secondary"
+          >
+            {strings.sort.projectOnly}
+          </span>
+          <button
+            type="button"
+            onClick={onUseGlobal}
+            className="koma-pressable h-8 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          >
+            {strings.sort.useGlobal}
+          </button>
+        </>
+      ) : null}
     </div>
   )
 }

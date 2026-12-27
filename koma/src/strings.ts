@@ -1245,6 +1245,9 @@ export const strings = {
     columnOverridePrefix: "Column Sort",
     resetColumnSort: "Reset Column Sort to Default",
     flipColumnDirection: "Flip Column Sort Direction",
+    projectOnly: "Project Only",
+    projectOnlyHint: "This project has its own sort and ignores the one in the Global configuration.",
+    useGlobal: "Use Global",
   },
 
   customLayout: {
@@ -1397,7 +1400,7 @@ export const strings = {
   },
   projectDefaults: {
     heading: "Defaults for Projects",
-    hint: "Used by projects that have not chosen their own. A project that has its own choice keeps it when these change.",
+    hint: "Used by projects that have not chosen their own. A choice changed on a project stays its own; the rest follows these.",
     boardViewLabel: "Board View",
     subGroups: "Split Columns into Sub-Groups",
   },

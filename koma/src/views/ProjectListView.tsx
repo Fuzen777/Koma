@@ -96,7 +96,7 @@ export function ProjectListView({
   onSubprojectFilterChange,
 }: ProjectListViewProps) {
   const [filters, setFilters] = useState<ListFilterState>(createDefaultListFilter)
-  const { prefs: viewPrefs, save: saveViewPrefs } = useBoardViewPrefs(project.uid)
+  const { prefs: viewPrefs, save: saveViewPrefs, followGlobalSort } = useBoardViewPrefs(project.uid)
   const sharedSort = viewPrefs.sort
   /** Status and Type header sorts: List only, temporary, and not remembered. */
   const [headerSort, setHeaderSort] = useState<ListSortState | null>(null)
@@ -259,7 +259,18 @@ export function ProjectListView({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-4 pb-6">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <SortControl sort={sharedSort} onChange={saveSharedSort} />
+        <SortControl
+          sort={sharedSort}
+          onChange={saveSharedSort}
+          onUseGlobal={
+            followGlobalSort
+              ? () => {
+                  setHeaderSort(null)
+                  followGlobalSort()
+                }
+              : undefined
+          }
+        />
 
         <div className="relative">
           <Search

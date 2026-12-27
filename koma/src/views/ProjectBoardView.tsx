@@ -710,7 +710,12 @@ export function ProjectBoardView({
     x: number
     y: number
   } | null>(null)
-  const { settings, prefs: viewPrefs, save: saveViewPrefs } = useBoardViewPrefs(project.uid)
+  const {
+    settings,
+    prefs: viewPrefs,
+    save: saveViewPrefs,
+    followGlobalSort,
+  } = useBoardViewPrefs(project.uid)
   const hideEmptyTriage = resolveHideEmptyTriageColumn(viewPrefs, settings)
   const patchSettings = usePatchSettings()
   const updateTask = useUpdateTask()
@@ -1331,7 +1336,11 @@ export function ProjectBoardView({
             />
           ) : null}
 
-          <SortControl sort={sort} onChange={(next) => saveViewPrefs({ sort: next })} />
+          <SortControl
+            sort={sort}
+            onChange={(next) => saveViewPrefs({ sort: next })}
+            onUseGlobal={followGlobalSort}
+          />
 
           <div className="relative">
             <Search

@@ -2,7 +2,7 @@ import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { BoardGrouping } from "../bindings/BoardGrouping"
 import type { BoardViewPrefs } from "../bindings/BoardViewPrefs"
-import { DEFAULT_SORT_PREFS, EMPTY_BOARD_VIEW_PREFS } from "../boardViewPrefs"
+import { globalBoardViewPrefs } from "../boardViewPrefs"
 import { usePatchSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -18,7 +18,7 @@ import { newTaskDefaults } from "../newTaskDefaults"
 export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
   const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
-  const view: BoardViewPrefs = settings.default_board_view ?? EMPTY_BOARD_VIEW_PREFS
+  const view = globalBoardViewPrefs(settings)
   const grouping: BoardGrouping = view.group_by ?? "status"
   const axis = grouping === "custom" ? null : grouping
   const fallback = newTaskDefaults(settings.global_taxonomy, null, settings)
@@ -33,7 +33,7 @@ export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
         }),
     })
   const saveView = (patch: Partial<BoardViewPrefs>) =>
-    save({ default_board_view: { ...view, sort: view.sort ?? DEFAULT_SORT_PREFS, ...patch } })
+    save({ default_board_view: { ...view, ...patch } })
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5">
@@ -110,7 +110,7 @@ export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
             </label>
           ) : null}
           <SortControl
-            sort={view.sort ?? DEFAULT_SORT_PREFS}
+            sort={view.sort}
             onChange={(next) => saveView({ sort: next })}
           />
         </div>

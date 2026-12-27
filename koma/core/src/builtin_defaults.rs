@@ -7,9 +7,9 @@
 //! else (the user's own items, hidden built-ins) is left alone.
 
 use crate::model::{
-    AppSettings, CustomBoardColumn, CustomColumnKind, LABEL_CONDITIONAL, LABEL_LATER, LABEL_MAYBE,
-    LabelDef, PARKED_STATUS_ID, ProjectConfig, StatusDef, Template, TypeDef, default_labels,
-    default_statuses, default_types,
+    AppSettings, BoardGrouping, CustomBoardColumn, CustomColumnKind, LABEL_CONDITIONAL,
+    LABEL_LATER, LABEL_MAYBE, LabelDef, PARKED_STATUS_ID, ProjectConfig, StatusDef, Template,
+    TypeDef, default_labels, default_statuses, default_types,
 };
 
 /// The set of built-in defaults this version of Koma ships. Raise it when they change, and teach
@@ -20,7 +20,8 @@ use crate::model::{
 /// 3: KOMA-092 (types and templates start with Feature, Bug, Improvement).
 /// 4: KOMA-117 (Concern template allows empty headers).
 /// 5: KOMA-129 (Epic and Milestone built-in labels).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 5;
+/// 6: KOMA-180 (a project's board view keeps only what differs from the global one).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 6;
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
@@ -280,6 +281,25 @@ fn upgrade_template(template: &mut Template) -> bool {
     changed
 }
 
+/// Saved board views used to be full copies of the view at the time, so they stopped following the
+/// global one. Nothing a board shows changes here: a sort or grouping equal to the global one follows
+/// it again, and one that differs stays the project's own.
+fn unlink_copied_board_views(settings: &mut AppSettings) {
+    let global = settings.default_board_view.clone().unwrap_or_default();
+    let global_sort = global.sort.unwrap_or_default();
+    let global_grouping = global.group_by.unwrap_or(BoardGrouping::Status);
+    for (project_uid, prefs) in &mut settings.board_views {
+        let sort = prefs.sort.take().unwrap_or_default();
+        prefs.sort = (sort != global_sort).then_some(sort);
+        prefs.sub_grouped.get_or_insert_default();
+        // The older per-project Type choice comes before the global grouping, so it keeps its value.
+        if !settings.board_type_view_projects.contains(project_uid) {
+            let grouping = prefs.group_by.unwrap_or(BoardGrouping::Status);
+            prefs.group_by = (grouping != global_grouping).then_some(grouping);
+        }
+    }
+}
+
 /// Brings the global configuration, templates and board layouts up to the current built-ins.
 /// Returns whether anything changed; the caller saves the settings.
 pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
@@ -342,6 +362,9 @@ pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
             .find(|template| same(&template.id, crate::model::CONCERN_TYPE_ID))
     {
         concern.allow_empty_headers = true;
+    }
+    if from < 6 {
+        unlink_copied_board_views(settings);
     }
     retire_layout_statuses(&mut settings.board_custom_layout);
     for prefs in settings
@@ -417,7 +440,7 @@ pub fn upgrade_project_config(config: &mut ProjectConfig) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{LABEL_DESIGN, StatusGroup};
+    use crate::model::{BoardViewPrefs, LABEL_DESIGN, SortKey, SortPrefs, StatusGroup};
 
     fn label(id: &str, text: &str) -> LabelDef {
         LabelDef {
@@ -586,7 +609,7 @@ mod tests {
             .push("label:epic".to_string());
 
         assert!(upgrade_settings(&mut settings));
-        assert_eq!(settings.builtin_defaults_version, 5);
+        assert_eq!(settings.builtin_defaults_version, BUILTIN_DEFAULTS_VERSION);
         let ids: Vec<&str> = settings
             .global_taxonomy
             .labels
@@ -602,6 +625,51 @@ mod tests {
                 .hidden_builtins
                 .contains(&"label:epic".to_string())
         );
+        assert!(!upgrade_settings(&mut settings));
+    }
+
+    #[test]
+    fn v6_upgrade_relinks_copied_board_views_without_changing_what_they_show() {
+        let by_priority = SortPrefs {
+            key: SortKey::Priority,
+            descending: true,
+            ..SortPrefs::default()
+        };
+        let copied = |sort: SortPrefs, group_by| BoardViewPrefs {
+            group_by,
+            sort: Some(sort),
+            sub_grouped: Some(Vec::new()),
+            ..BoardViewPrefs::default()
+        };
+        let mut settings = AppSettings {
+            builtin_defaults_version: 5,
+            default_board_view: Some(copied(by_priority.clone(), Some(BoardGrouping::Type))),
+            board_type_view_projects: vec!["older".to_string()],
+            ..AppSettings::default()
+        };
+        settings.board_views.extend([
+            (
+                "same".to_string(),
+                copied(by_priority.clone(), Some(BoardGrouping::Type)),
+            ),
+            ("own".to_string(), copied(SortPrefs::default(), None)),
+            (
+                "older".to_string(),
+                copied(by_priority.clone(), Some(BoardGrouping::Type)),
+            ),
+            ("bare".to_string(), BoardViewPrefs::default()),
+        ]);
+
+        assert!(upgrade_settings(&mut settings));
+        let views = &settings.board_views;
+        assert_eq!(views["same"].sort, None);
+        assert_eq!(views["same"].group_by, None);
+        assert_eq!(views["same"].sub_grouped, Some(Vec::new()));
+        assert_eq!(views["own"].sort, Some(SortPrefs::default()));
+        assert_eq!(views["own"].group_by, Some(BoardGrouping::Status));
+        assert_eq!(views["older"].group_by, Some(BoardGrouping::Type));
+        assert_eq!(views["bare"].sort, Some(SortPrefs::default()));
+        assert_eq!(views["bare"].sub_grouped, Some(Vec::new()));
         assert!(!upgrade_settings(&mut settings));
     }
 
