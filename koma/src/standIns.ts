@@ -164,7 +164,7 @@ function initialSettings(): AppSettings {
         default_status: "triage",
         default_priority: 7,
         default_labels: [],
-        body: "## Steps To Reproduce\n1. \n\n## Expected\n\n## Actual\n",
+        body: "## Context\n\n## Steps to Reproduce\n\n## Expected\n\n## Actual\n",
       },
       {
         id: "quick-chore",
