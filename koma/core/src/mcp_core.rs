@@ -21,6 +21,7 @@ use crate::model::{
     MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
     UpdateTaskInput, normalize_reasoning_effort,
 };
+use crate::prime::CompactProjectEntry;
 use crate::releases::{PublishReleaseInput, ReleaseKind, SaveReleaseDraftInput};
 use crate::signals::{NotifyInput, NotifyKind, WorkStopReason};
 use crate::similar::SimilarTasksQuery;
@@ -715,6 +716,14 @@ struct DetachFileArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct PrimeArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    include_projects: bool,
+}
+
+#[derive(Debug, Deserialize)]
 struct OptionalProjectArgs {
     #[serde(default)]
     project: Option<String>,
@@ -824,13 +833,14 @@ fn dispatch_tool(
 ) -> KomaResult<Value> {
     match name {
         "koma_prime" => {
-            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let args: PrimeArgs = parse_tool_args(arguments)?;
             let project = args
                 .project
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty());
-            let (mut payload, _) = crate::prime::build_prime(engine, default_cwd, project)?;
+            let (mut payload, _) =
+                crate::prime::build_prime(engine, default_cwd, project, args.include_projects)?;
             if options.no_destructive {
                 payload.mcp_tools.retain(|tool| !is_destructive_tool(tool));
             }
@@ -838,10 +848,13 @@ fn dispatch_tool(
         }
         "koma_list_projects" => {
             let args: ListProjectsArgs = parse_tool_args(arguments)?;
-            let mut projects = engine.list_projects_summary()?;
-            if !args.include_archived.unwrap_or(false) {
-                projects.retain(|proj| !proj.is_archived);
-            }
+            let include_archived = args.include_archived.unwrap_or(false);
+            let projects: Vec<CompactProjectEntry> = engine
+                .list_projects_summary()?
+                .iter()
+                .filter(|project| include_archived || !project.is_archived)
+                .map(CompactProjectEntry::from)
+                .collect();
             Ok(serde_json::to_value(projects)?)
         }
         "koma_update_project" => {
@@ -1407,19 +1420,20 @@ pub fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "koma_prime",
-            "description": "Return compact project context (valid status IDs/labels/groups, valid task types, structured template headings, subprojects, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI.",
+            "description": "Return compact project context (folder path, valid status IDs/labels/groups, valid task types, labels, structured template headings, subprojects, version_source, agent_notes, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI. When no project is active, active_project is null and projects lists the tracked ones, as in koma_list_projects.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." }
+                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
+                    "include_projects": { "type": "boolean", "description": "Also list the other tracked projects while a project is active." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_list_projects",
-            "description": "List tracked Koma projects with ID prefixes and open/review/divergence counts. Archived projects are left out unless include_archived is true; they can still be used when named explicitly.",
+            "description": "List tracked Koma projects: uid, name, prefix, folder path, task counts by status group, agent-ready and divergence counts, pinned/archived flags, and subprojects as {id, name}. For a project's statuses, types, labels and notes, use koma_prime with project. Archived projects are left out unless include_archived is true; they can still be used when named explicitly.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1561,7 +1575,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
                     "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
-                    "subproject": { "type": "string", "description": "Subproject ID or name (from the project's config.subprojects); defaults to the template's." },
+                    "subproject": { "type": "string", "description": "Subproject ID or name (see koma_prime); defaults to the template's." },
                     "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." },
                     "changelog_icon": { "type": "string", "description": "Optional lowercase kebab-case Lucide icon name (e.g. 'app-window', 'eye-off') emitted as a trailing <!-- icon: <name> --> comment in user-facing CHANGELOG.md." },
                     "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (default true)." }
@@ -2588,11 +2602,11 @@ mod tests {
             );
         }
         assert!(
-            prime["projects"][0].get("template_headings").is_none(),
-            "projects[] summary must stay compact without template_headings"
+            prime.get("projects").is_none(),
+            "other projects are left out while one is active"
         );
         let (_, prime_text) =
-            crate::prime::build_prime(&engine, &proj, None).expect("build_prime text");
+            crate::prime::build_prime(&engine, &proj, None, false).expect("build_prime text");
         assert!(prime_text.contains("Structured Template Headings"));
         assert!(
             prime_text.contains(
@@ -3266,7 +3280,9 @@ mod tests {
             McpOptions::default(),
         )
         .expect("koma_list_projects");
-        assert_eq!(listed[0]["subproject_counts"].as_array().unwrap().len(), 2);
+        let listed_subprojects = listed[0]["subprojects"].as_array().unwrap();
+        assert_eq!(listed_subprojects.len(), 2);
+        assert!(listed_subprojects.contains(&json!({ "id": "cli", "name": "Command Line" })));
 
         // MCP koma_update_project strictly forbids mass-deleting tasks on subproject removal.
         let rejected = dispatch_tool(
@@ -3281,6 +3297,83 @@ mod tests {
             McpOptions::default(),
         );
         assert!(rejected.is_err());
+    }
+
+    #[test]
+    fn prime_and_project_lists_stay_compact_and_keep_each_project_folder() {
+        let dir = TempDir::new().expect("tempdir");
+        let active = dir.path().join("Kotodama");
+        let other = dir.path().join("Tsundoku");
+        let engine = Engine::open_in_memory().expect("engine");
+        let active_summary = engine
+            .init_project(&active, "Kotodama", "KOTO")
+            .expect("init");
+        let other_summary = engine
+            .init_project(&other, "Tsundoku", "TSUN")
+            .expect("init");
+        let mut config = active_summary.config.clone();
+        config.agent_notes = Some("- Run the checks first.".to_string());
+        config.version_source = Some(crate::model::VersionSource {
+            path: "package.json".to_string(),
+            pattern: None,
+        });
+        engine
+            .update_project_config(&active_summary.uid, config)
+            .expect("config");
+        let call = |cwd: &Path, name: &str, arguments: Value| {
+            tool_payload(&tool_call(&engine, cwd, name, arguments))
+        };
+
+        let prime = call(&active, "koma_prime", json!({}));
+        assert!(prime.get("projects").is_none());
+        let project = &prime["active_project"];
+        assert_eq!(project["path"], json!(active_summary.path));
+        assert_eq!(project["agent_notes"], "- Run the checks first.");
+        assert_eq!(project["version_source"], json!({ "path": "package.json" }));
+        assert!(
+            project["labels"]
+                .as_array()
+                .unwrap()
+                .contains(&json!({ "id": "quick-win", "label": "Quick Win" })),
+            "labels carry only what an agent needs to set them: {}",
+            project["labels"]
+        );
+
+        // The first call on a computer that hasn't seen the project yet finds it too.
+        let fresh = Engine::open_in_memory().expect("engine");
+        let first = tool_payload(&tool_call(&fresh, &active, "koma_prime", json!({})));
+        assert_eq!(first["active_project"]["prefix"], "KOTO");
+
+        let with_projects = call(&active, "koma_prime", json!({ "include_projects": true }));
+        let outside = call(dir.path(), "koma_prime", json!({}));
+        assert!(outside["active_project"].is_null());
+        let listed = call(dir.path(), "koma_list_projects", json!({}));
+        assert_eq!(with_projects["projects"], listed);
+        assert_eq!(outside["projects"], listed);
+
+        let entry = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["prefix"] == "TSUN")
+            .expect("other project");
+        assert_eq!(entry["uid"], json!(other_summary.uid));
+        assert_eq!(entry["path"], json!(other_summary.path));
+        assert_eq!(entry["open_count"], 0);
+        assert_eq!(entry["is_archived"], false);
+        assert!(entry.get("config").is_none());
+
+        engine
+            .set_project_archived(&other_summary.uid, true)
+            .expect("archive");
+        let outside = call(dir.path(), "koma_prime", json!({}));
+        assert_eq!(outside["projects"].as_array().unwrap().len(), 1);
+        let all = call(
+            dir.path(),
+            "koma_list_projects",
+            json!({ "include_archived": true }),
+        );
+        assert_eq!(all.as_array().unwrap().len(), 2);
     }
 
     #[test]

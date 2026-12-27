@@ -201,6 +201,23 @@ fn cli_end_to_end_workflow() {
     // 7. Verify `koma prime` and `koma delete`.
     let prime = run_koma(&data_dir, &nested, &["prime", "--json"]);
     assert_eq!(prime["active_project"]["prefix"], "KOTO");
+    assert!(prime["active_project"]["path"].is_string());
+    assert!(prime.get("projects").is_none());
+    let prime = run_koma(
+        &data_dir,
+        &nested,
+        &["prime", "--include-projects", "--json"],
+    );
+    assert!(prime["projects"][0]["path"].is_string());
+    let listed = run_koma(&data_dir, &nested, &["projects", "list", "--json"]);
+    assert_eq!(listed, prime["projects"]);
+    assert!(listed[0].get("config").is_none());
+    let full = run_koma(
+        &data_dir,
+        &nested,
+        &["projects", "list", "--full", "--json"],
+    );
+    assert!(full[0]["config"]["statuses"].is_array());
 
     let deleted = run_koma(&data_dir, &nested, &["delete", "KOTO-003", "--json"]);
     assert_eq!(deleted["deleted"], true);

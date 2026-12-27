@@ -4527,7 +4527,7 @@ mod tests {
         );
 
         // build_prime omits archived subprojects from payload and markdown.
-        let (prime, prime_md) = crate::prime::build_prime(&engine, &proj_dir, None).unwrap();
+        let (prime, prime_md) = crate::prime::build_prime(&engine, &proj_dir, None, false).unwrap();
         let prime_subs = &prime.active_project.unwrap().subprojects;
         assert_eq!(prime_subs.len(), 1);
         assert_eq!(prime_subs[0].id, "core");
@@ -4554,7 +4554,7 @@ mod tests {
         let on_disk_after =
             fs::read_to_string(proj_dir.join(".tasks").join("project.json")).unwrap();
         assert!(!on_disk_after.contains("archived"));
-        let (prime_after, _) = crate::prime::build_prime(&engine, &proj_dir, None).unwrap();
+        let (prime_after, _) = crate::prime::build_prime(&engine, &proj_dir, None, false).unwrap();
         assert_eq!(prime_after.active_project.unwrap().subprojects.len(), 2);
     }
 

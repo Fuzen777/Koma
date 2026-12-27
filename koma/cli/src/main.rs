@@ -24,6 +24,7 @@ use koma_core::model::{
     TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateProjectInput,
     UpdateSubprojectInput, UpdateTaskInput, normalize_reasoning_effort,
 };
+use koma_core::prime::CompactProjectEntry;
 use koma_core::signals::{NotifyInput, NotifyKind, WorkStopReason};
 use koma_core::similar::SimilarTasksQuery;
 use koma_core::skills::{BundledSkillId, SkillInstallState, SkillTargetId};
@@ -229,7 +230,11 @@ enum Command {
     },
 
     /// Output compact project state, valid types/statuses, and workflow rules for AI agents.
-    Prime,
+    Prime {
+        /// With `--json`, also list the other tracked projects while a project is active.
+        #[arg(long)]
+        include_projects: bool,
+    },
 
     /// Check Koma's section in the current project's AGENTS.md, or refresh it with `--write`.
     AgentsMd {
@@ -564,6 +569,9 @@ enum ProjectsAction {
         /// Include archived projects, which are hidden by default.
         #[arg(long)]
         archived: bool,
+        /// With `--json`, include each project's whole configuration.
+        #[arg(long)]
+        full: bool,
     },
     /// Hide a project from the app and from "all projects" listings (its files are untouched).
     Archive { selector: String },
@@ -1427,14 +1435,23 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
         }
         Command::Projects { action } => {
             let (engine, cwd) = open_engine()?;
-            match action.unwrap_or(ProjectsAction::List { archived: false }) {
-                ProjectsAction::List { archived } => {
+            match action.unwrap_or(ProjectsAction::List {
+                archived: false,
+                full: false,
+            }) {
+                ProjectsAction::List { archived, full } => {
                     let mut projects = engine.list_projects_summary()?;
                     if !archived {
                         projects.retain(|proj| !proj.is_archived);
                     }
                     let human = format_projects_human(&projects);
-                    RenderedOutput::from_data(projects, human)
+                    if full {
+                        RenderedOutput::from_data(projects, human)
+                    } else {
+                        let compact: Vec<CompactProjectEntry> =
+                            projects.iter().map(CompactProjectEntry::from).collect();
+                        RenderedOutput::from_data(compact, human)
+                    }
                 }
                 ProjectsAction::Archive { selector } => {
                     let proj = engine.resolve_project_for_cwd(&cwd, Some(&selector))?;
@@ -2230,9 +2247,10 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             );
             RenderedOutput::from_data(preview, human)
         }
-        Command::Prime => {
+        Command::Prime { include_projects } => {
             let (engine, cwd) = open_engine()?;
-            let (payload, human) = koma_core::prime::build_prime(&engine, &cwd, project_flag)?;
+            let (payload, human) =
+                koma_core::prime::build_prime(&engine, &cwd, project_flag, include_projects)?;
             RenderedOutput::from_data(payload, human)
         }
         Command::Skill { action } => {
