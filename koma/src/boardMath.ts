@@ -387,14 +387,14 @@ export function splitIntoSubGroups(
   return split
 }
 
-/** Where a card drop lands: a column, and the sub-group inside it unless dropped on the header. */
+/** Where a card drop lands: a column, and the sub-group inside it unless dropped outside them. */
 export interface BoardDropTarget {
   columnId: string
   subGroupId: string | null
 }
 
 /**
- * Resolves the hovered droppable: a column header or list, a sub-group, or a card, which lands
+ * Resolves the hovered droppable: a column, a sub-group, or a card, which lands
  * where that card is shown (`placement`, by internal UID).
  */
 export function resolveBoardDropTarget(
@@ -413,7 +413,7 @@ export function resolveBoardDropTarget(
 
 /**
  * The status and type a card takes when dropped: the column sets its own dimension, and a
- * sub-group sets the other. Dropped on a header, the other dimension is kept.
+ * sub-group sets the other. Dropped on the column outside its sub-groups, the other is kept.
  */
 export function resolveDropFields(
   record: TaskRecord,
@@ -426,6 +426,15 @@ export function resolveDropFields(
     fields[otherAxis(column.axis)] = subGroupId
   }
   return fields
+}
+
+/** The sub-group a dragged card would land in: the hovered one, or its own outside of them. */
+export function landingSubGroupId(
+  target: BoardDropTarget,
+  dragged: TaskRecord,
+  columnAxis: BoardAxis,
+): string {
+  return target.subGroupId ?? taskAxisValue(dragged, otherAxis(columnAxis))
 }
 
 /** A column of the Custom board with the cards it claims. */

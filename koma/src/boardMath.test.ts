@@ -16,6 +16,7 @@ import {
   collectOffBoardMatches,
   defaultSubGroups,
   formatOffBoardBreakdown,
+  landingSubGroupId,
   moveSubGroup,
   orderSubGroups,
   parseSubGroupDropId,
@@ -263,7 +264,7 @@ describe("sub-groups", () => {
     ])
   })
 
-  it("splits cards and resolves drops on sub-groups, cards, and column headers", () => {
+  it("splits cards and resolves drops on sub-groups, cards, and the column around them", () => {
     const bug = typed("KOTO-001", "pending", "bug")
     const feature = typed("KOTO-002", "current", "task")
     const split = splitIntoSubGroups(
@@ -289,12 +290,14 @@ describe("sub-groups", () => {
       status: "pending",
       type: "bug",
     })
-    const onHeader = resolveBoardDropTarget(columnDropId("bug"), placement)!
-    expect(onHeader).toEqual({ columnId: "bug", subGroupId: null })
-    expect(resolveDropFields(feature, bugColumn, onHeader.subGroupId)).toEqual({
+    const onColumn = resolveBoardDropTarget(columnDropId("bug"), placement)!
+    expect(onColumn).toEqual({ columnId: "bug", subGroupId: null })
+    expect(resolveDropFields(feature, bugColumn, onColumn.subGroupId)).toEqual({
       status: "current",
       type: "bug",
     })
+    expect(landingSubGroupId(onColumn, feature, "type")).toBe("current")
+    expect(landingSubGroupId(onCard, feature, "type")).toBe("pending")
   })
 })
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   DndContext,
@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/core"
 import {
   SortableContext,
+  defaultAnimateLayoutChanges,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -66,6 +67,7 @@ import {
   parseSubGroupDropId,
   reorderCustomColumnSubGroups,
   resolveBoardDoneCutoff,
+  landingSubGroupId,
   resolveBoardDropTarget,
   resolveDropFields,
   sortColumnTasks,
@@ -173,16 +175,21 @@ const boardCollisionDetection: CollisionDetection = (args) => {
   const pointerHits = pointerWithin(args)
   if (pointerHits.length === 0) {
     // The keyboard has no pointer and may reach the floating columns; a pointer has to be on them.
-    return closestCorners(
-      args.pointerCoordinates
-        ? {
-            ...args,
-            droppableContainers: args.droppableContainers.filter(
-              (container) => !floatingIds.has(container.id),
-            ),
-          }
-        : args,
+    if (!args.pointerCoordinates) {
+      return closestCorners(args)
+    }
+    // Between sub-grouped columns the pointer is in no sub-group, so only the column counts.
+    const hasSubGroups = args.droppableContainers.some(
+      (container) => parseSubGroupDropId(String(container.id)) !== null,
     )
+    return closestCorners({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (container) =>
+          !floatingIds.has(container.id) &&
+          (!hasSubGroups || parseColumnDropId(String(container.id)) !== null),
+      ),
+    })
   }
   const floatingHits = pointerHits.filter((hit) => floatingIds.has(hit.id))
   if (floatingHits.length > 0) {
@@ -357,6 +364,11 @@ function SubGroupSection({
     id: subGroupDropId(columnId, subGroup.def.id),
     data: { kind: "sub-group", columnId },
     disabled: { draggable: dragDisabled, droppable: false },
+    // While a card is dragged, sub-groups don't slide: their drop areas would lag behind them.
+    animateLayoutChanges: (args) =>
+      args.active !== null &&
+      dragKindOf(args.active.data) === "sub-group" &&
+      defaultAnimateLayoutChanges(args),
   })
   const toggleLabel = `${collapsed ? strings.board.expandSubGroup : strings.board.collapseSubGroup} ${subGroup.def.label}`
 
@@ -398,15 +410,11 @@ function SubGroupSection({
         </div>
       </header>
       <AnimatePresence initial={false}>
-        {collapsed ? null : (
+        {/* An empty sub-group, shown during a drag, is one line, so the column keeps free space. */}
+        {collapsed || subGroup.cards.length === 0 ? null : (
           <motion.div key="sub-group-body" {...COLLAPSE_MOTION} className="overflow-hidden">
             <div className="flex flex-col gap-2">
               <CardList cards={subGroup.cards} sortable={manualOrder} renderCard={renderCard} />
-              {subGroup.cards.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-fg-muted">
-                  {strings.board.emptySubGroup}
-                </div>
-              ) : null}
             </div>
           </motion.div>
         )}
@@ -427,6 +435,7 @@ function BoardColumn({
   collapsedSubGroups,
   showEmptySubGroups,
   dropTarget,
+  draggedTask,
   totalCount,
   hiddenDoneCount,
   allTasks,
@@ -460,6 +469,7 @@ function BoardColumn({
   collapsedSubGroups: ReadonlySet<string>
   showEmptySubGroups: boolean
   dropTarget: BoardDropTarget | null
+  draggedTask: TaskRecord | null
   totalCount: number
   hiddenDoneCount: number
   allTasks: TaskRecord[]
@@ -482,11 +492,21 @@ function BoardColumn({
 }) {
   const sectionRef = useRef<HTMLElement | null>(null)
   const newTaskLabel = `${strings.board.newTaskInColumn} ${column.label}`
-  // Without sub-groups the whole card list is the column's drop target; with them only the
-  // header is, since dropping there changes the column's dimension alone.
+  // Without sub-groups the card list is the column's drop target. With them the whole column is:
+  // sub-groups and cards take precedence over it, and the space around them keeps the card's own.
   const { setNodeRef } = useDroppable({
     id: columnDropId(column.id),
   })
+  const isSubGrouped = subGroups !== null
+  const setSectionRef = useCallback(
+    (element: HTMLElement | null) => {
+      sectionRef.current = element
+      if (isSubGrouped) {
+        setNodeRef(element)
+      }
+    },
+    [isSubGrouped, setNodeRef],
+  )
 
   const renderCard = (card: TaskRecord) => (
     <SortableTaskItem
@@ -502,6 +522,8 @@ function BoardColumn({
     />
   )
 
+  const landingId =
+    dropTarget && draggedTask ? landingSubGroupId(dropTarget, draggedTask, column.axis) : null
   const visibleSubGroups = subGroups?.filter(
     (subGroup) => showEmptySubGroups || subGroup.cards.length > 0,
   )
@@ -516,7 +538,7 @@ function BoardColumn({
 
   return (
     <section
-      ref={sectionRef}
+      ref={setSectionRef}
       style={columnStyle}
       onContextMenu={(event) => {
         // Cards open their own menu and mark the event handled.
@@ -535,7 +557,6 @@ function BoardColumn({
       }`}
     >
       <header
-        ref={subGroups ? setNodeRef : undefined}
         className={`flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5 ${
           !isDropTarget && columnColor ? "koma-tinted-column-header rounded-t-[11px]" : ""
         }`}
@@ -616,7 +637,7 @@ function BoardColumn({
                   isDropTarget={
                     dropTarget !== null &&
                     dropTarget.columnId.toLowerCase() === column.id.toLowerCase() &&
-                    dropTarget.subGroupId?.toLowerCase() === subGroup.def.id.toLowerCase()
+                    landingId?.toLowerCase() === subGroup.def.id.toLowerCase()
                   }
                   onToggleCollapsed={() => onToggleSubGroup(subGroup.collapseKey)}
                   renderCard={renderCard}
@@ -1554,6 +1575,7 @@ export function ProjectBoardView({
                     collapsedSubGroups={collapsedSubGroups}
                     showEmptySubGroups={isDragging}
                     dropTarget={dropTarget}
+                    draggedTask={activeTask}
                     totalCount={rendered.totalCount}
                     hiddenDoneCount={rendered.hiddenDoneCount}
                     allTasks={blockerTasks}
