@@ -622,6 +622,37 @@ export function matchNewTaskModalShortcut(
   return event.ctrlKey ? { kind: "type", index } : { kind: "template", index }
 }
 
+/** `Ctrl+Tab` in New Task and the task drawer: jumps to the first description box. */
+export function isDescriptionJump(event: Omit<ShortcutEventLike, "target">): boolean {
+  return (
+    event.code === "Tab" &&
+    event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  )
+}
+
+/**
+ * Moves focus to the first text box in `description` when `Ctrl+Tab` is pressed in a field before
+ * it. From the description onwards the chord does nothing.
+ */
+export function jumpToDescription(
+  event: Omit<ShortcutEventLike, "target"> & { target: EventTarget; preventDefault: () => void },
+  description: HTMLElement | null,
+) {
+  if (!description || !isDescriptionJump(event)) {
+    return
+  }
+  event.preventDefault()
+  const isBefore =
+    event.target instanceof Node &&
+    (event.target.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  if (isBefore) {
+    description.querySelector<HTMLElement>(".cm-content")?.focus()
+  }
+}
+
 /** Label for the function key that picks the item at `index`, or `null` past F12. */
 export function functionKeyLabel(index: number, withCtrl: boolean): string | null {
   if (index < 0 || index > 11) {

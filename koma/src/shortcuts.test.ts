@@ -9,6 +9,7 @@ import {
   hasCustomKeybinds,
   isPlainEnterSubmit,
   matchGlobalShortcut,
+  isDescriptionJump,
   matchNewTaskModalShortcut,
   normalizeBinding,
   resolveKeybinds,
@@ -201,6 +202,17 @@ describe("matchGlobalShortcut", () => {
     expect(map["nav-command-center"]).toEqual(["nav-board"])
     expect(map["card-mark-done"]).toEqual(["card-move-to"])
     expect(map["card-move-to"]).toEqual(["card-mark-done"])
+  })
+})
+
+describe("isDescriptionJump", () => {
+  it("matches Ctrl+Tab only", () => {
+    const base = { code: "Tab", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false }
+    expect(isDescriptionJump(base)).toBe(true)
+    expect(isDescriptionJump({ ...base, ctrlKey: false })).toBe(false)
+    expect(isDescriptionJump({ ...base, shiftKey: true })).toBe(false)
+    expect(isDescriptionJump({ ...base, altKey: true })).toBe(false)
+    expect(isDescriptionJump({ ...base, code: "Enter" })).toBe(false)
   })
 })
 

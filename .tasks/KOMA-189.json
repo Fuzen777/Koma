@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-189",
+  "aliases": [],
+  "title": "Ctrl + Tab Moves to the First Description Box",
+  "description": "",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "fb7ce4cb-39e8-4cf3-abc0-b6f543817495",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n1. **Where**: New Task and the task drawer, from the title or any field above the description.\n2. **Target**: The first description box, structured or free text. From the description onwards, Ctrl + Tab does nothing.\n\n**Current state**: `NewTaskModal.tsx` and `TaskDrawer.tsx` share `MarkdownEditor` and `StructuredDescriptionEditor`; nothing uses Ctrl + Tab today.\n\n**Effort (`s`)**: One shared helper used in two places.",
+      "created_at": "2026-12-27T12:57:13Z",
+      "updated_at": "2026-12-27T12:57:13Z"
+    },
+    {
+      "id": "34f75bde-30ef-4490-ae76-4fa80791d6e0",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Changes**: Ctrl + Tab in New Task and the task drawer moves to the first description box from any field before it, and does nothing from the description onwards.\n- **Verification**: All Rust and frontend checks passed. In the browser preview, simulated key presses jumped from the title and a select in New Task and from the drawer's title, and stayed put in the description. Not tried in the installed app.",
+      "created_at": "2026-12-27T13:03:09Z",
+      "updated_at": "2026-12-27T13:03:09Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.172",
+  "done_version": "0.1.175",
+  "changelog_entry": "**Jump to the Description** - Ctrl + Tab moves from the title, or any field above the description, straight to the first description box in New Task and in an open task.",
+  "created_at": "2026-12-27T09:24:17Z",
+  "updated_at": "2026-12-27T13:03:09Z",
+  "closed_at": "2026-12-27T13:03:09Z"
+}

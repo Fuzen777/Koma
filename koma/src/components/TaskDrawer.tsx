@@ -75,6 +75,7 @@ import { TypeBadge } from "./TypeBadge"
 import { ExpandingIconButton } from "./ExpandingIconButton"
 import { TaskLabelsRow } from "./TaskLabelsRow"
 import { acceptsPasses } from "../ongoing"
+import { jumpToDescription } from "../shortcuts"
 import { useLogPass } from "../useLogPass"
 import {
   isOffTemplate,
@@ -129,6 +130,7 @@ function DrawerBody({
   const [prevRemoteTitle, setPrevRemoteTitle] = useState(task.title)
   const [titleDraft, setTitleDraft] = useState(task.title)
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
+  const descriptionRef = useRef<HTMLElement | null>(null)
   useAutoGrow(titleRef, titleDraft)
   const [titleFocused, setTitleFocused] = useState(false)
 
@@ -598,6 +600,7 @@ function DrawerBody({
     <motion.aside
       {...DRAWER_PANEL_MOTION}
       onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => jumpToDescription(event, descriptionRef.current)}
       style={projectColorStyle(projectColor)}
       className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
         expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
@@ -932,7 +935,7 @@ function DrawerBody({
           </div>
         </div>
 
-        <section className="flex flex-col gap-2">
+        <section ref={descriptionRef} className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
               {strings.taskDrawer.descriptionHeading}

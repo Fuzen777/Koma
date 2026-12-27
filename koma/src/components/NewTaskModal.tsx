@@ -13,7 +13,12 @@ import {
 } from "../draftState"
 import { normalizeInitialRelated } from "../newTaskLauncher"
 import { useCreateTask, useSettings, useTaskFileMutation } from "../queries"
-import { functionKeyLabel, isPlainEnterSubmit, matchNewTaskModalShortcut } from "../shortcuts"
+import {
+  functionKeyLabel,
+  isPlainEnterSubmit,
+  jumpToDescription,
+  matchNewTaskModalShortcut,
+} from "../shortcuts"
 import { strings } from "../strings"
 import { activeSubprojects, findActiveSubproject } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
@@ -155,6 +160,7 @@ export function NewTaskModal({
   }
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
+  const descriptionRef = useRef<HTMLDivElement | null>(null)
   const submittingRef = useRef(false)
 
   // Grow the title field with its content so long titles stay fully visible.
@@ -401,6 +407,7 @@ export function NewTaskModal({
         ) : (
           <form
             ref={formRef}
+            onKeyDown={(event) => jumpToDescription(event, descriptionRef.current)}
             onSubmit={(e) => void handleSubmit(e)}
             onPaste={(event) => {
               const pasted = filesFromPaste(event.clipboardData)
@@ -725,7 +732,7 @@ export function NewTaskModal({
                 ) : null}
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div ref={descriptionRef} className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-fg-secondary">
                   {strings.newTaskModal.descriptionLabel}
                 </span>
