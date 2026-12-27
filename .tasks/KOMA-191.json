@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-191",
+  "aliases": [],
+  "title": "Dragging a Card Toward the Bottom Scrolls the Whole View",
+  "description": "",
+  "type": "bug",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f30dd77e-52dc-48f2-9926-0897cbb39c7f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n**Current state**: The board's drag context uses the drag library's default auto-scroll, which may also scroll the page itself. To be confirmed by reproducing it.\n\n**Assumed, not discussed**: Auto-scroll stays for the board (sideways) and its columns (up and down); nothing else scrolls.\n\n**Effort (`s`)**: Small change; reproducing it is most of the work.",
+      "created_at": "2026-12-27T12:57:13Z",
+      "updated_at": "2026-12-27T12:57:13Z"
+    },
+    {
+      "id": "2a5610b9-3ed7-48aa-98f7-eb7bdfc5c0a3",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Cause**: Cards linked to GitHub or with checks to run carry a label for screen readers. In a long column that hidden label stuck out below the column, so the board itself could be scrolled down by a drag, with no scrollbar to bring it back.\n- **Changes**: The column's card list now contains those labels. Sideways and column scrolling during a drag are unchanged.\n- **Verification**: All Rust and frontend checks passed. In the browser preview, with such labels and tall cards added to the page by hand, the same drag scrolled the board 627 px without the fix and 0 px with it, while the column scrolled. Not tried in the installed app.",
+      "created_at": "2026-12-27T13:12:08Z",
+      "updated_at": "2026-12-27T13:12:08Z"
+    }
+  ],
+  "effort": "s",
+  "template": "bug",
+  "created_version": "0.1.172",
+  "done_version": "0.1.177",
+  "changelog_entry": "**Steady Board While Dragging** - Dragging a card toward the bottom now scrolls its column only, instead of pushing the whole board out of view.",
+  "created_at": "2026-12-27T10:44:04Z",
+  "updated_at": "2026-12-27T13:12:08Z",
+  "closed_at": "2026-12-27T13:12:08Z"
+}

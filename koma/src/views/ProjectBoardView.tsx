@@ -615,7 +615,7 @@ function BoardColumn({
 
       <div
         ref={subGroups ? undefined : setNodeRef}
-        className="koma-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
+        className="koma-scroll relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
       >
         {visibleSubGroups ? (
           visibleSubGroups.length === 0 ? (
