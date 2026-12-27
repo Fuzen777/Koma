@@ -90,7 +90,7 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
     thread::spawn(move || {
         thread::sleep(SHOW_WINDOW_FALLBACK_DELAY);
         if !window.is_visible().unwrap_or(true) {
-            let _ = tauri_plugin_fuzen_updater::restore_window_after_update(&window);
+            let _ = tauri_plugin_fuzen_updater::show_window_on_startup(&window);
         }
     });
 }

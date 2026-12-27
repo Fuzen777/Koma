@@ -275,7 +275,7 @@ pub fn reveal_startup_window(
             .initial_reveal_done
             .swap(true, std::sync::atomic::Ordering::SeqCst)
     {
-        let _ = tauri_plugin_fuzen_updater::restore_window_after_update(&window);
+        let _ = tauri_plugin_fuzen_updater::show_window_on_startup(&window);
     }
 }
 
