@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-186",
+  "aliases": [],
+  "title": "Focus the Search Field When Opening the Icon Picker",
+  "description": "",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "2e57a824-4e47-42ae-84a2-f149dd914736",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n**Current state**: `IconPicker.tsx` gives its search field `autoFocus`, but the panel mounts with `visibility: hidden` until it is positioned, and a hidden element can't take focus.\n\n**Assumed, not discussed**: The fix applies to every icon picker (projects, subprojects, changelog, Markdown editor).\n\n**Effort (`xs`)**: One shared component.",
+      "created_at": "2026-12-27T12:57:12Z",
+      "updated_at": "2026-12-27T12:57:12Z"
+    },
+    {
+      "id": "804606b0-7ca5-48ad-9745-c99613d191bb",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Changes**: The search field takes focus once the icon panel is placed and visible, in every icon picker.\n- **Verification**: `Scripts\\Check.cmd` passed. In the browser preview, Choose Icon… in Project Settings left the cursor in Search Icons.",
+      "created_at": "2026-12-27T13:00:02Z",
+      "updated_at": "2026-12-27T13:00:02Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "improvement",
+  "created_version": "0.1.171",
+  "done_version": "0.1.173",
+  "changelog_entry": "**Icon Search Ready to Type** - Opening the icon picker puts the cursor in its search field, so you can type right away.",
+  "created_at": "2026-12-27T08:46:42Z",
+  "updated_at": "2026-12-27T13:00:02Z",
+  "closed_at": "2026-12-27T13:00:02Z"
+}

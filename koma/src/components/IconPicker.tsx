@@ -97,6 +97,7 @@ export function IconPicker({
   const [formatFilter, setFormatFilter] = useState<FileIconFormat | "all">("all")
   const [hoveredPath, setHoveredPath] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const { pushToast } = useToast()
 
@@ -169,6 +170,14 @@ export function IconPicker({
       }),
     )
   }, [anchorRef, mode, trimmedQuery, filteredCandidates.length, isLoadingCandidates, selected])
+
+  // The panel is hidden until it is placed, and a hidden field can't take focus.
+  const isPlaced = position !== null
+  useEffect(() => {
+    if (isPlaced) {
+      searchRef.current?.focus()
+    }
+  }, [isPlaced])
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -285,8 +294,8 @@ export function IconPicker({
         <label className="flex h-8 items-center gap-2 rounded-lg border border-line bg-input px-2.5">
           <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
           <input
+            ref={searchRef}
             type="text"
-            autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={strings.projectIdentity.searchIcons}
