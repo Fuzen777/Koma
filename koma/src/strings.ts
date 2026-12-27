@@ -999,7 +999,7 @@ export const strings = {
       },
       stale: {
         title: "Stale",
-        description: "Open tasks with no activity for 30 days or more.",
+        description: "Open tasks with no activity for 30 days or more, except Ongoing ones.",
       },
       needsTesting: {
         title: "Needs Testing",
@@ -1397,6 +1397,16 @@ export const strings = {
       changed: "Named differently",
       board_only: "On Board differs",
     },
+  },
+  ongoing: {
+    noPassYet: "No Pass Yet",
+    lastPassToday: "Last Pass Today",
+    lastPassPrefix: "Last Pass",
+    dayAgoSuffix: "Day Ago",
+    daysAgoSuffix: "Days Ago",
+    logPass: "Log Pass",
+    logPassHint: "Records a round of work as a dated comment. The task stays open.",
+    logPassFailedTitle: "Couldn't Log the Pass",
   },
   projectDefaults: {
     heading: "Defaults for Projects",

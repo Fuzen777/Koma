@@ -90,7 +90,12 @@ describe("commandCenter helpers", () => {
     const freshOpen = makeTask("ALPH-005", "active", {
       updated_at: "2026-12-11T10:00:00Z",
     })
-    const tasks = [quickWin, recentDone, oldDone, staleOpen, freshOpen]
+    const quietOngoing = makeTask("ALPH-006", "pending", {
+      labels: ["ongoing"],
+      created_at: "2026-10-01T10:00:00Z",
+      updated_at: "2026-10-15T10:00:00Z",
+    })
+    const tasks = [quickWin, recentDone, oldDone, staleOpen, freshOpen, quietOngoing]
 
     expect(
       selectSectionTasks(createSectionFromPreset("quick-wins", []), tasks, tasks, NOW_MS).map(

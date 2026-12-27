@@ -1476,7 +1476,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_ready_tasks",
-            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Concerns (type 'concern': observations to watch, not work) are left out; list them with koma_list_tasks type=concern. Same summary shape as koma_list_tasks.",
+            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Concerns (type 'concern': observations to watch, not work) are left out; list them with koma_list_tasks type=concern. Tasks labeled 'ongoing' (worked on in passes, never finished) are left out too; work on one only when it is named. Same summary shape as koma_list_tasks.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1567,7 +1567,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_add_comment",
-            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. Returns the task record {..., task: {...}}.",
+            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. To log a pass on a task labeled 'ongoing', start the body with a line holding only **Pass**, then a blank line and what was done; leave the task open. Returns the task record {..., task: {...}}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",

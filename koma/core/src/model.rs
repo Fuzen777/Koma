@@ -50,6 +50,9 @@ pub const LABEL_AGENT_READY: &str = "agent-ready";
 pub const LABEL_BREAKING_CHANGE: &str = "breaking-change";
 pub const LABEL_EPIC: &str = "epic";
 pub const LABEL_MILESTONE: &str = "milestone";
+/// The task's goal keeps moving, so it is worked on in passes and never finished. Kept out of the
+/// ready queue; a pass is a comment starting with `**Pass**` (`koma/src/ongoing.ts`).
+pub const LABEL_ONGOING: &str = "ongoing";
 /// The one built-in parked status: "not now"; a label says why.
 pub const PARKED_STATUS_ID: &str = "parked";
 
@@ -871,6 +874,7 @@ pub fn default_labels() -> Vec<LabelDef> {
         (LABEL_BREAKING_CHANGE, "Breaking Change"),
         (LABEL_EPIC, "Epic"),
         (LABEL_MILESTONE, "Milestone"),
+        (LABEL_ONGOING, "Ongoing"),
     ]
     .into_iter()
     .map(|(id, label)| LabelDef {

@@ -23,7 +23,8 @@ use crate::model::{
 /// 6: KOMA-180 (a project's board view keeps only what differs from the global one).
 /// 7: KOMA-184 (the global board view splits Status and Type columns into sub-groups).
 /// 8: KOMA-181 (Bug template starts with Context and leaves out empty sections).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 8;
+/// 9: KOMA-182 (Ongoing built-in label).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 9;
 
 /// The built-in Bug template's body before KOMA-181.
 const BUG_BODY_BEFORE_CONTEXT: &str = "## Steps to Reproduce\n\n## Expected\n\n## Actual\n";
@@ -547,6 +548,7 @@ mod tests {
                 ("breaking-change", "Breaking Change"),
                 ("epic", "Epic"),
                 ("milestone", "Milestone"),
+                ("ongoing", "Ongoing"),
             ]
         );
         assert_eq!(global.types.len(), default_types().len());
@@ -792,7 +794,8 @@ mod tests {
                 "agent-ready",
                 "breaking-change",
                 "epic",
-                "milestone"
+                "milestone",
+                "ongoing"
             ]
         );
         let statuses: Vec<&str> = config.statuses.iter().map(|s| s.id.as_str()).collect();

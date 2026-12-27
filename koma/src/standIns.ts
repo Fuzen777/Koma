@@ -1,3 +1,4 @@
+import { isOngoing } from "./ongoing"
 import type { Check } from "./bindings/Check"
 import type { CheckRunItemResult } from "./bindings/CheckRunItemResult"
 import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
@@ -137,6 +138,7 @@ function defaultLabels(): LabelDef[] {
     { id: "breaking-change", label: "Breaking Change" },
     { id: "epic", label: "Epic" },
     { id: "milestone", label: "Milestone" },
+    { id: "ongoing", label: "Ongoing" },
   ]
 }
 
@@ -730,7 +732,7 @@ function recalculateProjectCounts(): void {
     const owned = store.tasks.filter((t) => t.project_uid === proj.uid)
     const work = owned.filter((t) => !isConcern(t))
     const actionable = work.filter(
-      (t) => (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t),
+      (t) => (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t) && !isOngoing(t.task.labels),
     )
     proj.open_count = work.filter(
       (t) => t.status_group !== "done" && t.status_group !== "parked",

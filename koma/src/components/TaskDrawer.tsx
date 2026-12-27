@@ -9,6 +9,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  RefreshCw,
   Send,
   Trash2,
   User,
@@ -73,6 +74,8 @@ import { StructuredDescriptionEditor } from "./StructuredDescriptionEditor"
 import { TypeBadge } from "./TypeBadge"
 import { ExpandingIconButton } from "./ExpandingIconButton"
 import { TaskLabelsRow } from "./TaskLabelsRow"
+import { acceptsPasses } from "../ongoing"
+import { useLogPass } from "../useLogPass"
 import {
   isOffTemplate,
   isStructuredTemplate,
@@ -146,6 +149,7 @@ function DrawerBody({
 
   const updateTask = useUpdateTask()
   const addComment = useAddComment()
+  const { logPass, isLogging } = useLogPass(record)
   const fileMutation = useTaskFileMutation()
   const { data: settings } = useSettings()
   const moveTask = useMoveTask()
@@ -574,6 +578,13 @@ function DrawerBody({
         title: strings.taskDrawer.commentFailedTitle,
         message: formatApiError(error),
       })
+    }
+  }
+
+  /** Logs a pass, with whatever is typed in the comment box as its note. */
+  const handleLogPass = async () => {
+    if (await logPass(commentBody)) {
+      setCommentBody("")
     }
   }
 
@@ -1243,6 +1254,18 @@ function DrawerBody({
                     : strings.taskDrawer.commentShortcutHint}
                 </span>
               </div>
+              {acceptsPasses(record) ? (
+                <button
+                  type="button"
+                  data-tooltip={strings.ongoing.logPassHint}
+                  disabled={isLogging || pendingCommentFiles.length > 0}
+                  onClick={() => void handleLogPass()}
+                  className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+                >
+                  <RefreshCw className="size-3" aria-hidden="true" />
+                  <span>{strings.ongoing.logPass}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={!commentBody.trim() || addComment.isPending}

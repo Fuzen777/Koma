@@ -6,6 +6,7 @@ import type { StatusGroup } from "./bindings/StatusGroup"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import { isConcern } from "./concerns"
 import { strings } from "./strings"
+import { isOngoing } from "./ongoing"
 import { lastActivityMs, sortTasks } from "./taskSort"
 import { QUICK_WIN_LABEL, isTaskBlocked, parseTimestampMs } from "./taskUtils"
 
@@ -369,6 +370,10 @@ export function selectSectionTasks(
       return false
     }
     if (staleDays !== null && staleDays > 0) {
+      // Ongoing tasks are meant to wait between passes, unless the section asks for them.
+      if (isOngoing(rec.task.labels) && !labelFilter) {
+        return false
+      }
       const activityMs = lastActivityMs(rec)
       if (activityMs <= 0 || nowMs - activityMs < staleDays * MS_PER_DAY) {
         return false

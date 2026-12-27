@@ -1811,6 +1811,7 @@ impl Engine {
     }
 
     /// Returns unblocked tasks in `triage` or `pending` semantic groups sorted by highest priority first.
+    /// Concerns and ongoing tasks are left out.
     pub fn ready_tasks(
         &self,
         project_uid: Option<&str>,
@@ -1852,6 +1853,9 @@ impl Engine {
                 .task_type
                 .eq_ignore_ascii_case(crate::model::CONCERN_TYPE_ID)
             {
+                continue;
+            }
+            if is_ongoing(&row.task) {
                 continue;
             }
             if !self.has_unresolved_blocker(&row.task)? {
@@ -2745,6 +2749,7 @@ impl Engine {
             if !is_concern {
                 let is_actionable =
                     matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending)
+                        && !is_ongoing(&row.task)
                         && !self.has_unresolved_blocker(&row.task)?;
                 let is_agent_ready = is_actionable
                     && row
@@ -3042,6 +3047,13 @@ pub(crate) fn canonicalize_root(path: &Path) -> PathBuf {
     } else {
         canon
     }
+}
+
+/// True for a task worked on in passes, which never counts as ready to pick up.
+fn is_ongoing(task: &Task) -> bool {
+    task.labels
+        .iter()
+        .any(|label| label.eq_ignore_ascii_case(crate::model::LABEL_ONGOING))
 }
 
 /// First line of a deferral comment; the app reads the latest such comment back on the Parked view.
@@ -3556,6 +3568,19 @@ mod tests {
             ready.iter().map(|r| r.task.id.as_str()).collect::<Vec<_>>(),
             vec!["KOTO-001"]
         );
+
+        // An ongoing task never enters the ready queue, however high its priority.
+        let ongoing = engine
+            .create_task(CreateTaskInput {
+                project_uid: p1.uid.clone(),
+                title: "Keep shared components aligned".to_string(),
+                priority: Some(10),
+                labels: Some(vec![crate::model::LABEL_ONGOING.to_string()]),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(engine.ready_tasks(Some(&p1.uid), None).unwrap().len(), 1);
+        engine.delete_task(&ongoing.task.id, Some(&p1.uid)).unwrap();
 
         // Closing T1 sets closed_at and unblocks T2.
         let t1_done = engine

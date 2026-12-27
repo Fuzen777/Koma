@@ -2,11 +2,13 @@ import type { CSSProperties, ReactNode } from "react"
 import { AlertTriangle, Ban, CircleDot, FlaskConical, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { acceptsPasses } from "../ongoing"
 import { useChecks, useSettings } from "../queries"
 import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatStatusLabel } from "../taskUtils"
 import { EffortBadge } from "./EffortBadge"
 import { LabelChip } from "./LabelChip"
+import { OngoingPassRow } from "./OngoingPassRow"
 import { SubprojectBadge } from "./SubprojectControls"
 import { PriorityBadge } from "./PriorityBadge"
 import { StatusPill } from "./StatusPill"
@@ -172,6 +174,8 @@ export function TaskCard({
           ) : null}
         </div>
       ) : null}
+
+      {acceptsPasses(record) ? <OngoingPassRow record={record} /> : null}
 
       {actions ? (
         <div
