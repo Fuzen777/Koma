@@ -1116,6 +1116,7 @@ mod tests {
                                 ..Default::default()
                             },
                         ],
+                        reasoning_effort: None,
                     },
                 )
                 .is_err()
@@ -1150,6 +1151,7 @@ mod tests {
                             ..Default::default()
                         },
                     ],
+                    reasoning_effort: None,
                 },
             )
             .unwrap();
@@ -1189,6 +1191,7 @@ mod tests {
                     author_type: AuthorType::Human,
                     body: "Second comment".to_string(),
                     files: Vec::new(),
+                    reasoning_effort: None,
                 },
             )
             .unwrap();

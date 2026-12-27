@@ -5,4 +5,8 @@ import type { AuthorType } from "./AuthorType";
 /**
  * Input payload for appending a Linear-style comment to a task.
  */
-export type AddCommentInput = { author: string, author_type: AuthorType, body: string, files?: Array<AddTaskFileInput>, };
+export type AddCommentInput = { author: string, author_type: AuthorType, body: string, files?: Array<AddTaskFileInput>, 
+/**
+ * Reasoning effort of the agent writing the comment; ignored for human comments.
+ */
+reasoning_effort?: string, };

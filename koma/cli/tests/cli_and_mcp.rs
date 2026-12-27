@@ -13,9 +13,15 @@ use tempfile::TempDir;
 const KOMA_BIN: &str = env!("CARGO_BIN_EXE_koma");
 
 fn run_koma(data_dir: &Path, cwd: &Path, args: &[&str]) -> Value {
+    run_koma_at_effort(data_dir, cwd, args, "")
+}
+
+/// Runs the CLI with `CLAUDE_EFFORT` set to `effort`, whatever the test run's own environment has.
+fn run_koma_at_effort(data_dir: &Path, cwd: &Path, args: &[&str], effort: &str) -> Value {
     let output = Command::new(KOMA_BIN)
         .current_dir(cwd)
         .env("KOMA_DATA_DIR", data_dir)
+        .env("CLAUDE_EFFORT", effort)
         .args(args)
         .output()
         .expect("spawn koma binary");
@@ -951,6 +957,35 @@ fn cli_skill_status_and_install_respect_skill_home() {
     assert_eq!(after["targets"][0]["up_to_date_count"], 3);
     assert_eq!(after["targets"][1]["up_to_date_count"], 1);
     assert_eq!(after["targets"][2]["installed_count"], 0);
+}
+
+#[test]
+fn cli_records_the_agent_reasoning_effort() {
+    let sandbox = TempDir::new().expect("tempdir");
+    let data_dir = sandbox.path().join("data");
+    let project = sandbox.path().join("Kotodama");
+    std::fs::create_dir_all(&project).unwrap();
+    run_koma(
+        &data_dir,
+        &project,
+        &["init", "--name", "Kotodama", "--prefix", "KOTO", "--json"],
+    );
+    run_koma(&data_dir, &project, &["create", "Task", "--json"]);
+
+    let agent = ["--author", "Claude", "--author-type", "agent", "--json"];
+    let comment = |extra: &[&str], effort: &str| {
+        let args = [&["comment", "KOTO-001", "Note."], extra].concat();
+        let task = run_koma_at_effort(&data_dir, &project, &args, effort);
+        let comments = task["task"]["comments"].as_array().unwrap().clone();
+        comments.last().unwrap().get("reasoning_effort").cloned()
+    };
+    assert_eq!(comment(&agent, "high"), Some("high".into()));
+    assert_eq!(comment(&agent, ""), None);
+    assert_eq!(comment(&agent, "not a level"), None);
+    let by_flag = [&agent[..], &["--reasoning-effort", "Max"]].concat();
+    assert_eq!(comment(&by_flag, "low"), Some("max".into()));
+    // A person's comment written from an agent's shell has no effort level.
+    assert_eq!(comment(&["--json"], "high"), None);
 }
 
 #[test]

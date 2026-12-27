@@ -599,6 +599,7 @@ impl Engine {
                                 issue.title, issue.body
                             ),
                             files: Vec::new(),
+                            reasoning_effort: None,
                         },
                     )?;
                 }
@@ -617,6 +618,7 @@ impl Engine {
                                 task.title, task.description
                             ),
                             files: Vec::new(),
+                            reasoning_effort: None,
                         },
                     )?;
                 }
@@ -919,6 +921,7 @@ mod tests {
                     author_type: AuthorType::Human,
                     body: "Shipping soon".to_string(),
                     files: Vec::new(),
+                    reasoning_effort: None,
                 },
             )
             .unwrap();
@@ -1064,6 +1067,7 @@ mod tests {
                     author_type: AuthorType::Agent,
                     body: "Comment from Koma".to_string(),
                     files: Vec::new(),
+                    reasoning_effort: None,
                 },
             )
             .unwrap();

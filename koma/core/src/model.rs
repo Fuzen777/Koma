@@ -79,6 +79,31 @@ pub struct Comment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub github_comment_id: Option<u64>,
+    /// Reasoning effort the agent ran at (`low`, `high`, `xhigh`…), when its environment states it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reasoning_effort: Option<String>,
+}
+
+/// Longest reasoning effort name accepted.
+const REASONING_EFFORT_MAX_LEN: usize = 24;
+
+/// Cleans up a reported reasoning effort: trimmed and lowercase, `None` when blank. Any single
+/// word is accepted, since each harness names its own levels.
+pub fn normalize_reasoning_effort(value: Option<&str>) -> KomaResult<Option<String>> {
+    let effort = value.unwrap_or_default().trim().to_lowercase();
+    if effort.is_empty() {
+        return Ok(None);
+    }
+    let is_word = effort
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !is_word || effort.len() > REASONING_EFFORT_MAX_LEN {
+        return Err(KomaError::Validation(format!(
+            "Reasoning effort must be one word such as low, medium, high, xhigh or max (got '{effort}')"
+        )));
+    }
+    Ok(Some(effort))
 }
 
 /// Fixed semantic bucket enabling global views and agent logic across custom project statuses.
@@ -2199,6 +2224,10 @@ pub struct AddCommentInput {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<AddTaskFileInput>>")]
     pub files: Vec<AddTaskFileInput>,
+    /// Reasoning effort of the agent writing the comment; ignored for human comments.
+    #[serde(default)]
+    #[ts(optional)]
+    pub reasoning_effort: Option<String>,
 }
 
 /// Why a task was parked and what would justify picking it back up, saved as a structured comment.
@@ -2209,6 +2238,10 @@ pub struct DeferralNoteInput {
     pub trigger: Option<String>,
     pub author: String,
     pub author_type: AuthorType,
+    /// Reasoning effort of the agent parking the task.
+    #[serde(default)]
+    #[ts(optional)]
+    pub reasoning_effort: Option<String>,
 }
 
 /// Event emitted by the workspace filesystem watcher when external changes occur.
@@ -2224,6 +2257,17 @@ pub struct WatchEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reasoning_effort_is_one_lowercase_word_or_nothing() {
+        let normalize = |value| normalize_reasoning_effort(Some(value));
+        assert_eq!(normalize(" XHigh ").unwrap().as_deref(), Some("xhigh"));
+        assert_eq!(normalize("minimal").unwrap().as_deref(), Some("minimal"));
+        assert_eq!(normalize("  ").unwrap(), None);
+        assert_eq!(normalize_reasoning_effort(None).unwrap(), None);
+        assert!(normalize("probably high").is_err());
+        assert!(normalize(&"x".repeat(25)).is_err());
+    }
 
     #[test]
     fn new_tasks_default_to_pending_and_feature_unless_a_setting_says_otherwise() {

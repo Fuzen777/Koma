@@ -4,4 +4,8 @@ import type { AuthorType } from "./AuthorType";
 /**
  * Why a task was parked and what would justify picking it back up, saved as a structured comment.
  */
-export type DeferralNoteInput = { why_deferred: string | null, trigger: string | null, author: string, author_type: AuthorType, };
+export type DeferralNoteInput = { why_deferred: string | null, trigger: string | null, author: string, author_type: AuthorType, 
+/**
+ * Reasoning effort of the agent parking the task.
+ */
+reasoning_effort?: string, };

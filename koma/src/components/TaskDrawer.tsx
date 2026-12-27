@@ -58,6 +58,7 @@ import { projectNotificationTarget, taskNotificationTarget } from "../notificati
 import { MarkdownBody } from "./MarkdownBody"
 import { MarkdownEditor } from "./MarkdownEditor"
 import { EffortSelect } from "./EffortBadge"
+import { ReasoningEffortMeter } from "./ReasoningEffortMeter"
 import { ChangelogEntryField } from "./ChangelogEntryField"
 import { SimilarTasksSection } from "./SimilarTasksSection"
 import { TaskChecksSection } from "./TaskChecksSection"
@@ -1118,6 +1119,7 @@ function DrawerBody({
                           </span>
                         </span>
                         <span className="text-xs font-medium text-fg">{comment.author}</span>
+                        <ReasoningEffortMeter effort={comment.reasoning_effort} />
                       </div>
 
                       <span className="flex items-center gap-1.5">

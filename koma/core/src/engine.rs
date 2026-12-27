@@ -33,8 +33,8 @@ use crate::model::{
     MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary, ReorderTaskInput,
     SUBPROJECT_NONE, StatusGroup, SubprojectCounts, SubprojectDef, SubprojectDeletePreview,
     SubprojectTaskHandling, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord,
-    Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, subproject_id_from_name,
-    validate_priority,
+    Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, normalize_reasoning_effort,
+    subproject_id_from_name, validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::project_icons::{CachedIconEntry, cleanup_unused_imported_icons};
@@ -2139,6 +2139,7 @@ impl Engine {
                 author_type: input.author_type,
                 body,
                 files: Vec::new(),
+                reasoning_effort: input.reasoning_effort,
             },
         )
     }
@@ -2164,6 +2165,12 @@ impl Engine {
         } else {
             input.author.trim().to_string()
         };
+        let reasoning_effort = match input.author_type {
+            crate::model::AuthorType::Human => None,
+            crate::model::AuthorType::Agent => {
+                normalize_reasoning_effort(input.reasoning_effort.as_deref())?
+            }
+        };
 
         let row = self
             .db
@@ -2182,6 +2189,7 @@ impl Engine {
             created_at: now.clone(),
             updated_at: now.clone(),
             github_comment_id: None,
+            reasoning_effort,
         });
         if !input.files.is_empty() {
             crate::task_files::apply_task_file_inputs(
@@ -3480,6 +3488,7 @@ mod tests {
             trigger: trigger.map(str::to_string),
             author: "agent".to_string(),
             author_type: AuthorType::Agent,
+            reasoning_effort: None,
         };
         assert!(
             engine
@@ -3726,6 +3735,7 @@ mod tests {
                     author_type: AuthorType::Human,
                     body: format!("Follow-up on @{} later.", moved_src.task.id),
                     files: Vec::new(),
+                    reasoning_effort: None,
                 },
             )
             .unwrap();

@@ -15,7 +15,7 @@ use crate::error::{KomaError, KomaResult};
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
     MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
-    UpdateTaskInput,
+    UpdateTaskInput, normalize_reasoning_effort,
 };
 use crate::releases::{PublishReleaseInput, ReleaseKind, SaveReleaseDraftInput};
 use crate::signals::{NotifyInput, NotifyKind, WorkStopReason};
@@ -489,6 +489,8 @@ struct UpdateTaskArgs {
     comment_author: Option<String>,
     #[serde(default)]
     comment_author_type: Option<AuthorType>,
+    #[serde(default)]
+    comment_reasoning_effort: Option<String>,
 }
 
 fn deserialize_double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
@@ -519,6 +521,8 @@ struct AddCommentArgs {
     author: Option<String>,
     #[serde(default)]
     author_type: Option<AuthorType>,
+    #[serde(default)]
+    reasoning_effort: Option<String>,
     #[serde(default)]
     files: Vec<CommentFileArg>,
 }
@@ -786,6 +790,10 @@ fn resolve_explicit_project_uid(
 /// How agents should name themselves, shared by every tool that records an author.
 const AGENT_AUTHOR_HINT: &str = "Your model name, not your harness name (Gemini, not Antigravity). Include the version only if your system prompt or environment states it (Claude Opus 5.6); otherwise use the family name alone. Never guess a version.";
 
+/// How agents should report their reasoning effort. The server can't read it for them: its own
+/// environment is fixed when it starts, while the effort can change during a session.
+const REASONING_EFFORT_HINT: &str = "Reasoning effort you are running at, exactly as your environment or system prompt states it (e.g. low, medium, high, xhigh, max). In Claude Code, read it with `echo $CLAUDE_EFFORT` in the Bash tool. Omit it when unknown; never guess. This is not the task's size estimate (effort).";
+
 fn resolve_comment_author(author: Option<&str>, author_type: AuthorType) -> String {
     let default_author = match author_type {
         AuthorType::Human => "human",
@@ -956,6 +964,8 @@ fn dispatch_tool(
                     "Comment body cannot be empty".to_string(),
                 ));
             }
+            let reasoning_effort =
+                normalize_reasoning_effort(args.comment_reasoning_effort.as_deref())?;
             let project_uid =
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let before = engine.get_task(&args.id, project_uid.as_deref())?;
@@ -1002,6 +1012,7 @@ fn dispatch_tool(
                             AuthorType::Agent,
                         ),
                         author_type: AuthorType::Agent,
+                        reasoning_effort: reasoning_effort.clone(),
                     },
                 )?
             } else {
@@ -1018,6 +1029,7 @@ fn dispatch_tool(
                         author_type,
                         body,
                         files: Vec::new(),
+                        reasoning_effort,
                     },
                 )?
             } else {
@@ -1057,6 +1069,7 @@ fn dispatch_tool(
                     author_type,
                     body: args.body,
                     files,
+                    reasoning_effort: args.reasoning_effort,
                 },
             )?;
             Ok(serde_json::to_value(updated)?)
@@ -1566,7 +1579,8 @@ pub fn tool_definitions() -> Vec<Value> {
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
                     "comment": { "type": "string", "description": "Optional Markdown comment to append in the same call instead of calling koma_add_comment separately." },
                     "comment_author": { "type": "string", "description": AGENT_AUTHOR_HINT },
-                    "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." }
+                    "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." },
+                    "comment_reasoning_effort": { "type": "string", "description": REASONING_EFFORT_HINT }
                 },
                 "additionalProperties": false
             }
@@ -1584,6 +1598,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "project": { "type": "string", "description": "Optional project scope." },
                     "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." },
+                    "reasoning_effort": { "type": "string", "description": REASONING_EFFORT_HINT },
                     "files": {
                         "type": "array",
                         "description": "Optional files to link/create atomically with this comment.",
@@ -2613,7 +2628,8 @@ mod tests {
                 "id": "KOTO-001",
                 "status": "in_progress",
                 "comment": "Started work.",
-                "comment_author": "Gemini"
+                "comment_author": "Gemini",
+                "comment_reasoning_effort": "High"
             }),
         ));
         assert_eq!(updated["task"]["status"], "current");
@@ -2621,6 +2637,57 @@ mod tests {
         assert_eq!(updated["task"]["comments"].as_array().unwrap().len(), 1);
         assert_eq!(updated["task"]["comments"][0]["author"], "Gemini");
         assert_eq!(updated["task"]["comments"][0]["author_type"], "agent");
+        assert_eq!(updated["task"]["comments"][0]["reasoning_effort"], "high");
+
+        let rejected = tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({
+                "id": "KOTO-001",
+                "status": "review",
+                "comment": "Finished.",
+                "comment_reasoning_effort": "probably high"
+            }),
+        );
+        assert_eq!(rejected["isError"], true);
+        let unchanged = engine.get_task("KOTO-001", None).unwrap();
+        assert_eq!(unchanged.task.status, "current");
+
+        let commented = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_add_comment",
+            json!({ "id": "KOTO-001", "body": "Halfway.", "reasoning_effort": "max" }),
+        ));
+        assert_eq!(commented["task"]["comments"][1]["reasoning_effort"], "max");
+        let commented = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_add_comment",
+            json!({ "id": "KOTO-001", "body": "Effort unknown." }),
+        ));
+        assert!(
+            commented["task"]["comments"][2]
+                .get("reasoning_effort")
+                .is_none()
+        );
+        let commented = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_add_comment",
+            json!({
+                "id": "KOTO-001",
+                "body": "From a person.",
+                "author_type": "human",
+                "reasoning_effort": "high"
+            }),
+        ));
+        assert!(
+            commented["task"]["comments"][3]
+                .get("reasoning_effort")
+                .is_none()
+        );
 
         let parked = tool_payload(&tool_call(
             &engine,

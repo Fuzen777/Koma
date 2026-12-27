@@ -949,6 +949,7 @@ impl Engine {
                 created_at: now.clone(),
                 updated_at: now.clone(),
                 github_comment_id: None,
+                reasoning_effort: None,
             });
             task.updated_at = now;
             task.validate()?;

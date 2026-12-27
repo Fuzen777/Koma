@@ -705,6 +705,18 @@ export const strings = {
     notEstimated: "Not Estimated",
   },
 
+  reasoningEffort: {
+    label: "Reasoning Effort",
+    levels: {
+      minimal: "Minimal",
+      low: "Low",
+      medium: "Medium",
+      high: "High",
+      xhigh: "Extra High",
+      max: "Max",
+    } as Record<string, string>,
+  },
+
   prioritySlider: {
     lowest: "1 Lowest",
     highest: "10 Highest",

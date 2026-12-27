@@ -22,7 +22,7 @@ use koma_core::model::{
     MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, RemoveSubprojectInput,
     StatusGroup, SubprojectTaskHandling, SubprojectsPatch, SyncResolutionSummary, TaskDetail,
     TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateProjectInput,
-    UpdateSubprojectInput, UpdateTaskInput,
+    UpdateSubprojectInput, UpdateTaskInput, normalize_reasoning_effort,
 };
 use koma_core::signals::{NotifyInput, NotifyKind, WorkStopReason};
 use koma_core::similar::SimilarTasksQuery;
@@ -116,6 +116,10 @@ enum Command {
         /// Author category (`human` or `agent`).
         #[arg(long, value_enum, default_value_t = CliAuthorType::Human)]
         author_type: CliAuthorType,
+
+        /// Agents: the reasoning effort you are running at (e.g. high). Defaults to CLAUDE_EFFORT when set; omit it when unknown, never guess.
+        #[arg(long)]
+        reasoning_effort: Option<String>,
 
         /// Existing project file to link to the new comment (repeatable).
         #[arg(long = "file")]
@@ -861,6 +865,20 @@ struct UpdateArgs {
     /// Author of the Deferred comment: your model name, not your harness name.
     #[arg(long, default_value = "agent")]
     author: String,
+    /// Reasoning effort for the Deferred comment. Defaults to CLAUDE_EFFORT when set; omit it when unknown, never guess.
+    #[arg(long)]
+    reasoning_effort: Option<String>,
+}
+
+/// The environment variable Claude Code sets to its current effort level in shell commands.
+const CLAUDE_EFFORT_ENV: &str = "CLAUDE_EFFORT";
+
+/// The effort given by flag, or else the one the agent's environment states.
+fn agent_reasoning_effort(flag: Option<String>) -> Option<String> {
+    flag.or_else(|| {
+        let stated = std::env::var(CLAUDE_EFFORT_ENV).ok();
+        normalize_reasoning_effort(stated.as_deref()).ok().flatten()
+    })
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -1291,8 +1309,13 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
         lines.push(String::new());
         lines.push(format!("Comments ({}):", task.comments.len()));
         for comment in &task.comments {
+            let effort = comment
+                .reasoning_effort
+                .as_deref()
+                .map(|effort| format!(", {effort} effort"))
+                .unwrap_or_default();
             lines.push(format!(
-                "  - [{}] {} ({:?}): {}",
+                "  - [{}] {} ({:?}{effort}): {}",
                 comment.created_at, comment.author, comment.author_type, comment.body
             ));
         }
@@ -1624,6 +1647,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         trigger: args.trigger,
                         author: args.author,
                         author_type: AuthorType::Agent,
+                        reasoning_effort: agent_reasoning_effort(args.reasoning_effort),
                     },
                 )?
             } else {
@@ -1641,6 +1665,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             body,
             author,
             author_type,
+            reasoning_effort,
             files,
             new_files,
         } => {
@@ -1675,6 +1700,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     author_type: kind,
                     body,
                     files: comment_files,
+                    reasoning_effort: agent_reasoning_effort(reasoning_effort),
                 },
             )?;
             let human = format!(

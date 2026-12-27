@@ -8,4 +8,8 @@ export type Comment = { id: string, author: string, author_type: AuthorType, bod
 /**
  * GitHub comment ID once this comment was posted to the linked issue.
  */
-github_comment_id?: number, };
+github_comment_id?: number, 
+/**
+ * Reasoning effort the agent ran at (`low`, `high`, `xhigh`…), when its environment states it.
+ */
+reasoning_effort?: string, };

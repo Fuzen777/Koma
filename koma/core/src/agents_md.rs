@@ -22,6 +22,7 @@ pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 - Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
 - Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.
 - Sign comments and check runs with your model name, not your harness name (`Gemini`, not `Antigravity`). Include the version only if your system prompt or environment states it (`Claude Opus 5.6`); otherwise use the family name alone (`Claude`). Never guess a version.
+- Record your reasoning effort with each comment (`comment_reasoning_effort` on `koma_update_task`, `reasoning_effort` on `koma_add_comment`) only when your environment or system prompt states it. In Claude Code, run `echo $CLAUDE_EFFORT` in the Bash tool (the `koma` CLI reads it by itself there). Leave it out when unknown; never guess.
 - Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
 - Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
 - Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
@@ -610,6 +611,7 @@ mod tests {
         write_agents_md(root, with_note, None).unwrap();
         let updated = fs::read_to_string(root.join(AGENTS_MD_FILE)).unwrap();
         assert!(updated.contains("with your model name, not your harness name"));
+        assert!(updated.contains("Record your reasoning effort with each comment"));
         assert!(updated.contains("never commit unready backlog drafts"));
         assert!(updated.contains("Before committing, check all staged files"));
         assert!(updated.contains("- Keep this project note."));
