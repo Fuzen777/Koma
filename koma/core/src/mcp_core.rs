@@ -2533,7 +2533,7 @@ mod tests {
             .expect("improvement template headings");
         assert_eq!(
             improvement["headings"],
-            json!(["## Current", "## Proposed"])
+            json!(["## Goal", "## Current", "## Proposed"])
         );
         for non_structured in ["task", "chore", "docs"] {
             assert!(
@@ -2550,7 +2550,11 @@ mod tests {
         let (_, prime_text) =
             crate::prime::build_prime(&engine, &proj, None).expect("build_prime text");
         assert!(prime_text.contains("Structured Template Headings"));
-        assert!(prime_text.contains("- improvement: ## Current, ## Proposed"));
+        assert!(
+            prime_text.contains(
+                "- improvement: ## Goal, ## Current, ## Proposed (empty sections optional)"
+            )
+        );
 
         let defs = tool_definitions();
         for tool_name in ["koma_create_task", "koma_update_task"] {

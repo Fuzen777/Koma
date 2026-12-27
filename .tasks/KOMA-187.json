@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-187",
+  "aliases": [],
+  "title": "Goal as the First Section of the Improvement Template",
+  "description": "",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "e75cf313-9d21-467c-8458-18f55e0d16f7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n1. **Sections**: Goal, Current, Proposed. Blank sections are left out, as in the Bug template (KOMA-181).\n2. **Upgrade**: An unedited built-in Improvement template is updated; one the user edited is kept.\n\n**Current state**: `builtin_defaults.rs` holds the built-in templates and the versioned upgrade that KOMA-181 used for Bug.\n\n**Effort (`s`)**: Same shape as KOMA-181, with an upgrade test.",
+      "created_at": "2026-12-27T12:57:12Z",
+      "updated_at": "2026-12-27T12:57:12Z"
+    },
+    {
+      "id": "ab0e66ab-7e97-4a3c-a5c5-29c01ac6ca86",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Changes**: The built-in Improvement template is Goal, Current, Proposed, and leaves out blank sections. Existing setups get it on the next start unless the template was edited.\n- **Verification**: Rust formatting, Clippy and tests, type-check, ESLint and Vitest all passed, including upgrade tests for edited and unedited templates.",
+      "created_at": "2026-12-27T13:01:41Z",
+      "updated_at": "2026-12-27T13:01:41Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.1.172",
+  "done_version": "0.1.174",
+  "changelog_entry": "**Goal in Improvements** - The Improvement template now starts with a Goal box, and boxes left empty are no longer saved as blank headings.",
+  "created_at": "2026-12-27T09:19:39Z",
+  "updated_at": "2026-12-27T13:01:41Z",
+  "closed_at": "2026-12-27T13:01:41Z"
+}

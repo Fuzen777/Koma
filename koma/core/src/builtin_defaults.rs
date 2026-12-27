@@ -24,10 +24,14 @@ use crate::model::{
 /// 7: KOMA-184 (the global board view splits Status and Type columns into sub-groups).
 /// 8: KOMA-181 (Bug template starts with Context and leaves out empty sections).
 /// 9: KOMA-182 (Ongoing built-in label).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 9;
+/// 10: KOMA-187 (Improvement template starts with Goal and leaves out empty sections).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 10;
 
 /// The built-in Bug template's body before KOMA-181.
 const BUG_BODY_BEFORE_CONTEXT: &str = "## Steps to Reproduce\n\n## Expected\n\n## Actual\n";
+
+/// The built-in Improvement template's body before KOMA-187.
+const IMPROVEMENT_BODY_BEFORE_GOAL: &str = "## Current\n\n## Proposed\n";
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
@@ -39,7 +43,11 @@ pub fn default_global_templates() -> Vec<Template> {
             "Bug",
             &["Context", "Steps to Reproduce", "Expected", "Actual"],
         ),
-        ("improvement", "Improvement", &["Current", "Proposed"]),
+        (
+            "improvement",
+            "Improvement",
+            &["Goal", "Current", "Proposed"],
+        ),
         (
             "concern",
             "Concern",
@@ -67,7 +75,7 @@ pub fn default_global_templates() -> Vec<Template> {
                 .join("\n"),
             discard_untouched_body: !headings.is_empty(),
             enforce_structure: !headings.is_empty(),
-            allow_empty_headers: matches!(id, "bug" | "concern"),
+            allow_empty_headers: matches!(id, "bug" | "improvement" | "concern"),
             default_subproject: None,
         })
         .collect()
@@ -310,6 +318,22 @@ fn unlink_copied_board_views(settings: &mut AppSettings) {
     }
 }
 
+/// Gives a built-in template its current body when it still has the one it shipped with.
+fn refresh_unedited_template(settings: &mut AppSettings, id: &str, shipped_body: &str) {
+    if let Some(builtin) = default_global_templates()
+        .into_iter()
+        .find(|template| template.id == id)
+        && let Some(template) = settings
+            .global_templates
+            .iter_mut()
+            .find(|template| same(&template.id, id))
+        && template.body.trim() == shipped_body.trim()
+    {
+        template.body = builtin.body;
+        template.allow_empty_headers = builtin.allow_empty_headers;
+    }
+}
+
 /// Brings the global configuration, templates and board layouts up to the current built-ins.
 /// Returns whether anything changed; the caller saves the settings.
 pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
@@ -373,19 +397,12 @@ pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
     {
         concern.allow_empty_headers = true;
     }
-    // An edited Bug template is the user's own and stays as it is.
-    if from < 8
-        && let Some(builtin) = default_global_templates()
-            .into_iter()
-            .find(|template| template.id == "bug")
-        && let Some(bug) = settings
-            .global_templates
-            .iter_mut()
-            .find(|template| same(&template.id, "bug"))
-        && bug.body.trim() == BUG_BODY_BEFORE_CONTEXT.trim()
-    {
-        bug.body = builtin.body;
-        bug.allow_empty_headers = builtin.allow_empty_headers;
+    // An edited template is the user's own and stays as it is.
+    if from < 8 {
+        refresh_unedited_template(settings, "bug", BUG_BODY_BEFORE_CONTEXT);
+    }
+    if from < 10 {
+        refresh_unedited_template(settings, "improvement", IMPROVEMENT_BODY_BEFORE_GOAL);
     }
     if from < 6 {
         unlink_copied_board_views(settings);
@@ -733,39 +750,50 @@ mod tests {
         assert!(!upgrade_settings(&mut settings));
     }
 
-    #[test]
-    fn v8_upgrade_adds_context_to_an_unedited_bug_template_only() {
-        let upgraded_bug = |body: &str| {
-            let mut settings = AppSettings {
-                builtin_defaults_version: 7,
-                ..AppSettings::default()
-            };
-            let bug = settings
-                .global_templates
-                .iter_mut()
-                .find(|t| t.id == "bug")
-                .expect("built-in bug template exists");
-            bug.body = body.to_string();
-            bug.allow_empty_headers = false;
-            assert!(upgrade_settings(&mut settings));
-            settings
-                .global_templates
-                .into_iter()
-                .find(|t| t.id == "bug")
-                .unwrap()
+    fn upgraded_template(from: u32, id: &str, body: &str) -> Template {
+        let mut settings = AppSettings {
+            builtin_defaults_version: from,
+            ..AppSettings::default()
         };
+        let template = settings
+            .global_templates
+            .iter_mut()
+            .find(|t| t.id == id)
+            .expect("built-in template exists");
+        template.body = body.to_string();
+        template.allow_empty_headers = false;
+        assert!(upgrade_settings(&mut settings));
+        settings
+            .global_templates
+            .into_iter()
+            .find(|t| t.id == id)
+            .unwrap()
+    }
 
-        let unedited = upgraded_bug(BUG_BODY_BEFORE_CONTEXT);
-        assert!(
-            unedited
-                .body
-                .starts_with("## Context\n\n## Steps to Reproduce\n")
-        );
-        assert!(unedited.allow_empty_headers);
+    #[test]
+    fn upgrades_new_sections_into_unedited_templates_only() {
+        for (from, id, shipped_body, upgraded_start) in [
+            (
+                7,
+                "bug",
+                BUG_BODY_BEFORE_CONTEXT,
+                "## Context\n\n## Steps to Reproduce\n",
+            ),
+            (
+                9,
+                "improvement",
+                IMPROVEMENT_BODY_BEFORE_GOAL,
+                "## Goal\n\n## Current\n\n## Proposed\n",
+            ),
+        ] {
+            let unedited = upgraded_template(from, id, shipped_body);
+            assert!(unedited.body.starts_with(upgraded_start));
+            assert!(unedited.allow_empty_headers);
 
-        let edited = upgraded_bug("## Mine\n");
-        assert_eq!(edited.body, "## Mine\n");
-        assert!(!edited.allow_empty_headers);
+            let edited = upgraded_template(from, id, "## Mine\n");
+            assert_eq!(edited.body, "## Mine\n");
+            assert!(!edited.allow_empty_headers);
+        }
     }
 
     #[test]
