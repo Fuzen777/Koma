@@ -3,4 +3,4 @@
 /**
  * Basic application metadata shared across `koma-core`, `koma` CLI, and the Tauri shell.
  */
-export type AppMeta = { name: string, version: string, };
+export type AppMeta = { name: string, version: string, dataFolder: string, installStatus: string, dataLocation: string, otherDataFolder: string, canUseLocalData: boolean, readOnlyReason: string | null, };

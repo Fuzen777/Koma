@@ -119,6 +119,39 @@ impl Database {
             .map_err(|_| KomaError::Sqlite("Database mutex poisoned".to_string()))
     }
 
+    /// Flushes the WAL journal into `koma.db` before exit, update swap, or data move.
+    pub fn checkpoint(&self) {
+        if let Ok(conn) = self.lock_conn() {
+            let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+    }
+
+    /// Reads the persisted `update_mode` before the engine starts, defaulting cleanly on any error.
+    pub fn read_update_mode_readonly(db_path: &Path) -> crate::model::UpdateMode {
+        if !db_path.is_file() {
+            return crate::model::UpdateMode::default();
+        }
+        let Ok(conn) = Connection::open_with_flags(
+            db_path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        ) else {
+            return crate::model::UpdateMode::default();
+        };
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = ?1",
+                [APP_SETTINGS_KEY],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        raw.and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+            .and_then(|value| value.get("update_mode").cloned())
+            .and_then(|mode| serde_json::from_value::<crate::model::UpdateMode>(mode).ok())
+            .unwrap_or_default()
+    }
+
     /// Reads persisted `AppSettings` or returns `AppSettings::default()`.
     pub fn load_settings(&self) -> KomaResult<AppSettings> {
         let conn = self.lock_conn()?;

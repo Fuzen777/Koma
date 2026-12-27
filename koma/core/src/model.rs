@@ -1689,6 +1689,18 @@ pub enum NotificationCorner {
 }
 
 /// Global application settings stored in SQLite (`app_settings`).
+/// Global-only: how Koma checks for, downloads, and applies app updates.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum UpdateMode {
+    Manual,
+    #[default]
+    Notify,
+    Download,
+    Auto,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AppSettings {
@@ -1734,6 +1746,9 @@ pub struct AppSettings {
     /// Open What's New automatically after upgrading to a newer Koma version.
     #[serde(default = "default_true")]
     pub whats_new_auto_open: bool,
+    /// Global-only: how Koma checks for, downloads, and applies app updates.
+    #[serde(default)]
+    pub update_mode: UpdateMode,
     /// Hide empty Triage columns on the Status board by default (projects can override via `BoardViewPrefs`).
     #[serde(default = "default_true")]
     pub hide_empty_triage_column: bool,
@@ -1941,6 +1956,7 @@ impl Default for AppSettings {
             last_run_version: String::new(),
             whats_new_seen_version: String::new(),
             whats_new_auto_open: true,
+            update_mode: UpdateMode::default(),
             hide_empty_triage_column: true,
             project_sort: ProjectSort::default(),
             project_sort_exclude_pinned: true,
@@ -2374,7 +2390,26 @@ mod tests {
         assert!(settings.command_center_projects.is_empty());
         assert!(settings.keybinds.is_empty());
         assert_eq!(settings.new_task_shortcut, "ctrl+n");
+        assert_eq!(settings.update_mode, UpdateMode::Notify);
         assert_eq!(AppSettings::default().backdrop, BackdropMode::Off);
+    }
+
+    #[test]
+    fn update_mode_round_trips_all_variants() {
+        for mode in [
+            UpdateMode::Manual,
+            UpdateMode::Notify,
+            UpdateMode::Download,
+            UpdateMode::Auto,
+        ] {
+            let settings = AppSettings {
+                update_mode: mode,
+                ..AppSettings::default()
+            };
+            let json = serde_json::to_string(&settings).expect("serialize settings");
+            let decoded: AppSettings = serde_json::from_str(&json).expect("deserialize settings");
+            assert_eq!(decoded.update_mode, mode);
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { motion } from "motion/react"
-import { NotificationBell } from "@fuzen/ui/react"
+import { NotificationBell, TitleBarUpdateButton } from "@fuzen/ui/react"
+import type { UpdaterSnapshot } from "@fuzen/ui/core"
 import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react"
 import type { ThemeMode } from "../bindings/ThemeMode"
@@ -34,6 +35,10 @@ interface WindowTitleBarProps<TabId extends string> {
   onNewTask: () => void
   onOpenSearch: () => void
   onSetTheme: (mode: ThemeMode) => void
+  updater?: {
+    snapshot: UpdaterSnapshot | null
+    onClick: () => void
+  }
   notifications?: {
     unreadCount: number
     open: boolean
@@ -52,6 +57,7 @@ export function WindowTitleBar<TabId extends string>({
   onNewTask,
   onOpenSearch,
   onSetTheme,
+  updater,
   notifications,
 }: WindowTitleBarProps<TabId>) {
   const sidebarToggleLabel = sidebarCollapsed
@@ -164,6 +170,9 @@ export function WindowTitleBar<TabId extends string>({
       }
       right={
         <>
+          {updater ? (
+            <TitleBarUpdateButton snapshot={updater.snapshot} onClick={updater.onClick} />
+          ) : null}
           {notifications ? (
             <NotificationBell
               unreadCount={notifications.unreadCount}

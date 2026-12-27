@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use koma_core::AppMeta;
@@ -106,10 +107,27 @@ pub fn apply_theme(window: &tauri::WebviewWindow, theme: ThemeMode) {
     });
 }
 
+/// RAII guard tracking long-running sync/publish work so auto-updates wait until idle.
+struct BusyGuard(Arc<AtomicUsize>);
+
+impl BusyGuard {
+    fn enter(counter: &Arc<AtomicUsize>) -> Self {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Self(Arc::clone(counter))
+    }
+}
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// Shared Tauri application state holding the SQLite/file `Engine` and optional filesystem watcher.
 pub struct AppState {
     pub engine: Arc<Engine>,
     pub watcher: Mutex<Option<WorkspaceWatcher>>,
+    pub busy_ops: Arc<AtomicUsize>,
 }
 
 impl AppState {
@@ -125,8 +143,106 @@ impl AppState {
 const APP_CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 
 #[tauri::command]
-pub fn get_app_meta() -> AppMeta {
-    koma_core::app_meta()
+pub fn get_app_meta(
+    data_folder: State<'_, crate::DataFolder>,
+    location_meta: State<'_, crate::DataLocationMeta>,
+) -> AppMeta {
+    let mut meta = koma_core::app_meta();
+    let (install_status, can_use_local_data, read_only_reason) =
+        if koma_core::config::BuildKind::current() == koma_core::config::BuildKind::Development {
+            (
+                location_meta.install_status,
+                location_meta.can_use_local_data,
+                None,
+            )
+        } else if let Some(exe_path) = std::env::current_exe().ok()
+            && let Some(resolved) = koma_core::config::resolve_release_location_from_exe(&exe_path)
+        {
+            let writable = resolved.can_use_local_data;
+            let reason = (!writable)
+                .then(|| fuzen_launch::probe_writable(&resolved.app_root).err())
+                .flatten();
+            (resolved.install_status, writable, reason)
+        } else {
+            (
+                location_meta.install_status,
+                location_meta.can_use_local_data,
+                None,
+            )
+        };
+    meta.data_folder = data_folder.path.display().to_string();
+    meta.install_status = crate::install_status_key(install_status).to_string();
+    meta.data_location = crate::data_location_key(location_meta.data_location).to_string();
+    meta.other_data_folder = location_meta.other_data_folder.display().to_string();
+    meta.can_use_local_data = can_use_local_data;
+    meta.read_only_reason = read_only_reason;
+    meta
+}
+
+#[tauri::command]
+pub fn save_update_mode(
+    state: State<'_, AppState>,
+    mode: koma_core::model::UpdateMode,
+) -> Result<(), CommandError> {
+    let mut settings = state.engine.get_settings()?;
+    settings.update_mode = mode;
+    state.engine.save_settings(&settings)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_data_folder(
+    data_folder: State<'_, crate::DataFolder>,
+) -> Result<(), CommandError> {
+    tauri_plugin_opener::open_path(&data_folder.path, None::<&str>).map_err(opener_error)
+}
+
+#[tauri::command]
+pub fn move_data_location(
+    app: tauri::AppHandle,
+    meta: State<'_, crate::DataLocationMeta>,
+    to_local: bool,
+) -> Result<(), CommandError> {
+    if koma_core::config::BuildKind::current() == koma_core::config::BuildKind::Development {
+        return Err(CommandError {
+            code: "DEV_BUILD".to_string(),
+            message: "Moving the data folder is disabled in development builds.".to_string(),
+        });
+    }
+    let currently_local = meta.data_location == fuzen_launch::DataLocationKind::Local;
+    if to_local == currently_local {
+        return Ok(());
+    }
+    if to_local {
+        let exe = std::env::current_exe().map_err(|error| CommandError {
+            code: "IO_ERROR".to_string(),
+            message: error.to_string(),
+        })?;
+        let exe_dir = exe.parent().ok_or_else(|| CommandError {
+            code: "IO_ERROR".to_string(),
+            message: "Couldn't locate Koma's application folder.".to_string(),
+        })?;
+        let app_root = fuzen_launch::find_app_root(exe_dir, &koma_core::config::app_root_options());
+        if let Err(detail) = fuzen_launch::probe_writable(&app_root) {
+            return Err(CommandError {
+                code: "READ_ONLY".to_string(),
+                message: format!("Application folder is not writable: {detail}"),
+            });
+        }
+    }
+    let _ = tauri_plugin_window_state::AppHandleExt::save_window_state(
+        &app,
+        tauri_plugin_window_state::StateFlags::SIZE
+            | tauri_plugin_window_state::StateFlags::POSITION
+            | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+    );
+    crate::shutdown_runtime(&app);
+    fuzen_launch::restart_to_move(to_local, &[]).map_err(|error| CommandError {
+        code: "MOVE_FAILED".to_string(),
+        message: error.to_string(),
+    })?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -159,7 +275,7 @@ pub fn reveal_startup_window(
             .initial_reveal_done
             .swap(true, std::sync::atomic::Ordering::SeqCst)
     {
-        let _ = window.show();
+        let _ = tauri_plugin_fuzen_updater::restore_window_after_update(&window);
     }
 }
 
@@ -671,6 +787,7 @@ pub async fn github_sync(
     state: State<'_, AppState>,
     project_uid: String,
 ) -> Result<GithubSyncReport, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
     let report = state.engine.github_sync(&SystemGh, &project_uid)?;
     crate::tray::refresh_tray_status(&app);
     Ok(report)
@@ -682,6 +799,7 @@ pub async fn github_publish(
     id_or_alias: String,
     project_uid: Option<String>,
 ) -> Result<TaskRecord, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
     state
         .engine
         .github_publish(&SystemGh, &id_or_alias, project_uid.as_deref())
@@ -883,6 +1001,7 @@ pub async fn publish_release(
     project_uid: String,
     input: PublishReleaseInput,
 ) -> Result<PublishReleaseResult, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
     state
         .engine
         .publish_release(&project_uid, input)
@@ -895,6 +1014,7 @@ pub async fn update_published_release(
     project_uid: String,
     input: UpdatePublishedReleaseInput,
 ) -> Result<PublishReleaseResult, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
     state
         .engine
         .update_published_release(&project_uid, input)

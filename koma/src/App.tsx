@@ -9,11 +9,12 @@ import {
   type NotificationTarget,
   type WhatsNewMode,
 } from "@fuzen/ui/core"
-import { WhatsNewModal } from "@fuzen/ui/react"
+import { WhatsNewModal, useToast as useFuzenToast } from "@fuzen/ui/react"
 import changelogIcons from "virtual:fuzen-changelog-icons"
 import {
   formatApiError,
   openExternalUrl,
+  saveUpdateMode,
   showMainWindow,
   subscribeKomaEvents,
   takePendingStartupSignals,
@@ -45,7 +46,8 @@ import { TaskDrawer } from "./components/TaskDrawer"
 import { ProjectIcon, SubprojectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
 import { NotificationHistoryDrawer } from "@fuzen/ui/react"
-import { watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
+import { useFuzenUpdater, watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
+import { UpdaterContext } from "./UpdaterContext"
 import { NotificationProvider } from "./components/NotificationProvider"
 import { WindowTitleBar } from "./components/WindowTitleBar"
 import {
@@ -766,12 +768,100 @@ function KomaShell({
     markWhatsNewSeen()
   }, [markWhatsNewSeen])
 
+  const fuzenToast = useFuzenToast()
+  const updaterRef = useRef<ReturnType<typeof useFuzenUpdater> | null>(null)
+  const whatsNewAutoOpenRef = useRef(settings?.whats_new_auto_open ?? true)
+  useEffect(() => {
+    whatsNewAutoOpenRef.current = settings?.whats_new_auto_open ?? true
+  }, [settings?.whats_new_auto_open])
+
+  const updater = useFuzenUpdater({
+    onPersistMode: async (mode) => {
+      await saveUpdateMode(mode)
+      patchSettings.mutate({ update_mode: mode })
+    },
+    onReadyToast: (readyToast) => {
+      fuzenToast.show(readyToast)
+    },
+    onResultToast: (resultToast, result) => {
+      if (result.outcome === "updated" && whatsNewAutoOpenRef.current) {
+        return
+      }
+      fuzenToast.show(resultToast)
+    },
+    onOpenWhatsNew: openWhatsNewHistory,
+  })
+  useEffect(() => {
+    updaterRef.current = updater
+  }, [updater])
+
+  const safeApplyUpdate = useCallback(async () => {
+    const current = updaterRef.current
+    if (!current) return
+    if (current.snapshot?.phase === "available") {
+      await current.download()
+    }
+    await current.apply()
+  }, [])
+
+  const safeRepairInstall = useCallback(async () => {
+    const current = updaterRef.current
+    if (!current) return
+    await current.repairInstallation()
+  }, [])
+
+  const safeSwitchToPortable = useCallback(async () => {
+    const current = updaterRef.current
+    if (!current) return
+    await current.switchToPortable()
+  }, [])
+
+  const updaterContextValue = useMemo(
+    () => ({
+      controller: updater,
+      openOffer: updater.openOffer,
+      safeApplyUpdate,
+      safeRepairInstall,
+      safeSwitchToPortable,
+    }),
+    [updater, safeApplyUpdate, safeRepairInstall, safeSwitchToPortable],
+  )
+
+  const handleTitleBarUpdateClick = useCallback(() => {
+    const phase = updater.snapshot?.phase
+    if (phase === "ready") {
+      void safeApplyUpdate()
+      return
+    }
+    if (appMeta?.installStatus === "orphanedInstall" || (phase === "failed" && !updater.offerState)) {
+      setNav((prev) => selectTopLevelRoute(prev, "settings"))
+      return
+    }
+    updater.openOffer()
+  }, [updater, safeApplyUpdate, appMeta?.installStatus, setNav])
+
+  const [focusArrived, setFocusArrived] = useState(() => document.hasFocus())
+  const deferWhatsNew = Boolean(updater.shouldDeferWhatsNew) && !focusArrived
+  useEffect(() => {
+    if (!deferWhatsNew) return
+    const handleFocus = () => setFocusArrived(true)
+    window.addEventListener("focus", handleFocus, { once: true })
+    return () => window.removeEventListener("focus", handleFocus)
+  }, [deferWhatsNew])
+
   const previewRequested =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("whatsnew")
 
   const startupDecision = useMemo(() => {
-    if (!projectsLoaded || !settings || !appMeta || !changelogQuery.isSuccess || onboardingStep !== null) {
+    if (
+      deferWhatsNew ||
+      !projectsLoaded ||
+      !settings ||
+      !appMeta ||
+      !changelogQuery.isSuccess ||
+      onboardingStep !== null
+    ) {
       return null
     }
     if (previewRequested && allReleases.length > 0) {
@@ -792,6 +882,7 @@ function KomaShell({
     allReleases,
     appMeta,
     changelogQuery.isSuccess,
+    deferWhatsNew,
     initialLastRun,
     onboardingStep,
     previewRequested,
@@ -1619,6 +1710,7 @@ function KomaShell({
 
   return (
     <TaskHoverProvider tasks={allTasks} projects={projects}>
+      <UpdaterContext value={updaterContextValue}>
       <DoneGateHost />
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <div className="flex h-full flex-col">
@@ -1672,6 +1764,10 @@ function KomaShell({
           onNewTask={openNewTask}
           onOpenSearch={openCommandPalette}
           onSetTheme={handleSetTheme}
+          updater={{
+            snapshot: updater.snapshot,
+            onClick: handleTitleBarUpdateClick,
+          }}
           notifications={
             keepHistory
               ? {
@@ -1896,21 +1992,44 @@ function KomaShell({
           ) : null}
         </AnimatePresence>
 
-        <WhatsNewModal
-          open={whatsNewState.open}
-          mode={whatsNewState.mode}
-          appName={appMeta?.name ?? "Koma"}
-          appIcon={KOMA_APP_ICON_SVG}
-          repoUrl={KOMA_REPO_URL}
-          currentVersion={appMeta?.version ?? ""}
-          previousVersion={whatsNewState.previousVersion}
-          releases={whatsNewState.releases}
-          icons={changelogIcons}
-          manageTooltips={false}
-          onClose={closeWhatsNew}
-          onOpenHistory={openWhatsNewHistory}
-          onOpenExternal={(url) => void openExternalUrl(url)}
-        />
+        {updater.offerOpen && updater.offerState ? (
+          <WhatsNewModal
+            open
+            mode="offer"
+            appName={appMeta?.name ?? "Koma"}
+            appIcon={KOMA_APP_ICON_SVG}
+            repoUrl={KOMA_REPO_URL}
+            currentVersion={appMeta?.version ?? ""}
+            releases={updater.offerReleases}
+            offer={updater.offerState}
+            icons={changelogIcons}
+            manageTooltips={false}
+            onClose={updater.closeOffer}
+            onOpenExternal={(url) => void openExternalUrl(url)}
+            onInstallUpdate={() => {
+              updater.closeOffer()
+              void safeApplyUpdate()
+            }}
+            onCancelDownload={() => void updater.cancel()}
+            onRetryUpdate={() => void updater.download()}
+          />
+        ) : (
+          <WhatsNewModal
+            open={whatsNewState.open}
+            mode={whatsNewState.mode}
+            appName={appMeta?.name ?? "Koma"}
+            appIcon={KOMA_APP_ICON_SVG}
+            repoUrl={KOMA_REPO_URL}
+            currentVersion={appMeta?.version ?? ""}
+            previousVersion={whatsNewState.previousVersion}
+            releases={whatsNewState.releases}
+            icons={changelogIcons}
+            manageTooltips={false}
+            onClose={closeWhatsNew}
+            onOpenHistory={openWhatsNewHistory}
+            onOpenExternal={(url) => void openExternalUrl(url)}
+          />
+        )}
 
         <AnimatePresence>
           {deleteSubprojectTarget ? (
@@ -1974,6 +2093,7 @@ function KomaShell({
         ) : null}
       </div>
       </NewTaskLauncherContext.Provider>
+      </UpdaterContext>
     </TaskHoverProvider>
   )
 }

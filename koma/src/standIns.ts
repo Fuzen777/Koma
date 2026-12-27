@@ -205,6 +205,7 @@ function initialSettings(): AppSettings {
     last_run_version: "",
     whats_new_seen_version: "",
     whats_new_auto_open: true,
+    update_mode: "notify",
     hide_empty_triage_column: true,
     project_sort: "manual",
     project_sort_exclude_pinned: true,
@@ -810,6 +811,12 @@ export function standInAppMeta(): AppMeta {
   return {
     name: "Koma",
     version: "0.1.4",
+    dataFolder: "",
+    installStatus: "installed",
+    dataLocation: "appdata",
+    otherDataFolder: "",
+    canUseLocalData: false,
+    readOnlyReason: null,
   }
 }
 

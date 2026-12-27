@@ -52,5 +52,14 @@
         "type": "downloadBootstrapper"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERCOTVFMTkyMENBRDk5NjEKUldSaG1hME1rdUdWMjFhRHlENEZQNHR2TjhzRUNKS2w1eHB0SWJOV2lLUUJqa1ZJalh4MkxjUzQK",
+      "endpoints": [
+        "https://github.com/Fuzen777/Koma/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
   }
 }

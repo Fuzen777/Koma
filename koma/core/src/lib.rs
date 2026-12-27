@@ -38,6 +38,18 @@ use ts_rs::TS;
 pub struct AppMeta {
     pub name: String,
     pub version: String,
+    #[serde(default)]
+    pub data_folder: String,
+    #[serde(default)]
+    pub install_status: String,
+    #[serde(default)]
+    pub data_location: String,
+    #[serde(default)]
+    pub other_data_folder: String,
+    #[serde(default)]
+    pub can_use_local_data: bool,
+    #[serde(default)]
+    pub read_only_reason: Option<String>,
 }
 
 /// Returns application name and workspace crate version.
@@ -45,6 +57,12 @@ pub fn app_meta() -> AppMeta {
     AppMeta {
         name: "Koma".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
+        data_folder: String::new(),
+        install_status: String::new(),
+        data_location: String::new(),
+        other_data_folder: String::new(),
+        can_use_local_data: false,
+        read_only_reason: None,
     }
 }
 

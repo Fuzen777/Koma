@@ -62,6 +62,7 @@ import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
+import type { UpdateMode } from "./bindings/UpdateMode"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import {
@@ -196,6 +197,30 @@ export function formatApiError(error: unknown): string {
     return (error as { message: string }).message
   }
   return "An unexpected workspace error occurred."
+}
+
+/** Persists global `update_mode` (`manual`, `notify`, `download`, `auto`). */
+export async function saveUpdateMode(mode: UpdateMode): Promise<void> {
+  if (!isTauri()) return
+  await invoke("save_update_mode", { mode })
+}
+
+/** Opens Koma's active data folder in File Explorer. */
+export async function openDataFolder(): Promise<void> {
+  if (!isTauri()) return
+  await invoke("open_data_folder")
+}
+
+/** Restarts Koma to move its data folder between local `data\` and Windows AppData. */
+export async function moveDataLocation(toLocal: boolean): Promise<void> {
+  if (!isTauri()) return
+  await invoke("move_data_location", { toLocal })
+}
+
+/** GitHub release page URL for a given Koma version. */
+export function releasePageOf(version: string): string {
+  const clean = version.replace(/^v/i, "").trim()
+  return `https://github.com/Fuzen777/Koma/releases/tag/v${clean}`
 }
 
 export async function getAppMeta(): Promise<AppMeta> {

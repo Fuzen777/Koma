@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { Sparkles } from "lucide-react"
 import { playCompletionChime, playNotificationChime } from "@fuzen/ui/core"
-import { WhatsNewAboutRow } from "@fuzen/ui/react"
-import { formatApiError, sendTestNotification } from "../api"
+import { useQueryClient } from "@tanstack/react-query"
+import { DataLocationRow, WhatsNewAboutCard } from "@fuzen/ui/react"
+import { formatApiError, moveDataLocation, openDataFolder, openExternalUrl, releasePageOf, sendTestNotification } from "../api"
 import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { DesktopNotificationMode } from "../bindings/DesktopNotificationMode"
@@ -16,6 +17,7 @@ import { McpSetupCard } from "../components/McpSetupCard"
 import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { OnboardingStep } from "../onboarding"
 import { useAppMeta, useIsDevBuild, usePatchSettings, useSaveSettings, useSettings } from "../queries"
+import { useKomaUpdater } from "../UpdaterContext"
 import { KOMA_APP_ICON_SVG } from "../whatsNew"
 import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
@@ -591,9 +593,44 @@ export function SettingsView({
   /** True when newer release notes have not been opened or dismissed yet. */
   hasUnseenWhatsNew: boolean
 }) {
+  const queryClient = useQueryClient()
   const { data: meta } = useAppMeta()
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
+  const {
+    controller: updater,
+    openOffer,
+    safeApplyUpdate,
+    safeRepairInstall,
+    safeSwitchToPortable,
+  } = useKomaUpdater()
+  const [movingData, setMovingData] = useState(false)
+  const [dataLocationError, setDataLocationError] = useState<string | null>(null)
+
+  const handleMoveData = async (toLocal: boolean) => {
+    setDataLocationError(null)
+    setMovingData(true)
+    try {
+      await moveDataLocation(toLocal)
+    } catch (error) {
+      setDataLocationError(formatApiError(error))
+      setMovingData(false)
+    }
+  }
+
+  const handleOpenDataFolder = async () => {
+    setDataLocationError(null)
+    try {
+      await openDataFolder()
+    } catch (error) {
+      setDataLocationError(formatApiError(error))
+    }
+  }
+
+  const handleSwitchToPortable = async () => {
+    await safeSwitchToPortable()
+    await queryClient.invalidateQueries({ queryKey: ["appMeta"] })
+  }
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
@@ -664,7 +701,7 @@ export function SettingsView({
       {meta && settings ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-semibold text-fg">{strings.whatsNew.aboutHeading}</h2>
-          <WhatsNewAboutRow
+          <WhatsNewAboutCard
             appName={meta.name}
             appIcon={KOMA_APP_ICON_SVG}
             version={meta.version}
@@ -674,6 +711,41 @@ export function SettingsView({
             onToggleAutoOpen={(nextValue) =>
               patchSettings.mutate({ whats_new_auto_open: nextValue })
             }
+            updater={
+              updater?.snapshot
+                ? {
+                    snapshot: updater.snapshot,
+                    idleActivityDetail: strings.updater.idleActivityDetail,
+                    onCheckNow: () => void updater.checkNow(),
+                    onViewUpdate: openOffer,
+                    onDownloadAndInstall: () => void updater.download(),
+                    onCancelDownload: () => void updater.cancel(),
+                    onRestartToUpdate: () => void safeApplyUpdate(),
+                    onRetry: () => void updater.download(),
+                    onOpenReleasePage: () => {
+                      const target = updater.snapshot?.targetVersion
+                      if (target) void openExternalUrl(releasePageOf(target))
+                    },
+                    onSwitchToPortable: () => void handleSwitchToPortable(),
+                    onRepairInstallation: () => void safeRepairInstall(),
+                    onChangeMode: (mode) => void updater.setMode(mode),
+                  }
+                : undefined
+            }
+          />
+          <DataLocationRow
+            state={{
+              dataLocation: meta.dataLocation === "local" ? "local" : "appdata",
+              canUseLocalData: meta.canUseLocalData,
+              dataFolder: meta.dataFolder,
+              otherDataFolder: meta.otherDataFolder,
+              readOnlyReason: meta.readOnlyReason ?? null,
+            }}
+            busy={movingData}
+            error={dataLocationError}
+            openFolderLabel={strings.updater.openDataFolder}
+            onOpenFolder={() => void handleOpenDataFolder()}
+            onMoveData={(toLocal) => void handleMoveData(toLocal)}
           />
         </section>
       ) : null}

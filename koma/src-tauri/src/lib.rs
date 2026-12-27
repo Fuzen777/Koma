@@ -8,40 +8,216 @@ mod notifications;
 mod publish;
 mod tray;
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use koma_core::config::{BuildKind, resolve_data_dir};
+use koma_core::config::{
+    BuildKind, app_root_options, move_data_options, real_app_data_dir, resolve_data_dir,
+};
+use koma_core::db::Database;
 use koma_core::engine::Engine;
-use koma_core::model::BackdropMode;
+use koma_core::model::{BackdropMode, UpdateMode};
 use koma_core::watcher::WorkspaceWatcher;
-use tauri::{Manager, WebviewWindow, WindowEvent};
+use tauri::utils::config::AppDirectoriesOverride;
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WindowEvent};
 use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
-use tauri_plugin_window_state::StateFlags;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 const DB_FILE_NAME: &str = "koma.db";
 const NOTIFICATION_ICON_PNG: &[u8] = include_bytes!("../icons/128x128.png");
 
+/// Resolved data folder for the running build.
+pub(crate) struct DataFolder {
+    pub(crate) path: PathBuf,
+}
+
+/// Install status and data-location metadata shared between `get_app_meta` and `move_data_location`.
+pub(crate) struct DataLocationMeta {
+    pub(crate) other_data_folder: PathBuf,
+    pub(crate) data_location: fuzen_launch::DataLocationKind,
+    pub(crate) install_status: fuzen_launch::InstallStatus,
+    pub(crate) can_use_local_data: bool,
+}
+
+pub(crate) fn install_status_key(status: fuzen_launch::InstallStatus) -> &'static str {
+    match status {
+        fuzen_launch::InstallStatus::Installed => "installed",
+        fuzen_launch::InstallStatus::Portable => "portable",
+        fuzen_launch::InstallStatus::OrphanedInstall => "orphanedInstall",
+        fuzen_launch::InstallStatus::Other => "other",
+    }
+}
+
+pub(crate) fn data_location_key(location: fuzen_launch::DataLocationKind) -> &'static str {
+    match location {
+        fuzen_launch::DataLocationKind::Local => "local",
+        fuzen_launch::DataLocationKind::AppData => "appdata",
+    }
+}
+
+fn to_plugin_update_mode(mode: UpdateMode) -> tauri_plugin_fuzen_updater::UpdateMode {
+    match mode {
+        UpdateMode::Manual => tauri_plugin_fuzen_updater::UpdateMode::Manual,
+        UpdateMode::Notify => tauri_plugin_fuzen_updater::UpdateMode::Notify,
+        UpdateMode::Download => tauri_plugin_fuzen_updater::UpdateMode::Download,
+        UpdateMode::Auto => tauri_plugin_fuzen_updater::UpdateMode::Auto,
+    }
+}
+
+fn koma_swap_config() -> tauri_plugin_fuzen_updater::PortableSwapConfig {
+    tauri_plugin_fuzen_updater::PortableSwapConfig {
+        companion_paths: vec!["cli".to_owned()],
+        allow_locked_rename_paths: vec!["cli/koma.exe".to_owned()],
+        ..tauri_plugin_fuzen_updater::PortableSwapConfig::default()
+    }
+}
+
+pub(crate) fn shutdown_runtime(app: &AppHandle) {
+    app.fuzen_clear_notifications();
+    if let Some(state) = app.try_state::<commands::AppState>() {
+        if let Ok(mut watcher) = state.watcher.lock() {
+            watcher.take();
+        }
+        state.engine.checkpoint();
+    }
+}
+
 fn show_main_window_if_still_hidden(window: WebviewWindow) {
     thread::spawn(move || {
         thread::sleep(SHOW_WINDOW_FALLBACK_DELAY);
         if !window.is_visible().unwrap_or(true) {
-            let _ = window.show();
+            let _ = tauri_plugin_fuzen_updater::restore_window_after_update(&window);
         }
     });
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    let deelevate_opts =
+        fuzen_launch::DeelevateOptions::new().with_opt_out_flag("--quit-for-publish=");
+    if matches!(
+        fuzen_launch::try_deelevate_current_process(&deelevate_opts),
+        fuzen_launch::DeelevateOutcome::Relaunched
+    ) {
+        std::process::exit(0);
+    }
+
+    let args: Vec<String> = std::env::args().collect();
+    let is_quit_for_publish = publish::is_quit_request(&args);
+    if !is_quit_for_publish {
+        let _startup_args = tauri_plugin_fuzen_updater::handle_startup_args();
+    }
+
+    let build = BuildKind::current();
+    let (updates_dir, initial_update_mode, location_meta) = if build == BuildKind::Development {
+        let dev_dir = resolve_data_dir(build).unwrap_or_else(|_| PathBuf::from("data"));
+        let other = real_app_data_dir().unwrap_or_else(|| dev_dir.clone());
+        let mode = Database::read_update_mode_readonly(&dev_dir.join(DB_FILE_NAME));
+        (
+            dev_dir.join("updates"),
+            to_plugin_update_mode(mode),
+            DataLocationMeta {
+                other_data_folder: other,
+                data_location: fuzen_launch::DataLocationKind::AppData,
+                install_status: fuzen_launch::InstallStatus::Portable,
+                can_use_local_data: false,
+            },
+        )
+    } else {
+        let exe = std::env::current_exe().ok();
+        let app_root = exe
+            .as_deref()
+            .and_then(Path::parent)
+            .map(|dir| fuzen_launch::find_app_root(dir, &app_root_options()));
+        if let (Some(exe_path), Some(root), Some(app_data)) =
+            (exe.as_deref(), app_root.as_deref(), real_app_data_dir())
+        {
+            if !is_quit_for_publish {
+                let _ = fuzen_launch::migrate_legacy_portable_markers(root);
+                if let Some(move_req) = fuzen_launch::DataMoveRequest::parse_args(&args)
+                    && let Err(error) = fuzen_launch::move_data_for_restart(
+                        root,
+                        &app_data,
+                        move_req,
+                        &move_data_options(),
+                    )
+                {
+                    eprintln!("Couldn't move Koma's data folder: {error}");
+                }
+                let exe_name = exe_path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("Koma.exe");
+                tauri_plugin_fuzen_updater::cleanup_stale_files(
+                    root,
+                    exe_name,
+                    &["cli".to_owned()],
+                );
+            }
+            let resolved = fuzen_launch::resolve_data_location(root, &app_data, &[]);
+            if resolved.data_location == fuzen_launch::DataLocationKind::Local {
+                context.config_mut().app.app_directories_override =
+                    Some(AppDirectoriesOverride::Root(resolved.data_dir.clone()));
+            }
+            if !is_quit_for_publish {
+                let updates_dir = resolved.data_dir.join("updates");
+                let copy_kind = tauri_plugin_fuzen_updater::detect_copy_kind(root, &[]);
+                if tauri_plugin_fuzen_updater::apply_staged_on_startup(
+                    &updates_dir,
+                    exe_path,
+                    env!("CARGO_PKG_VERSION"),
+                    copy_kind,
+                    &koma_swap_config(),
+                ) {
+                    std::process::exit(0);
+                }
+            }
+            let mode = Database::read_update_mode_readonly(&resolved.data_dir.join(DB_FILE_NAME));
+            (
+                resolved.data_dir.join("updates"),
+                to_plugin_update_mode(mode),
+                DataLocationMeta {
+                    other_data_folder: resolved.other_data_dir,
+                    data_location: resolved.data_location,
+                    install_status: resolved.install_status,
+                    can_use_local_data: resolved.can_use_local_data,
+                },
+            )
+        } else {
+            let fallback = resolve_data_dir(build).unwrap_or_else(|_| PathBuf::from("data"));
+            let mode = Database::read_update_mode_readonly(&fallback.join(DB_FILE_NAME));
+            (
+                fallback.join("updates"),
+                to_plugin_update_mode(mode),
+                DataLocationMeta {
+                    other_data_folder: fallback.clone(),
+                    data_location: fuzen_launch::DataLocationKind::AppData,
+                    install_status: fuzen_launch::InstallStatus::Installed,
+                    can_use_local_data: false,
+                },
+            )
+        }
+    };
+
     let identifier = context.config().identifier.clone();
     tauri_plugin_fuzen_notifications::aumid::set_process_aumid(&identifier);
 
-    tauri::Builder::default()
+    let app_handle_slot: Arc<Mutex<Option<AppHandle>>> = Arc::new(Mutex::new(None));
+    let busy_slot = Arc::clone(&app_handle_slot);
+    let exit_slot = Arc::clone(&app_handle_slot);
+    let setup_slot = Arc::clone(&app_handle_slot);
+
+    let builder = tauri::Builder::default()
+        .manage(location_meta)
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|arg| arg == fuzen_launch::MOVE_DATA_FLAG) {
+                return;
+            }
             if publish::is_quit_request(&args) {
                 if publish::is_quit_request_for(&args, std::process::id()) {
                     tray::quit(app);
@@ -93,16 +269,52 @@ pub fn run() {
                     app.fuzen_clear_notifications();
                 }
             }
+        });
+
+    let updater_plugin = tauri_plugin_fuzen_updater::Builder::new()
+        .updates_dir(updates_dir)
+        .companion_paths(["cli"])
+        .allow_locked_rename_paths(["cli/koma.exe"])
+        .initial_mode(initial_update_mode)
+        .is_busy(move || {
+            let Ok(guard) = busy_slot.lock() else {
+                return false;
+            };
+            let Some(app) = guard.as_ref() else {
+                return false;
+            };
+            app.try_state::<commands::AppState>()
+                .is_some_and(|state| state.busy_ops.load(Ordering::SeqCst) > 0)
         })
-        .setup(|app| {
+        .on_before_exit(move || {
+            if let Ok(guard) = exit_slot.lock()
+                && let Some(app) = guard.as_ref()
+            {
+                let _ = app.save_window_state(
+                    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED,
+                );
+                shutdown_runtime(app);
+            }
+        });
+
+    let builder = updater_plugin.register(builder);
+
+    builder
+        .setup(move |app| {
             // The copy a publish asked to quit was already gone, so this launch has nothing to do.
             if publish::is_quit_request(std::env::args()) {
                 app.handle().exit(0);
                 return Ok(());
             }
+            if let Ok(mut guard) = setup_slot.lock() {
+                *guard = Some(app.handle().clone());
+            }
             let started_minimized = autostart::has_minimized_arg(std::env::args());
             let build = BuildKind::current();
             let data_dir = resolve_data_dir(build)?;
+            app.manage(DataFolder {
+                path: data_dir.clone(),
+            });
             let icon_file = data_dir.join("notification-icon.png");
             let _ = tauri_plugin_fuzen_notifications::aumid::register_windows_aumid(
                 &app.config().identifier,
@@ -138,6 +350,7 @@ pub fn run() {
             app.manage(commands::AppState {
                 engine,
                 watcher: Mutex::new(watcher),
+                busy_ops: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             });
             app.manage(tray::TrayRuntime::new(started_minimized));
 
@@ -161,6 +374,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_app_meta,
             commands::get_app_changelog,
+            commands::save_update_mode,
+            commands::open_data_folder,
+            commands::move_data_location,
             commands::effective_backdrop,
             commands::is_dev_build,
             commands::reveal_startup_window,
@@ -253,6 +469,11 @@ pub fn run() {
             commands::take_pending_startup_signals,
             notifications::send_test_notification,
         ])
-        .run(context)
-        .expect("error while running Koma desktop application");
+        .build(context)
+        .expect("error while building Koma desktop application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                shutdown_runtime(app);
+            }
+        });
 }

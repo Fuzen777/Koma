@@ -74,6 +74,11 @@ impl Engine {
         Ok(engine)
     }
 
+    /// Flushes SQLite WAL changes into `koma.db` before exit, update swap, or data move.
+    pub fn checkpoint(&self) {
+        self.db.checkpoint();
+    }
+
     /// Brings an older configuration up to Koma's current built-in defaults, once per change of
     /// them (KOMA-057, KOMA-091): the global configuration and templates, every reachable project,
     /// and tasks in a retired status or with a retired label. See `builtin_defaults`.

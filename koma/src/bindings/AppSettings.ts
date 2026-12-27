@@ -12,10 +12,8 @@ import type { SidebarActivityScope } from "./SidebarActivityScope";
 import type { StatusGroup } from "./StatusGroup";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
+import type { UpdateMode } from "./UpdateMode";
 
-/**
- * Global application settings stored in SQLite (`app_settings`).
- */
 export type AppSettings = { backdrop: BackdropMode, 
 /**
  * Color theme override; Auto follows the Windows app theme.
@@ -56,6 +54,10 @@ whats_new_seen_version: string,
  * Open What's New automatically after upgrading to a newer Koma version.
  */
 whats_new_auto_open: boolean, 
+/**
+ * Global-only: how Koma checks for, downloads, and applies app updates.
+ */
+update_mode: UpdateMode, 
 /**
  * Hide empty Triage columns on the Status board by default (projects can override via `BoardViewPrefs`).
  */

@@ -7,5 +7,5 @@
   ],
   "cargoLock": "koma/Cargo.toml",
   "build": { "command": "Scripts\\Koma - Build-Portable.cmd", "shell": "cmd" },
-  "publish": { "kind": "none" }
+  "publish": { "kind": "github-workflow", "workflow": "release.yml" }
 }

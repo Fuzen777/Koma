@@ -11,6 +11,7 @@ publish = false
 base64.workspace = true
 chrono.workspace = true
 dirs.workspace = true
+fuzen-launch.workspace = true
 notify.workspace = true
 regex.workspace = true
 rusqlite.workspace = true

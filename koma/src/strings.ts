@@ -579,6 +579,11 @@ export const strings = {
     viewChangelogTooltip: "View Changelog",
   },
 
+  updater: {
+    idleActivityDetail: "active GitHub syncs or release publishes",
+    openDataFolder: "Open Data Folder",
+  },
+
   agentsMd: {
     heading: "AGENTS.md",
     hint: "Koma's section in each project's AGENTS.md tells agents how to use Koma. Checked when Koma starts and when Settings opens.",
