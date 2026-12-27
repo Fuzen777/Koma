@@ -35,6 +35,11 @@ describe("global default board view", () => {
     expect(boardViewPrefsOf(settings, "legacy-type").group_by).toBeNull()
   })
 
+  it("splits Status and Type columns into sub-groups when nothing was ever chosen", () => {
+    const untouched = { board_views: {} } as unknown as AppSettings
+    expect(boardViewPrefsOf(untouched, "fresh").sub_grouped).toEqual(["status", "type"])
+  })
+
   it("keeps applying to everything a project did not change", () => {
     const own = withBoardViewPrefs(settings, "fresh", { collapsed_sub_groups: ["type:bug:done"] })
     const changed = {

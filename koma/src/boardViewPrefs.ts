@@ -20,7 +20,7 @@ export type ResolvedBoardViewPrefs = BoardViewPrefs &
 export const EMPTY_BOARD_VIEW_PREFS: ResolvedBoardViewPrefs = {
   group_by: null,
   custom_layout: null,
-  sub_grouped: [],
+  sub_grouped: ["status", "type"],
   sub_group_order: {},
   collapsed_sub_groups: [],
   sort: DEFAULT_SORT_PREFS,

@@ -21,7 +21,8 @@ use crate::model::{
 /// 4: KOMA-117 (Concern template allows empty headers).
 /// 5: KOMA-129 (Epic and Milestone built-in labels).
 /// 6: KOMA-180 (a project's board view keeps only what differs from the global one).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 6;
+/// 7: KOMA-184 (the global board view splits Status and Type columns into sub-groups).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 7;
 
 /// One built-in template per type. Section templates use Enforce Structure; Task, Chore and Docs
 /// are free text.
@@ -366,6 +367,12 @@ pub fn upgrade_settings(settings: &mut AppSettings) -> bool {
     if from < 6 {
         unlink_copied_board_views(settings);
     }
+    // A global view saved before the default changed would keep it from reaching new projects.
+    if from < 7
+        && let Some(global) = settings.default_board_view.as_mut()
+    {
+        global.sub_grouped = Some(vec![BoardGrouping::Status, BoardGrouping::Type]);
+    }
     retire_layout_statuses(&mut settings.board_custom_layout);
     for prefs in settings
         .board_views
@@ -670,6 +677,35 @@ mod tests {
         assert_eq!(views["older"].group_by, Some(BoardGrouping::Type));
         assert_eq!(views["bare"].sort, Some(SortPrefs::default()));
         assert_eq!(views["bare"].sub_grouped, Some(Vec::new()));
+        assert!(!upgrade_settings(&mut settings));
+    }
+
+    #[test]
+    fn v7_upgrade_turns_on_sub_groups_globally_and_leaves_saved_project_views_alone() {
+        let without_sub_groups = BoardViewPrefs {
+            sub_grouped: Some(Vec::new()),
+            ..BoardViewPrefs::default()
+        };
+        let mut settings = AppSettings {
+            builtin_defaults_version: 6,
+            default_board_view: Some(without_sub_groups.clone()),
+            ..AppSettings::default()
+        };
+        settings
+            .board_views
+            .insert("saved".to_string(), without_sub_groups.clone());
+
+        assert!(upgrade_settings(&mut settings));
+        assert_eq!(
+            settings
+                .default_board_view
+                .as_ref()
+                .unwrap()
+                .sub_grouped
+                .as_deref(),
+            Some([BoardGrouping::Status, BoardGrouping::Type].as_slice())
+        );
+        assert_eq!(settings.board_views["saved"], without_sub_groups);
         assert!(!upgrade_settings(&mut settings));
     }
 
