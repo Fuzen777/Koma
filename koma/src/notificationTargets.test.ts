@@ -54,7 +54,13 @@ describe("notificationTargets", () => {
     expect(parseNotificationTarget(whatsNewNotificationTarget("What's New"))).toEqual({
       kind: "whats-new",
     })
-    expect(parseNotificationTarget(settingsNotificationTarget("Review"))).toEqual({
+    expect(parseNotificationTarget(settingsNotificationTarget("Review", "setup"))).toEqual({
+      kind: "settings",
+      tab: "setup",
+    })
+    // Saved by versions without tabs, or naming a tab that no longer exists.
+    expect(parseNotificationTarget({ id: "settings", label: "Review" })).toEqual({ kind: "settings" })
+    expect(parseNotificationTarget({ id: "settings:gone", label: "Review" })).toEqual({
       kind: "settings",
     })
   })

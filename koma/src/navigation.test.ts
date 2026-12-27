@@ -14,6 +14,7 @@ import {
   selectProjectRoute,
   selectProjectSettingsRoute,
   selectProjectView,
+  selectSettingsRoute,
   selectSubprojectRoute,
   selectTopLevelRoute,
   setSubprojectFilter,
@@ -34,12 +35,21 @@ describe("navigation state", () => {
     nav = selectProjectRoute(nav, "proj-b")
     expect(nav.route).toEqual({ kind: "project", projectUid: "proj-b", tab: "board" })
 
-    nav = selectTopLevelRoute(nav, "settings")
+    nav = selectSettingsRoute(nav)
     expect(nav.route.kind).toBe("settings")
     expect(isProjectActive(nav.route, "proj-a")).toBe(false)
 
     nav = selectProjectRoute(nav, "proj-a")
     expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "list" })
+  })
+
+  it("reopens Settings on the last tab, unless a link names one", () => {
+    let nav = selectSettingsRoute(createInitialNavigationState())
+    expect(nav.settingsTab).toBe("general")
+    nav = selectSettingsRoute(nav, "about")
+    nav = selectSettingsRoute(selectTopLevelRoute(nav, "projects"))
+    expect(nav.route).toEqual({ kind: "settings" })
+    expect(nav.settingsTab).toBe("about")
   })
 
   it("treats the Projects page and a project's settings as one sidebar section", () => {
@@ -68,7 +78,7 @@ describe("navigation history", () => {
     const visit = (state: NavigationState, next: NavigationState) => recordNavigation(state, next)
     let nav = createInitialNavigationState()
     nav = visit(nav, selectProjectRoute(nav, "proj-a"))
-    nav = visit(nav, selectTopLevelRoute(nav, "settings"))
+    nav = visit(nav, selectSettingsRoute(nav))
     expect(canGoBack(nav)).toBe(true)
     expect(canGoForward(nav)).toBe(false)
 
@@ -150,7 +160,7 @@ describe("navigation history", () => {
     nav = recordNavigation(nav, selectProjectRoute(nav, "proj-a"))
     nav = recordNavigation(nav, selectProjectView(nav, "changelog"))
     expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "changelog" })
-    nav = recordNavigation(nav, selectTopLevelRoute(nav, "settings"))
+    nav = recordNavigation(nav, selectSettingsRoute(nav))
     nav = recordNavigation(nav, selectProjectRoute(nav, "proj-a"))
     expect(nav.route).toEqual({ kind: "project", projectUid: "proj-a", tab: "changelog" })
   })

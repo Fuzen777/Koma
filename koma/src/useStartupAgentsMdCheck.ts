@@ -74,7 +74,7 @@ export function useStartupAgentsMdCheck({
             title: strings.skills.autoRefreshedTitle,
             message: `${outdatedBefore - outdatedAfter} ${strings.skills.autoRefreshedBody} ${meta.version}.`,
             durationMs: 10000,
-            target: settingsNotificationTarget(strings.agentsMd.review),
+            target: settingsNotificationTarget(strings.agentsMd.review, "setup"),
             action: { label: strings.agentsMd.review, onClick: () => onReviewRef.current() },
           })
         }
@@ -112,7 +112,7 @@ export function useStartupAgentsMdCheck({
           title: strings.agentsMd.autoRefreshedTitle,
           message: `${outdated - stillOutdated} ${strings.agentsMd.autoRefreshedBody} ${meta.version}.`,
           durationMs: 10000,
-          target: settingsNotificationTarget(strings.agentsMd.review),
+          target: settingsNotificationTarget(strings.agentsMd.review, "setup"),
           action: { label: strings.agentsMd.review, onClick: () => onReviewRef.current() },
         })
       } else if (stillOutdated > 0) {
@@ -123,7 +123,7 @@ export function useStartupAgentsMdCheck({
             stillOutdated === 1 ? strings.agentsMd.outdatedOne : strings.agentsMd.outdatedMany
           }`,
           durationMs: 12000,
-          target: settingsNotificationTarget(strings.agentsMd.review),
+          target: settingsNotificationTarget(strings.agentsMd.review, "setup"),
           action: { label: strings.agentsMd.review, onClick: () => onReviewRef.current() },
         })
       }

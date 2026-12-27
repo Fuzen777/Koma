@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-188",
+  "aliases": [],
+  "title": "Split Settings Into Tabs",
+  "description": "## Current\n\nEverything in a flat list, grouped with boxes\n\n## Proposed\n\nTabbed settings, so cosmetics settings are clearly distinct from feature-based ones, and setup gets its own tab.\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "design",
+    "agent-ready"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "c3ca1c13-9566-496a-86b9-562e682b10e1",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n1. **Layout**: Tabs across the top, as in Tsundoku and Kotodama (lab `koma/settings-tabs-and-drop`, Option A).\n2. **Tabs**: General, Appearance, Notifications, Shortcuts, Setup, About.\n   - General: Board (Done cutoffs, Hide Empty Triage Column), Startup & System Tray.\n   - Appearance: theme and backdrop, Card Title Lines, button labels, sidebar badges, project icons.\n   - Setup: Run Setup Again, Tasks and Comments (Follow-Up Template, Your Comment Name), Agent and MCP Setup. Tasks and Comments is here at the user's request, since it is generally a one-time thing.\n   - About: version, What's New, updates, data location.\n3. **Opening**: Settings reopens on the last tab used until Koma restarts. Update notices open About; AGENTS.md notices open Setup.\n\n**Current state**: `SettingsView.tsx` is one scrolling page of cards; `PreferencesCard` holds most settings.\n\n**Effort (`m`)**: Mostly moving sections, plus the tab bar and opening the right tab from notices.",
+      "created_at": "2026-12-27T12:57:12Z",
+      "updated_at": "2026-12-27T12:57:12Z"
+    },
+    {
+      "id": "c487df7d-4888-4bb2-8e5d-6f0f855a93dd",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n- **Changes**: Six tabs as decided, with arrow, Home and End keys. Settings reopens on the last tab until Koma restarts. The title bar's update pill opens About when it needs attention; AGENTS.md and skill notices open Setup, also from desktop notifications.\n- **Verification**: All Rust and frontend checks passed. In the browser preview, every tab showed its settings, a changed setting was kept after leaving and returning, and the keys and the reopening worked. Not tried in the installed app; the update pill's link was not clicked.\n- **Decided autonomously**: The version button beside the Settings title is gone, since About shows the version and What's New. Unread release notes put a dot on the About tab instead.",
+      "created_at": "2026-12-27T13:16:07Z",
+      "updated_at": "2026-12-27T13:16:07Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "created_version": "0.1.172",
+  "done_version": "0.1.178",
+  "changelog_entry": "**Tabbed Settings** - Settings is now split into General, Appearance, Notifications, Shortcuts, Setup and About, and reopens on the tab you used last until Koma restarts.",
+  "created_at": "2026-12-27T09:20:23Z",
+  "updated_at": "2026-12-27T13:16:07Z",
+  "closed_at": "2026-12-27T13:16:07Z"
+}

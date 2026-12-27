@@ -10,6 +10,17 @@ export type ProjectViewTab =
 /** A section of a project's settings page that a route can scroll to. */
 export type ProjectSettingsSection = "subprojects"
 
+export const SETTINGS_TABS = [
+  "general",
+  "appearance",
+  "notifications",
+  "shortcuts",
+  "setup",
+  "about",
+] as const
+
+export type SettingsTab = (typeof SETTINGS_TABS)[number]
+
 export type Route =
   | { kind: "command-center" }
   | { kind: "project"; projectUid: string; tab: ProjectViewTab; subproject?: string }
@@ -34,6 +45,8 @@ export interface NavigationState {
   tabByProject: Record<string, ProjectViewTab>
   /** Subproject each project's Board and List are filtered to (`none` = tasks without one). */
   subprojectByProject?: Record<string, string | null>
+  /** Settings tab last used, kept until Koma restarts. */
+  settingsTab: SettingsTab
   /** Pages visited this session, for Back and Forward. */
   history?: NavigationHistory
 }
@@ -101,6 +114,7 @@ export function createInitialNavigationState(): NavigationState {
   return {
     route: { kind: "command-center" },
     tabByProject: {},
+    settingsTab: "general",
   }
 }
 
@@ -182,12 +196,17 @@ export function selectProjectView(
 
 export function selectTopLevelRoute(
   state: NavigationState,
-  kind: "command-center" | "projects" | "global-settings" | "templates" | "settings",
+  kind: "command-center" | "projects" | "global-settings" | "templates",
 ): NavigationState {
   return {
     ...state,
     route: { kind },
   }
+}
+
+/** Opens Settings on `tab`, or on the tab last used. */
+export function selectSettingsRoute(state: NavigationState, tab?: SettingsTab): NavigationState {
+  return { ...state, route: { kind: "settings" }, settingsTab: tab ?? state.settingsTab }
 }
 
 /** Opens a project's settings, scrolled to `section` when one is given. */

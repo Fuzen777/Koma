@@ -1121,7 +1121,6 @@ export const strings = {
     templatesEmptyBody: "Create global or project templates to speed up repetitive tasks.",
 
     settingsTitle: "Settings",
-    settingsSubtitle: "Appearance, board preferences, shortcuts, and agent tooling.",
     watchedFoldersHeading: "Watched Folders",
     watchedFoldersEmpty: "No watched parent folders configured yet.",
     addWatchedFolder: "Add Watched Folder…",
@@ -1617,10 +1616,25 @@ export const strings = {
     itemDeletedTitle: "Deleted",
     projectConfigSaveFailedTitle: "Could Not Save Project Config",
 
-    appearance: "Appearance",
     backdrop: "Backdrop",
     backdropModes: { mica: "Mica", acrylic: "Acrylic", off: "Off" },
-    preferencesHeading: "Preferences",
+    tabsLabel: "Settings Sections",
+    tabs: {
+      general: "General",
+      appearance: "Appearance",
+      notifications: "Notifications",
+      shortcuts: "Shortcuts",
+      setup: "Setup",
+      about: "About",
+    },
+    unseenWhatsNew: "New Release Notes",
+    boardHeading: "Board",
+    themeAndBackdropHeading: "Theme and Backdrop",
+    cardsAndButtonsHeading: "Cards and Buttons",
+    sidebarHeading: "Sidebar",
+    setupWizardHeading: "Setup Wizard",
+    setupWizardHint: "Add projects, set up your agents, and personalize Koma, step by step.",
+    tasksAndCommentsHeading: "Tasks and Comments",
     doneCutoffDaysHint: "Hide Done cards older than this many days on the Board (0 disables day limit).",
     doneCutoffLimitHint: "Maximum Done cards shown on the Board before linking to Archive.",
     cardTitleLinesLabel: "Card Title Lines",
@@ -1662,7 +1676,6 @@ export const strings = {
     },
     triageGlobalDefaultSummary: (hide: boolean) =>
       `Global default is currently ${hide ? "Hide When Empty" : "Always Show"}.`,
-    iconButtonsHeading: "Icon Buttons",
     alwaysShowButtonLabels: "Always Show Button Labels",
     alwaysShowButtonLabelsHint:
       "Keep text labels visible on compact toolbar and row icon buttons instead of collapsing them after hover.",

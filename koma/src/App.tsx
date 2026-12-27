@@ -64,6 +64,7 @@ import {
   setSubprojectFilter,
   selectProjectSettingsRoute,
   selectProjectView,
+  selectSettingsRoute,
   selectTopLevelRoute,
   type NavigationState,
   type ProjectViewTab,
@@ -743,7 +744,7 @@ function KomaShell({
   useStartupAgentsMdCheck({
     projectsLoaded,
     projectCount: projects.length,
-    onReview: () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
+    onReview: () => setNav((prev) => selectSettingsRoute(prev, "setup")),
   })
 
   const markWhatsNewSeen = useCallback(() => {
@@ -834,7 +835,7 @@ function KomaShell({
       return
     }
     if (appMeta?.installStatus === "orphanedInstall" || (phase === "failed" && !updater.offerState)) {
-      setNav((prev) => selectTopLevelRoute(prev, "settings"))
+      setNav((prev) => selectSettingsRoute(prev, "about"))
       return
     }
     updater.openOffer()
@@ -1206,7 +1207,7 @@ function KomaShell({
       "nav-archive": () => openProjectTab("archive"),
       "nav-projects": () => setNav((prev) => selectTopLevelRoute(prev, "projects")),
       "nav-templates": () => setNav((prev) => selectTopLevelRoute(prev, "templates")),
-      "nav-settings": () => setNav((prev) => selectTopLevelRoute(prev, "settings")),
+      "nav-settings": () => setNav((prev) => selectSettingsRoute(prev)),
       "nav-project-1": () => openProjectAtSlot(0),
       "nav-project-2": () => openProjectAtSlot(1),
       "nav-project-3": () => openProjectAtSlot(2),
@@ -1634,7 +1635,7 @@ function KomaShell({
         return
       }
       if (parsed.kind === "settings") {
-        setNav((prev) => selectTopLevelRoute(prev, "settings"))
+        setNav((prev) => selectSettingsRoute(prev, parsed.tab))
       }
     },
     [handleOpenTaskById, openProjectDivergence, openWhatsNewHistory, setNav],
@@ -1816,7 +1817,7 @@ function KomaShell({
               setNav((prev) => selectSubprojectRoute(prev, uid, subId))
             }
             onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
-            onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+            onSelectSettings={() => setNav((prev) => selectSettingsRoute(prev))}
             onRescanProjects={handleRescanProjects}
             onReorderProjects={(activeUid, overUid) =>
               handleReorderProjects(activeUid, overUid, sidebarActivityScope)
@@ -1871,6 +1872,8 @@ function KomaShell({
                 <TemplatesView projects={projects} />
               ) : route.kind === "settings" ? (
                 <SettingsView
+                  activeTab={rawNav.settingsTab}
+                  onSelectTab={(tab) => setNav((prev) => selectSettingsRoute(prev, tab))}
                   onOpenOnboarding={(step) => setOnboardingStep(step ?? "projects")}
                   onOpenWhatsNew={openWhatsNewHistory}
                   hasUnseenWhatsNew={hasUnseenChangelog}
@@ -1941,7 +1944,7 @@ function KomaShell({
               }
               onSelectChangelog={() => openProjectTab("changelog")}
               onSelectTemplates={() => setNav((prev) => selectTopLevelRoute(prev, "templates"))}
-              onSelectSettings={() => setNav((prev) => selectTopLevelRoute(prev, "settings"))}
+              onSelectSettings={() => setNav((prev) => selectSettingsRoute(prev))}
               onRescanProjects={handleRescanProjects}
               onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
               onOpenTask={handleOpenTaskById}
