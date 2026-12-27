@@ -9,13 +9,14 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use koma_core::agents_md::AgentsMdAction;
 use koma_core::changelog::ChangelogRange;
 use koma_core::checks::{
-    CheckGroup, CheckItem, CheckResult, CheckSections, CreateCheckInput, RecordRunInput,
-    UpdateCheckInput,
+    CheckFilter, CheckGroup, CheckItem, CheckResult, CheckSections, CreateCheckInput,
+    RecordRunInput, UpdateCheckInput,
 };
 use koma_core::config::{BuildKind, resolve_data_dir};
 use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
+use koma_core::mcp_replies::McpCheckSummary;
 use koma_core::model::{
     AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
     DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectTasks, Effort, MoveTaskInput,
@@ -588,7 +589,21 @@ enum ProjectsAction {
 #[derive(Debug, Subcommand)]
 enum CheckAction {
     /// List checks with their last run and the tasks still waiting on them.
-    List,
+    List {
+        /// Only checks linked to this task (ID or historical alias).
+        #[arg(long)]
+        task: Option<String>,
+        /// Only this check.
+        #[arg(long)]
+        check: Option<String>,
+        /// Only checks still waiting for a person: with `--task`, those that task still needs;
+        /// otherwise, those with linked tasks in Review.
+        #[arg(long)]
+        outstanding: bool,
+        /// With `--json`, include each check's sections and every run with its evidence.
+        #[arg(long)]
+        full: bool,
+    },
     /// Add a check.
     Add {
         /// Short Title Case name.
@@ -1919,9 +1934,24 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
             let (engine, cwd) = open_engine()?;
             let project = engine.resolve_project_for_cwd(&cwd, project_flag)?.uid;
             match action {
-                CheckAction::List => {
-                    let checks = engine.list_checks(&project)?;
-                    let human = if checks.is_empty() {
+                CheckAction::List {
+                    task,
+                    check,
+                    outstanding,
+                    full,
+                } => {
+                    let is_filtered = task.is_some() || outstanding;
+                    let checks = engine.find_checks(
+                        &project,
+                        &CheckFilter {
+                            task,
+                            check,
+                            outstanding_only: outstanding,
+                        },
+                    )?;
+                    let human = if checks.is_empty() && is_filtered {
+                        "No matching checks.".to_string()
+                    } else if checks.is_empty() {
                         "No checks yet.".to_string()
                     } else {
                         checks
@@ -1942,7 +1972,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                             .collect::<Vec<_>>()
                             .join("\n")
                     };
-                    RenderedOutput::from_data(checks, human)
+                    let listed: Vec<McpCheckSummary> = checks
+                        .into_iter()
+                        .map(|summary| McpCheckSummary::new(summary, full))
+                        .collect();
+                    RenderedOutput::from_data(listed, human)
                 }
                 CheckAction::Add {
                     title,

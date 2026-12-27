@@ -5,7 +5,7 @@
   "title": "Filter Manual Checks and Use Task Detail Checks in koma-work",
   "description": "## Goal\n\nEliminate the 87k–130k token per-call blowout from scanning every manual check in mature projects during `/koma-work` and ad-hoc agent runs.\n\n## Current\n\n`koma_list_checks` has no `task`, `outstanding_only`, or summary filter and returns every check in the project with full `sections` (50%), full `runs[]` history (19%), and a duplicated `last_run` copy (17%). On live data this is ~279 KB (~87k tokens) in Koma (138 checks) and ~418 KB (~130k tokens) in Tsundoku (200 checks). `koma-work` Step 1.5 also instructs agents to call `koma_list_checks` on every single task.\n\n## Proposed\n\n- Add `task`, `outstanding_only`, and summary/detail filtering options to `koma_list_checks`, omitting full `runs[]` history and duplicated `last_run` by default.\n- Include linked check summaries (ID, title, latest status, whether outstanding) directly in `koma_get_task`.\n- Update `koma/core/skills/koma-work/SKILL.md` so agents inspect linked checks from `koma_get_task` instead of calling `koma_list_checks` on every task.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "done",
   "priority": 9,
   "labels": [
     "agent-ready"
@@ -33,12 +33,23 @@
       "created_at": "2026-12-27T20:07:49Z",
       "updated_at": "2026-12-27T20:07:49Z",
       "reasoning_effort": "xhigh"
+    },
+    {
+      "id": "d0700759-84b9-4e62-aa6b-68113f17b9d5",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n> [!abstract] TL;DR\n> Listing this project's manual checks now takes about 31,000 characters instead of about 279,000, and an agent working on one task no longer needs that list at all.\n\n- **What changed**:\n  - Each listed check shows its title, linked tasks, the tasks still waiting, its last result and how many times it was run. Steps, evidence and run history come only on request.\n  - The list can be narrowed to one task, one check, or outstanding checks only. The command line has the same filters for its JSON output.\n  - \"Outstanding\" is defined in both places agents read: for one task, no person has passed the check yet; for the whole project, tasks in Review still waiting.\n  - The work skill now reads a task's checks from the task itself, and tells agents to read a check in full before changing its steps, because an edit replaces them all.\n- **Decided autonomously**:\n  - Asking for details adds fields to the same summary instead of returning a second format.\n  - Filtering by a task finds its project by itself, so it works wherever the agent was started.\n  - An unknown check or task gives an error rather than an empty list, so a typo is noticeable.\n  - The command line says \"No matching checks\" when a filter finds nothing.\n\n> [!note]- Technical Details\n> - **Implementation**: `CheckFilter` and `Engine::find_checks` in `koma/core/src/checks.rs`, sharing `is_linked_to` and `is_outstanding_for` with `task_checks`; `McpCheckSummary` and `McpCheckDetails` in `koma/core/src/mcp_replies.rs`; `task`, `check`, `outstanding_only` and `include_details` on `koma_list_checks`; `--task`, `--check`, `--outstanding` and `--full` on `koma check list`. `koma_get_task` and `koma_update_check` descriptions updated. `koma/core/skills/koma-work/SKILL.md` changed at Step 1.5 and Step 3.3, and the installed copy got the same edit.\n> - **Verification**: `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (304 passed, 1 ignored) and `npm run check` (322 passed) all succeeded. New tests cover the size with long evidence, old task IDs and each meaning of outstanding. Measured on this project's 138 checks: 31,239 characters for the full list, 177 for one check, 2,426 for one check with details. Version 0.2.3.\n\n> [!tip] **Now:** Verified locally — marked Done.",
+      "created_at": "2026-12-27T20:30:31Z",
+      "updated_at": "2026-12-27T20:30:31Z",
+      "reasoning_effort": "xhigh"
     }
   ],
   "effort": "s",
   "template": "improvement",
   "created_version": "0.2.0",
+  "done_version": "0.2.3",
+  "changelog_entry": "**Shorter Check Lists for Agents** - Agents can now list manual checks as short summaries and narrow them to one task, one check or those still waiting for you, instead of loading every step and result in the project.",
   "created_at": "2026-12-27T18:54:03Z",
-  "updated_at": "2026-12-27T20:07:49Z",
-  "closed_at": null
+  "updated_at": "2026-12-27T20:30:31Z",
+  "closed_at": "2026-12-27T20:30:31Z"
 }

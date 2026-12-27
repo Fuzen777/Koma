@@ -7,14 +7,14 @@ use serde_json::{Value, json};
 
 use crate::changelog::{ChangelogRange, ChangelogViewKind};
 use crate::checks::{
-    CheckResult, CheckSections, CreateCheckInput, RecordRunInput, RecordRunItemInput,
+    CheckFilter, CheckResult, CheckSections, CreateCheckInput, RecordRunInput, RecordRunItemInput,
     UpdateCheckInput,
 };
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::mcp_replies::{
-    McpCheckConfirmation, McpSimilarTask, McpTaskConfirmation, changed_task_fields,
-    created_task_fields, passed_fields, release_workspace_reply,
+    McpCheckConfirmation, McpCheckSummary, McpSimilarTask, McpTaskConfirmation,
+    changed_task_fields, created_task_fields, passed_fields, release_workspace_reply,
 };
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
@@ -724,6 +724,20 @@ struct PrimeArgs {
 }
 
 #[derive(Debug, Deserialize)]
+struct ListChecksArgs {
+    #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
+    task: Option<String>,
+    #[serde(default)]
+    check: Option<String>,
+    #[serde(default)]
+    outstanding_only: bool,
+    #[serde(default)]
+    include_details: bool,
+}
+
+#[derive(Debug, Deserialize)]
 struct OptionalProjectArgs {
     #[serde(default)]
     project: Option<String>,
@@ -1134,9 +1148,28 @@ fn dispatch_tool(
             }))
         }
         "koma_list_checks" => {
-            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
-            let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
-            Ok(serde_json::to_value(engine.list_checks(&project)?)?)
+            let args: ListChecksArgs = parse_tool_args(arguments)?;
+            let named_project =
+                resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
+            // A task names its own project, wherever the server was started.
+            let project = match (&args.task, named_project) {
+                (_, Some(project_uid)) => project_uid,
+                (Some(task_id), None) => engine.get_task(task_id, None)?.project_uid,
+                (None, None) => resolve_cwd_project(engine, default_cwd, args.project.as_deref())?,
+            };
+            let checks: Vec<McpCheckSummary> = engine
+                .find_checks(
+                    &project,
+                    &CheckFilter {
+                        task: args.task,
+                        check: args.check,
+                        outstanding_only: args.outstanding_only,
+                    },
+                )?
+                .into_iter()
+                .map(|summary| McpCheckSummary::new(summary, args.include_details))
+                .collect();
+            Ok(serde_json::to_value(checks)?)
         }
         "koma_create_check" => {
             let args: CreateCheckArgs = parse_tool_args(arguments.clone())?;
@@ -1543,7 +1576,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, files?: [{path, title, comment_id?, absolute_path, exists}]}; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
+            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}; checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1683,12 +1716,16 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_checks",
-            "description": "List the project's manual checks (things a person verifies in the real app), each with {check: {id, title, sections?, steps, expected, tasks, runs}, last_run, outstanding_for}. Runs may carry immutable item_results snapshots (passed/failed/untested) and quick_validated. outstanding_for lists linked tasks in Review still waiting for a human Passed run.",
+            "description": "List the project's manual checks (things a person verifies in the real app) as {id, title, tasks, outstanding_for, last_run: {result, author_type, ran_at} or null, run_count}. Prefer filtering by task or check: a mature project has hundreds. outstanding_for without task lists the linked tasks in Review still waiting for a human Passed run; with task it holds that task whenever it isn't Done and no person has passed the check since it entered Review (as outstanding in koma_get_task). include_details adds sections, steps, expected and every run with its evidence and item_results: fetch one check that way before changing its sections.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." }
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the task's project, else the CWD project)." },
+                    "task": { "type": "string", "description": "Only checks linked to this task (ID or historical alias)." },
+                    "check": { "type": "string", "description": "Only this check ID." },
+                    "outstanding_only": { "type": "boolean", "description": "Only checks with something in outstanding_for." },
+                    "include_details": { "type": "boolean", "description": "Add each check's sections, steps, expected and full run history." }
                 },
                 "additionalProperties": false
             }
@@ -1791,7 +1828,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_check",
-            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
+            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged, but sections replaces all of them: first read the check with koma_list_checks (check, include_details: true) and send back every item you keep. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
             "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
@@ -2953,6 +2990,88 @@ mod tests {
             json!({ "id": "KOTO-002", "status": "done" }),
         );
         assert_eq!(done["outstanding_checks"], json!(["Queue Order"]));
+    }
+
+    #[test]
+    fn check_lists_leave_out_steps_and_evidence_unless_asked() {
+        const CHECK_COUNT: usize = 20;
+        const MAX_CHARS_PER_CHECK: usize = 320;
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Sort the queue" }),
+        );
+        let evidence = "The run showed a long log. ".repeat(80);
+        for index in 0..CHECK_COUNT {
+            tool_payload(&tool_call(
+                &engine,
+                &proj,
+                "koma_create_check",
+                json!({
+                    "title": format!("Queue Order {index}"),
+                    "sections": { "main": [{ "items": [{ "text": "Open the queue and read it." }] }] },
+                    "tasks": if index == 0 { json!(["KOTO-001"]) } else { json!([]) },
+                    "run": { "result": "passed", "evidence": evidence }
+                }),
+            ));
+        }
+
+        let listed = tool_payload(&tool_call(&engine, &proj, "koma_list_checks", json!({})));
+        assert_eq!(listed.as_array().unwrap().len(), CHECK_COUNT);
+        let size = listed.to_string().len();
+        assert!(
+            size < CHECK_COUNT * MAX_CHARS_PER_CHECK,
+            "{size} characters for {CHECK_COUNT} checks"
+        );
+
+        // A task finds its checks wherever the server was started.
+        let linked = tool_payload(&tool_call(
+            &engine,
+            dir.path(),
+            "koma_list_checks",
+            json!({ "task": "koto-1", "outstanding_only": true }),
+        ));
+        let ran_at = linked[0]["last_run"]["ran_at"].clone();
+        assert_eq!(
+            linked,
+            json!([{
+                "id": "queue-order-0",
+                "title": "Queue Order 0",
+                "tasks": ["KOTO-001"],
+                "outstanding_for": ["KOTO-001"],
+                "last_run": { "result": "passed", "author_type": "agent", "ran_at": ran_at },
+                "run_count": 1
+            }])
+        );
+        let detail = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_get_task",
+            json!({ "id": "KOTO-001" }),
+        ));
+        assert_eq!(detail["checks"][0]["check_id"], "queue-order-0");
+        assert_eq!(detail["checks"][0]["outstanding"], true);
+
+        let full = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_list_checks",
+            json!({ "check": "queue-order-0", "include_details": true }),
+        ));
+        assert_eq!(full.as_array().unwrap().len(), 1);
+        assert_eq!(
+            full[0]["sections"]["main"][0]["items"][0]["text"],
+            "Open the queue and read it."
+        );
+        assert_eq!(full[0]["runs"][0]["evidence"], json!(evidence.trim()));
+        assert_eq!(full[0]["run_count"], 1);
     }
 
     #[test]

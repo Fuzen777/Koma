@@ -51,7 +51,7 @@ Re-query Koma at the start of every iteration instead of freezing a static upfro
    1. Tasks labeled `quick-win` first, ordered by `priority` descending.
    2. Remaining `agent-ready` tasks, ordered by `priority` descending.
    3. Tie-breakers (in order): unblocks other `agent-ready` tasks (`blocked_by` dependents) → smaller `effort` (`xs` → `s` → `m` → `l` → `xl`, unestimated last) → same `subproject` or code area as the just-finished task → `Pending` before `Triage` → board `order`.
-5. Fetch full details with `koma_get_task(id: ...)` — read the full description, every chronological comment (especially `## Design Decisions` from `/koma-grill`), attached files (`files[].absolute_path`), `subproject`, and resolved `@ID-###` mentions — and check linked manual checks via `koma_list_checks`.
+5. Fetch full details with `koma_get_task(id: ...)` — read the full description, every chronological comment (especially `## Design Decisions` from `/koma-grill`), attached files (`files[].absolute_path`), `subproject`, resolved `@ID-###` mentions, and its linked manual checks (`checks[]`: `check_id`, `title`, `last_run`, `outstanding`). Don't list the project's checks for this.
 
 ## Step 2: Sanity Check & Claim
 
@@ -67,7 +67,7 @@ Re-query Koma at the start of every iteration instead of freezing a static upfro
 2. **Retry Circuit Breaker**: Cap fix attempts on the same root build, lint, or test failure at **2 focused diagnostic passes**. If it still fails — or hits an environment/tooling block you cannot resolve (such as a missing SDK or a pre-existing broken test suite) — defer via Step 4 rather than looping or shipping broken code.
 3. **Verification**:
    - Run the project's tests, linter, and typecheck/build with hard timeout ceilings (per `AGENTS.md`) so stalled processes fail loudly.
-   - Follow `AGENTS.md`'s check rule: never create a manual check for something you can verify yourself. If human, visual, hardware, or in-game verification is genuinely required (or a linked manual check already exists), create or update it using structured `sections` (`main` core items + optional `sub` edge cases, with optional subheaders and inline `expected`) via `koma_create_check` / `koma_update_check` / `koma_link_check` and record your automated evidence via `koma_record_check_run`.
+   - Follow `AGENTS.md`'s check rule: never create a manual check for something you can verify yourself. If human, visual, hardware, or in-game verification is genuinely required (or a linked manual check already exists), create or update it using structured `sections` (`main` core items + optional `sub` edge cases, with optional subheaders and inline `expected`) via `koma_create_check` / `koma_update_check` / `koma_link_check` and record your automated evidence via `koma_record_check_run`. Before changing an existing check's `sections`, read that one check in full with `koma_list_checks(check: "<id>", include_details: true)` (CLI: `koma check list --check <id> --full --json`) and send back everything you keep: an edit replaces all of its sections.
 
 ## Step 4: Defer a Load-Bearing Blocker
 

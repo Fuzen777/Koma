@@ -1152,4 +1152,29 @@ fn cli_structured_check_add_and_update() {
         updated["sections"]["main"][0]["items"][0]["expected"],
         "Clears review"
     );
+
+    run_koma(&data_dir, &proj, &["create", "Split inbox", "--json"]);
+    run_koma(&data_dir, &proj, &["check", "add", "Unlinked", "--json"]);
+    run_koma(
+        &data_dir,
+        &proj,
+        &["check", "link", &check_id, "CHK-001", "--json"],
+    );
+    let list = |extra: &[&str]| {
+        let mut args = vec!["check", "list", "--json"];
+        args.extend_from_slice(extra);
+        run_koma(&data_dir, &proj, &args)
+    };
+    let all = list(&[]);
+    assert_eq!(all.as_array().unwrap().len(), 2);
+    assert!(all[0].get("runs").is_none() && all[0].get("sections").is_none());
+    assert!(list(&["--outstanding"]).as_array().unwrap().is_empty());
+    let linked = list(&["--task", "CHK-001", "--outstanding"]);
+    assert_eq!(linked[0]["id"], json!(check_id));
+    assert_eq!(linked[0]["outstanding_for"], json!(["CHK-001"]));
+    assert!(linked[0]["last_run"].is_null());
+    let full = list(&["--check", &check_id, "--full"]);
+    assert_eq!(full.as_array().unwrap().len(), 1);
+    assert_eq!(full[0]["sections"]["main"][0]["header"], "Core");
+    assert_eq!(full[0]["runs"], json!([]));
 }

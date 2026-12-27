@@ -5,7 +5,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::checks::{Check, CheckGroup, CheckItemStatus, CheckResult, CheckRun};
+use crate::checks::{
+    Check, CheckGroup, CheckItemStatus, CheckResult, CheckRun, CheckSections, CheckSummary,
+};
 use crate::error::KomaResult;
 use crate::model::{AuthorType, ResolvedTaskFile, StatusGroup, Task, TaskRecord};
 use crate::releases::{ReleaseKind, ReleaseRecord, ReleaseStatus, ReleaseWorkspace};
@@ -169,6 +171,52 @@ impl From<&CheckRun> for McpCheckRun {
             result: run.result,
             author_type: run.author_type,
             ran_at: run.ran_at.clone(),
+        }
+    }
+}
+
+/// What a check listing leaves out unless details are asked for.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct McpCheckDetails {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sections: Option<CheckSections>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub steps: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub expected: String,
+    /// Runs with their evidence, oldest first.
+    pub runs: Vec<CheckRun>,
+}
+
+/// A manual check in a listing.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct McpCheckSummary {
+    pub id: String,
+    pub title: String,
+    pub tasks: Vec<String>,
+    pub outstanding_for: Vec<String>,
+    pub last_run: Option<McpCheckRun>,
+    pub run_count: usize,
+    #[serde(flatten)]
+    pub details: Option<McpCheckDetails>,
+}
+
+impl McpCheckSummary {
+    pub fn new(summary: CheckSummary, include_details: bool) -> Self {
+        let check = summary.check;
+        Self {
+            last_run: check.runs.last().map(McpCheckRun::from),
+            run_count: check.runs.len(),
+            id: check.id,
+            title: check.title,
+            tasks: check.tasks,
+            outstanding_for: summary.outstanding_for,
+            details: include_details.then_some(McpCheckDetails {
+                sections: check.sections,
+                steps: check.steps,
+                expected: check.expected,
+                runs: check.runs,
+            }),
         }
     }
 }

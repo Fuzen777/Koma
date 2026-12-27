@@ -198,6 +198,16 @@ pub struct TaskCheckStatus {
     pub outstanding: bool,
 }
 
+/// Narrows a check listing; filters combine.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CheckFilter {
+    /// Only checks linked to this task (ID or alias).
+    pub task: Option<String>,
+    /// Only this check.
+    pub check: Option<String>,
+    pub outstanding_only: bool,
+}
+
 /// Outstanding check across projects, for the Command Center's Needs Testing bucket.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -580,6 +590,22 @@ fn write_check(project_root: &Path, check: &Check) -> KomaResult<()> {
     Ok(())
 }
 
+/// Whether the check is linked to the task, under its current ID or a previous one.
+fn is_linked_to(check: &Check, record: &TaskRecord) -> bool {
+    check.tasks.iter().any(|linked| {
+        std::iter::once(&record.task.id)
+            .chain(&record.task.aliases)
+            .any(|id| same_id(linked, id))
+    })
+}
+
+/// A task's own view of a linked check: it isn't Done, and no human Passed run came since it
+/// entered Review (or ever, before that).
+fn is_outstanding_for(check: &Check, record: &TaskRecord) -> bool {
+    record.status_group != StatusGroup::Done
+        && !human_passed_since(check, record.task.review_since.as_deref())
+}
+
 /// Whether a human Passed run happened after `since` (or ever, when `since` is unknown).
 fn human_passed_since(check: &Check, since: Option<&str>) -> bool {
     check.runs.iter().any(|run| {
@@ -656,6 +682,35 @@ impl Engine {
             .collect())
     }
 
+    /// The project's checks that match `filter`. Filtered by task, `outstanding_for` holds that task
+    /// when the check is outstanding in its details (see `task_checks`); otherwise it lists the
+    /// tasks in Review still waiting, as in `list_checks`.
+    pub fn find_checks(
+        &self,
+        project_uid: &str,
+        filter: &CheckFilter,
+    ) -> KomaResult<Vec<CheckSummary>> {
+        let mut found = self.list_checks(project_uid)?;
+        if let Some(check_id) = &filter.check {
+            let (_, check) = self.load_check(project_uid, check_id)?;
+            found.retain(|summary| summary.check.id == check.id);
+        }
+        if let Some(task_id) = &filter.task {
+            let record = self.get_task(task_id, Some(project_uid))?;
+            found.retain(|summary| is_linked_to(&summary.check, &record));
+            for summary in &mut found {
+                summary.outstanding_for = is_outstanding_for(&summary.check, &record)
+                    .then(|| record.task.id.clone())
+                    .into_iter()
+                    .collect();
+            }
+        }
+        if filter.outstanding_only {
+            found.retain(|summary| !summary.outstanding_for.is_empty());
+        }
+        Ok(found)
+    }
+
     /// Outstanding checks in every project (Needs Testing).
     pub fn outstanding_checks(&self) -> KomaResult<Vec<OutstandingCheck>> {
         let mut out = Vec::new();
@@ -679,24 +734,14 @@ impl Engine {
     /// The checks linked to one task, with whether each is still outstanding for it.
     pub fn task_checks(&self, record: &TaskRecord) -> KomaResult<Vec<TaskCheckStatus>> {
         let root = self.project_root(&record.project_uid)?;
-        let ids: Vec<&String> = std::iter::once(&record.task.id)
-            .chain(&record.task.aliases)
-            .collect();
-        let is_done = record.status_group == StatusGroup::Done;
         Ok(read_checks(&root)
             .into_iter()
-            .filter(|check| {
-                check
-                    .tasks
-                    .iter()
-                    .any(|t| ids.iter().any(|id| same_id(t, id)))
-            })
+            .filter(|check| is_linked_to(check, record))
             .map(|check| TaskCheckStatus {
                 check_id: check.id.clone(),
                 title: check.title.clone(),
                 last_run: check.runs.last().cloned(),
-                outstanding: !is_done
-                    && !human_passed_since(&check, record.task.review_since.as_deref()),
+                outstanding: is_outstanding_for(&check, record),
             })
             .collect())
     }
@@ -1097,7 +1142,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::model::{CreateTaskInput, UpdateTaskInput};
+    use crate::model::{CreateTaskInput, MoveTaskInput, UpdateTaskInput};
 
     #[test]
     fn checks_are_outstanding_until_a_human_passes_them_after_review() {
@@ -1194,6 +1239,121 @@ mod tests {
         assert!(unlinked.tasks.is_empty());
         engine.delete_check(&tsun.uid, &check.id).unwrap();
         assert!(engine.list_checks(&tsun.uid).unwrap().is_empty());
+    }
+
+    #[test]
+    fn check_filters_match_old_task_ids_and_follow_each_meaning_of_outstanding() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let koma = engine
+            .init_project(&temp.path().join("Koma"), "Koma", "KOMA")
+            .unwrap();
+        let tsun = engine
+            .init_project(&temp.path().join("Tsundoku"), "Tsundoku", "TSUN")
+            .unwrap();
+        let started_elsewhere = engine
+            .create_task(CreateTaskInput {
+                project_uid: koma.uid.clone(),
+                title: "Browser drop".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        let old_id = started_elsewhere.task.id;
+        let task_id = engine
+            .move_task(MoveTaskInput {
+                task_id: old_id.clone(),
+                target_project_uid: tsun.uid.clone(),
+                rewrite_mentions: false,
+            })
+            .unwrap()
+            .new_id;
+        for (title, tasks) in [
+            ("Drag a Link", vec![task_id.clone()]),
+            ("Resize the Window", Vec::new()),
+        ] {
+            engine
+                .create_check(
+                    &tsun.uid,
+                    CreateCheckInput {
+                        title: title.to_string(),
+                        steps: Some("Try it.".to_string()),
+                        tasks: Some(tasks),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        let find = |filter: CheckFilter| {
+            engine
+                .find_checks(&tsun.uid, &filter)
+                .unwrap()
+                .into_iter()
+                .map(|summary| (summary.check.id, summary.outstanding_for))
+                .collect::<Vec<_>>()
+        };
+        let for_task = |outstanding_only: bool| CheckFilter {
+            task: Some(old_id.clone()),
+            outstanding_only,
+            ..Default::default()
+        };
+        let all_outstanding = CheckFilter {
+            outstanding_only: true,
+            ..Default::default()
+        };
+        let waiting = vec![("drag-a-link".to_string(), vec![task_id.clone()])];
+
+        assert_eq!(find(CheckFilter::default()).len(), 2);
+        assert_eq!(
+            find(CheckFilter {
+                check: Some("Resize-The-Window".to_string()),
+                ..Default::default()
+            }),
+            vec![("resize-the-window".to_string(), Vec::new())]
+        );
+
+        // The task isn't in Review yet: its own view already waits for a person, the project's
+        // list doesn't.
+        assert_eq!(find(for_task(false)), waiting);
+        assert_eq!(find(for_task(true)), waiting);
+        assert!(find(all_outstanding.clone()).is_empty());
+
+        let set_status = |status: &str| {
+            engine
+                .update_task(
+                    &task_id,
+                    None,
+                    UpdateTaskInput {
+                        status: Some(status.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        };
+        let reviewed = set_status("review");
+        assert!(engine.task_checks(&reviewed).unwrap()[0].outstanding);
+        assert_eq!(find(for_task(true)), waiting);
+        assert_eq!(find(all_outstanding.clone()), waiting);
+
+        // A Done task keeps its checks but waits for none.
+        set_status("done");
+        assert_eq!(
+            find(for_task(false)),
+            vec![("drag-a-link".to_string(), Vec::new())]
+        );
+        assert!(find(for_task(true)).is_empty());
+        assert!(find(all_outstanding).is_empty());
+
+        assert!(
+            engine
+                .find_checks(
+                    &tsun.uid,
+                    &CheckFilter {
+                        check: Some("missing".to_string()),
+                        ..Default::default()
+                    },
+                )
+                .is_err()
+        );
     }
 
     #[test]
