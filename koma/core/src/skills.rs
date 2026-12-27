@@ -541,7 +541,8 @@ mod tests {
         let work_path =
             target_skill_path(home.path(), SkillTargetId::Agents, BundledSkillId::KomaWork);
         fs::create_dir_all(work_path.parent().unwrap()).expect("agents work dir");
-        let crlf_content = KOMA_WORK_SKILL_MD.replace('\n', "\r\n");
+        let crlf_content = apply_line_ending(KOMA_WORK_SKILL_MD, "\r\n");
+        assert!(!crlf_content.contains("\r\r\n"));
         fs::write(&work_path, &crlf_content).expect("write crlf skill");
 
         let after_crlf = inspect_bundled_skills(home.path(), Some(backups.path()), None);
