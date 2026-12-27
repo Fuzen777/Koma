@@ -384,7 +384,7 @@ function initialTasks(): TaskRecord[] {
         comments: [
           {
             id: "c-koto-1",
-            author: "claude-code",
+            author: "Claude",
             author_type: "agent",
             body: "Reset audio client cleanly on sample-rate mismatch and added unit test coverage. Ready for listening review.",
             created_at: "2026-11-27T18:15:00Z",
@@ -579,7 +579,7 @@ function initialTasks(): TaskRecord[] {
         comments: [
           {
             id: "c-tsun-1",
-            author: "codex",
+            author: "GPT",
             author_type: "agent",
             body: "Updated parser fallback when uploader omits chapter end timestamps.",
             created_at: "2026-11-27T17:40:00Z",
@@ -933,6 +933,7 @@ const STAND_IN_AGENTS_MD_BODY = [
   "",
   "- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.",
   "- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.",
+  "- Sign comments and check runs with your model name, not your harness name (`Gemini`, not `Antigravity`). Include the version only if your system prompt or environment states it (`Claude Opus 5.6`); otherwise use the family name alone (`Claude`). Never guess a version.",
   "- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.",
   "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
   "- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.",

@@ -77,7 +77,7 @@ When a task hits a load-bearing decision or unresolvable blocker, hand it back c
 2. **Update Koma atomically** via `koma_update_task`:
    - `status`: return to the project's `pending`-group status ID (from `koma_prime`, typically `"pending"`). Do **not** move to Koma's `Parked` status (which hides deferred ideas off the board with `why_deferred` + `trigger`).
    - `remove_labels: ["agent-ready"]` — never pass `labels`, which overwrites the whole label list. Removing `agent-ready` keeps future `/koma-work` runs from retrying the same blocker and surfaces the task directly in `/koma-grill`.
-   - `comment` (`comment_author_type: "agent"`, `comment_author`: your agent name) using the Blocker Comment Template below. Never overwrite `description`.
+   - `comment` (`comment_author_type: "agent"`, `comment_author`: your model name, not your harness name (e.g., `Claude`, `Gemini`), with the version only when your system prompt or environment states it) using the Blocker Comment Template below. Never overwrite `description`.
 3. Output a 2-line update naming the deferred task and blocker, then immediately loop to Step 1.
 
 ## Step 5: Complete, Bump, Update Koma, & Push
@@ -89,7 +89,7 @@ Complete each task end to end before pulling the next one so every completed ite
 3. **Update Koma atomically** via `koma_update_task`:
    - **Status**: Move to the `done`-group status ID (`"done"`) when you ran and passed all checks and no manual human check is required. Move to the `review`-group status ID (`"review"`) when a manual check waits on human verification or when the project's local `AGENTS.md` mandates `review`.
    - **`changelog_entry`**: Write one concise plain-English user-facing line in `**Label** - Definition` style for user-visible changes; leave empty (or set `include_in_changelog: false`) for chores, refactors, and internal work.
-   - **`comment`** (`comment_author_type: "agent"`, `comment_author`: your agent name) using the Completion Comment Template below. Never overwrite `description`.
+   - **`comment`** (`comment_author_type: "agent"`, `comment_author`: your model name, not your harness name (e.g., `Claude`, `Gemini`), with the version only when your system prompt or environment states it) using the Completion Comment Template below. Never overwrite `description`.
 4. **Unrelated discoveries**: Never silently widen scope for unrelated bugs or follow-ups; file a separate `Triage` task via `koma_create_task` without `agent-ready` (linking via `related` when helpful).
 5. **Commit & Push**:
    - Stage only files touched for this task plus git-tracked `.tasks/` updates for tasks worked on (`agent-ready`, active, `review`, or `done`) — never stage unready backlog drafts (`Triage`/`Pending` without `agent-ready`), unrelated `.tasks/` files, or run `git add -A` when unrelated dirty files exist.

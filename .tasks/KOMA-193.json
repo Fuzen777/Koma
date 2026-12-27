@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-193",
+  "aliases": [],
+  "title": "Sign Agent Comments with the Model Name",
+  "description": "## Goal\n\nEvery agent signs its comments and check runs with its model name, so the history shows which model logged what.\n\n## Current\n\nKoma's built-in instructions say nothing about the author name, and the MCP hints only suggest examples. Gemini signs sometimes as Antigravity (its harness), sometimes as Gemini.\n\n## Proposed\n\n- Add the rule to Koma's built-in AGENTS.md section: model name, not harness name; the version only when the system prompt or environment states it, never guessed.\n- Match the wording in the MCP tool descriptions, `koma_prime`'s workflow, the CLI help and the Koma skills.\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "c9c9715b-a19f-4559-aca4-1ab33d88452d",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.180.\n\n- Added the rule to the built-in AGENTS.md section, `koma prime` guidance, all four MCP author fields, the CLI help for `comment` and `check run`, and the bundled koma-grill and koma-work skills.\n- Deferred comments always signed as \"agent\". They now use `comment_author` over MCP and the new `koma update --author` in the CLI.\n- fmt, Clippy, workspace tests and the frontend checks pass, with new tests for the author hints and the Deferred comment author.\n- Nothing enforces the rule: an agent that ignores the instructions can still sign with another name.",
+      "created_at": "2026-12-27T15:01:27Z",
+      "updated_at": "2026-12-27T15:01:27Z"
+    }
+  ],
+  "template": "improvement",
+  "created_version": "0.1.179",
+  "done_version": "0.1.180",
+  "changelog_entry": "**Agents Sign with Their Model Name** - Koma's built-in agent instructions now ask agents to sign comments and check runs with their model name instead of the tool they run in, adding the version only when they know it.",
+  "changelog_icon": "signature",
+  "created_at": "2026-12-27T14:58:10Z",
+  "updated_at": "2026-12-27T15:01:27Z",
+  "closed_at": "2026-12-27T15:01:27Z"
+}

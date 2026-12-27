@@ -783,6 +783,9 @@ fn resolve_explicit_project_uid(
     }
 }
 
+/// How agents should name themselves, shared by every tool that records an author.
+const AGENT_AUTHOR_HINT: &str = "Your model name, not your harness name (Gemini, not Antigravity). Include the version only if your system prompt or environment states it (Claude Opus 5.6); otherwise use the family name alone. Never guess a version.";
+
 fn resolve_comment_author(author: Option<&str>, author_type: AuthorType) -> String {
     let default_author = match author_type {
         AuthorType::Human => "human",
@@ -994,7 +997,10 @@ fn dispatch_tool(
                     DeferralNoteInput {
                         why_deferred: args.why_deferred,
                         trigger: args.trigger,
-                        author: "agent".to_string(),
+                        author: resolve_comment_author(
+                            args.comment_author.as_deref(),
+                            AuthorType::Agent,
+                        ),
                         author_type: AuthorType::Agent,
                     },
                 )?
@@ -1559,7 +1565,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
                     "comment": { "type": "string", "description": "Optional Markdown comment to append in the same call instead of calling koma_add_comment separately." },
-                    "comment_author": { "type": "string", "description": "Author name for the optional comment, such as Claude, Codex, or Gemini." },
+                    "comment_author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." }
                 },
                 "additionalProperties": false
@@ -1576,7 +1582,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
                     "body": { "type": "string", "description": "Markdown comment content." },
                     "project": { "type": "string", "description": "Optional project scope." },
-                    "author": { "type": "string", "description": "Your own display name, such as Claude, Codex, or Gemini, so comments from different agents stay distinguishable." },
+                    "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." },
                     "files": {
                         "type": "array",
@@ -1712,7 +1718,7 @@ pub fn tool_definitions() -> Vec<Value> {
                         "properties": {
                             "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
                             "evidence": { "type": "string", "description": "What was run and what it showed." },
-                            "author": { "type": "string", "description": "Your name, e.g. Claude, Codex, or Gemini." },
+                            "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                             "item_results": {
                                 "type": "array",
                                 "items": {
@@ -1832,7 +1838,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "check": { "type": "string", "description": "Check ID." },
                     "result": { "type": "string", "enum": ["passed", "failed", "partial"] },
                     "evidence": { "type": "string", "description": "What was run and what it showed." },
-                    "author": { "type": "string", "description": "Your name, e.g. Claude." },
+                    "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "item_results": {
                         "type": "array",
                         "items": {
@@ -2568,6 +2574,23 @@ mod tests {
             assert!(desc_doc.contains("template_headings"));
             assert!(desc_doc.contains("Notes"));
         }
+        for (tool_name, author_path) in [
+            ("koma_update_task", "/comment_author"),
+            ("koma_add_comment", "/author"),
+            ("koma_create_check", "/run/properties/author"),
+            ("koma_record_check_run", "/author"),
+        ] {
+            let def = defs
+                .iter()
+                .find(|d| d["name"] == tool_name)
+                .expect("tool def");
+            assert_eq!(
+                def["inputSchema"]["properties"]
+                    .pointer(author_path)
+                    .expect("author field")["description"],
+                AGENT_AUTHOR_HINT
+            );
+        }
         let mcp_tools: Vec<String> =
             serde_json::from_value(prime["mcp_tools"].clone()).expect("mcp_tools");
         assert_eq!(
@@ -2598,6 +2621,26 @@ mod tests {
         assert_eq!(updated["task"]["comments"].as_array().unwrap().len(), 1);
         assert_eq!(updated["task"]["comments"][0]["author"], "Gemini");
         assert_eq!(updated["task"]["comments"][0]["author_type"], "agent");
+
+        let parked = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_create_task",
+            json!({ "title": "Waiting for a decision" }),
+        ));
+        let parked = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_update_task",
+            json!({
+                "id": parked["task"]["id"],
+                "status": "parked",
+                "add_labels": ["later"],
+                "why_deferred": "Waiting on another task.",
+                "comment_author": "Gemini"
+            }),
+        ));
+        assert_eq!(parked["task"]["comments"][0]["author"], "Gemini");
         assert_eq!(updated["task"]["comments"][0]["body"], "Started work.");
 
         let check = tool_payload(&tool_call(

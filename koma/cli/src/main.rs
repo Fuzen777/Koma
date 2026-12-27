@@ -109,7 +109,7 @@ enum Command {
         /// Markdown comment body.
         body: String,
 
-        /// Author display name.
+        /// Author display name. Agents: your model name, not your harness name (Gemini, not Antigravity); add the version only if your environment states it.
         #[arg(long)]
         author: Option<String>,
 
@@ -636,7 +636,7 @@ enum CheckAction {
         /// What was run and what it showed.
         #[arg(long, default_value = "")]
         evidence: String,
-        /// Your name.
+        /// Your model name, not your harness name (Gemini, not Antigravity); add the version only if your environment states it.
         #[arg(long)]
         author: Option<String>,
     },
@@ -858,6 +858,9 @@ struct UpdateArgs {
     /// When parking: what evidence would justify picking the task back up.
     #[arg(long)]
     trigger: Option<String>,
+    /// Author of the Deferred comment: your model name, not your harness name.
+    #[arg(long, default_value = "agent")]
+    author: String,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -1619,7 +1622,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     DeferralNoteInput {
                         why_deferred: args.why_deferred,
                         trigger: args.trigger,
-                        author: "agent".to_string(),
+                        author: args.author,
                         author_type: AuthorType::Agent,
                     },
                 )?
