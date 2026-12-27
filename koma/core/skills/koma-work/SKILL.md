@@ -110,19 +110,37 @@ Completion comment:
 ```markdown
 ## Implementation Summary (YYYY-MM-DD)
 
-- **Changes**: Concise functional summary of what was implemented or fixed.
-- **Verification**: Commands/checks run and results (note any manual check waiting in Review).
+> [!abstract] TL;DR
+> One or two plain-English sentences summarizing what changed for the user — no file paths or code symbols.
+
+- **What changed**: Short plain-English bullets describing the behavior or fix.
 - **Decided autonomously**: Minor low-risk calls made (omit if none).
+
+> [!note]- Technical Details
+> - **Implementation**: Files, symbols, constants, or schema changes.
+> - **Verification**: Commands/checks run and exact results (note any manual check waiting in Review).
+
+> [!tip] **Now:** Verified locally — marked Done.
 ```
+
+Use `> [!info] **Now:** Verified locally — waiting on <check> in Review.` when moving a task to `Review`.
 
 Blocker comment:
 
 ```markdown
 ## Blocked — Needs Decision (YYYY-MM-DD)
 
-- **Found**: Relevant code, test output, or constraint discovered.
-- **Decision needed**: Exact load-bearing question, concrete options, and recommended choice.
-- **Workspace state**: Confirmed no partial edits left in working tree; returned to `Pending` and removed `agent-ready`.
+> [!abstract] TL;DR
+> One or two plain-English sentences naming the blocker — no file paths or code symbols.
+
+- **Option A (Recommended)**: Plain-English choice and trade-off.
+- **Option B**: Alternative choice and trade-off.
+
+> [!note]- Technical Details
+> - **Found**: Relevant code, test output, or constraint discovered.
+> - **Workspace state**: Confirmed no partial edits left in working tree; returned to `Pending` and removed `agent-ready`.
+
+> [!warning] **Now:** Returned to Pending (`agent-ready` removed) — waiting on decision.
 ```
 
 ## Step 6: Session Wrap-Up

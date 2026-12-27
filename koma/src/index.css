@@ -456,7 +456,26 @@ select optgroup {
   font-size: 12px;
   color: var(--callout-color);
   margin-bottom: 0.25em;
+  cursor: default;
+}
+
+summary.koma-callout-title {
   cursor: pointer;
+}
+
+.koma-callout-inline {
+  padding: 0.42em 0.78em;
+}
+
+.koma-callout-inline .koma-callout-title {
+  margin-bottom: 0;
+  font-weight: 400;
+  color: var(--color-fg);
+}
+
+.koma-callout-inline .koma-callout-title strong {
+  color: var(--callout-color);
+  font-weight: 600;
 }
 
 .koma-callout-body {

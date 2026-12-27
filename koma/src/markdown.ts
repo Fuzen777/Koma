@@ -55,13 +55,16 @@ komaMarked.use({
         const body = this.parser.parse(token.tokens)
         return `<blockquote>\n${body}</blockquote>\n`
       }
-      const titleHtml = linkifyTaskMentions(escapeHtml(callout.title))
+      const titleHtml = komaMarked.parseInline(callout.title, { async: false })
       const bodyHtml = callout.body.trim()
         ? komaMarked.parse(callout.body, { async: false })
         : ""
       if (callout.foldable) {
         const openAttr = callout.foldable === "+" ? " open" : ""
         return `<details class="koma-callout" data-callout="${escapeHtml(callout.kind)}"${openAttr}><summary class="koma-callout-title">${titleHtml}</summary><div class="koma-callout-body">${bodyHtml}</div></details>\n`
+      }
+      if (!bodyHtml) {
+        return `<div class="koma-callout koma-callout-inline" data-callout="${escapeHtml(callout.kind)}"><div class="koma-callout-title">${titleHtml}</div></div>\n`
       }
       return `<div class="koma-callout" data-callout="${escapeHtml(callout.kind)}"><div class="koma-callout-title">${titleHtml}</div><div class="koma-callout-body">${bodyHtml}</div></div>\n`
     },

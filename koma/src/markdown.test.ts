@@ -62,4 +62,21 @@ describe("renderMarkdownToHtml", () => {
     expect(html).toContain('class="koma-mermaid-host"')
     expect(html).toContain('data-mermaid-source="')
   })
+
+  it("renders inline single-line callouts tightly and keeps collapsed details closed", () => {
+    const md = [
+      "> [!note]- Technical Details",
+      "> File details here.",
+      "",
+      "> [!tip] **Now:** Verified locally — ready for @KOMA-195.",
+    ].join("\n")
+
+    const html = renderMarkdownToHtml(md, { sanitize: false })
+    expect(html).toContain('<details class="koma-callout" data-callout="note">')
+    expect(html).toContain('<summary class="koma-callout-title">Technical Details</summary>')
+    expect(html).toContain('<div class="koma-callout koma-callout-inline" data-callout="tip">')
+    expect(html).toContain("<strong>Now:</strong>")
+    expect(html).toContain('data-task-mention="KOMA-195"')
+    expect(html).not.toContain('data-callout="tip"><div class="koma-callout-title"><strong>Now:</strong> Verified locally — ready for <button type="button" class="koma-mention-chip" data-task-mention="KOMA-195">@KOMA-195</button>.</div><div class="koma-callout-body">')
+  })
 })

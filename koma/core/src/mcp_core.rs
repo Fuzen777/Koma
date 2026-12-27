@@ -794,6 +794,9 @@ const AGENT_AUTHOR_HINT: &str = "Your model name, not your harness name (Gemini,
 /// environment is fixed when it starts, while the effort can change during a session.
 const REASONING_EFFORT_HINT: &str = "Reasoning effort you are running at, exactly as your environment or system prompt states it (e.g. low, medium, high, xhigh, max). In Claude Code, read it with `echo $CLAUDE_EFFORT` in the Bash tool. Omit it when unknown; never guess. This is not the task's size estimate (effort).";
 
+/// Shared guidance keeping agent-written comments easy to scan in Koma's Task Drawer.
+const COMMENT_STRUCTURE_HINT: &str = "Structure agent comments for quick scanning: start with a plain-English `> [!abstract] TL;DR` callout (1–2 sentences, no file paths or code symbols), follow with short plain-English bullets, tuck file paths/symbols/commands inside a collapsed `> [!note]- Technical Details` callout, and end with a single-line status callout (`> [!tip] **Now:** ...` ready/done, `> [!info] **Now:** ...` review, `> [!warning] **Now:** ...` blocked/partial). Preserve `**Pass**` and `**Deferred**` first-line headings when applicable.";
+
 fn resolve_comment_author(author: Option<&str>, author_type: AuthorType) -> String {
     let default_author = match author_type {
         AuthorType::Human => "human",
@@ -1577,7 +1580,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (false keeps it in the dev ledger only)." },
                     "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
-                    "comment": { "type": "string", "description": "Optional Markdown comment to append in the same call instead of calling koma_add_comment separately." },
+                    "comment": { "type": "string", "description": format!("Optional Markdown comment to append in the same call instead of calling koma_add_comment separately. {COMMENT_STRUCTURE_HINT}") },
                     "comment_author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." },
                     "comment_reasoning_effort": { "type": "string", "description": REASONING_EFFORT_HINT }
@@ -1594,7 +1597,7 @@ pub fn tool_definitions() -> Vec<Value> {
                 "required": ["id", "body"],
                 "properties": {
                     "id": { "type": "string", "description": "Task ID or historical alias." },
-                    "body": { "type": "string", "description": "Markdown comment content." },
+                    "body": { "type": "string", "description": format!("Markdown comment content. {COMMENT_STRUCTURE_HINT}") },
                     "project": { "type": "string", "description": "Optional project scope." },
                     "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
                     "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." },
@@ -2605,6 +2608,21 @@ mod tests {
                     .expect("author field")["description"],
                 AGENT_AUTHOR_HINT
             );
+        }
+        for (tool_name, body_path) in [
+            ("koma_update_task", "/comment"),
+            ("koma_add_comment", "/body"),
+        ] {
+            let def = defs
+                .iter()
+                .find(|d| d["name"] == tool_name)
+                .expect("tool def");
+            let body_doc = def["inputSchema"]["properties"]
+                .pointer(body_path)
+                .expect("comment field")["description"]
+                .as_str()
+                .expect("comment field description");
+            assert!(body_doc.contains(COMMENT_STRUCTURE_HINT));
         }
         let mcp_tools: Vec<String> =
             serde_json::from_value(prime["mcp_tools"].clone()).expect("mcp_tools");

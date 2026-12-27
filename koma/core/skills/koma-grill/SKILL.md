@@ -90,18 +90,22 @@ Standard ready comment:
 ```markdown
 ## Design Decisions (YYYY-MM-DD)
 
-1. **Topic**: Confirmed choice and key behavior/edge case.
+> [!abstract] TL;DR
+> One or two plain-English sentences summarizing the settled plan — no file paths or code symbols.
+
+1. **Topic**: Confirmed choice and key behavior/edge case in plain English.
 2. **Topic**: ...
 
-**Current state**: Relevant files, symbols, or patterns observed in the codebase.
+> [!note]- Technical Details
+> - **Current state**: Relevant files, symbols, or patterns observed in the codebase.
+> - **Assumed, not discussed**: Low-risk defaults taken unless overridden.
+> - **Effort (`xs`|`s`|`m`|`l`|`xl`)**: One-line sizing rationale.
 
-**Assumed, not discussed**: Low-risk defaults taken unless overridden.
-
-**Effort (`xs`|`s`|`m`|`l`|`xl`)**: One-line sizing rationale.
+> [!tip] **Now:** Agent-ready (`effort: s`) — ready for autonomous implementation.
 ```
 
-- **Partial / unready**: Title `## Design Decisions (YYYY-MM-DD — Partial)`, record what was decided, list what remains open, and note explicitly that `agent-ready` was intentionally withheld.
-- **Already Clear (accepted without grilling)**: Omit the numbered decisions list and record a brief note with `Current state`, any `Assumed, not discussed` defaults, and `Effort`.
+- **Partial / unready**: Title `## Design Decisions (YYYY-MM-DD — Partial)`, keep the same TL;DR + collapsed `Technical Details` layout, list what remains open, explicitly note that `agent-ready` was intentionally withheld, and end with `> [!warning] **Now:** Left unready in Pending (agent-ready withheld) — waiting on <open decision>.`
+- **Already Clear (accepted without grilling)**: Omit the numbered decisions list, include a brief `> [!abstract] TL;DR`, tuck `Current state`, any `Assumed, not discussed` defaults, and `Effort` inside `> [!note]- Technical Details`, and end with `> [!tip] **Now:** Agent-ready (`effort: xs`) — accepted without grilling.`
 
 ## Step 5: Session Wrap-Up
 
