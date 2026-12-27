@@ -28,14 +28,14 @@ interface ParkedViewProps {
   onSelectTask: (record: TaskRecord) => void
 }
 
-/** The latest Why Deferred and Trigger recorded on a parked task, under its card. */
+/** The latest Why Deferred and Trigger recorded on a parked task, inside its card. */
 function DeferralSummary({ record }: { record: TaskRecord }) {
   const note = latestDeferral(record.task.comments)
   if (!note) {
     return null
   }
   return (
-    <dl className="flex flex-col gap-0.5 px-1 text-[11px] leading-snug">
+    <dl className="flex flex-col gap-0.5 text-[11px] leading-snug">
       {note.whyDeferred ? (
         <div className="flex gap-1">
           <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.whyDeferredLabel}:</dt>
@@ -180,52 +180,53 @@ export function ParkedView({
                 ) : (
                   <div className="flex flex-col gap-2.5">
                     {bucketItems.map((item) => (
-                      <div key={item.internal_uid} className="flex flex-col gap-1.5">
-                        <TaskCard
-                          record={item}
-                          projectConfig={project.config}
-                          isBlocked={isTaskBlocked(item, blockerTasks)}
-                          onSelect={onSelectTask}
-                          onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
-                        />
-                        <DeferralSummary record={item} />
-                        <div className="flex flex-wrap items-center justify-end gap-1.5 px-1">
-                          {parkedStatuses.length > 1 ? (
-                            <select
-                              aria-label={strings.parked.moveToStatusLabel}
-                              value={item.task.status}
-                              onChange={(event) => moveTaskStatus(item, event.target.value)}
-                              className="h-6 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
-                            >
-                              {parkedStatuses.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          ) : null}
-                          {triageStatusId ? (
-                            <button
-                              type="button"
-                              onClick={() => moveTaskStatus(item, triageStatusId)}
-                              className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                            >
-                              <ArrowRight className="size-3" aria-hidden="true" />
-                              <span>{strings.actions.moveToTriage}</span>
-                            </button>
-                          ) : null}
-                          {pendingStatusId ? (
-                            <button
-                              type="button"
-                              onClick={() => moveTaskStatus(item, pendingStatusId)}
-                              className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
-                            >
-                              <ArrowRight className="size-3" aria-hidden="true" />
-                              <span>{strings.actions.moveToPending}</span>
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
+                      <TaskCard
+                        key={item.internal_uid}
+                        record={item}
+                        projectConfig={project.config}
+                        isBlocked={isTaskBlocked(item, blockerTasks)}
+                        onSelect={onSelectTask}
+                        onOpenMenu={(rec, point) => setCardMenu({ record: rec, ...point })}
+                        note={<DeferralSummary record={item} />}
+                        actions={
+                          <>
+                            {parkedStatuses.length > 1 ? (
+                              <select
+                                aria-label={strings.parked.moveToStatusLabel}
+                                value={item.task.status}
+                                onChange={(event) => moveTaskStatus(item, event.target.value)}
+                                className="h-6 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
+                              >
+                                {parkedStatuses.map((opt) => (
+                                  <option key={opt.id} value={opt.id}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                            {triageStatusId ? (
+                              <button
+                                type="button"
+                                onClick={() => moveTaskStatus(item, triageStatusId)}
+                                className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                              >
+                                <ArrowRight className="size-3" aria-hidden="true" />
+                                <span>{strings.actions.moveToTriage}</span>
+                              </button>
+                            ) : null}
+                            {pendingStatusId ? (
+                              <button
+                                type="button"
+                                onClick={() => moveTaskStatus(item, pendingStatusId)}
+                                className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                              >
+                                <ArrowRight className="size-3" aria-hidden="true" />
+                                <span>{strings.actions.moveToPending}</span>
+                              </button>
+                            ) : null}
+                          </>
+                        }
+                      />
                     ))}
                   </div>
                 )}

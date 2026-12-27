@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { AlertTriangle, Ban, CircleDot, FlaskConical, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -23,6 +23,10 @@ interface TaskCardProps {
   onOpenMenu?: (record: TaskRecord, point: { x: number; y: number }) => void
   /** Shows the task's status pill beside the ID instead of its type (Type board without sub-groups). */
   showStatusContext?: boolean
+  /** Extra details under the title, such as why a parked task was deferred. */
+  note?: ReactNode
+  /** Buttons in a strip along the card's bottom edge; using them never opens the task. */
+  actions?: ReactNode
 }
 
 export function TaskCard({
@@ -34,6 +38,8 @@ export function TaskCard({
   onSelect,
   onOpenMenu,
   showStatusContext = false,
+  note,
+  actions,
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const { data: checks } = useChecks(record.project_uid)
@@ -75,7 +81,7 @@ export function TaskCard({
           ? "border-line-strong bg-bg/95 shadow-xl"
           : isDragging
             ? "border-accent-border opacity-35"
-            : "border-line hover:border-line-strong"
+            : `border-line hover:border-line-strong ${actions ? "hover:bg-input" : ""}`
       } ${onSelect ? "cursor-pointer" : ""}`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -129,6 +135,8 @@ export function TaskCard({
         {record.task.title}
       </p>
 
+      {note}
+
       {hasFooter ? (
         <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
           <div className="flex flex-wrap items-center gap-1">
@@ -162,6 +170,16 @@ export function TaskCard({
               <span>{record.task.comments.length}</span>
             </span>
           ) : null}
+        </div>
+      ) : null}
+
+      {actions ? (
+        <div
+          className="-mx-3 -mb-3 mt-1 flex cursor-default flex-wrap items-center justify-end gap-1.5 border-t border-line px-3 py-2"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {actions}
         </div>
       ) : null}
     </TaskReference>
