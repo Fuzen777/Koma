@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-194",
+  "aliases": [],
+  "title": "Record the Agent's Effort Level on Comments",
+  "description": "## Goal\n\nEach agent comment shows the reasoning effort it was written at, so its reliability is easy to judge. The effort reads apart from the model name at a glance.\n\n## Current\n\nAgent comments carry only the author name (KOMA-193). Nothing records the effort level.\n\n## Proposed\n\n- Store the effort level in its own optional comment field, separate from the author name. Comments without it keep working and show nothing extra.\n- CLI: read `CLAUDE_EFFORT` when the comment is an agent's, with a flag to set it by hand.\n- MCP: a parameter the agent fills from its environment. The server doesn't read the variable itself, because its environment is fixed when it starts while the effort can change during a session.\n- Never guess: an unknown effort is left out.\n- Show the effort as a small level meter with its name, distinct from the model name.\n- Update the built-in agent instructions, `koma prime` and the bundled skills.\n\n## Notes\n\n`effort` is already the task size estimate on `koma_update_task`, so the comment parameter needs another name.\nCheck runs are out of scope.\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-193"
+  ],
+  "comments": [
+    {
+      "id": "c75a15c1-593e-44bd-892d-4317b26d8926",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "Shipped in 0.1.181.\n\n- Agent comments store an optional `reasoning_effort`, apart from the author name. Older comments are untouched and show nothing extra.\n- The CLI reads `CLAUDE_EFFORT` by itself, with `--reasoning-effort` to set it by hand. Over MCP the agent passes `comment_reasoning_effort` (`koma_update_task`) or `reasoning_effort` (`koma_add_comment`).\n- `CLAUDE_EFFORT` is set in Claude Code's Bash tool but not its PowerShell tool, so the instructions name the Bash tool.\n- Any one-word level is accepted, since other harnesses may name theirs differently. An unranked level shows its name without the meter. A person's comment never gets one.\n- fmt, Clippy, workspace tests and the frontend checks pass. The meter was checked in the browser preview in dark and light.\n- An MCP server or app older than 0.1.181 drops the effort when it rewrites a task, so agent sessions opened before the update should be restarted.\n- Check runs don't record effort.",
+      "created_at": "2026-12-27T15:21:36Z",
+      "updated_at": "2026-12-27T15:21:36Z",
+      "reasoning_effort": "medium"
+    }
+  ],
+  "template": "improvement",
+  "created_version": "0.1.180",
+  "done_version": "0.1.181",
+  "changelog_entry": "**Agent Effort on Comments** - An agent's comment now shows the reasoning effort it was written at, as a small meter beside the model name, whenever the agent reports it.",
+  "changelog_icon": "gauge",
+  "created_at": "2026-12-27T15:04:44Z",
+  "updated_at": "2026-12-27T15:21:47Z",
+  "closed_at": "2026-12-27T15:21:47Z"
+}
