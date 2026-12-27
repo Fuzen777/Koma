@@ -15,6 +15,7 @@ pub mod github;
 pub mod id;
 pub mod inheritance;
 pub mod mcp_core;
+pub mod mcp_replies;
 pub mod model;
 pub mod order;
 pub mod prime;

@@ -12,6 +12,10 @@ use crate::checks::{
 };
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
+use crate::mcp_replies::{
+    McpCheckConfirmation, McpSimilarTask, McpTaskConfirmation, changed_task_fields,
+    created_task_fields, passed_fields, release_workspace_reply,
+};
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
     MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
@@ -655,6 +659,8 @@ struct ReleaseWorkspaceArgs {
     version: Option<String>,
     #[serde(default)]
     kind: Option<ReleaseKind>,
+    #[serde(default)]
+    include_published_markdown: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -909,7 +915,7 @@ fn dispatch_tool(
             }
         }
         "koma_create_task" => {
-            let args: CreateTaskArgs = parse_tool_args(arguments)?;
+            let args: CreateTaskArgs = parse_tool_args(arguments.clone())?;
             let project_selector = args
                 .project
                 .as_deref()
@@ -934,32 +940,25 @@ fn dispatch_tool(
                 changelog_icon: args.changelog_icon,
                 include_in_changelog: args.include_in_changelog,
             })?;
-            let mut value = with_structure_warnings(engine, &created)?;
-            let similar = engine.similar_tasks(SimilarTasksQuery {
-                title: created.task.title.clone(),
-                project_uid: Some(created.project_uid.clone()),
-                exclude_id: Some(created.task.id.clone()),
-                ..Default::default()
-            })?;
-            if !similar.is_empty() {
-                value["similar_tasks"] = json!(
-                    similar
-                        .iter()
-                        .map(|s| json!({
-                            "id": s.task.id,
-                            "title": s.task.title,
-                            "project_name": s.task.project_name,
-                            "status": s.task.status,
-                            "status_group": s.task.status_group,
-                            "score": s.score,
-                        }))
-                        .collect::<Vec<_>>()
-                );
-            }
-            Ok(value)
+            let similar_tasks: Vec<McpSimilarTask> = engine
+                .similar_tasks(SimilarTasksQuery {
+                    title: created.task.title.clone(),
+                    project_uid: Some(created.project_uid.clone()),
+                    exclude_id: Some(created.task.id.clone()),
+                    ..Default::default()
+                })?
+                .into_iter()
+                .map(McpSimilarTask::from)
+                .collect();
+            Ok(serde_json::to_value(McpTaskConfirmation {
+                changed: created_task_fields(&arguments, &created.task),
+                structure_warnings: engine.structure_warnings(&created)?,
+                similar_tasks,
+                ..McpTaskConfirmation::new(&created)
+            })?)
         }
         "koma_update_task" => {
-            let args: UpdateTaskArgs = parse_tool_args(arguments)?;
+            let args: UpdateTaskArgs = parse_tool_args(arguments.clone())?;
             if let Some(ref body) = args.comment
                 && body.trim().is_empty()
             {
@@ -1003,6 +1002,7 @@ fn dispatch_tool(
             let has_deferral = [&args.why_deferred, &args.trigger]
                 .iter()
                 .any(|value| value.as_deref().is_some_and(|text| !text.trim().is_empty()));
+            let adds_comment = has_deferral || args.comment.is_some();
             let updated = if has_deferral {
                 engine.add_deferral_note(
                     &updated.task.id,
@@ -1038,14 +1038,19 @@ fn dispatch_tool(
             } else {
                 updated
             };
-            let mut value = with_structure_warnings(engine, &updated)?;
-            if updated.status_group == StatusGroup::Done
-                && before.status_group != StatusGroup::Done
-                && !pending_checks.is_empty()
-            {
-                value["outstanding_checks"] = json!(pending_checks);
+            let mut confirmation = McpTaskConfirmation {
+                changed: changed_task_fields(&arguments, &updated.task),
+                structure_warnings: engine.structure_warnings(&updated)?,
+                ..McpTaskConfirmation::new(&updated)
+            };
+            if adds_comment {
+                confirmation = confirmation.with_new_comment(&updated);
             }
-            Ok(value)
+            if updated.status_group == StatusGroup::Done && before.status_group != StatusGroup::Done
+            {
+                confirmation.outstanding_checks = pending_checks;
+            }
+            Ok(serde_json::to_value(confirmation)?)
         }
         "koma_add_comment" => {
             let args: AddCommentArgs = parse_tool_args(arguments)?;
@@ -1053,6 +1058,7 @@ fn dispatch_tool(
                 resolve_explicit_project_uid(engine, default_cwd, args.project.as_deref())?;
             let author_type = args.author_type.unwrap_or(AuthorType::Agent);
             let author = resolve_comment_author(args.author.as_deref(), author_type);
+            let links_files = !args.files.is_empty();
             let files = args
                 .files
                 .into_iter()
@@ -1075,7 +1081,15 @@ fn dispatch_tool(
                     reasoning_effort: args.reasoning_effort,
                 },
             )?;
-            Ok(serde_json::to_value(updated)?)
+            let mut confirmation = McpTaskConfirmation::new(&updated).with_new_comment(&updated);
+            if links_files {
+                confirmation.files = engine
+                    .resolve_task_files(&updated)?
+                    .into_iter()
+                    .filter(|file| file.comment_id == confirmation.comment_id)
+                    .collect();
+            }
+            Ok(serde_json::to_value(confirmation)?)
         }
         "koma_move_task" => {
             let args: MoveTaskArgs = parse_tool_args(arguments)?;
@@ -1112,7 +1126,7 @@ fn dispatch_tool(
             Ok(serde_json::to_value(engine.list_checks(&project)?)?)
         }
         "koma_create_check" => {
-            let args: CreateCheckArgs = parse_tool_args(arguments)?;
+            let args: CreateCheckArgs = parse_tool_args(arguments.clone())?;
             let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
             let check = engine.create_check(
                 &project,
@@ -1141,10 +1155,18 @@ fn dispatch_tool(
             } else {
                 check
             };
-            Ok(serde_json::to_value(check)?)
+            let changed = passed_fields(
+                &arguments,
+                &["title", "sections", "steps", "expected", "tasks"],
+            );
+            Ok(serde_json::to_value(
+                McpCheckConfirmation::new(&check, &changed)
+                    .with_item_ids(&check)
+                    .with_recorded_run(&check),
+            )?)
         }
         "koma_update_check" => {
-            let args: UpdateCheckArgs = parse_tool_args(arguments)?;
+            let args: UpdateCheckArgs = parse_tool_args(arguments.clone())?;
             let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
             let check = engine.update_check(
                 &project,
@@ -1156,13 +1178,19 @@ fn dispatch_tool(
                     expected: args.expected,
                 },
             )?;
-            Ok(serde_json::to_value(check)?)
+            let changed = passed_fields(&arguments, &["title", "sections", "steps", "expected"]);
+            Ok(serde_json::to_value(
+                McpCheckConfirmation::new(&check, &changed).with_item_ids(&check),
+            )?)
         }
         "koma_link_check" => {
             let args: LinkCheckArgs = parse_tool_args(arguments)?;
             let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
             let check = engine.link_check(&project, &args.check, &args.task, !args.unlink)?;
-            Ok(serde_json::to_value(check)?)
+            Ok(serde_json::to_value(McpCheckConfirmation::new(
+                &check,
+                &["tasks"],
+            ))?)
         }
         "koma_record_check_run" => {
             let args: RecordRunArgs = parse_tool_args(arguments)?;
@@ -1180,7 +1208,9 @@ fn dispatch_tool(
                     send_back_tasks: None,
                 },
             )?;
-            Ok(serde_json::to_value(check)?)
+            Ok(serde_json::to_value(
+                McpCheckConfirmation::new(&check, &[]).with_recorded_run(&check),
+            )?)
         }
         "koma_changelog" => {
             let args: ChangelogArgs = parse_tool_args(arguments)?;
@@ -1209,11 +1239,9 @@ fn dispatch_tool(
         "koma_release_workspace" => {
             let args: ReleaseWorkspaceArgs = parse_tool_args(arguments)?;
             let project = resolve_cwd_project(engine, default_cwd, args.project.as_deref())?;
-            Ok(serde_json::to_value(engine.release_workspace(
-                &project,
-                args.version.as_deref(),
-                args.kind,
-            )?)?)
+            let workspace =
+                engine.release_workspace(&project, args.version.as_deref(), args.kind)?;
+            release_workspace_reply(&workspace, args.include_published_markdown)
         }
         "koma_save_release_draft" => {
             let args: SaveReleaseDraftArgs = parse_tool_args(arguments)?;
@@ -1332,17 +1360,6 @@ fn dispatch_tool(
         }
         other => Err(KomaError::Validation(format!("Unknown MCP tool '{other}'"))),
     }
-}
-
-/// Serializes a created or updated task and, when it strays from its structured template, adds
-/// `structure_warnings` naming the missing or unknown sections. The task is saved either way.
-fn with_structure_warnings(engine: &Engine, record: &TaskRecord) -> KomaResult<Value> {
-    let mut value = serde_json::to_value(record)?;
-    let warnings = engine.structure_warnings(record)?;
-    if !warnings.is_empty() {
-        value["structure_warnings"] = json!(warnings);
-    }
-    Ok(value)
 }
 
 fn read_only_annotations() -> Value {
@@ -1526,7 +1543,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_task",
-            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. When open tasks look alike, the response carries similar_tasks [{id, title, project_name, status, status_group, score}]: check them and delete or link the new task instead of keeping a duplicate. Returns the task record {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {...}}; the task fields are under task.",
+            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. When open tasks look alike, the response carries similar_tasks [{id, title, project_name, status, status_group, score}]: check them and delete or link the new task instead of keeping a duplicate. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, changed, structure_warnings?, similar_tasks?}. changed holds the fields set, template defaults included.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1554,7 +1571,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_task",
-            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Optionally pass comment to append a chronological Markdown comment in the same call. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns the task record {..., task: {...}}; the task fields are under task. Moving a task to Done while a linked manual check has no human Passed run adds outstanding_checks to the response (it is not blocked).",
+            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Optionally pass comment to append a chronological Markdown comment in the same call. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, comment_id?, changed, structure_warnings?, outstanding_checks?}. changed holds the new value of each field passed (a description only as true). A comment_count higher than you expect means someone else commented: read it with koma_get_task. outstanding_checks lists linked manual checks without a human Passed run when a task moves to Done (it is not blocked).",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1590,7 +1607,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_add_comment",
-            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. To log a pass on a task labeled 'ongoing', start the body with a line holding only **Pass**, then a blank line and what was done; leave the task open. Returns the task record {..., task: {...}}.",
+            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. To log a pass on a task labeled 'ongoing', start the body with a line holding only **Pass**, then a blank line and what was done; leave the task open. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, comment_id, files?}. files gives the absolute_path of each file linked to the comment.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1664,7 +1681,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_check",
-            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Prefer structured sections ({ main: [{ header?, items: [{ id?, text, expected? }] }], sub: [...] }) so humans can check off items one by one and leave edge cases optional; legacy steps/expected remain supported. Returns the check.",
+            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Prefer structured sections ({ main: [{ header?, items: [{ id?, text, expected? }] }], sub: [...] }) so humans can check off items one by one and leave edge cases optional; legacy steps/expected remain supported. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}, recorded_run?, item_results?}; item_ids are in the order given and are what item_results refer to.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1760,7 +1777,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_check",
-            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged. Returns the updated check.",
+            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
             "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
@@ -1831,7 +1848,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_link_check",
-            "description": "Link a task to a check (or unlink with unlink: true). Returns the check.",
+            "description": "Link a task to a check (or unlink with unlink: true). Returns {id, updated_at, run_count, changed: {tasks}}.",
             "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
@@ -1847,7 +1864,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_record_check_run",
-            "description": "Record automated evidence for a check (e.g. a synthetic test passed), optionally including per-item item_results snapshots. Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns the check.",
+            "description": "Record automated evidence for a check (e.g. a synthetic test passed), optionally including per-item item_results snapshots. Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns {id, updated_at, run_count, recorded_run, item_results?: {passed, failed, untested}}; an item_id that matches no item counts as untested.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1897,14 +1914,15 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_release_workspace",
-            "description": "Inspect the project's persistent release rollup workspace (.tasks/releases/): current/target version, active draft, seeded user-facing Markdown body, unreleased tasks, probable merge clusters (parent follow-ups, related links, shared subprojects), intermediate patch sections that would collapse for Minor/Major releases, and published release records.",
+            "description": "Inspect the project's persistent release rollup workspace (.tasks/releases/): current/target version, active draft, seeded user-facing Markdown body, unreleased tasks, probable merge clusters (parent follow-ups, related links, shared subprojects), intermediate patch sections that would collapse for Minor/Major releases, and published releases as {version, kind, status, published_at?, superseded_by?, source_task_count}.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
                     "version": { "type": "string", "description": "Optional target SemVer version override (e.g. 0.2.0)." },
-                    "kind": { "type": "string", "enum": ["patch", "minor", "major"], "description": "Optional release kind override (inferred from version when omitted)." }
+                    "kind": { "type": "string", "enum": ["patch", "minor", "major"], "description": "Optional release kind override (inferred from version when omitted)." },
+                    "include_published_markdown": { "type": "boolean", "description": "Return each published release's full record with its Markdown body." }
                 },
                 "additionalProperties": false
             }
@@ -2233,9 +2251,14 @@ mod tests {
             }),
         )
         .expect("clear parent");
-        let updated_text = cleared["result"]["content"][0]["text"].as_str().unwrap();
-        let updated_rec: TaskRecord = serde_json::from_str(updated_text).unwrap();
-        assert_eq!(updated_rec.task.parent, None);
+        let cleared = tool_payload(&cleared["result"]);
+        assert_eq!(
+            cleared["changed"],
+            json!({ "parent": null, "description": true })
+        );
+        let stored = engine.get_task("KOTO-002", None).unwrap().task;
+        assert_eq!(stored.parent, None);
+        assert_eq!(stored.description, "Depends on @KOTO-001");
 
         // Add agent comment (default author_type = agent) and fetch detail.
         let commented = call_line(
@@ -2255,13 +2278,11 @@ mod tests {
             }),
         )
         .expect("comment");
-        let commented_rec: TaskRecord =
-            serde_json::from_str(commented["result"]["content"][0]["text"].as_str().unwrap())
-                .unwrap();
-        assert_eq!(
-            commented_rec.task.comments[0].author_type,
-            AuthorType::Agent
-        );
+        let commented = tool_payload(&commented["result"]);
+        let stored = engine.get_task("KOTO-001", None).unwrap().task;
+        assert_eq!(stored.comments[0].author_type, AuthorType::Agent);
+        assert_eq!(commented["comment_id"], json!(stored.comments[0].id));
+        assert_eq!(commented["comment_count"], 1);
 
         // Move KOTO-001 to Tsundoku and look up via old alias.
         let moved = call_line(
@@ -2419,17 +2440,15 @@ mod tests {
             "koma_update_task",
             json!({ "id": "KOTO-001", "remove_labels": ["missing"] }),
         ));
-        assert_eq!(
-            updated["task"]["labels"],
-            json!(["concurrent", "quick-win"])
-        );
+        assert_eq!(updated["labels"], json!(["concurrent", "quick-win"]));
+        assert_eq!(updated["changed"]["labels"], updated["labels"]);
         let removed = tool_payload(&tool_call(
             &engine,
             &proj,
             "koma_update_task",
             json!({ "id": "KOTO-001", "remove_labels": ["CONCURRENT"] }),
         ));
-        assert_eq!(removed["task"]["labels"], json!(["quick-win"]));
+        assert_eq!(removed["labels"], json!(["quick-win"]));
 
         // Whole-array labels cannot be mixed with additive edits.
         assert_eq!(
@@ -2523,7 +2542,8 @@ mod tests {
             "koma_update_task",
             json!({ "id": "KOTO-003", "effort": null }),
         ));
-        assert!(cleared["task"].get("effort").is_none());
+        assert_eq!(cleared["changed"], json!({ "effort": null }));
+        assert_eq!(engine.get_task("KOTO-003", None).unwrap().task.effort, None);
         assert_eq!(
             tool_call(
                 &engine,
@@ -2650,12 +2670,16 @@ mod tests {
                 "comment_reasoning_effort": "High"
             }),
         ));
-        assert_eq!(updated["task"]["status"], "current");
+        assert_eq!(updated["status"], "current");
         assert_eq!(updated["status_group"], "active");
-        assert_eq!(updated["task"]["comments"].as_array().unwrap().len(), 1);
-        assert_eq!(updated["task"]["comments"][0]["author"], "Gemini");
-        assert_eq!(updated["task"]["comments"][0]["author_type"], "agent");
-        assert_eq!(updated["task"]["comments"][0]["reasoning_effort"], "high");
+        assert_eq!(updated["comment_count"], 1);
+        let stored_comments = || engine.get_task("KOTO-001", None).unwrap().task.comments;
+        let first = &stored_comments()[0];
+        assert_eq!(updated["comment_id"], json!(first.id));
+        assert_eq!(first.author, "Gemini");
+        assert_eq!(first.author_type, AuthorType::Agent);
+        assert_eq!(first.reasoning_effort.as_deref(), Some("high"));
+        assert_eq!(first.body, "Started work.");
 
         let rejected = tool_call(
             &engine,
@@ -2672,24 +2696,23 @@ mod tests {
         let unchanged = engine.get_task("KOTO-001", None).unwrap();
         assert_eq!(unchanged.task.status, "current");
 
-        let commented = tool_payload(&tool_call(
+        tool_payload(&tool_call(
             &engine,
             &proj,
             "koma_add_comment",
             json!({ "id": "KOTO-001", "body": "Halfway.", "reasoning_effort": "max" }),
         ));
-        assert_eq!(commented["task"]["comments"][1]["reasoning_effort"], "max");
-        let commented = tool_payload(&tool_call(
+        assert_eq!(
+            stored_comments()[1].reasoning_effort.as_deref(),
+            Some("max")
+        );
+        tool_payload(&tool_call(
             &engine,
             &proj,
             "koma_add_comment",
             json!({ "id": "KOTO-001", "body": "Effort unknown." }),
         ));
-        assert!(
-            commented["task"]["comments"][2]
-                .get("reasoning_effort")
-                .is_none()
-        );
+        assert_eq!(stored_comments()[2].reasoning_effort, None);
         let commented = tool_payload(&tool_call(
             &engine,
             &proj,
@@ -2701,11 +2724,8 @@ mod tests {
                 "reasoning_effort": "high"
             }),
         ));
-        assert!(
-            commented["task"]["comments"][3]
-                .get("reasoning_effort")
-                .is_none()
-        );
+        assert_eq!(stored_comments()[3].reasoning_effort, None);
+        assert_eq!(commented["comment_count"], 4);
 
         let parked = tool_payload(&tool_call(
             &engine,
@@ -2718,15 +2738,17 @@ mod tests {
             &proj,
             "koma_update_task",
             json!({
-                "id": parked["task"]["id"],
+                "id": parked["id"],
                 "status": "parked",
                 "add_labels": ["later"],
                 "why_deferred": "Waiting on another task.",
                 "comment_author": "Gemini"
             }),
         ));
-        assert_eq!(parked["task"]["comments"][0]["author"], "Gemini");
-        assert_eq!(updated["task"]["comments"][0]["body"], "Started work.");
+        assert_eq!(parked["status_group"], "parked");
+        let deferral = &engine.get_task("KOTO-002", None).unwrap().task.comments[0];
+        assert_eq!(deferral.author, "Gemini");
+        assert_eq!(parked["comment_id"], json!(deferral.id));
 
         let check = tool_payload(&tool_call(
             &engine,
@@ -2762,15 +2784,25 @@ mod tests {
                 }
             }),
         ));
-        assert_eq!(check["tasks"], json!(["KOTO-001"]));
-        assert_eq!(check["sections"]["main"][0]["items"][0]["id"], "m-core");
-        assert_eq!(check["runs"].as_array().unwrap().len(), 1);
-        assert_eq!(check["runs"][0]["author"], "Gemini");
-        assert_eq!(check["runs"][0]["author_type"], "agent");
-        assert_eq!(check["runs"][0]["result"], "partial");
-        assert_eq!(check["runs"][0]["evidence"], "Unit tests passed.");
-        assert_eq!(check["runs"][0]["item_results"][0]["status"], "passed");
-        assert_eq!(check["runs"][0]["item_results"][1]["status"], "untested");
+        assert_eq!(
+            check["changed"],
+            json!({ "title": "Verify MCP Compound", "sections": true, "tasks": ["KOTO-001"] })
+        );
+        assert_eq!(
+            check["item_ids"],
+            json!({ "main": ["m-core"], "sub": ["s-1"] })
+        );
+        assert_eq!(check["run_count"], 1);
+        assert_eq!(check["recorded_run"]["result"], "partial");
+        assert_eq!(check["recorded_run"]["author_type"], "agent");
+        assert_eq!(
+            check["item_results"],
+            json!({ "passed": 1, "failed": 0, "untested": 1 })
+        );
+        let project_uid = engine.get_task("KOTO-001", None).unwrap().project_uid;
+        let stored_check = || engine.list_checks(&project_uid).unwrap().remove(0).check;
+        assert_eq!(stored_check().runs[0].author, "Gemini");
+        assert_eq!(stored_check().runs[0].evidence, "Unit tests passed.");
 
         let updated_check = tool_payload(&tool_call(
             &engine,
@@ -2791,11 +2823,167 @@ mod tests {
                 }
             }),
         ));
-        assert_eq!(updated_check["title"], "Verify MCP Compound Updated");
         assert_eq!(
-            updated_check["runs"][0]["item_results"][0]["text"],
-            "Open view"
+            updated_check["changed"],
+            json!({ "title": "Verify MCP Compound Updated", "sections": true })
         );
+        assert_eq!(
+            updated_check["item_ids"],
+            json!({ "main": ["m-core"], "sub": [] })
+        );
+        assert!(updated_check.get("recorded_run").is_none());
+        assert_eq!(stored_check().runs[0].item_results[0].text, "Open view");
+    }
+
+    #[test]
+    fn writes_confirm_what_changed_without_echoing_long_text() {
+        const LONG_TEXT: &str = "Long text an agent wrote and should not get back.";
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        let call = |name: &str, arguments: Value| {
+            let result = tool_call(&engine, &proj, name, arguments);
+            let text = result["content"][0]["text"].as_str().unwrap();
+            assert!(!text.contains(LONG_TEXT), "{name} echoed long text: {text}");
+            tool_payload(&result)
+        };
+
+        call("koma_create_task", json!({ "title": "Sort the queue" }));
+        let created = call(
+            "koma_create_task",
+            json!({
+                "title": "Sort the queue twice",
+                "type": "improvement",
+                "description": format!("## Goal\n\n{LONG_TEXT}\n\n## Elsewhere\n\nText."),
+                "labels": ["quick-win"]
+            }),
+        );
+        assert_eq!(created["id"], "KOTO-002");
+        assert_eq!(created["comment_count"], 0);
+        assert!(created.get("comment_id").is_none());
+        assert_eq!(created["changed"]["type"], "improvement");
+        assert_eq!(created["changed"]["description"], true);
+        assert_eq!(created["changed"]["labels"], json!(["quick-win"]));
+        assert!(
+            created["changed"]["priority"].is_number(),
+            "defaults filled in at creation are reported"
+        );
+        assert_eq!(created["similar_tasks"][0]["id"], "KOTO-001");
+        assert!(!created["structure_warnings"].as_array().unwrap().is_empty());
+
+        // A comment added by someone else shows up in the next reply's count.
+        engine
+            .add_comment(
+                "KOTO-002",
+                None,
+                AddCommentInput {
+                    author: "Someone".to_string(),
+                    author_type: AuthorType::Human,
+                    body: LONG_TEXT.to_string(),
+                    files: Vec::new(),
+                    reasoning_effort: None,
+                },
+            )
+            .unwrap();
+        let updated = call(
+            "koma_update_task",
+            json!({ "id": "KOTO-002", "priority": 7, "title": null, "comment": LONG_TEXT }),
+        );
+        assert_eq!(updated["changed"], json!({ "priority": 7 }));
+        assert_eq!(updated["comment_count"], 2);
+        assert!(updated["comment_id"].is_string());
+
+        let check = call(
+            "koma_create_check",
+            json!({
+                "title": "Queue Order",
+                "sections": { "main": [{ "items": [{ "text": LONG_TEXT }] }] },
+                "tasks": ["KOTO-001"]
+            }),
+        );
+        assert_eq!(check["item_ids"], json!({ "main": ["m-1"], "sub": [] }));
+        assert_eq!(check["run_count"], 0);
+        assert!(check.get("recorded_run").is_none());
+
+        let linked = call(
+            "koma_link_check",
+            json!({ "check": "queue-order", "task": "KOTO-002" }),
+        );
+        assert_eq!(
+            linked["changed"],
+            json!({ "tasks": ["KOTO-001", "KOTO-002"] })
+        );
+
+        let recorded = call(
+            "koma_record_check_run",
+            json!({
+                "check": "queue-order",
+                "result": "passed",
+                "evidence": LONG_TEXT,
+                "item_results": [{ "item_id": "wrong-id", "status": "passed" }]
+            }),
+        );
+        assert_eq!(recorded["run_count"], 1);
+        assert_eq!(recorded["recorded_run"]["result"], "passed");
+        assert_eq!(
+            recorded["item_results"],
+            json!({ "passed": 0, "failed": 0, "untested": 1 }),
+            "a mistyped item ID stays visible"
+        );
+
+        let done = call(
+            "koma_update_task",
+            json!({ "id": "KOTO-002", "status": "done" }),
+        );
+        assert_eq!(done["outstanding_checks"], json!(["Queue Order"]));
+    }
+
+    #[test]
+    fn release_workspace_summarizes_published_releases_unless_asked() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        let body = "### Fixed\n\n- **Queue** - Keeps its order.";
+        tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_publish_release",
+            json!({ "version": "0.2.0", "kind": "minor", "markdown": body }),
+        ));
+        tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_save_release_draft",
+            json!({ "version": "0.3.0", "kind": "minor", "markdown": body }),
+        ));
+
+        let compact = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_release_workspace",
+            json!({}),
+        ));
+        let release = compact["published"][0].as_object().unwrap();
+        assert_eq!(release["version"], "0.2.0");
+        assert_eq!(release["kind"], "minor");
+        assert_eq!(release["source_task_count"], 0);
+        assert!(release["published_at"].is_string());
+        assert!(!release.contains_key("markdown"));
+        assert_eq!(compact["draft"]["markdown"], body);
+
+        let full = tool_payload(&tool_call(
+            &engine,
+            &proj,
+            "koma_release_workspace",
+            json!({ "include_published_markdown": true }),
+        ));
+        assert_eq!(full["published"][0]["markdown"], body);
     }
 
     #[test]
@@ -2813,7 +3001,7 @@ mod tests {
             "koma_create_task",
             json!({ "title": "Protected task" }),
         ));
-        let task_id = created["task"]["id"].as_str().unwrap().to_string();
+        let task_id = created["id"].as_str().unwrap().to_string();
 
         let safe_opts = McpOptions {
             no_destructive: true,
@@ -3125,11 +3313,11 @@ mod tests {
                 ]
             }),
         ));
-        let comment_id = commented["task"]["comments"][0]["id"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        assert_eq!(commented["task"]["files"].as_array().unwrap().len(), 2);
+        let comment_id = commented["comment_id"].as_str().unwrap().to_string();
+        let linked = commented["files"].as_array().unwrap();
+        assert_eq!(linked.len(), 2);
+        assert!(linked[1]["absolute_path"].is_string());
+        assert_eq!(linked[1]["exists"], true);
 
         let attached = tool_payload(&tool_call(
             &engine,
@@ -3191,7 +3379,7 @@ mod tests {
                 "include_in_changelog": true
             }),
         ));
-        let task_id = created["task"]["id"].as_str().unwrap().to_string();
+        let task_id = created["id"].as_str().unwrap().to_string();
 
         tool_payload(&tool_call(
             &engine,
@@ -3278,8 +3466,8 @@ mod tests {
                 "include_in_changelog": true
             }),
         ));
-        let icon_task_id = icon_created["task"]["id"].as_str().unwrap().to_string();
-        assert_eq!(icon_created["task"]["changelog_icon"], "sparkles");
+        let icon_task_id = icon_created["id"].as_str().unwrap().to_string();
+        assert_eq!(icon_created["changed"]["changelog_icon"], "sparkles");
 
         let ws_icon = tool_payload(&tool_call(
             &engine,
@@ -3318,7 +3506,9 @@ mod tests {
                 "changelog_icon": null
             }),
         ));
-        assert!(cleared["task"].get("changelog_icon").is_none());
+        assert_eq!(cleared["changed"], json!({ "changelog_icon": null }));
+        let stored = engine.get_task(&icon_task_id, None).unwrap().task;
+        assert_eq!(stored.changelog_icon, None);
     }
 
     #[test]
