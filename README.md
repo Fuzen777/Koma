@@ -1,45 +1,93 @@
 # Koma
 
-Koma is a local-first Windows project manager for solo devs juggling multiple repos with coding agents. Tasks live right inside each repo (`.tasks/`), pulled into one fast Rust app with a built-in CLI and MCP server for delegating, tracking, and reviewing agent work.
+*TODO.md was becoming a list of things I’ll never do.*
+*Turns out, switching to a project manager involves either paying for a tool made for corporations, or using a free one that’s barely an upgrade over TODO.md.*
 
-Point it at several different projects no matter where they sit in your files to manage all of them from a single place – while still keeping the tools to compartmentalize them.
+Most open-source tools I tested before building Koma had the same issue : they lacked at least one of the axes I actually needed, or fell apart once I had several repos going at once. Keeping a `TODO.md` inside each repo stayed simple right up until coding agents joined in, and formatting markdown lists by hand stopped scaling.
 
-While Koma has an opinionated base layer, anything you add on top of it can be fully customized to your needs, either globally or per project.
+Koma (駒 : a board piece) is a local-first Windows project manager built for solo devs working across multiple repos alongside coding agents. Tasks live inside each repo’s `.tasks/` folder and get pulled into one fast Rust app, with a shared CLI and MCP server on top.
 
-If you’ve been using something like a TODO.md and want to upgrade while remaining local-first or found tools like Linear too complex for your needs (or too expensive), Koma will likely feel right at home.
+Point it at a folder of repos – or pin standalone folders anywhere on your PC – and explore from there. Below is a quick tour of what it covers ; [FEATURES.md](FEATURES.md) has the full breakdown if you want every detail.
 
-## Features
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="DOCUMENTATION/Images/Board-Dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="DOCUMENTATION/Images/Board-Light.png">
+  <img alt="Koma board view showing Kanban columns, sidebar projects and subprojects, and task cards with types, priorities, labels, and effort estimates" src="DOCUMENTATION/Images/Board-Dark.png">
+</picture>
 
-### Kanban
+## Projects and Subprojects
 
-Everything is managed through kanban views so you can quickly and easily drag and drop tasks between groups to update their status.
+Everything sits in one sidebar, no matter where the repos live on disk. Got an idea for project B while working on project A ? Click it in the sidebar and log the task before you lose the thought.
 
-### Projects &amp; Areas
+Bigger projects usually split into distinct areas you want to focus on. Say you’re building a PC app and want a companion app for smartphones : repeating that in every title gets annoying fast, and labels feel out of place. **Subprojects** are "projects inside projects" – each gets its own folder, sidebar entry, counts, and agent context.
 
-Koma lets you manage all your tasks from the same app, while allowing you to quickly switch between them through. Got an idea for project B while working on project A ? Just click it in the sidebar and record the new task.
+- **Command Center** - Pulls what needs attention – Review, Active, Triage, Quick Wins, Stale, or your own filtered views – from across your projects into one dashboard.
+- **Command Palette (`Ctrl+K`)** - Searches across all projects, including old IDs left behind when a task moves to another repo.
+- **Project Identity** - Give each project and subproject its own icon (Lucide or a local `.ico`, `.exe`, `.png`, or `.svg`) and accent color, pin the ones you live in to the top, and archive finished ones out of the way.
 
-But while this is useful, a project usually ends up with specific building blocks that you want to focus on. For instance, you could be building a PC app but want a Companion App for smartphones. Having to mention it in every task would get annoying quickly, and labels feel out of place.
+## Triage and Boards
 
-In Koma, you can just create areas, which are "projects inside projects", giving you and your agents instant context for each task.
+Tasks are organized around five axes :
 
-### Status, Type, Label, Priority and Effort
+- **Status** - The "when" : Triage, Pending, In Progress, Review, Done, and Parked. Custom statuses map to those groups so cross-project views and agents always know where a task stands.
+- **Type** - The "what" : Bug, Feature, Improvement, Task, Chore, Docs, Idea, or Concern.
+- **Labels** - Free-form tags for whatever doesn’t fit Status or Type. Built-ins cover the common workflow cases :
+  - **Quick Win** - Small, well-defined tasks an agent can usually knock out in one round.
+  - **Agent Ready** - Specs are clear enough to hand off without more back-and-forth.
+  - **Design** - Flags tasks that need a design talk first, so you can tell an agent to skip them.
+  - **Maybe**, **Conditional**, and **Later** - Reasons a task sits in **Parked** instead of cluttering the board.
+  - **Ongoing** - Moving-target tasks that track a **Last Pass** date instead of sitting in Stale or the agent queue.
+- **Priority** - A 1 to 10 scale that helps you and your agents decide what comes next.
+- **Effort** - Set by your agent (`XS` to `XL`) as a loose read on how straightforward a task is. Gives you a second axis next to Priority, and helps you decide when a cheaper model is enough.
 
-Most open source tools I tested before building Koma had the same issue : they lacked at least one of these axis.
+Boards can be grouped by **Status**, **Type**, or a **Custom** column layout, with optional sub-groups inside each column. Drag cards to update them, switch to the dense **List** table for batch triage, or drop deferred work into **Parked** with a short note on why it waited and what should bring it back.
 
-- **Status** is the "when" : triage, pending, current, review… or anything else you can think about.
-- **Type** is the "what" : is a task a feature implementation, a bug or an improvement to an existing feature ?
-- **Labels** are the extra info, a free-form tag system for things that don’t fit neatly into Status and Type. The built-in ones are **Quick Wins**, **In Consideration**, **If Necessary** and **Design**.
-  - **Quick Wins** is for those simple, straightforward and well-defined tasks that you can just give your agents and usually get the result you want in a single round.
-  - **In Consideration** is for these features you might want to implement at some point but you want out of your way until that time.
-  - **If Necessary** is for these features that *could* fill a gap you noticed, but aren’t worth the effort until you’re sure they’re actually needed - same idea as **In Consideration**, but different approaches.
-  - **Design** is to signal your agents that this specific task requires a design talk that the task doesn’t capture so you can, for instance, tell them to "tackle any task not labelled Design, in priority order".
-- **Priority** is a scale of 1 to 10 that helps you and agent decide what to tackle next.
-- **Effort** is set by your agent. It’s a loose estimation of the straightforwardness of a task. This gives you an additional axis compared to Priority, and also helps you decide if you should use a cheaper model for these tasks instead.
+The base layer is opinionated, and everything above it is editable. **Global Defaults** sets the statuses, types, labels, templates (free-form or structured with fixed headings), and board defaults that projects inherit, while any project can add, hide, or override its own.
 
-## Installation
+## Working With Coding Agents
 
-TBD
+A standalone `koma` binary ships right beside the desktop app with both a `--json` CLI and a stdio MCP server (`koma mcp`, with an optional `--no-destructive` safe mode). Both run on the same Rust core as the desktop app.
 
-## Architecture
+- **Repo-Native Storage and Branch Sync** - Each repo’s `.tasks/` folder stores `project.json` and one pretty-printed JSON file per task, mirrored by a local SQLite database for fast search and cross-project views. Switching Git branches or pulling updates never silently wipes tasks : Koma detects divergences and lets you resolve them per task or project-wide (including one-click **Sync Latest**).
+- **Templates, Markdown, and Files** - Task descriptions and comments use a live-preview Markdown editor (with `@ID-###` task links, checklists, tables, callouts, and Mermaid diagrams) and let you paste screenshots or link files right into `.tasks/files/`. Comments keep agent notes separate from the original spec, tagged with the model name and reasoning effort.
+- **Setup, `AGENTS.md`, and Bundled Skills** - Settings → **Setup** puts `koma` on your `PATH`, generates MCP client configs (Claude Code, Antigravity, Codex, Cursor, and generic clients), and keeps a managed Koma block inside each repo’s `AGENTS.md` without touching your own notes. It also installs three optional skills : `/koma-grill` to refine rough tasks until they’re `agent-ready`, `/koma-work` to work through the ready queue autonomously, and `/koma-cycle` to chain both. Agents can trigger a desktop notification when a work cycle wraps up.
 
-TBD
+## Checks, Concerns, Releases, and GitHub
+
+- **Checks** - Repeatable manual checklists under `.tasks/checks/` for things an agent can’t verify on its own, split into required **Main** and optional **Sub** items. Agents can log their own runs as evidence, while a human **Passed** run clears Review gating.
+- **Concerns** - Observations, risks, and open questions sit in their own **Concerns** tab instead of cluttering the board or the agent ready queue, with a trigger to act and one click to turn one into a task.
+- **Changelog and Dev Ledger** - Curate user-facing release notes in `CHANGELOG.md` (with Patch, Minor, and Major rollups and a What’s New preview) from the **Changelog** tab. Alongside it, Koma maintains a read-only `.tasks/ledger.md` dev log of every completed task automatically.
+- **GitHub Issues Sync** - Opt-in per project through the GitHub CLI (`gh`) already signed in on your PC, with no stored tokens. Pulls open issues into Triage and syncs published tasks both ways ; local tasks stay private until you publish them.
+
+## Technical
+
+### Install
+
+Grab either build from the [latest release](https://github.com/Fuzen777/Koma/releases/latest) :
+
+- **Installer (`Koma-*-setup.exe`)** - Installs Koma and `cli\koma.exe` for your Windows account only (no admin rights), adds a Start menu shortcut, and updates itself from GitHub releases.
+- **Portable (`Koma-*-portable.zip`)** - Extract anywhere and run `Koma.exe`. Ships with `cli\koma.exe` and `.meta.json` to keep its database and app data in a local `data` folder beside the app, and updates itself from GitHub releases (even while an MCP client is running). Switch between local `data` and `%LocalAppData%` anytime in Settings → **About**.
+
+The app isn’t code-signed, so Windows SmartScreen warns on first run : choose **More info**, then **Run anyway**.
+
+### Requirements
+
+Windows 11, 64-bit. Windows 10 should work, though I haven’t tested it.
+
+### Building
+
+Requires [Rust](https://rustup.rs/) (MSVC), [Node.js](https://nodejs.org/), and Visual Studio’s C++ build tools.
+
+```powershell
+cd koma
+npm install
+npm run tauri dev
+```
+
+`Scripts\Check.cmd` runs formatting, Clippy, Rust tests, TypeScript, ESLint, and Vitest ; `Scripts\Koma - Build-Portable.cmd` builds a portable copy with `Koma.exe` and `cli\koma.exe`.
+
+## Credits and License
+
+Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [SQLite](https://www.sqlite.org/), [CodeMirror](https://codemirror.net/), and [Lucide](https://lucide.dev/).
+
+Koma is licensed under [MIT](LICENSE).
