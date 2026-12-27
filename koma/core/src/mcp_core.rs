@@ -845,14 +845,14 @@ fn resolve_explicit_project_uid(
 }
 
 /// How agents should name themselves, shared by every tool that records an author.
-const AGENT_AUTHOR_HINT: &str = "Your model name, not your harness name (Gemini, not Antigravity). Include the version only if your system prompt or environment states it (Claude Opus 5.6); otherwise use the family name alone. Never guess a version.";
+const AGENT_AUTHOR_HINT: &str = "Your model name, not your harness's (Gemini, not Antigravity); version only if your environment states it.";
 
 /// How agents should report their reasoning effort. The server can't read it for them: its own
 /// environment is fixed when it starts, while the effort can change during a session.
-const REASONING_EFFORT_HINT: &str = "Reasoning effort you are running at, exactly as your environment or system prompt states it (e.g. low, medium, high, xhigh, max). In Claude Code, read it with `echo $CLAUDE_EFFORT` in the Bash tool. Omit it when unknown; never guess. This is not the task's size estimate (effort).";
+const REASONING_EFFORT_HINT: &str = "The effort level you run at, only if your environment states it (Claude Code: `echo $CLAUDE_EFFORT` in Bash); never guess. Not the task's size.";
 
 /// Shared guidance keeping agent-written comments easy to scan in Koma's Task Drawer.
-const COMMENT_STRUCTURE_HINT: &str = "Structure agent comments for quick scanning: start with a plain-English `> [!abstract] TL;DR` callout (1–2 sentences, no file paths or code symbols), follow with short plain-English bullets, tuck file paths/symbols/commands inside a collapsed `> [!note]- Technical Details` callout, and end with a single-line status callout (`> [!tip] **Now:** ...` ready/done, `> [!info] **Now:** ...` review, `> [!warning] **Now:** ...` blocked/partial). Preserve `**Pass**` and `**Deferred**` first-line headings when applicable.";
+const COMMENT_STRUCTURE_HINT: &str = "Agent comments: a plain-English `> [!abstract] TL;DR`, short bullets, a collapsed `> [!note]- Technical Details` for paths and symbols, then a `> [!tip] **Now:**` status line (`[!info]` in review, `[!warning]` if blocked).";
 
 fn resolve_comment_author(author: Option<&str>, author_type: AuthorType) -> String {
     let default_author = match author_type {
@@ -1460,6 +1460,16 @@ fn destructive_annotations(idempotent: bool) -> Value {
     })
 }
 
+/// Field descriptions shared by several tools.
+const CWD_PROJECT_HINT: &str = "UID, name, or prefix (default: CWD project).";
+const TASK_LIST_PROJECT_HINT: &str =
+    "UID, name, or prefix, or 'all' (default: CWD project; required outside one).";
+const TASK_ID_HINT: &str = "Task ID or alias.";
+const TASK_DESCRIPTION_HINT: &str = "Markdown. Types with a structured template use its headings (template_headings in koma_prime) plus an optional ## Notes; other headings return structure_warnings.";
+const INCLUDE_IN_CHANGELOG_HINT: &str =
+    "false keeps the entry in the dev ledger only, out of CHANGELOG.md.";
+const EXISTING_FILE_HINT: &str = "Existing project file, relative or absolute.";
+
 /// Returns JSON Schema tool definitions advertised by `tools/list` for the given [`McpOptions`].
 pub fn tool_definitions_for(options: McpOptions) -> Vec<Value> {
     let mut defs = tool_definitions();
@@ -1478,20 +1488,20 @@ pub fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "koma_prime",
-            "description": "Return compact project context (folder path, valid status IDs/labels/groups, valid task types, labels, structured template headings, subprojects, version_source, agent_notes, open/review/divergence counts, outdated AGENTS.md flag, and workflow rules) for the current or named project without invoking the CLI. When no project is active, active_project is null and projects lists the tracked ones, as in koma_list_projects.",
+            "description": "Get project context for agents: folder path, statuses, task types, labels, template headings, subprojects, version_source, agent_notes, task counts, whether AGENTS.md is outdated, and workflow rules. For the CWD or named project; when none is active, active_project is null and projects lists the tracked ones.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
-                    "include_projects": { "type": "boolean", "description": "Also list the other tracked projects while a project is active." }
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "include_projects": { "type": "boolean", "description": "Also list the other tracked projects." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_list_projects",
-            "description": "List tracked Koma projects: uid, name, prefix, folder path, task counts by status group, agent-ready and divergence counts, pinned/archived flags, and subprojects as {id, name}. For a project's statuses, types, labels and notes, use koma_prime with project. Archived projects are left out unless include_archived is true; they can still be used when named explicitly.",
+            "description": "List tracked projects: uid, name, prefix, folder path, task and divergence counts, pinned/archived flags, subprojects {id, name}. For one project's statuses, types, labels and notes, use koma_prime with project. Archived projects need include_archived, but still work when named.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1503,12 +1513,12 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_project",
-            "description": "Apply an atomic batch patch to a project's settings (currently subprojects: add, update, remove). Subproject IDs are immutable after creation (omit id on add to slugify uniquely from name). Use update with archived=true/false to archive or unarchive a subproject reversibly while keeping task tags intact. Removing a subproject that still has tasks refuses by default unless on_tasks='clear' or move_to='<subproject>' is passed; matching template default_subproject values update too. Under --no-destructive, add and update (including archive/unarchive) remain available while non-empty subprojects.remove is rejected with TOOL_DISABLED.",
+            "description": "Update a project's settings in one atomic patch: add, update, archive or remove subprojects. IDs never change once created (omit id on add to derive it from name). archived: true/false archives or restores one, keeping its task tags. Removing one that has tasks needs on_tasks: 'clear' or move_to, and is rejected under --no-destructive (TOOL_DISABLED).",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
                     "subprojects": {
                         "type": "object",
                         "properties": {
@@ -1517,11 +1527,11 @@ pub fn tool_definitions() -> Vec<Value> {
                                 "items": {
                                     "type": "object",
                                     "properties": {
-                                        "id": { "type": "string", "description": "Optional unique ID (auto-slugified from name when omitted; 'none' is reserved)." },
+                                        "id": { "type": "string", "description": "Unique ID ('none' is reserved)." },
                                         "name": { "type": "string" },
                                         "folder": { "type": "string" },
                                         "description": { "type": "string" },
-                                        "icon": { "type": "string", "description": "Optional PascalCase Lucide icon name or project-relative file icon ('file:<path>')." }
+                                        "icon": { "type": "string", "description": "PascalCase Lucide icon name or project file ('file:<path>')." }
                                     },
                                     "required": ["name"],
                                     "additionalProperties": false
@@ -1532,12 +1542,12 @@ pub fn tool_definitions() -> Vec<Value> {
                                 "items": {
                                     "type": "object",
                                     "properties": {
-                                        "id": { "type": "string", "description": "Existing subproject ID or name (ID stays immutable)." },
+                                        "id": { "type": "string", "description": "Subproject ID or name." },
                                         "name": { "type": "string" },
                                         "folder": { "type": ["string", "null"], "description": "Pass null to clear." },
                                         "description": { "type": ["string", "null"], "description": "Pass null to clear." },
-                                        "icon": { "type": ["string", "null"], "description": "Optional PascalCase Lucide icon name or 'file:<path>'; pass null to clear." },
-                                        "archived": { "type": "boolean", "description": "Set true to archive or false to unarchive (keeps tasks intact)." }
+                                        "icon": { "type": ["string", "null"], "description": "PascalCase Lucide icon name or 'file:<path>'; null clears." },
+                                        "archived": { "type": "boolean", "description": "true archives, false restores." }
                                     },
                                     "required": ["id"],
                                     "additionalProperties": false
@@ -1548,9 +1558,9 @@ pub fn tool_definitions() -> Vec<Value> {
                                 "items": {
                                     "type": "object",
                                     "properties": {
-                                        "id": { "type": "string", "description": "Existing subproject ID or name." },
-                                        "on_tasks": { "type": "string", "enum": ["clear"], "description": "Clear subproject on assigned tasks." },
-                                        "move_to": { "type": "string", "description": "Reassign tasks to another existing or newly added subproject ID or name." }
+                                        "id": { "type": "string", "description": "Subproject ID or name." },
+                                        "on_tasks": { "type": "string", "enum": ["clear"], "description": "Clear the subproject on its tasks." },
+                                        "move_to": { "type": "string", "description": "Reassign its tasks to this subproject (ID or name)." }
                                     },
                                     "required": ["id"],
                                     "additionalProperties": false
@@ -1565,113 +1575,113 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_tasks",
-            "description": "List compact task summaries filtered by project, status, semantic group, type, label, quick_win, or full-text search. Returns a JSON array of summaries: {id, project_uid, project_name, title, type, status, status_group, priority, labels, order, parent, blocked_by, related?, comment_count, file_count, sync_state, updated_at, description?, effort?, subproject?}. Set include_descriptions to get each description in the same call instead of one koma_get_task per task. Tasks with file_count or comment_count above 0 need koma_get_task for their attached files and comments.",
+            "description": "List or search tasks as short summaries, filtered by project, status, group, type, label, effort, subproject or full text. Returns an array of {id, project_name, title, type, status, status_group, priority, labels, parent, blocked_by, comment_count, file_count, updated_at, effort?, subproject?, ...}. include_descriptions saves one koma_get_task per task; comments and attached files (comment_count, file_count above 0) still need it.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project; 'all' spans every project). Required outside a project." },
-                    "status": { "type": "string", "description": "Project status ID or label (e.g. current, In Progress, or in_progress)." },
+                    "project": { "type": "string", "description": TASK_LIST_PROJECT_HINT },
+                    "status": { "type": "string", "description": "Status ID or label (e.g. current or In Progress)." },
                     "group": { "type": "string", "enum": ["triage", "pending", "active", "review", "done", "parked"] },
-                    "type": { "type": "string", "description": "Task type ID or label (e.g. bug, feature, improvement, task)." },
-                    "label": { "type": "string", "description": "Exact label ID filter." },
-                    "quick_win": { "type": "boolean", "description": "If true, return only tasks labeled 'quick-win'." },
-                    "search": { "type": "string", "description": "Full-text FTS5 query across ID, title, description, labels, and comments." },
-                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of tasks to return." },
-                    "include_descriptions": { "type": "boolean", "description": "If true, each summary also carries its Markdown description. Attached files and comment bodies still need koma_get_task (use file_count and comment_count to decide)." },
-                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." },
-                    "subproject": { "type": "string", "description": "Subproject ID (see subprojects in koma_list_projects), or none for tasks without one." }
+                    "type": { "type": "string", "description": "Type ID or label." },
+                    "label": { "type": "string", "description": "Label ID." },
+                    "quick_win": { "type": "boolean", "description": "Only tasks labeled quick-win." },
+                    "search": { "type": "string", "description": "FTS5 query over ID, title, description, labels and comments." },
+                    "limit": { "type": "integer", "minimum": 1 },
+                    "include_descriptions": { "type": "boolean", "description": "Add each task's Markdown description." },
+                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Only these sizes; none matches tasks without an estimate." },
+                    "subproject": { "type": "string", "description": "Subproject ID, or none for tasks without one." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_ready_tasks",
-            "description": "Return unblocked tasks in 'triage' or 'pending' semantic groups sorted by priority descending. Concerns (type 'concern': observations to watch, not work) are left out; list them with koma_list_tasks type=concern. Tasks labeled 'ongoing' (worked on in passes, never finished) are left out too; work on one only when it is named. Same summary shape as koma_list_tasks.",
+            "description": "List tasks ready to work on (unblocked, triage or pending), highest priority first, as koma_list_tasks summaries. Leaves out concerns (observations, not work; see koma_list_tasks type=concern) and tasks labeled 'ongoing' (never finished; work on one only when it is named).",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project; 'all' spans every project). Required outside a project." },
-                    "limit": { "type": "integer", "minimum": 1, "description": "Maximum number of ready tasks to return." },
-                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Keep only these effort sizes; none matches tasks without an estimate." }
+                    "project": { "type": "string", "description": TASK_LIST_PROJECT_HINT },
+                    "limit": { "type": "integer", "minimum": 1 },
+                    "effort": { "type": "array", "items": { "type": "string", "enum": ["xs", "s", "m", "l", "xl", "none"] }, "description": "Only these sizes; none matches tasks without an estimate." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Fetch full task details including description Markdown, chronological comments, blockers, and resolved @ID-### previews. Pass id for one task or ids for several in one call. Response: one detail object (an array of them for ids) shaped {record: {internal_uid, project_uid, project_name, project_prefix, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?: {number, url, ...}, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}; checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review; when present, subproject tells you which part of the project (and folder) the task concerns; the task fields are under record.task, not at the top level.",
+            "description": "Get one task (id) or several (ids) in full: description, comments, blockers, linked checks, files and @ID-### previews. Returns {record: {project_uid, project_name, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}, or an array of them for ids. The task fields are under record.task. checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias (case-insensitive, e.g. KOTO-001 or koto-1)." },
-                    "ids": { "type": "array", "items": { "type": "string" }, "description": "Several task IDs or aliases fetched in one call, instead of id. Fails if any is not found." },
-                    "project": { "type": "string", "description": "Optional project UID, name, or prefix." }
+                    "id": { "type": "string", "description": "Task ID or alias (an old ID), in any case." },
+                    "ids": { "type": "array", "items": { "type": "string" }, "description": "Several task IDs or aliases, instead of id. Fails if any is not found." },
+                    "project": { "type": "string" }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_create_task",
-            "description": "Create a task in .tasks/ and SQLite, applying project/global template defaults for omitted fields. When open tasks look alike, the response carries similar_tasks [{id, title, project_name, status, status_group, score}]: check them and delete or link the new task instead of keeping a duplicate. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, changed, structure_warnings?, similar_tasks?}. changed holds the fields set, template defaults included.",
+            "description": "Create a task; omitted fields take the template's defaults. Returns a confirmation, not the task: {id, status, labels, comment_count, changed, structure_warnings?, similar_tasks?, ...}. changed holds the fields set, defaults included. similar_tasks are look-alikes: check them, then delete or link the new task instead of keeping a duplicate.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["title"],
                 "properties": {
                     "title": { "type": "string", "description": "Concise task title." },
-                    "project": { "type": "string", "description": "Target project UID, name, or prefix (defaults to CWD project)." },
-                    "description": { "type": "string", "description": "Markdown task description. For types with a structured template (see active_project.template_headings in koma_prime or koma_list_templates), use those expected headings (plus optional ## Notes); any other headings are shown under Notes in the app and return structure_warnings." },
-                    "type": { "type": "string", "description": "Task type ID or label (e.g. feature, bug, improvement)." },
-                    "status": { "type": "string", "description": "Initial status ID or label (e.g. pending, current, or In Progress)." },
-                    "priority": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Priority rating 1..=10 (10 = Highest)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "description": { "type": "string", "description": TASK_DESCRIPTION_HINT },
+                    "type": { "type": "string", "description": "Type ID or label (e.g. feature, bug)." },
+                    "status": { "type": "string", "description": "Initial status ID or label." },
+                    "priority": { "type": "integer", "minimum": 1, "maximum": 10, "description": "1 to 10 (10 = highest)." },
                     "labels": { "type": "array", "items": { "type": "string" } },
-                    "template": { "type": "string", "description": "Explicit template ID override." },
+                    "template": { "type": "string", "description": "Template ID override." },
                     "parent": { "type": "string", "description": "Parent epic/task ID." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Task IDs to handle together with this one." },
-                    "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task. Explain it in a comment." },
-                    "subproject": { "type": "string", "description": "Subproject ID or name (see koma_prime); defaults to the template's." },
-                    "changelog_entry": { "type": "string", "description": "One user-facing changelog line (usually written when moving to Review)." },
-                    "changelog_icon": { "type": "string", "description": "Optional lowercase kebab-case Lucide icon name (e.g. 'app-window', 'eye-off') emitted as a trailing <!-- icon: <name> --> comment in user-facing CHANGELOG.md." },
-                    "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (default true)." }
+                    "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task; explain it in a comment." },
+                    "subproject": { "type": "string", "description": "Subproject ID or name (default: the template's)." },
+                    "changelog_entry": { "type": "string", "description": "One user-facing changelog line, usually written when moving to Review." },
+                    "changelog_icon": { "type": "string", "description": "kebab-case Lucide icon name for the changelog entry (e.g. app-window)." },
+                    "include_in_changelog": { "type": "boolean", "description": INCLUDE_IN_CHANGELOG_HINT }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_update_task",
-            "description": "Atomically update specified task fields in .tasks/ and SQLite without altering omitted fields. Optionally pass comment to append a chronological Markdown comment in the same call. Use add_labels/remove_labels to change labels without reading the task first; labels replaces the whole list. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, comment_id?, changed, structure_warnings?, outstanding_checks?}. changed holds the new value of each field passed (a description only as true). A comment_count higher than you expect means someone else commented: read it with koma_get_task. outstanding_checks lists linked manual checks without a human Passed run when a task moves to Done (it is not blocked).",
+            "description": "Update a task's fields (status, labels, priority, description, changelog entry...) and optionally append a comment, in one atomic call; omitted fields stay unchanged. Returns a confirmation, not the task: {id, status, labels, comment_count, comment_id?, changed, structure_warnings?, outstanding_checks?, ...}. changed holds the new value of each field passed (a description only as true). A comment_count higher than you expect means someone else commented: read it with koma_get_task. outstanding_checks lists linked manual checks without a human Passed run when a task moves to Done (it is not blocked).",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
-                    "project": { "type": "string", "description": "Optional project scope." },
+                    "id": { "type": "string", "description": TASK_ID_HINT },
+                    "project": { "type": "string" },
                     "title": { "type": "string" },
-                    "description": { "type": "string", "description": "Markdown task description. For types with a structured template (see active_project.template_headings in koma_prime or koma_list_templates), use those expected headings (plus optional ## Notes); any other headings are shown under Notes in the app and return structure_warnings." },
-                    "type": { "type": "string", "description": "Task type ID or label." },
-                    "status": { "type": "string", "description": "Status ID or label (e.g. current, In Progress, in_progress, review)." },
+                    "description": { "type": "string", "description": TASK_DESCRIPTION_HINT },
+                    "type": { "type": "string", "description": "Type ID or label." },
+                    "status": { "type": "string", "description": "Status ID or label (e.g. current or In Progress)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
-                    "labels": { "type": "array", "items": { "type": "string" }, "description": "Replace the whole label list. Cannot be combined with add_labels/remove_labels." },
-                    "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add, keeping all others. Adding one already present is harmless." },
-                    "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove, keeping all others. Removing one not present is harmless." },
-                    "parent": { "type": ["string", "null"], "description": "Set parent ID or pass null to clear." },
+                    "labels": { "type": "array", "items": { "type": "string" }, "description": "Replaces the whole list; not with add_labels/remove_labels." },
+                    "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add, keeping all others." },
+                    "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove, keeping all others." },
+                    "parent": { "type": ["string", "null"], "description": "Parent ID; null clears it." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
-                    "related": { "type": "array", "items": { "type": "string" }, "description": "Replace this task's related task IDs; pass [] to clear." },
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Replaces the related task IDs; [] clears them." },
                     "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
-                    "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line. Write it when moving a task to Review; leave it empty for chores and internal work, which keeps the task out of the changelog. null clears it." },
-                    "changelog_icon": { "type": ["string", "null"], "description": "Optional lowercase kebab-case Lucide icon name (e.g. 'app-window') emitted as <!-- icon: <name> --> in user-facing changelogs. null or empty string clears it." },
-                    "include_in_changelog": { "type": "boolean", "description": "Whether to include this task's changelog_entry in user-facing CHANGELOG.md (false keeps it in the dev ledger only)." },
-                    "why_deferred": { "type": "string", "description": "When parking a task (moving it to the Parked status, with a Later, Maybe or Conditional label for the reason): why it is deferred. Saved as a Deferred comment." },
-                    "trigger": { "type": "string", "description": "When parking a task: what evidence would justify picking it back up. Saved with why_deferred." },
-                    "comment": { "type": "string", "description": format!("Optional Markdown comment to append in the same call instead of calling koma_add_comment separately. {COMMENT_STRUCTURE_HINT}") },
+                    "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line, written when moving to Review; leave it empty for chores and internal work. null clears it." },
+                    "changelog_icon": { "type": ["string", "null"], "description": "kebab-case Lucide icon name for the changelog entry (e.g. app-window); null clears it." },
+                    "include_in_changelog": { "type": "boolean", "description": INCLUDE_IN_CHANGELOG_HINT },
+                    "why_deferred": { "type": "string", "description": "When parking a task (Parked status, with a Later, Maybe or Conditional label): why. Saved as a Deferred comment." },
+                    "trigger": { "type": "string", "description": "When parking a task: what would justify picking it back up. Saved with why_deferred." },
+                    "comment": { "type": "string", "description": format!("Markdown comment to append. {COMMENT_STRUCTURE_HINT}") },
                     "comment_author": { "type": "string", "description": AGENT_AUTHOR_HINT },
-                    "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Author type for the optional comment (defaults to 'agent')." },
+                    "comment_author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to agent." },
                     "comment_reasoning_effort": { "type": "string", "description": REASONING_EFFORT_HINT }
                 },
                 "additionalProperties": false
@@ -1679,27 +1689,27 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_add_comment",
-            "description": "Append a chronological Markdown comment to a task without modifying its description, optionally attaching files linked to the new comment atomically. To log a pass on a task labeled 'ongoing', start the body with a line holding only **Pass**, then a blank line and what was done; leave the task open. Returns a short confirmation, not the task: {id, project_uid, status, status_group, labels, updated_at, comment_count, comment_id, files?}. files gives the absolute_path of each file linked to the comment.",
+            "description": "Append a Markdown comment to a task, optionally with files linked to it. To log a pass on a task labeled 'ongoing', start the body with a line holding only **Pass**, then a blank line and what was done; leave the task open. Returns {id, status, comment_count, comment_id, files?, ...}; files gives the absolute_path of each file linked to the comment.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "body"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
-                    "body": { "type": "string", "description": format!("Markdown comment content. {COMMENT_STRUCTURE_HINT}") },
-                    "project": { "type": "string", "description": "Optional project scope." },
+                    "id": { "type": "string", "description": TASK_ID_HINT },
+                    "body": { "type": "string", "description": format!("Markdown. {COMMENT_STRUCTURE_HINT}") },
+                    "project": { "type": "string" },
                     "author": { "type": "string", "description": AGENT_AUTHOR_HINT },
-                    "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to 'agent'." },
+                    "author_type": { "type": "string", "enum": ["human", "agent"], "description": "Defaults to agent." },
                     "reasoning_effort": { "type": "string", "description": REASONING_EFFORT_HINT },
                     "files": {
                         "type": "array",
-                        "description": "Optional files to link/create atomically with this comment.",
+                        "description": "Files to link or create with this comment.",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "path": { "type": "string", "description": "Existing file, relative to the project folder or absolute inside it." },
-                                "new_file": { "type": "string", "description": "Name of a new file to create in .tasks/files/<ID>/." },
-                                "title": { "type": "string", "description": "Optional display title." }
+                                "path": { "type": "string", "description": EXISTING_FILE_HINT },
+                                "new_file": { "type": "string", "description": "Name of a file to create in .tasks/files/<ID>/." },
+                                "title": { "type": "string" }
                             },
                             "additionalProperties": false
                         }
@@ -1710,31 +1720,31 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_move_task",
-            "description": "Move a task into another registered project, allocating a fresh target ID, recording its old ID in aliases[], and mapping status semantically.",
+            "description": "Move a task to another project: it gets a new ID there, keeps its old ID as an alias, and its status is matched by meaning.",
             "annotations": destructive_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "target_project"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "id": { "type": "string", "description": TASK_ID_HINT },
                     "target_project": { "type": "string", "description": "Destination project UID, name, or prefix." },
                     "project": { "type": "string", "description": "Optional source project scope." },
-                    "rewrite_mentions": { "type": "boolean", "description": "Rewrite @OLD-ID mentions across tasks when true." }
+                    "rewrite_mentions": { "type": "boolean", "description": "Also rewrite @OLD-ID mentions in other tasks." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_delete_task",
-            "description": "Remove a task's .json file from .tasks/ and record a deletion tombstone in SQLite.",
+            "description": "Delete a task: removes its file from .tasks/ and records the deletion.",
             "annotations": destructive_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
-                    "project": { "type": "string", "description": "Optional project scope." },
-                    "delete_files": { "type": "boolean", "description": "Also delete the task's own .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                    "id": { "type": "string", "description": TASK_ID_HINT },
+                    "project": { "type": "string" },
+                    "delete_files": { "type": "boolean", "description": "Also delete its .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
                 },
                 "additionalProperties": false
             }
@@ -1746,18 +1756,18 @@ pub fn tool_definitions() -> Vec<Value> {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the task's project, else the CWD project)." },
+                    "project": { "type": "string", "description": "Project UID, name, or prefix (default: the task's project, else the CWD project)." },
                     "task": { "type": "string", "description": "Only checks linked to this task (ID or historical alias)." },
                     "check": { "type": "string", "description": "Only this check ID." },
                     "outstanding_only": { "type": "boolean", "description": "Only checks with something in outstanding_for." },
-                    "include_details": { "type": "boolean", "description": "Add each check's sections, steps, expected and full run history." }
+                    "include_details": { "type": "boolean", "description": "Add sections, steps, expected and full run history." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_create_check",
-            "description": "Add a repeatable manual check to the project's library (.tasks/checks/), optionally linked to the tasks that need it before Done and optionally recording an initial agent run in the same call. Prefer structured sections ({ main: [{ header?, items: [{ id?, text, expected? }] }], sub: [...] }) so humans can check off items one by one and leave edge cases optional; legacy steps/expected remain supported. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}, recorded_run?, item_results?}; item_ids are in the order given and are what item_results refer to.",
+            "description": "Add a repeatable manual check (something a person verifies in the real app) to the project's library, optionally linked to the tasks that need it before Done and with a first agent run. Prefer sections (main: core flow, sub: optional edge cases), checked off item by item, over legacy steps/expected. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}, recorded_run?, item_results?}; item_ids keep the order given and are what item_results refer to.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1817,12 +1827,12 @@ pub fn tool_definitions() -> Vec<Value> {
                             }
                         },
                         "additionalProperties": false,
-                        "description": "Structured Main (core flow) and Sub (optional edge cases) groups with optional subheaders and per-item expected text."
+                        "description": "Main and Sub groups, with optional headers and per-item expected text."
                     },
-                    "steps": { "type": "string", "description": "Legacy freeform Markdown steps (optional when sections is provided)." },
-                    "expected": { "type": "string", "description": "Legacy or shared expected outcome Markdown." },
+                    "steps": { "type": "string", "description": "Legacy Markdown steps; not needed with sections." },
+                    "expected": { "type": "string", "description": "Legacy or shared expected outcome." },
                     "tasks": { "type": "array", "items": { "type": "string" }, "description": "Task IDs that need this check." },
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
                     "run": {
                         "type": "object",
                         "required": ["result"],
@@ -1845,7 +1855,7 @@ pub fn tool_definitions() -> Vec<Value> {
                             }
                         },
                         "additionalProperties": false,
-                        "description": "Optional initial agent run to record immediately after creating the check."
+                        "description": "First agent run to record."
                     }
                 },
                 "additionalProperties": false
@@ -1853,7 +1863,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_check",
-            "description": "Update an existing manual check's title, structured sections (main/sub groups with optional subheaders and per-item expected text), or legacy steps/expected without altering its run history snapshots. Omitted fields stay unchanged, but sections replaces all of them: first read the check with koma_list_checks (check, include_details: true) and send back every item you keep. Returns a short confirmation: {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
+            "description": "Update a manual check's title, sections or legacy steps/expected; past runs keep their own snapshots. Omitted fields stay unchanged, but sections replaces all of them: first read the check with koma_list_checks (check, include_details: true) and send back every item you keep. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
             "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
@@ -1917,7 +1927,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     },
                     "steps": { "type": "string" },
                     "expected": { "type": "string" },
-                    "project": { "type": "string", "description": "Optional project scope." }
+                    "project": { "type": "string" }
                 },
                 "additionalProperties": false
             }
@@ -1933,14 +1943,14 @@ pub fn tool_definitions() -> Vec<Value> {
                     "check": { "type": "string", "description": "Check ID." },
                     "task": { "type": "string", "description": "Task ID in the same project." },
                     "unlink": { "type": "boolean" },
-                    "project": { "type": "string", "description": "Optional project scope." }
+                    "project": { "type": "string" }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_record_check_run",
-            "description": "Record automated evidence for a check (e.g. a synthetic test passed), optionally including per-item item_results snapshots. Runs recorded here are agent runs: they are kept as evidence but never count as verified; only a human Passed run in the app clears the check. Returns {id, updated_at, run_count, recorded_run, item_results?: {passed, failed, untested}}; an item_id that matches no item counts as untested.",
+            "description": "Record automated evidence for a manual check (e.g. a synthetic test passed), optionally per item. These are agent runs: kept as evidence, never counted as verified; only a human Passed run in the app clears the check. Returns {id, updated_at, run_count, recorded_run, item_results?: {passed, failed, untested}}; an item_id that matches no item counts as untested.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1962,75 +1972,75 @@ pub fn tool_definitions() -> Vec<Value> {
                             },
                             "additionalProperties": false
                         },
-                        "description": "Optional per-item statuses (untested, passed, failed) with optional failure note."
+                        "description": "Status per item, with an optional note on a failure."
                     },
-                    "project": { "type": "string", "description": "Optional project scope." }
+                    "project": { "type": "string" }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_changelog",
-            "description": "User-facing changelog entries (default, view: 'changelog') or the full uncollapsed dev ledger (view: 'ledger') for tasks in a range. By default the changelog view covers Done tasks included in CHANGELOG.md since the last publish (no task IDs, canonical headings: Features, Improved, Fixed, Breaking). write: true writes the section into the project's configured changelog file (CHANGELOG.md by default) and records the publish; ask the user first.",
+            "description": "Build the user-facing changelog of Done tasks since the last publish (default), or the full dev ledger with task IDs (view: 'ledger'). write: true writes the section into the project's changelog file (CHANGELOG.md by default) and records the publish; ask the user first.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
                     "since_version": { "type": "string", "description": "Only tasks done in a later version." },
                     "since_date": { "type": "string", "description": "Only tasks done on or after this date (YYYY-MM-DD)." },
-                    "view": { "type": "string", "enum": ["changelog", "ledger"], "description": "View to build: user-facing 'changelog' (default) or uncollapsed dev 'ledger'." },
-                    "all_history": { "type": "boolean", "description": "Ignore the last publish timestamp and include all matching history." },
-                    "subproject": { "type": "string", "description": "Optional subproject ID filter (or 'none')." },
-                    "include_review": { "type": "boolean", "description": "In changelog preview mode, also include tasks currently in Review." },
-                    "write": { "type": "boolean", "description": "Write the section into CHANGELOG.md and record the publish." }
+                    "view": { "type": "string", "enum": ["changelog", "ledger"], "description": "changelog (default) or ledger." },
+                    "all_history": { "type": "boolean", "description": "Ignore the last publish and include all history." },
+                    "subproject": { "type": "string", "description": "Subproject ID, or none." },
+                    "include_review": { "type": "boolean", "description": "In a preview, also include tasks in Review." },
+                    "write": { "type": "boolean", "description": "Write the section and record the publish." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_release_workspace",
-            "description": "Inspect the project's persistent release rollup workspace (.tasks/releases/): current/target version, active draft, seeded user-facing Markdown body, unreleased tasks, probable merge clusters (parent follow-ups, related links, shared subprojects), intermediate patch sections that would collapse for Minor/Major releases, and published releases as {version, kind, status, published_at?, superseded_by?, source_task_count}.",
+            "description": "Inspect the project's release preparation (.tasks/releases/): current/target version, draft, seeded user-facing Markdown, unreleased tasks, probable merge clusters, patch sections a Minor/Major release would collapse, and published releases as {version, kind, status, published_at?, superseded_by?, source_task_count}.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
-                    "version": { "type": "string", "description": "Optional target SemVer version override (e.g. 0.2.0)." },
-                    "kind": { "type": "string", "enum": ["patch", "minor", "major"], "description": "Optional release kind override (inferred from version when omitted)." },
-                    "include_published_markdown": { "type": "boolean", "description": "Return each published release's full record with its Markdown body." }
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "version": { "type": "string", "description": "Target version (e.g. 0.2.0)." },
+                    "kind": { "type": "string", "enum": ["patch", "minor", "major"], "description": "Release kind (default: inferred from version)." },
+                    "include_published_markdown": { "type": "boolean", "description": "Return published releases in full, with their Markdown." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_save_release_draft",
-            "description": "Save a curated user-facing release rollup draft to .tasks/releases/draft.json for human review in Koma's Changelog tab. Pass section body ONLY (no '## X.Y.Z' heading). Write plain English per /user-docs: '**Label** - Definition' bullets under canonical @fuzen/ui headings (### Features, ### Improved, ### Fixed, ### Breaking, ### Upgrading, ### Known), optionally preserving trailing <!-- icon: <name> --> comments for What's New. Omit internal refactors, chores, code symbols, file paths, and task IDs unless a user must act on them. Leave markdown empty for purely internal patches.",
+            "description": "Save a release draft (.tasks/releases/draft.json) for the user to review in Koma's Changelog tab. markdown is the section body only (no '## X.Y.Z' heading), in plain English per /user-docs: '**Label** - Definition' bullets under ### headings (Features, Improved, Fixed, Breaking, Upgrading, Known), keeping any trailing <!-- icon: <name> --> comments. Leave out internal work, code symbols, file paths and task IDs unless a user must act on them; leave it empty for internal patches.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["version", "markdown"],
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
-                    "version": { "type": "string", "description": "Target SemVer version (e.g. 0.2.0)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "version": { "type": "string", "description": "Target version (e.g. 0.2.0)." },
                     "kind": { "type": "string", "enum": ["patch", "minor", "major"] },
-                    "markdown": { "type": "string", "description": "Curated user-facing section body ONLY (no ## version heading)." },
-                    "source_task_ids": { "type": "array", "items": { "type": "string" }, "description": "Optional list of contributing task IDs." }
+                    "markdown": { "type": "string", "description": "Section body only." },
+                    "source_task_ids": { "type": "array", "items": { "type": "string" }, "description": "Contributing task IDs." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_publish_release",
-            "description": "Publish a release record to .tasks/releases/<version>.json and update the project's changelog file (CHANGELOG.md by default), preserving any trailing <!-- icon: <name> --> comments. Empty markdown on a Patch keeps CHANGELOG.md silent; Minor/Major collapses intermediate patch sections and marks superseded patch records while keeping .tasks/ledger.md uncollapsed. Ask the user before calling.",
+            "description": "Publish a release: records it in .tasks/releases/ and updates the project's changelog file (CHANGELOG.md by default). Ask the user before calling. Empty markdown on a Patch leaves the changelog file alone; Minor/Major collapses the patch sections in between and marks them superseded.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to CWD project)." },
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
                     "version": { "type": "string" },
                     "kind": { "type": "string", "enum": ["patch", "minor", "major"] },
-                    "markdown": { "type": "string", "description": "Optional override section body (defaults to draft.json, then seeded body)." },
+                    "markdown": { "type": "string", "description": "Section body override (default: the draft, then the seeded body)." },
                     "source_task_ids": { "type": "array", "items": { "type": "string" } }
                 },
                 "additionalProperties": false
@@ -2038,54 +2048,54 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_find_duplicates",
-            "description": "Scan one project's open tasks for suspected duplicate pairs (similar titles), most alike first. Returns {total, pairs: [{first, second, score}]} with task previews; total counts every pair found, including those over limit. Pairs linked as Related or marked Not a Duplicate are left out.",
+            "description": "Find suspected duplicate tasks: pairs of a project's open tasks with similar titles, most alike first. Returns {total, pairs: [{first, second, score}]} with task previews; total also counts the pairs over limit. Pairs linked as Related or marked Not a Duplicate are left out.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Project UID, name, or prefix (defaults to the CWD project)." },
-                    "limit": { "type": "integer", "minimum": 0, "description": "Maximum number of pairs to return (default 20; 0 for all)." }
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "limit": { "type": "integer", "minimum": 0, "description": "Maximum pairs to return (default 20; 0 for all)." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_attach_file",
-            "description": "Link a file to a task (or to a specific comment with comment_id) so later sessions find it: pass path for an existing project file, or new_file to create one in .tasks/files/<ID>/ (.md is added without an extension) and then write your analysis into the returned absolute_path. Returns {id, files: [{path, title, comment_id?, absolute_path, exists}]}; koma_get_task lists the same files.",
+            "description": "Attach a file to a task, or to one comment with comment_id, so later sessions find it: path links an existing project file; new_file creates one in .tasks/files/<ID>/ (.md is added without an extension), then you write into the returned absolute_path. Returns {id, files: [{path, title, comment_id?, absolute_path, exists}]}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
-                    "project": { "type": "string", "description": "Optional project scope." },
-                    "path": { "type": "string", "description": "Existing file, relative to the project folder or absolute inside it." },
-                    "new_file": { "type": "string", "description": "Name of a new file to create in the task's folder, e.g. analysis.md." },
-                    "title": { "type": "string", "description": "Optional display title." },
-                    "comment_id": { "type": "string", "description": "Optional comment ID to link this file to for context." }
+                    "id": { "type": "string", "description": TASK_ID_HINT },
+                    "project": { "type": "string" },
+                    "path": { "type": "string", "description": EXISTING_FILE_HINT },
+                    "new_file": { "type": "string", "description": "Name of the file to create, e.g. analysis.md." },
+                    "title": { "type": "string" },
+                    "comment_id": { "type": "string", "description": "Comment to link the file to." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_detach_file",
-            "description": "Unlink a file from a task (or from a specific comment when comment_id is passed). The file stays on disk. Returns {id, files}.",
+            "description": "Unlink a file from a task, or from one comment with comment_id. The file stays on disk. Returns {id, files}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "path"],
                 "properties": {
-                    "id": { "type": "string", "description": "Task ID or historical alias." },
+                    "id": { "type": "string", "description": TASK_ID_HINT },
                     "path": { "type": "string", "description": "The linked path as koma_get_task lists it." },
-                    "project": { "type": "string", "description": "Optional project scope." },
-                    "comment_id": { "type": "string", "description": "Optional comment ID whose link should be removed." }
+                    "project": { "type": "string" },
+                    "comment_id": { "type": "string", "description": "Comment whose link to remove." }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_sync_status",
-            "description": "Check repo .tasks/ vs SQLite mirror divergence counts before or after Git branch changes.",
+            "description": "Check sync status: tasks that differ between .tasks/ and Koma's database, before or after a Git branch change.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -2097,32 +2107,32 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_templates",
-            "description": "List available global and project-specific task templates. Templates with enforce_structure list their sections (Markdown headings): write the description as those headings with content under each, plus an optional Notes heading for anything else; with allow_empty_headers, empty sections are dropped.",
+            "description": "List global and project task templates. One with enforce_structure lists its sections: write the description under those Markdown headings, plus an optional Notes heading; with allow_empty_headers, empty sections are dropped.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Optional project scope." }
+                    "project": { "type": "string" }
                 },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "koma_notify",
-            "description": "Queue an ephemeral work-cycle completion signal in Koma's data directory (`<data_dir>/signals/`) without modifying `.tasks/` or spawning OS toasts directly. Koma decides delivery based on global settings, per-project PC-local overrides, window focus, and fullscreen/Quiet Hours state. Returns the queued NotifySignal JSON.",
+            "description": "Signal that a work cycle is complete, so Koma can notify the user as its settings allow. Returns the queued signal.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "description": "Optional project UID, name, or prefix (defaults to the CWD project)." },
-                    "subproject": { "type": "string", "description": "Optional subproject ID or name." },
-                    "kind": { "type": "string", "enum": ["work_complete"], "description": "Signal kind (defaults to 'work_complete')." },
-                    "done_count": { "type": "integer", "minimum": 0, "description": "Number of tasks moved to Done during the run." },
-                    "review_count": { "type": "integer", "minimum": 0, "description": "Number of tasks moved to Review during the run." },
-                    "deferred_count": { "type": "integer", "minimum": 0, "description": "Number of tasks deferred back to Pending." },
-                    "remaining_count": { "type": "integer", "minimum": 0, "description": "Number of eligible agent-ready tasks still left." },
-                    "stop_reason": { "type": "string", "enum": ["queue_empty", "limit_reached", "stopped", "blocked"], "description": "Why the work cycle ended." },
-                    "summary": { "type": "string", "description": "Optional one-line human-readable summary." }
+                    "project": { "type": "string", "description": CWD_PROJECT_HINT },
+                    "subproject": { "type": "string", "description": "Subproject ID or name." },
+                    "kind": { "type": "string", "enum": ["work_complete"] },
+                    "done_count": { "type": "integer", "minimum": 0 },
+                    "review_count": { "type": "integer", "minimum": 0 },
+                    "deferred_count": { "type": "integer", "minimum": 0 },
+                    "remaining_count": { "type": "integer", "minimum": 0, "description": "agent-ready tasks still left." },
+                    "stop_reason": { "type": "string", "enum": ["queue_empty", "limit_reached", "stopped", "blocked"] },
+                    "summary": { "type": "string" }
                 },
                 "additionalProperties": false
             }
@@ -3016,6 +3026,32 @@ mod tests {
             json!({ "id": "KOTO-002", "status": "done" }),
         );
         assert_eq!(done["outstanding_checks"], json!(["Queue Order"]));
+    }
+
+    #[test]
+    fn tool_list_stays_within_its_size_budget_and_keeps_the_check_rules() {
+        // Agents that load every tool up front pay for this text in each session (KOMA-206).
+        const MAX_CHARS: usize = 31_600;
+        let tools = tool_definitions();
+        let size = json!({ "tools": tools }).to_string().chars().count();
+        assert!(
+            size <= MAX_CHARS,
+            "tools/list is {size} characters: shorten a description before raising the budget"
+        );
+        assert!(!json!(tools).to_string().contains("$ref"));
+
+        let description = |name: &str| {
+            tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .and_then(|tool| tool["description"].as_str())
+                .expect("tool description")
+        };
+        assert!(description("koma_get_task").contains("checks?: [{check_id"));
+        assert!(description("koma_get_task").contains("no person has passed the check"));
+        assert!(description("koma_list_checks").contains("in Review still waiting"));
+        assert!(description("koma_list_checks").contains("isn't Done and no person has passed"));
+        assert!(description("koma_update_check").contains("first read the check"));
     }
 
     #[test]

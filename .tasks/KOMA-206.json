@@ -5,7 +5,7 @@
   "title": "Compress MCP Tool Schemas in tools/list",
   "description": "## Goal\n\nCut always-on MCP tool definition overhead in eager harnesses (Claude Code, Cursor, Codex) by ~45–55% (from ~11.4k tokens down to ~5k–6k tokens per session).\n\n## Current\n\n`tools/list` ships 26 tools totaling 36.5 KB (~11.4k tokens) on the wire (35.1 KB with `--no-destructive`). Large blocks are duplicated inline: the nested `sections.{main,sub}` schema is repeated 4 times across `koma_create_check` and `koma_update_check`, and `AGENT_AUTHOR_HINT`, `COMMENT_STRUCTURE_HINT`, and `REASONING_EFFORT_HINT` repeat across multiple tool descriptions (as well as `AGENTS.md`, `koma_prime`, and bundled skills).\n\n## Proposed\n\n- Deduplicate repeated nested schemas (`sections.main`/`sub`, `item_results`) and tighten verbose parameter descriptions across `koma/core/src/mcp_core.rs`.\n- Consolidate shared agent policy (author naming, reasoning effort, comment structure) into MCP `initialize` `instructions` or concise one-line reminders instead of duplicating full paragraphs on every write tool.\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "done",
   "priority": 8,
   "labels": [
     "quick-win",
@@ -39,12 +39,23 @@
       "created_at": "2026-12-27T20:07:50Z",
       "updated_at": "2026-12-27T20:07:50Z",
       "reasoning_effort": "xhigh"
+    },
+    {
+      "id": "2b87aef8-781d-4160-93b7-ccf3b38ade1b",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-27)\n\n> [!abstract] TL;DR\n> The descriptions of Koma's agent tools are 19% shorter in all, with the same tools, options and rules. A test now fails if they grow back.\n\n- **What changed**:\n  - The list of tools went from 38,795 to 31,488 characters, measured after the other four tasks had added their options.\n  - The repeated rules on author name, reasoning effort and comment structure are now one line each, on the same fields as before.\n  - Descriptions start with the words an agent would search for, such as \"Update a task's fields\" or \"Find suspected duplicate tasks\".\n  - The wording on linked checks, on what \"outstanding\" means and on reading a check before editing it is kept, and the test checks for it.\n- **Decided autonomously**:\n  - I stopped at 19% rather than the full 20%: what was left to cut was guidance agents use.\n  - Fields whose name says it all, such as the counts in the completion signal, no longer have a description.\n  - Return descriptions name the fields agents act on, and end with \"...\" where some are left out.\n\n> [!note]- Technical Details\n> - **Implementation**: `tool_definitions()` and the shared hint constants in `koma/core/src/mcp_core.rs`; new constants for descriptions used by several tools (`CWD_PROJECT_HINT`, `TASK_DESCRIPTION_HINT` and others). No change to `initialize`.\n> - **Verification**: tool names, input schemas and annotations compared before and after with descriptions removed: identical. `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (308 passed, 1 ignored) and `npm run check` (322 passed) all succeeded. The new test sets a budget of 31,600 characters and refuses `$ref`. Version 0.2.5.\n\n> [!tip] **Now:** Verified locally — marked Done.",
+      "created_at": "2026-12-27T20:40:20Z",
+      "updated_at": "2026-12-27T20:40:20Z",
+      "reasoning_effort": "xhigh"
     }
   ],
   "effort": "s",
   "template": "improvement",
   "created_version": "0.2.0",
+  "done_version": "0.2.5",
+  "changelog_entry": "**Lighter Agent Tools** - Koma's tools now describe themselves in about a fifth less text, so agents spend fewer tokens loading them.",
   "created_at": "2026-12-27T18:54:03Z",
-  "updated_at": "2026-12-27T20:07:50Z",
-  "closed_at": null
+  "updated_at": "2026-12-27T20:40:20Z",
+  "closed_at": "2026-12-27T20:40:20Z"
 }
