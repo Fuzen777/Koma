@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-207",
+  "aliases": [],
+  "title": "Guard Unscoped Bulk Queries and Align CLI JSON Summaries",
+  "description": "## Goal\n\nPrevent accidental 19k–170k token spikes when MCP runs from a non-repo working directory or when agents fall back to CLI JSON output.\n\n## Current\n\n- When `koma mcp` launches outside a Koma project directory (as in Antigravity), omitting `project` on `koma_ready_tasks` or `koma_list_tasks` silently queries all 11 projects (~62 KB / ~19.3k tokens for ready; ~251 KB / ~78.5k tokens for list).\n- `koma_find_duplicates` has no result limit and returns 114 pairs (~90 KB / ~28.1k tokens) in Koma; `koma_list_tasks` has no default `limit`.\n- CLI `koma list --json` dumps full `TaskRecord`s with all descriptions and comments (~557 KB / ~170k tokens for 131 Koma tasks), 10.8× larger than MCP's `McpTaskSummary` (~51 KB / ~16k tokens).\n\n## Proposed\n\n- Require explicit `project: \"all\"` (or return a clear `PROJECT_NOT_FOUND` hint) when CWD is not inside a Koma project instead of silently returning every project.\n- Add sensible default `limit` caps (overridable) on `koma_find_duplicates` and `koma_list_tasks`.\n- Default CLI `koma list --json` to compact task summaries matching MCP, with an opt-in `--full` flag for full descriptions and comments.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 7,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 11000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-203"
+  ],
+  "comments": [
+    {
+      "id": "671a39f4-1921-4d3f-ba1d-e42419c5ebf4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n> [!abstract] TL;DR\n> Require explicit project scoping on MCP task queries when launched outside a Koma repo, cap duplicate-scan results at 20 pairs by default, and align CLI task list JSON output with MCP's compact summaries.\n\n1. **No silent all-project fallback**: When `project` is omitted on `koma_list_tasks` or `koma_ready_tasks` and the MCP server's working directory is not inside a Koma project, return `PROJECT_NOT_FOUND` with a hint to pass `project` or `project: \"all\"` (matching `koma_list_checks`). Keep `koma_sync_status` and `koma_list_templates` working globally since their payloads are small.\n2. **Default cap on duplicates only**: Add an overridable `limit` parameter to `koma_find_duplicates` defaulting to `20` highest-score pairs (`0` = unlimited), while keeping `koma_list_tasks` and `koma_ready_tasks` uncapped once project-scoped (preserving array return shapes).\n3. **CLI JSON parity**: Default CLI `koma list --json` and `koma ready --json` to compact task summaries matching MCP (`McpTaskSummary`), with an opt-in `--full` flag to return full `TaskRecord`s including descriptions and comments.\n\n> [!note]- Technical Details\n> - **Current state**: `resolve_query_project_uid` in `koma/core/src/mcp_core.rs` falls back to `Ok(None)` (all projects) when CWD has no `.tasks/`. `koma_find_duplicates` accepts no `limit`. CLI `Command::List` and `Command::Ready` in `koma/cli/src/main.rs` already require `--all` for cross-project queries, but serialize full `Vec<TaskRecord>`.\n> - **Assumed, not discussed**: Keep CLI human-readable output and Tauri IPC untouched; also expose `--limit` on `koma duplicates` CLI if convenient.\n> - **Effort (`s`)**: Scoped changes in `mcp_core.rs` and `cli/src/main.rs` plus tests.\n\n> [!tip] **Now:** Agent-ready (`effort: s`) — ready for autonomous implementation.",
+      "created_at": "2026-12-27T19:48:32Z",
+      "updated_at": "2026-12-27T19:48:32Z"
+    },
+    {
+      "id": "45a4a7ac-4847-4600-a18a-3270fb1c1f38",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27, Amended After Review)\n\n> [!abstract] TL;DR\n> Keep the plan, with one fix: a capped duplicate scan must say how many pairs exist in total. Where this differs from the earlier decisions, this comment wins.\n\n1. **Show the total**: the duplicate scan returns the total number of pairs along with the ones shown, so an agent never takes 20 for the full count. This replaces the plain list for this one tool.\n2. **Unchanged**: the project guard on task lists and the compact CLI output stay as decided.\n\n> [!note]- Technical Details\n> - **Shape**: `koma_find_duplicates` returns `{ total, pairs }`, with `limit` defaulting to 20 and 0 meaning unlimited. Update the tool description to match. If `koma duplicates` gets `--limit`, report the total there too.\n> - **Measured**: Koma has 117 pairs today (92,596 characters); the first 20 are 14,930.\n> - **Guard is justified**: 48 of 675 task-list and ready-task calls in past Antigravity sessions named no project, and they made up a third of that text.\n\n> [!tip] **Now:** Agent-ready (`effort: s`).",
+      "created_at": "2026-12-27T20:07:50Z",
+      "updated_at": "2026-12-27T20:07:50Z",
+      "reasoning_effort": "xhigh"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.2.0",
+  "created_at": "2026-12-27T18:54:04Z",
+  "updated_at": "2026-12-27T20:07:50Z",
+  "closed_at": null
+}

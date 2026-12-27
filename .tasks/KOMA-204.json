@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-204",
+  "aliases": [],
+  "title": "Filter Manual Checks and Use Task Detail Checks in koma-work",
+  "description": "## Goal\n\nEliminate the 87k–130k token per-call blowout from scanning every manual check in mature projects during `/koma-work` and ad-hoc agent runs.\n\n## Current\n\n`koma_list_checks` has no `task`, `outstanding_only`, or summary filter and returns every check in the project with full `sections` (50%), full `runs[]` history (19%), and a duplicated `last_run` copy (17%). On live data this is ~279 KB (~87k tokens) in Koma (138 checks) and ~418 KB (~130k tokens) in Tsundoku (200 checks). `koma-work` Step 1.5 also instructs agents to call `koma_list_checks` on every single task.\n\n## Proposed\n\n- Add `task`, `outstanding_only`, and summary/detail filtering options to `koma_list_checks`, omitting full `runs[]` history and duplicated `last_run` by default.\n- Include linked check summaries (ID, title, latest status, whether outstanding) directly in `koma_get_task`.\n- Update `koma/core/skills/koma-work/SKILL.md` so agents inspect linked checks from `koma_get_task` instead of calling `koma_list_checks` on every task.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 9,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-203"
+  ],
+  "comments": [
+    {
+      "id": "b94e59a4-0bb3-41fd-95df-dc57c0e98752",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n> [!abstract] TL;DR\n> Switch manual check listings in both MCP and CLI to compact summaries with task, outstanding, and single-check filters, and update `/koma-work` to read linked checks directly from task details instead of scanning all checks on every task.\n\n1. **Compact `koma_list_checks` by default**: Return lightweight check summaries (ID, title, linked tasks, outstanding tasks, compact last run without item snapshots, and run count) while dropping full `sections` and `runs[]` history. Add `task`, `outstanding_only`, `check` (single check ID), and `include_details` (returns full sections and run history) filters instead of adding a new tool.\n2. **CLI JSON parity**: Apply the same compact JSON format and `--task`, `--outstanding`, `--check`, and `--full` flags to `koma check list --json`, keeping human-readable CLI output unchanged.\n3. **Reuse existing task-detail checks**: Document the already-present `checks` field in `koma_get_task`'s schema description and update `/koma-work` Step 1.5 to read linked checks from `koma_get_task` instead of calling `koma_list_checks` per task.\n\n> [!note]- Technical Details\n> - **Current state**: `TaskDetail` in `koma/core/src/model.rs` already populates `checks: Vec<TaskCheckStatus>` via `engine.task_checks(&record)`, but `koma_get_task`'s description in `koma/core/src/mcp_core.rs` omitted it and `koma/core/skills/koma-work/SKILL.md` Step 1.5 still called `koma_list_checks`. Tauri commands call `engine.list_checks()` directly and stay untouched.\n> - **Assumed, not discussed**: Desktop Tauri IPC structs (`CheckSummary`, `TaskDetail`) stay unchanged; `TaskDetail.checks` keeps its existing shape; bundled `koma-work/SKILL.md` and installed skill copy stay in sync when implemented.\n> - **Effort (`s`)**: Reduced from `m` to `s` because `TaskDetail.checks` is already implemented in `koma-core`.\n\n> [!tip] **Now:** Agent-ready (`effort: s`) — ready for autonomous implementation.",
+      "created_at": "2026-12-27T19:42:52Z",
+      "updated_at": "2026-12-27T19:42:52Z"
+    },
+    {
+      "id": "4f047b51-81c0-4e67-a207-70edb3452a7a",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27, Amended After Review)\n\n> [!abstract] TL;DR\n> The compact list must also leave out evidence text, or it stays too large. Agents must read a full check before editing it, and \"outstanding\" needs one clear meaning per place. Where this differs from the earlier decisions, this comment wins.\n\n1. **No evidence by default**: the compact last run holds only the result, who ran it (person or agent) and when. Evidence, sections and run history come back only when details are asked for.\n2. **Read before editing**: the work skill tells agents to fetch the one check with full details before changing its sections, because an edit replaces all of them. The update tool's description says so too.\n3. **Outstanding, defined**: when the list is filtered by task, use the same meaning as task details (no human pass yet). Without a task filter, keep the current meaning (tasks in Review still waiting). Both tool descriptions state which one applies.\n4. **Old task IDs**: the task filter also matches a task's previous IDs, as task details already do.\n\n> [!note]- Technical Details\n> - **Measured compact size with evidence**: 68,202 characters in Koma and 106,786 in Tsundoku. Without it: 31,239 and 46,255. `outstanding_only` alone keeps 106 of Koma's 138 checks, so prefer `task` in the skill's wording.\n> - **Default `last_run`**: `result`, `author_type`, `ran_at`. Add `run_count` as already decided.\n> - **Overwrite risk**: `update_check` in `koma/core/src/checks.rs` assigns `sections` wholesale. The skill step is `koma_list_checks(check: <id>, include_details: true)`, then `koma_update_check`.\n> - **Two meanings today**: `TaskCheckStatus.outstanding` covers any task that isn't Done; `CheckSummary.outstanding_for` covers Review tasks only.\n> - **Tests**: a size check on a fixture with long evidence, and one for each meaning of outstanding.\n\n> [!tip] **Now:** Agent-ready (`effort: s`).",
+      "created_at": "2026-12-27T20:07:49Z",
+      "updated_at": "2026-12-27T20:07:49Z",
+      "reasoning_effort": "xhigh"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.2.0",
+  "created_at": "2026-12-27T18:54:03Z",
+  "updated_at": "2026-12-27T20:07:49Z",
+  "closed_at": null
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-208",
+  "aliases": [],
+  "title": "Trim MCP Write Echoes and Release Workspace History",
+  "description": "## Goal\n\nReduce per-task write overhead and prevent `koma_release_workspace` from growing unboundedly as releases accumulate.\n\n## Current\n\n- `koma_update_task` and `koma_add_comment` return the full serialized `TaskRecord` including the entire description and all historical comments (~3–5 KB / ~1k–1.6k tokens echoed back on every claim, label update, or close).\n- `koma_release_workspace` embeds the full Markdown body of every previously published release (~8.3 KB / ~2.6k tokens today with only v0.2.0 published, growing linearly with every release).\n\n## Proposed\n\n- Return a compact confirmation payload from `koma_update_task` and `koma_add_comment` (task ID, status/status_group, changed fields, new comment ID, `structure_warnings`, `outstanding_checks`) instead of echoing full descriptions and comment history.\n- Return metadata summaries (version, kind, date, task count) for older published releases in `koma_release_workspace` instead of full historical Markdown bodies.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 10,
+  "labels": [
+    "quick-win",
+    "agent-ready"
+  ],
+  "order": 12000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "KOMA-203"
+  ],
+  "comments": [
+    {
+      "id": "12f88b7d-b776-48ec-b2ce-32b4e9100e99",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27)\n\n> [!abstract] TL;DR\n> Switch `koma_update_task` and `koma_add_comment` to compact mutation confirmations (leaving create and check write tools returning full records), and strip historical Markdown bodies from older published releases in MCP `koma_release_workspace`.\n\n1. **Compact confirmations on update & comment only**: Return a lightweight confirmation payload from `koma_update_task` and `koma_add_comment` (`id`, `project_uid`, `status`, `status_group`, `labels`, `updated_at`, optional `comment_id`, optional `structure_warnings`, optional `outstanding_checks`) instead of echoing full descriptions and comment history. Leave `koma_create_task` and the check write tools (`koma_create_check`, `koma_update_check`, `koma_link_check`, `koma_record_check_run`) returning full records.\n2. **Metadata-only published history in `koma_release_workspace`**: Replace full historical Markdown bodies on `published[]` in MCP `koma_release_workspace` with metadata summaries (`version`, `kind`, `status`, `published_at`, `superseded_by`, `source_task_count`), adding an opt-in `include_published_markdown: true` flag. Keep `draft`, `seeded_markdown`, and desktop Tauri `release_workspace` untouched.\n\n> [!note]- Technical Details\n> - **Current state**: `koma_update_task` and `koma_add_comment` in `koma/core/src/mcp_core.rs` serialize full `TaskRecord` (echoing all comments on every call), and `koma_release_workspace` serializes full `ReleaseWorkspace` with every `ReleaseRecord.markdown`. Desktop Tauri commands call `engine` directly and remain unaffected.\n> - **Assumed, not discussed**: Update MCP unit tests in `mcp_core.rs` and tool descriptions to match the new compact confirmation shape; keep `koma_update_task` / `koma_add_comment` CLI JSON behavior untouched unless needed.\n> - **Effort (`s`)**: Focused MCP response wrappers in `mcp_core.rs` plus unit tests.\n\n> [!tip] **Now:** Agent-ready (`effort: s`) — ready for autonomous implementation.",
+      "created_at": "2026-12-27T19:48:32Z",
+      "updated_at": "2026-12-27T19:48:32Z"
+    },
+    {
+      "id": "7f9f1670-44bb-4d5c-a040-74b1d3bad286",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-27, Amended After Review)\n\n> [!abstract] TL;DR\n> This is the biggest real saving of the five tasks, so it now goes first. The short confirmations also cover task creation and check writes, and they say what changed. Where this differs from the earlier decisions, this comment wins.\n\n1. **Wider scope**: also return short confirmations from task creation and the four check write tools, instead of leaving those with full records.\n2. **Say what changed**: include the new value of each field the call changed, plus the comment count, so an agent can notice a comment added by someone else during its work. Never echo a description or a comment body.\n3. **Keep what agents act on**: task creation still returns similar tasks and structure warnings. Creating or updating a check still returns the item IDs, which are needed to record results per item.\n4. **Unchanged**: the release workspace decision stays as it was.\n\n> [!note]- Technical Details\n> - **Why first**: `koma_update_task` and `koma_add_comment` results are 40% of Koma's result text in past Claude Code sessions and 36% in Antigravity, re-reads included. Full numbers are on @KOMA-203.\n> - **Tools added to scope**: `koma_create_task`, `koma_create_check`, `koma_update_check`, `koma_link_check`, `koma_record_check_run`.\n> - **Confirmation shape**: decision 1's fields plus `comment_count` and a `changed` object holding only the fields passed in the call; for `description`, name it without its text.\n> - **Before release**: the installed `cli/koma.exe` reports 0.1.181 while the app is 0.2.0, so rebuild and publish the CLI or agents won't get the new replies.\n> - **Effort**: still `s`; same response wrappers applied to more tools.\n\n> [!tip] **Now:** Agent-ready (`effort: s`), top priority.",
+      "created_at": "2026-12-27T20:07:49Z",
+      "updated_at": "2026-12-27T20:07:49Z",
+      "reasoning_effort": "xhigh"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "created_version": "0.2.0",
+  "created_at": "2026-12-27T18:54:04Z",
+  "updated_at": "2026-12-27T20:07:49Z",
+  "closed_at": null
+}

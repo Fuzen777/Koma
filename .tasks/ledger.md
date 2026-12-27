@@ -4,6 +4,14 @@
 
 ## 0.2.0 - 2026-12-27
 
+### Features
+
+- **KOMA-203** - How expensive is Koma tokens-wise ? *(internal)*
+
+### Fixed
+
+- **KOMA-202** - Fix Bundled Skill CRLF Test Under Windows CI Checkout *(internal)*
+
 ### Docs
 
 - **KOMA-201** - Rewrite README, update GitHub description, add LICENSE, and add board screenshots *(internal)*
