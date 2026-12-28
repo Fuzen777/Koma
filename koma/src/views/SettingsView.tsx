@@ -629,9 +629,9 @@ function SetupTab({
       <SettingsSection title={strings.settings.agentSetupHeading}>
         <p className="-mt-3 text-xs text-fg-secondary">{strings.settings.agentSetupSubtitle}</p>
         <CliPathRow />
-        <McpSetupCard />
-        <BundledSkillCard />
         <AgentsMdCard />
+        <BundledSkillCard />
+        <McpSetupCard />
       </SettingsSection>
     </>
   )

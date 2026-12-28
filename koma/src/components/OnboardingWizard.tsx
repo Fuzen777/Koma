@@ -134,6 +134,7 @@ export function OnboardingWizard({
           {step === "agents" ? (
             <>
               <p className="text-sm text-fg-secondary">{strings.onboarding.agentsBody}</p>
+              <CliPathRow />
               {projects.length === 0 ? (
                 <p className="text-xs text-fg-muted">{strings.onboarding.noProjectsYet}</p>
               ) : (
@@ -143,9 +144,8 @@ export function OnboardingWizard({
                   ))}
                 </ul>
               )}
-              <CliPathRow />
-              <McpSetupCard />
               <BundledSkillCard compact />
+              <McpSetupCard />
             </>
           ) : null}
 
