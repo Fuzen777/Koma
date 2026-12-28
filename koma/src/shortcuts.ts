@@ -6,6 +6,7 @@ export type ShortcutGroup = "navigation" | "card" | "projects"
 
 export type ShortcutActionId =
   | "command-palette"
+  | "command-palette-quick"
   | "new-task"
   | "new-task-quick"
   | "focus-search"
@@ -47,6 +48,12 @@ export interface ShortcutActionDef {
 
 export const DEFAULT_NEW_TASK_SHORTCUT = "ctrl+n"
 
+/** The only actions that still work while an overlay is open. */
+const PALETTE_ACTION_IDS: ReadonlySet<ShortcutActionId> = new Set([
+  "command-palette",
+  "command-palette-quick",
+])
+
 const LEGACY_CARRIED_NEW_TASK_SHORTCUTS = new Set(["ctrl+m", "alt+n"])
 
 export const SHORTCUT_ACTIONS: ReadonlyArray<ShortcutActionDef> = [
@@ -56,6 +63,12 @@ export const SHORTCUT_ACTIONS: ReadonlyArray<ShortcutActionDef> = [
     label: strings.shortcuts.actions.commandPalette,
     defaultBinding: "ctrl+k",
     allowInEditable: true,
+  },
+  {
+    id: "command-palette-quick",
+    group: "navigation",
+    label: strings.shortcuts.actions.commandPaletteQuick,
+    defaultBinding: "f1",
   },
   {
     id: "new-task",
@@ -80,67 +93,67 @@ export const SHORTCUT_ACTIONS: ReadonlyArray<ShortcutActionDef> = [
     id: "nav-command-center",
     group: "navigation",
     label: strings.shortcuts.actions.navCommandCenter,
-    defaultBinding: "f1",
-  },
-  {
-    id: "nav-board",
-    group: "navigation",
-    label: strings.shortcuts.actions.navBoard,
     defaultBinding: "f2",
-  },
-  {
-    id: "nav-list",
-    group: "navigation",
-    label: strings.shortcuts.actions.navList,
-    defaultBinding: "f3",
-  },
-  {
-    id: "nav-concerns",
-    group: "navigation",
-    label: strings.shortcuts.actions.navConcerns,
-    defaultBinding: "f4",
-  },
-  {
-    id: "nav-checks",
-    group: "navigation",
-    label: strings.shortcuts.actions.navChecks,
-    defaultBinding: "f5",
-  },
-  {
-    id: "nav-changelog",
-    group: "navigation",
-    label: strings.shortcuts.actions.navChangelog,
-    defaultBinding: "",
-  },
-  {
-    id: "nav-parked",
-    group: "navigation",
-    label: strings.shortcuts.actions.navParked,
-    defaultBinding: "f6",
-  },
-  {
-    id: "nav-archive",
-    group: "navigation",
-    label: strings.shortcuts.actions.navArchive,
-    defaultBinding: "f7",
   },
   {
     id: "nav-projects",
     group: "navigation",
     label: strings.shortcuts.actions.navProjects,
+    defaultBinding: "f3",
+  },
+  {
+    id: "nav-board",
+    group: "navigation",
+    label: strings.shortcuts.actions.navBoard,
+    defaultBinding: "f4",
+  },
+  {
+    id: "nav-list",
+    group: "navigation",
+    label: strings.shortcuts.actions.navList,
+    defaultBinding: "f5",
+  },
+  {
+    id: "nav-concerns",
+    group: "navigation",
+    label: strings.shortcuts.actions.navConcerns,
+    defaultBinding: "f6",
+  },
+  {
+    id: "nav-checks",
+    group: "navigation",
+    label: strings.shortcuts.actions.navChecks,
+    defaultBinding: "f7",
+  },
+  {
+    id: "nav-changelog",
+    group: "navigation",
+    label: strings.shortcuts.actions.navChangelog,
     defaultBinding: "f8",
+  },
+  {
+    id: "nav-parked",
+    group: "navigation",
+    label: strings.shortcuts.actions.navParked,
+    defaultBinding: "f9",
+  },
+  {
+    id: "nav-archive",
+    group: "navigation",
+    label: strings.shortcuts.actions.navArchive,
+    defaultBinding: "f10",
   },
   {
     id: "nav-templates",
     group: "navigation",
     label: strings.shortcuts.actions.navTemplates,
-    defaultBinding: "f9",
+    defaultBinding: "f11",
   },
   {
     id: "nav-settings",
     group: "navigation",
     label: strings.shortcuts.actions.navSettings,
-    defaultBinding: "f10",
+    defaultBinding: "f12",
   },
   {
     id: "card-open",
@@ -512,11 +525,16 @@ export function matchGlobalShortcut(
   const editable = isEditableTarget(event.target)
   const usesModifier = event.ctrlKey || event.altKey
 
-  for (const action of SHORTCUT_ACTIONS) {
-    if (bindings[action.id] !== captured.binding) {
-      continue
-    }
-    if (options.overlayOpen && action.id !== "command-palette") {
+  // A key the user chose wins over another action's default on the same key.
+  const candidates = SHORTCUT_ACTIONS.filter((action) => bindings[action.id] === captured.binding)
+  const isDefault = (action: ShortcutActionDef) => action.defaultBinding === captured.binding
+  const ordered = [
+    ...candidates.filter((action) => !isDefault(action)),
+    ...candidates.filter(isDefault),
+  ]
+
+  for (const action of ordered) {
+    if (options.overlayOpen && !PALETTE_ACTION_IDS.has(action.id)) {
       continue
     }
     if (editable && !(action.allowInEditable && usesModifier)) {

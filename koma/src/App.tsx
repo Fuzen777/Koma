@@ -1217,6 +1217,7 @@ function KomaShell({
 
     return {
       "command-palette": openCommandPalette,
+      "command-palette-quick": openCommandPalette,
       "new-task": openNewTask,
       "new-task-quick": openNewTask,
       "focus-search": focusSearch,

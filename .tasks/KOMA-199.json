@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "KOMA-199",
+  "aliases": [],
+  "title": "Rework Default F-Key Shortcuts",
+  "description": "## Goal\n\nF1 for command Palette, F2 for Command Center, F3 for All Projects. Not sure about the rest.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "e450bd8e-30f7-46ef-8b29-7bf2f49842cd",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-28)\n\n> [!abstract] TL;DR\n> F1 to F12 each open one place, starting with the palette, Command Center and All Projects.\n\n1. **New order**: F1 Command Palette, F2 Command Center, F3 All Projects, F4 Board, F5 List, F6 Concerns, F7 Checks, F8 Changelog, F9 Parked, F10 Archive, F11 Templates, F12 Settings.\n2. **Palette**: Ctrl+K keeps opening it too.\n3. **Custom keys**: Keys changed by hand in Settings stay as they are.\n\n> [!note]- Technical Details\n> - **Current state**: Defaults live in `koma/src/shortcuts.ts`; only overrides are stored (`keybinds`), so new defaults reach everyone who didn't change them.\n> - **Assumed, not discussed**: When a custom key matches a new default, the custom one wins.\n> - **Effort (`xs`)**: Default table, one extra palette binding, tests and `FEATURES.md`.\n\n> [!tip] **Now:** Agent-ready (`effort: xs`) — ready for autonomous implementation.",
+      "created_at": "2026-12-28T18:43:21Z",
+      "updated_at": "2026-12-28T18:43:21Z",
+      "reasoning_effort": "medium"
+    },
+    {
+      "id": "a33a009b-7de9-4cf2-b073-b787b6d7d01d",
+      "author": "Claude Opus 5.6",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-28)\n\n> [!abstract] TL;DR\n> F1 to F12 now each open one place, in the agreed order, and Ctrl+K still opens the palette.\n\n- **What changed**: The new default keys, with Changelog getting one for the first time.\n- **Decided autonomously**: The palette's F1 is its own line in Settings, so it can be changed or cleared apart from Ctrl+K. If a key you chose matches another action's default, yours wins, and Settings still shows the conflict.\n\n> [!note]- Technical Details\n> - **Implementation**: `koma/src/shortcuts.ts` (`command-palette-quick`, new defaults, ordered matching), `App.tsx`, `strings.ts`, `FEATURES.md`. v0.2.7.\n> - **Verification**: `Scripts\\Check.cmd` passed, with new tests for F1 and for custom keys winning.\n\n> [!tip] **Now:** Verified locally — marked Done.",
+      "created_at": "2026-12-28T19:19:11Z",
+      "updated_at": "2026-12-28T19:19:11Z",
+      "reasoning_effort": "medium"
+    }
+  ],
+  "effort": "xs",
+  "template": "improvement",
+  "created_version": "0.2.0",
+  "done_version": "0.2.7",
+  "changelog_entry": "**New F-Key Order** - F1 opens the Command Palette, F2 the Command Center and F3 All Projects, and F4 to F12 follow with Board, List, Concerns, Checks, Changelog, Parked, Archive, Templates and Settings. Keys you changed yourself stay as they are.",
+  "changelog_icon": "keyboard",
+  "created_at": "2026-12-27T18:06:57Z",
+  "updated_at": "2026-12-28T19:19:11Z",
+  "closed_at": "2026-12-28T19:19:11Z"
+}

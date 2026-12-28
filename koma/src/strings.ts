@@ -1794,6 +1794,7 @@ export const strings = {
     navProjectPrefix: "Project",
     actions: {
       commandPalette: "Command Palette",
+      commandPaletteQuick: "Command Palette (Quick Key)",
       newTask: "New Task (Anywhere)",
       newTaskQuick: "New Task (Quick Key)",
       focusSearch: "Focus View Filter",

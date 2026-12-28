@@ -41,21 +41,24 @@ afterEach(() => {
 })
 
 describe("resolveKeybinds & defaults", () => {
-  it("uses sensible defaults (Ctrl+N / N, F1–F10, Alt+1–Alt+9, card actions)", () => {
+  it("uses sensible defaults (Ctrl+N / N, F1–F12, Alt+1–Alt+9, card actions)", () => {
     expect(DEFAULT_NEW_TASK_SHORTCUT).toBe("ctrl+n")
     const bindings = resolveKeybinds(null)
     expect(bindings["new-task"]).toBe("ctrl+n")
     expect(bindings["new-task-quick"]).toBe("n")
-    expect(bindings["nav-command-center"]).toBe("f1")
-    expect(bindings["nav-board"]).toBe("f2")
-    expect(bindings["nav-list"]).toBe("f3")
-    expect(bindings["nav-concerns"]).toBe("f4")
-    expect(bindings["nav-checks"]).toBe("f5")
-    expect(bindings["nav-parked"]).toBe("f6")
-    expect(bindings["nav-archive"]).toBe("f7")
-    expect(bindings["nav-projects"]).toBe("f8")
-    expect(bindings["nav-templates"]).toBe("f9")
-    expect(bindings["nav-settings"]).toBe("f10")
+    expect(bindings["command-palette"]).toBe("ctrl+k")
+    expect(bindings["command-palette-quick"]).toBe("f1")
+    expect(bindings["nav-command-center"]).toBe("f2")
+    expect(bindings["nav-changelog"]).toBe("f8")
+    expect(bindings["nav-board"]).toBe("f4")
+    expect(bindings["nav-list"]).toBe("f5")
+    expect(bindings["nav-concerns"]).toBe("f6")
+    expect(bindings["nav-checks"]).toBe("f7")
+    expect(bindings["nav-parked"]).toBe("f9")
+    expect(bindings["nav-archive"]).toBe("f10")
+    expect(bindings["nav-projects"]).toBe("f3")
+    expect(bindings["nav-templates"]).toBe("f11")
+    expect(bindings["nav-settings"]).toBe("f12")
     expect(bindings["nav-project-1"]).toBe("alt+1")
     expect(bindings["card-open"]).toBe("enter")
     expect(bindings["card-mark-done"]).toBe("d")
@@ -144,7 +147,7 @@ describe("matchGlobalShortcut", () => {
     expect(
       matchGlobalShortcut(makeEvent({ code: "KeyN", key: "n", ctrlKey: false }), defaults),
     ).toBe("new-task-quick")
-    expect(matchGlobalShortcut(makeEvent({ code: "F2", key: "F2", ctrlKey: false }), defaults)).toBe(
+    expect(matchGlobalShortcut(makeEvent({ code: "F4", key: "F4", ctrlKey: false }), defaults)).toBe(
       "nav-board",
     )
     expect(
@@ -193,9 +196,18 @@ describe("matchGlobalShortcut", () => {
     ).toBeNull()
   })
 
+  it("opens the palette from F1 and lets a custom key win over another action's default", () => {
+    const f1 = makeEvent({ code: "F1", key: "F1", ctrlKey: false })
+    expect(matchGlobalShortcut(f1, defaults)).toBe("command-palette-quick")
+    expect(matchGlobalShortcut(f1, defaults, { overlayOpen: true })).toBe("command-palette-quick")
+
+    const custom = resolveKeybinds({ keybinds: { "nav-settings": "f1" } })
+    expect(matchGlobalShortcut(f1, custom)).toBe("nav-settings")
+  })
+
   it("detects conflicts across custom keybinds", () => {
     const conflicted = resolveKeybinds({
-      keybinds: { "nav-board": "f1", "card-mark-done": "m" },
+      keybinds: { "nav-board": "f2", "card-mark-done": "m" },
     })
     const map = findShortcutConflicts(conflicted)
     expect(map["nav-board"]).toEqual(["nav-command-center"])
