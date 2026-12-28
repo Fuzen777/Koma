@@ -1,4 +1,6 @@
 import type { TaskRecord } from "./bindings/TaskRecord"
+import { lastActivityMs } from "./taskSort"
+import { compareTaskIds } from "./taskUtils"
 
 export interface ActiveMentionMatch {
   query: string
@@ -91,6 +93,35 @@ export function filterMentionCandidates(
   )
 
   return scored.slice(0, limit).map((item) => item.record)
+}
+
+/**
+ * Task picker matches. With nothing typed, the most recently changed tasks come first, those of
+ * `currentProjectUid` before the others. A search keeps the `@` mention ranking.
+ */
+export function filterPickerCandidates(
+  tasks: ReadonlyArray<TaskRecord>,
+  query: string,
+  limit: number,
+  currentProjectUid: string | null = null,
+): TaskRecord[] {
+  if (query.trim()) {
+    return filterMentionCandidates(tasks, query, limit)
+  }
+  return tasks
+    .map((record) => ({
+      record,
+      isOther: currentProjectUid !== null && record.project_uid !== currentProjectUid ? 1 : 0,
+      activity: lastActivityMs(record),
+    }))
+    .sort(
+      (a, b) =>
+        a.isOther - b.isOther ||
+        b.activity - a.activity ||
+        compareTaskIds(a.record.task.id, b.record.task.id),
+    )
+    .slice(0, limit)
+    .map((item) => item.record)
 }
 
 export const MAX_CURRENT_PROJECT_MENTIONS = 7

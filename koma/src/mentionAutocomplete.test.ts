@@ -3,6 +3,7 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import {
   detectActiveMentionQuery,
   filterMentionCandidates,
+  filterPickerCandidates,
   insertMentionAtRange,
   partitionMentionCandidates,
 } from "./mentionAutocomplete"
@@ -127,5 +128,33 @@ describe("mentionAutocomplete", () => {
     expect(flat.currentProject).toEqual([])
     expect(flat.otherProjects.map((t) => t.task.id)).toEqual(["TSUN-001", "KOTO-001"])
     expect(flat.all.map((t) => t.task.id)).toEqual(["TSUN-001", "KOTO-001"])
+  })
+})
+
+describe("filterPickerCandidates", () => {
+  const at = (record: TaskRecord, updated_at: string): TaskRecord => ({
+    ...record,
+    task: { ...record.task, updated_at },
+  })
+  const tasks = [
+    at(makeCandidate("KOMA-1", "Old Urgent", "Koma", 10), "2026-11-28T10:00:00Z"),
+    at(makeCandidate("KOMA-2", "Recent", "Koma", 1), "2026-12-20T10:00:00Z"),
+    at(makeCandidate("TSUN-1", "Newest Elsewhere", "Tsundoku", 5), "2026-12-25T10:00:00Z"),
+  ]
+  const ids = (records: TaskRecord[]) => records.map((record) => record.task.id)
+
+  it("lists recent tasks first with nothing typed, this project's before the others", () => {
+    expect(ids(filterPickerCandidates(tasks, " ", 50, "proj-Koma"))).toEqual([
+      "KOMA-2",
+      "KOMA-1",
+      "TSUN-1",
+    ])
+    expect(ids(filterPickerCandidates(tasks, "", 2))).toEqual(["TSUN-1", "KOMA-2"])
+  })
+
+  it("keeps the mention ranking once something is typed", () => {
+    expect(filterPickerCandidates(tasks, "koma", 50, "proj-Koma")).toEqual(
+      filterMentionCandidates(tasks, "koma", 50),
+    )
   })
 })

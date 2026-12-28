@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react"
 import { ChevronDown, X } from "lucide-react"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { filterMentionCandidates } from "../mentionAutocomplete"
+import { filterPickerCandidates } from "../mentionAutocomplete"
 import { strings } from "../strings"
 import { TaskCandidateRow } from "./TaskCandidateRow"
 import { TaskReference } from "./TaskReference"
@@ -51,7 +51,7 @@ export function TaskPicker({
     const pool = isScoped
       ? candidates.filter((rec) => rec.project_uid === scopeProjectUid)
       : candidates
-    return filterMentionCandidates(pool, query, MAX_PICKER_CANDIDATES)
+    return filterPickerCandidates(pool, query, MAX_PICKER_CANDIDATES, scopeProjectUid)
   }, [candidates, isOpen, isScoped, query, scopeProjectUid])
   const selected = value
     ? candidates.find((rec) => rec.task.id.toLowerCase() === value.toLowerCase())
