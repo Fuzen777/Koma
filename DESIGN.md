@@ -88,6 +88,7 @@ Critically damped spring (`stiffness: 500`, `damping: 38`, `mass: 0.8`) is reser
 
 1. **Overlays**:
    - **Modals** (`CommandPalette`, `NewTaskModal`, `OnboardingWizard`, `DivergenceModal`, `ChangelogModal`, `DuplicatesAuditModal`, `DoneGateHost`, `DeferralPrompt`, `SubprojectDialog`): backdrop fade + panel `opacity` / `scale(0.97 → 1)` / `y: 6px → 0`.
+   - **Setup Wizard Stepper** (`OnboardingWizard`): uses the shared multi-step wizard stepper (completed step circles and completed connector segments turn Semantic Green simultaneously via stroke-drawn checkmark and parallel connector sweep; active step uses a crisp Text Primary neutral border on Control surface with a micro-spring pop and directional `±18 px` step-body slide) at the **`400 ms` onboarding pace**.
    - **Task Drawer** (`TaskDrawer`): backdrop fade + slide from right (`x: 28px → 0`). It and its backdrop start below the title bar (`top-11`, the bar's `--fui-title-bar-height`), never over it.
    - **Menus, Popovers & Hover Preview Card** (`ContextMenu`, `CardQuickActionHost`, `ColorPickerPopover`, `HoverPreviewCard`): `--motion-fast` fade + `scale(0.97 → 1)` + `-4px` vertical shift, clamped using layout dimensions so scale never distorts edge placement.
    - **Toast Stack** (`ToastStack`): slide in from bottom-right with smooth `layout="position"` reflow on dismiss.
@@ -95,6 +96,7 @@ Critically damped spring (`stiffness: 500`, `damping: 38`, `mass: 0.8`) is reser
    - The outer `@dnd-kit` sortable wrapper owns drag transforms exclusively; Motion lives strictly on an inner card wrapper.
    - Motion `layout="position"` and entrance animations are suppressed while any board or card drag is active (`isBoardDragging || isDragging`), avoiding transform fighting.
    - `DragOverlay` uses a subtle lift scale and glides into its landing slot on drop (`getBoardDropAnimation`, disabled under reduced motion).
+   - **Drag-to-Slot Choreography**: Holding a dragged card dims the source card to `45%` opacity, lifts and tilts the dragged card `1.4°` with a floating shadow, and glides the target column slot open (`180 ms` `--ease-surface`) revealing a dashed Signature-tinted landing zone.
 3. **Navigation & Sidebar**:
    - View, project, and workspace tab switches use a non-blocking `180ms` enter fade with a `4px` vertical settle (`VIEW_ENTER_MOTION`).
    - `Sidebar` collapse/expand uses `--motion-panel` (`240ms`) with `--ease-standard`, smooth animated collapse/expand for subproject lists, and a gliding left active indicator (`layoutId="sidebar-active-indicator"`).
@@ -103,6 +105,7 @@ Critically damped spring (`stiffness: 500`, `damping: 38`, `mass: 0.8`) is reser
    - `SegmentedControl` and title-bar project tabs share a sliding active fill (`layoutId`).
    - `AnimatedCount` ticks tabular counters cleanly when counts change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center summary strip).
    - Existing `PrioritySlider` (`@KOMA-050`), `ExpandingIconButton` (`@KOMA-045`), and theme crossfade (`@KOMA-048`) use the shared `--motion-*` tokens.
+   - **Manual Check Pass**: Marking a manual check as passed plays a blur-rotate micro-spring pop with a stroke-drawn Semantic Green checkmark (`260 ms` `stroke-dashoffset`).
 
 ---
 
