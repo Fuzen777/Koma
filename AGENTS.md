@@ -24,7 +24,8 @@ title: AGENTS
 - Never suppress Clippy, ESLint, or TypeScript warnings (`#[allow(...)]`, `eslint-disable`, `@ts-ignore`). Fix the underlying cause.
 - Never print logs or debug banners to stdout when running `koma mcp`; stdout carries JSON-RPC 2.0 frames only and all diagnostics must go to stderr.
 - Keep all source code inside `koma/`; meta documentation and `Scripts/` live at the project root.
-- Never read or write `%LocalAppData%\io.github.fuzen777.koma` during dev or automated tests; use `D:\Dev\koma\data` (via `KOMA_DATA_DIR`) or `tempfile::TempDir`.
+- Never read or write `%LocalAppData%\io.github.fuzen777.koma` during dev or automated tests; use Koma Dev's own folder or `tempfile::TempDir`.
+- **Koma Dev is a separate app** (`io.github.fuzen777.koma.dev`, data in `%LocalAppData%`). Every debug build is Dev, and so is an optimized one compiled with `FUZEN_CHANNEL=dev`. Ask `koma_core::config::IS_DEV_BUILD`, never `debug_assertions`. The app, the CLI and the MCP server open the engine with `Engine::open_for_this_build`, which in Dev refuses every project outside `<data>\Projects`, GitHub sync, `AGENTS.md` / `CLAUDE.md` writes and skill installs. `KOMA_DATA_DIR` marks a test run, which may also use the temporary folder. Never add a way around these checks.
 - Never start work that has no Koma task: create one first (through the `koma` MCP server or `koma create`), even for a follow-up asked in chat, so every change leaves a trace. Log progress and the outcome on that task.
 - Every implementation phase updates [FEATURES.md](./FEATURES.md) for shipped user-facing capabilities, records visual/real-app checks in the project's checks library (`.tasks/checks/`, through `koma check` or the `koma_create_check` / `koma_record_check_run` MCP tools; agent runs are evidence, a person's Passed run in the app verifies), and records Semantic Versioning entries in [CHANGELOG.md](./CHANGELOG.md) (maintained via Koma's Changelog tab, with optional per-project `changelog_path` override). `CHANGELOG.md` is the single **user-facing** release notes file (shown in Koma's What's New dialog): write plain-English changes as `**Label** - Definition` without internal refactors, code symbols, file paths, or ticket IDs unless a user must act on them; **Koma holds the full dev-facing record**, including `.tasks/releases/` rollup records and the live auto-generated `.tasks/ledger.md` dev ledger updated on every task close/change.
 - Release drafting and workspace tools (`koma_release_workspace`, `koma_save_release_draft`, `koma_publish_release`, and `koma release status|draft|discard|publish|update`) and work-cycle completion signaling (`koma_notify` and `koma notify`, delivering ephemeral signals under `<data_dir>/signals/`) are registered in `MCP_TOOL_NAMES` / `MCP_SAFE_TOOLS` (safe under `--no-destructive`).
@@ -50,13 +51,15 @@ title: AGENTS
 | Script | Purpose |
 | --- | --- |
 | `Scripts\Check.cmd` | Runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `npm run check`, and `Prune-Build.ps1` |
-| `Scripts\Dev.cmd` | Launches `npm run tauri dev` (Vite on port `1422`) |
+| `Scripts\Dev.cmd` | Runs Koma Dev with live reload (Vite on port `1422`) |
+| `Scripts\Koma Dev - Build-Portable.cmd` | Builds Koma Dev and its CLI into `D:\Dev\Apps\Koma Dev` and opens it, leaving the daily app alone |
+| `Scripts\Koma Dev - Copy-Boards.cmd` | Copies every tracked board into Koma Dev, never the other way |
 | `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
 | `Scripts\Koma - Build-Portable.cmd` | Builds and publishes release `Koma.exe` and standalone `cli\koma.exe` to `D:\Apps\Fuzen\Koma` via `..\Publish-Portable.ps1`, swapping `cli\koma.exe` in place even while MCP servers are running |
 | `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
 | `Scripts\Remove-Worktree.ps1 <worktree>` | Removes a worktree whose work is on main, with its build folder: see Build Folders and Worktrees |
 
-- On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` and sets `KOMA_DATA_DIR = D:\Dev\koma\data` so build artifacts stay out of Google Drive.
+- On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` so build artifacts stay out of Google Drive.
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
 - Run `Scripts\Koma - Build-Portable.cmd` to publish both `Koma.exe` and `cli\koma.exe` to `D:\Apps\Fuzen\Koma` (or run `cargo build --release -p koma-cli` inside `koma/` for a standalone CLI-only build in Cargo's target directory).
 - Bump the patch version together in `koma/package.json` (plus `koma/package-lock.json` root fields) and `[workspace.package]` of `koma/Cargo.toml` on dev commits without editing `CHANGELOG.md` or tagging. Use the shared `/release` skill (configured via `.release.json`) to curate `CHANGELOG.md`, tag `vX.Y.Z`, and run releases.

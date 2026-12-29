@@ -20,7 +20,7 @@ import type { SettingsTab } from "../navigation"
 import type { OnboardingStep } from "../onboarding"
 import { useAppMeta, useIsDevBuild, usePatchSettings, useSaveSettings, useSettings } from "../queries"
 import { useKomaUpdater } from "../UpdaterContext"
-import { KOMA_APP_ICON_SVG } from "../whatsNew"
+import { KOMA_APP_ICON_SVG, KOMA_DEV_ICON_SVG } from "../whatsNew"
 import { SIDEBAR_BADGE_GROUPS } from "../sidebarBadges"
 import { strings } from "../strings"
 import { MAX_CARD_TITLE_LINES, MIN_CARD_TITLE_LINES, clampCardTitleLines } from "../taskUtils"
@@ -578,6 +578,7 @@ function SetupTab({
 }) {
   const savePreference = useSavePreference(settings)
 
+  const { data: devBuild = false } = useIsDevBuild()
   return (
     <>
       <SettingsSection title={strings.settings.setupWizardHeading}>
@@ -628,10 +629,16 @@ function SetupTab({
 
       <SettingsSection title={strings.settings.agentSetupHeading}>
         <p className="-mt-3 text-xs text-fg-secondary">{strings.settings.agentSetupSubtitle}</p>
-        <CliPathRow />
-        <AgentsMdCard />
-        <BundledSkillCard />
-        <McpSetupCard />
+        {devBuild ? (
+          <p className="text-xs text-fg-muted">{strings.settings.agentSetupDevHint}</p>
+        ) : (
+          <>
+            <CliPathRow />
+            <AgentsMdCard />
+            <BundledSkillCard />
+            <McpSetupCard />
+          </>
+        )}
       </SettingsSection>
     </>
   )
@@ -648,6 +655,7 @@ function AboutTab({
 }) {
   const queryClient = useQueryClient()
   const { data: meta } = useAppMeta()
+  const { data: devBuild = false } = useIsDevBuild()
   const patchSettings = usePatchSettings()
   const {
     controller: updater,
@@ -692,7 +700,7 @@ function AboutTab({
     <>
       <WhatsNewAboutCard
         appName={meta.name}
-        appIcon={KOMA_APP_ICON_SVG}
+        appIcon={devBuild ? KOMA_DEV_ICON_SVG : KOMA_APP_ICON_SVG}
         version={meta.version}
         hasUnseen={hasUnseenWhatsNew}
         autoOpen={settings.whats_new_auto_open}
@@ -701,7 +709,7 @@ function AboutTab({
           patchSettings.mutate({ whats_new_auto_open: nextValue })
         }
         updater={
-          updater?.snapshot
+          updater?.snapshot && !devBuild
             ? {
                 snapshot: updater.snapshot,
                 idleActivityDetail: strings.updater.idleActivityDetail,

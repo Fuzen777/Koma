@@ -362,6 +362,7 @@ fn is_done(record: &TaskRecord) -> bool {
 
 impl Engine {
     fn github_settings(&self, project_uid: &str) -> KomaResult<GithubSettings> {
+        self.refuse_in_dev("never syncs with GitHub: a copied board points to the real issues")?;
         let project = self.require_project(project_uid)?;
         let settings = project.config.github.clone().ok_or_else(|| {
             KomaError::Validation(format!(

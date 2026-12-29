@@ -15,6 +15,7 @@ use crate::agents_md::{
 use crate::builtin_defaults::{
     RETIRED_LABELS, RETIRED_STATUSES, upgrade_project_config, upgrade_settings,
 };
+use crate::config::{DevSandbox, IS_DEV_BUILD};
 use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
@@ -55,18 +56,35 @@ pub struct Engine {
     pub(crate) self_writes: Arc<SelfWriteGuard>,
     pub(crate) io_lock: Mutex<()>,
     pub(crate) icon_cache: Mutex<HashMap<PathBuf, CachedIconEntry>>,
+    /// Set in Koma Dev only.
+    sandbox: Option<DevSandbox>,
 }
 
 impl Engine {
     /// Opens an `Engine` backed by a persistent `koma.db` file.
     pub fn open(db_path: &Path) -> KomaResult<Self> {
+        Self::open_with(db_path, None)
+    }
+
+    /// Opens the engine the app and the command line use: Koma Dev's only sees projects in its own folder.
+    pub fn open_for_this_build(db_path: &Path) -> KomaResult<Self> {
+        let sandbox = IS_DEV_BUILD
+            .then(|| db_path.parent().map(DevSandbox::of))
+            .flatten();
+        Self::open_with(db_path, sandbox)
+    }
+
+    fn open_with(db_path: &Path, sandbox: Option<DevSandbox>) -> KomaResult<Self> {
         let engine = Self {
             db: Arc::new(Database::open(db_path)?),
             data_dir: db_path.parent().map(Path::to_path_buf),
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
+            sandbox,
         };
+        // Before the upgrade below, which writes to every project it knows.
+        engine.forget_projects_outside_sandbox()?;
         // A failed upgrade never stops Koma from opening; it is tried again next time.
         if let Err(error) = engine.upgrade_builtin_defaults() {
             eprintln!("warning: could not upgrade Koma's built-in defaults: {error}");
@@ -144,7 +162,86 @@ impl Engine {
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
+            sandbox: None,
         })
+    }
+
+    /// Makes Koma Dev's project folder, watches it, and drops whatever an older database knew elsewhere.
+    fn forget_projects_outside_sandbox(&self) -> KomaResult<()> {
+        let Some(sandbox) = &self.sandbox else {
+            return Ok(());
+        };
+        let own = &sandbox.folders[0];
+        fs::create_dir_all(own)?;
+        let own = canonicalize_root(own).to_string_lossy().to_string();
+        let mut settings = self.db.load_settings()?;
+        let allowed = |path: &String| self.check_sandbox(Path::new(path)).is_ok();
+        settings.watched_roots.retain(allowed);
+        settings.pinned_projects.retain(allowed);
+        if !settings.watched_roots.contains(&own) {
+            settings.watched_roots.push(own);
+        }
+        self.db.save_settings(&settings)?;
+        for project in self.db.list_projects()? {
+            if self.check_sandbox(Path::new(&project.path)).is_err() {
+                self.db.delete_project(&project.uid)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Refuses a folder Koma Dev may not open. The daily app opens any.
+    fn check_sandbox(&self, path: &Path) -> KomaResult<()> {
+        let Some(sandbox) = &self.sandbox else {
+            return Ok(());
+        };
+        // A folder that isn't there yet is judged by where it would be made.
+        let existing = path.ancestors().find(|folder| folder.exists());
+        let climbs = path
+            .components()
+            .any(|part| part == std::path::Component::ParentDir);
+        let key = |folder: &Path| {
+            let folder = canonicalize_root(folder).to_string_lossy().to_lowercase();
+            format!("{}\\", folder.trim_end_matches('\\'))
+        };
+        let is_inside = existing.is_some_and(|existing| {
+            let place = key(existing);
+            sandbox
+                .folders
+                .iter()
+                .any(|folder| place.starts_with(&key(folder)))
+        });
+        if is_inside && !climbs {
+            return Ok(());
+        }
+        Err(KomaError::Validation(format!(
+            "Koma Dev only opens projects in {}, not {}",
+            sandbox.folders[0].display(),
+            path.display()
+        )))
+    }
+
+    /// Refuses something that would reach outside Koma Dev: an agent's setup, or GitHub.
+    pub(crate) fn refuse_in_dev(&self, what: &str) -> KomaResult<()> {
+        if self.sandbox.is_some() {
+            return Err(KomaError::Validation(format!("Koma Dev {what}")));
+        }
+        Ok(())
+    }
+
+    fn refuse_agent_files_in_dev(&self) -> KomaResult<()> {
+        if self.sandbox.as_ref().is_some_and(|sandbox| sandbox.is_test) {
+            return Ok(());
+        }
+        self.refuse_in_dev("never changes AGENTS.md or CLAUDE.md files")
+    }
+
+    /// Skills live in the user's own folder, unless a test names another.
+    fn refuse_skills_in_dev(&self) -> KomaResult<()> {
+        if std::env::var_os("KOMA_SKILL_HOME").is_some_and(|home| !home.is_empty()) {
+            return Ok(());
+        }
+        self.refuse_in_dev("never changes your agents' skills")
     }
 
     pub fn db(&self) -> &Arc<Database> {
@@ -308,6 +405,7 @@ impl Engine {
         name: &str,
         prefix: &str,
     ) -> KomaResult<ProjectSummary> {
+        self.check_sandbox(root_path)?;
         let _guard = self.lock_io()?;
         fs::create_dir_all(root_path)?;
         let canonical_root = canonicalize_root(root_path);
@@ -348,6 +446,7 @@ impl Engine {
         root_path: &Path,
         is_pinned: bool,
     ) -> KomaResult<ProjectSummary> {
+        self.check_sandbox(root_path)?;
         let canonical_root = canonicalize_root(root_path);
         let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
         if !project_config_path(&tasks_dir).is_file() {
@@ -424,6 +523,7 @@ impl Engine {
 
     /// Adds a watched parent directory to `AppSettings` and scans for `.tasks/` projects.
     pub fn add_watched_root(&self, root_path: &Path) -> KomaResult<Vec<ProjectSummary>> {
+        self.check_sandbox(root_path)?;
         if !root_path.is_dir() {
             return Err(KomaError::NotFound(format!(
                 "Watched folder does not exist: {}",
@@ -622,6 +722,7 @@ impl Engine {
 
     /// Puts Koma's backup back as the project's `AGENTS.md`.
     pub fn restore_agents_md_backup(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        self.refuse_agent_files_in_dev()?;
         let project = self.require_project(project_uid)?;
         let backup = self
             .agents_md_backup_path(project_uid)
@@ -635,6 +736,7 @@ impl Engine {
 
     /// Adds an `@AGENTS.md` import to the project's CLAUDE.md, so Claude Code reads Koma's section.
     pub fn link_claude_md(&self, project_uid: &str) -> KomaResult<AgentsMdPreview> {
+        self.refuse_agent_files_in_dev()?;
         let project = self.require_project(project_uid)?;
         crate::agents_md::link_claude_md(Path::new(&project.path))?;
         self.preview_agents_md(project_uid)
@@ -682,6 +784,7 @@ impl Engine {
         target: crate::skills::SkillTargetId,
         skill_id: Option<crate::skills::BundledSkillId>,
     ) -> KomaResult<crate::skills::SkillTargetStatus> {
+        self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
         crate::skills::install_bundled_skill(&home, backups.as_deref(), target, skill_id)
@@ -692,6 +795,7 @@ impl Engine {
         &self,
         skill_filter: Option<crate::skills::BundledSkillId>,
     ) -> KomaResult<crate::skills::BundledSkillOverview> {
+        self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
         Ok(crate::skills::update_outdated_skills(
@@ -707,6 +811,7 @@ impl Engine {
         target: crate::skills::SkillTargetId,
         skill_id: crate::skills::BundledSkillId,
     ) -> KomaResult<crate::skills::SkillTargetStatus> {
+        self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
         crate::skills::restore_skill_backup(&home, backups.as_deref(), target, skill_id)
@@ -730,6 +835,7 @@ impl Engine {
         project_uid: &str,
         agent_notes: Option<String>,
     ) -> KomaResult<AgentsMdPreview> {
+        self.refuse_agent_files_in_dev()?;
         let mut project = self.require_project(project_uid)?;
         if let Some(notes) = agent_notes {
             let mut config = project.config.clone();
@@ -5035,5 +5141,54 @@ mod tests {
             summary.review_last_activity.as_deref(),
             Some("2026-01-04T10:00:00Z")
         );
+    }
+}
+
+#[cfg(test)]
+mod dev_sandbox_tests {
+    use super::*;
+
+    fn sandbox_in(data: &Path) -> DevSandbox {
+        DevSandbox {
+            folders: vec![data.join("Projects")],
+            is_test: false,
+        }
+    }
+
+    #[test]
+    fn dev_only_opens_projects_in_its_own_folder() {
+        let data = tempfile::tempdir().unwrap();
+        let real = tempfile::tempdir().unwrap();
+        let db = data.path().join("koma.db");
+        let real_uid = Engine::open(&db)
+            .unwrap()
+            .init_project(real.path(), "Real", "REAL")
+            .unwrap()
+            .uid;
+        let real_config = real.path().join(TASKS_DIR_NAME).join("project.json");
+        let before = fs::read(&real_config).unwrap();
+
+        let dev = Engine::open_with(&db, Some(sandbox_in(data.path()))).unwrap();
+        assert!(dev.db().find_project(&real_uid).unwrap().is_none());
+        assert!(dev.register_or_refresh_project(real.path(), false).is_err());
+        assert!(dev.pin_project(real.path()).is_err());
+        assert!(dev.add_watched_root(real.path()).is_err());
+        assert!(
+            dev.init_project(&real.path().join("New"), "New", "NEW")
+                .is_err()
+        );
+        let sneaky = data.path().join("Projects").join("..").join("Elsewhere");
+        assert!(dev.init_project(&sneaky, "Sneaky", "SNK").is_err());
+        let beside = data.path().join("Projects Beside");
+        assert!(dev.init_project(&beside, "Beside", "BES").is_err());
+        assert_eq!(fs::read(&real_config).unwrap(), before);
+        assert!(!real.path().join("New").exists());
+
+        let own = data.path().join("Projects").join("Copy");
+        let copy = dev.init_project(&own, "Copy", "COPY").unwrap();
+        assert_eq!(dev.scan_watched_roots_and_register().unwrap().len(), 1);
+        assert!(dev.write_agents_md(&copy.uid, None).is_err());
+        assert!(!own.join("AGENTS.md").exists());
+        assert!(dev.refuse_in_dev("syncs").is_err());
     }
 }

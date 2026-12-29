@@ -1668,8 +1668,10 @@ export const strings = {
       "Hide Koma to the system tray when closing the window. Use Quit in the tray menu to exit.",
     startWithWindowsLabel: "Start with Windows",
     startWithWindowsHint: "Launch Koma automatically when you sign in to Windows.",
+    agentSetupDevHint:
+      "Koma Dev never changes PATH, AGENTS.md, skills or MCP servers. Your agents keep using Koma.",
     startWithWindowsDevHint:
-      "Startup registration is skipped in development builds so your installed Koma entry is not modified.",
+      "Koma Dev never starts with Windows, and leaves Koma's own entry alone.",
     startMinimizedToTrayLabel: "Start Minimized to Tray",
     startMinimizedToTrayHint:
       "Launch hidden in the system tray on Windows sign-in instead of opening the main window.",

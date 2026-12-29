@@ -148,12 +148,13 @@ pub fn get_app_meta(
     location_meta: State<'_, crate::DataLocationMeta>,
 ) -> AppMeta {
     let mut meta = koma_core::app_meta();
+    meta.name = crate::notifications::APP_NAME.to_string();
     let (install_status, can_use_local_data, read_only_reason) =
         if koma_core::config::BuildKind::current() == koma_core::config::BuildKind::Development {
             (
                 location_meta.install_status,
                 location_meta.can_use_local_data,
-                None,
+                Some("Every copy of Koma Dev shares this folder.".to_string()),
             )
         } else if let Some(exe_path) = std::env::current_exe().ok()
             && let Some(resolved) = koma_core::config::resolve_release_location_from_exe(&exe_path)
@@ -206,7 +207,8 @@ pub fn move_data_location(
     if koma_core::config::BuildKind::current() == koma_core::config::BuildKind::Development {
         return Err(CommandError {
             code: "DEV_BUILD".to_string(),
-            message: "Moving the data folder is disabled in development builds.".to_string(),
+            message: "Every copy of Koma Dev shares one data folder, so it can't be moved."
+                .to_string(),
         });
     }
     let currently_local = meta.data_location == fuzen_launch::DataLocationKind::Local;

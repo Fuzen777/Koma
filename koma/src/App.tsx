@@ -72,6 +72,7 @@ import {
 import {
   useAppChangelog,
   useAppMeta,
+  useIsDevBuild,
   useKomaEventSync,
   useOutstandingChecks,
   useProjectSyncStatus,
@@ -119,6 +120,7 @@ import {
   evaluateWhatsNewStartup,
   hasUnseenWhatsNew,
   KOMA_APP_ICON_SVG,
+  KOMA_DEV_ICON_SVG,
   KOMA_REPO_URL,
 } from "./whatsNew"
 import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
@@ -738,6 +740,7 @@ function KomaShell({
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(null)
   const onboardingShownRef = useRef(false)
   const { data: appMeta } = useAppMeta()
+  const { data: devBuild = false } = useIsDevBuild()
   const changelogQuery = useAppChangelog()
   const allReleases = useMemo(
     () => (changelogQuery.data ? parseChangelog(changelogQuery.data) : []),
@@ -1519,8 +1522,8 @@ function KomaShell({
             : strings.views.commandCenterTitle
 
   useEffect(() => {
-    document.title = `${strings.appName} — ${contextTitle}`
-  }, [contextTitle])
+    document.title = `${appMeta?.name ?? strings.appName} — ${contextTitle}`
+  }, [appMeta?.name, contextTitle])
 
   const handleReorderProjects = useCallback(
     (activeUid: string, overUid: string, scope: SidebarActivityScope = "all") => {
@@ -2030,7 +2033,7 @@ function KomaShell({
             open
             mode="offer"
             appName={appMeta?.name ?? "Koma"}
-            appIcon={KOMA_APP_ICON_SVG}
+            appIcon={devBuild ? KOMA_DEV_ICON_SVG : KOMA_APP_ICON_SVG}
             repoUrl={KOMA_REPO_URL}
             currentVersion={appMeta?.version ?? ""}
             releases={updater.offerReleases}
@@ -2051,7 +2054,7 @@ function KomaShell({
             open={whatsNewState.open}
             mode={whatsNewState.mode}
             appName={appMeta?.name ?? "Koma"}
-            appIcon={KOMA_APP_ICON_SVG}
+            appIcon={devBuild ? KOMA_DEV_ICON_SVG : KOMA_APP_ICON_SVG}
             repoUrl={KOMA_REPO_URL}
             currentVersion={appMeta?.version ?? ""}
             previousVersion={whatsNewState.previousVersion}

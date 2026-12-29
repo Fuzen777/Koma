@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, PanelLeftClose, PanelLeftOpen, Plus, Search } fr
 import type { ThemeMode } from "../bindings/ThemeMode"
 import { MOTION_SPRING } from "../motion"
 import { projectColorStyle } from "../projectColor"
+import { useIsDevBuild } from "../queries"
 import { strings } from "../strings"
 
 export interface TitleBarViewSwitcher<TabId extends string> {
@@ -60,6 +61,7 @@ export function WindowTitleBar<TabId extends string>({
   updater,
   notifications,
 }: WindowTitleBarProps<TabId>) {
+  const { data: devBuild = false } = useIsDevBuild()
   const sidebarToggleLabel = sidebarCollapsed
     ? strings.sidebar.expand
     : strings.sidebar.collapse
@@ -106,6 +108,7 @@ export function WindowTitleBar<TabId extends string>({
 
           <div className="flex h-11 min-w-0 flex-1 items-center gap-2 pr-3">
             <span className="text-[13px] font-semibold tracking-tight text-fg">{strings.appName}</span>
+            {devBuild ? <span className="fui-dev-pill">Dev</span> : null}
             <span className="text-xs text-fg-muted">/</span>
             <span className="truncate text-xs font-medium text-fg-secondary">{contextTitle}</span>
             {viewSwitcher ? (

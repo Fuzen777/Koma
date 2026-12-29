@@ -15,7 +15,8 @@ use std::thread;
 use std::time::Duration;
 
 use koma_core::config::{
-    BuildKind, app_root_options, move_data_options, real_app_data_dir, resolve_data_dir,
+    BuildKind, IS_DEV_BUILD, app_root_options, move_data_options, move_old_dev_data,
+    real_app_data_dir, resolve_data_dir,
 };
 use koma_core::db::Database;
 use koma_core::engine::Engine;
@@ -28,7 +29,11 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 const DB_FILE_NAME: &str = "koma.db";
-const NOTIFICATION_ICON_PNG: &[u8] = include_bytes!("../icons/128x128.png");
+const NOTIFICATION_ICON_PNG: &[u8] = if IS_DEV_BUILD {
+    include_bytes!("../icons/dev/128x128.png")
+} else {
+    include_bytes!("../icons/128x128.png")
+};
 
 /// Resolved data folder for the running build.
 pub(crate) struct DataFolder {
@@ -98,6 +103,7 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut context = tauri::generate_context!();
+    tauri_plugin_fuzen_dev::apply_channel(&mut context, IS_DEV_BUILD);
     let deelevate_opts =
         fuzen_launch::DeelevateOptions::new().with_opt_out_flag("--quit-for-publish=");
     if matches!(
@@ -116,6 +122,7 @@ pub fn run() {
     let build = BuildKind::current();
     let (updates_dir, initial_update_mode, location_meta) = if build == BuildKind::Development {
         let dev_dir = resolve_data_dir(build).unwrap_or_else(|_| PathBuf::from("data"));
+        move_old_dev_data(&dev_dir);
         let other = real_app_data_dir().unwrap_or_else(|| dev_dir.clone());
         let mode = Database::read_update_mode_readonly(&dev_dir.join(DB_FILE_NAME));
         (
@@ -212,7 +219,7 @@ pub fn run() {
     let exit_slot = Arc::clone(&app_handle_slot);
     let setup_slot = Arc::clone(&app_handle_slot);
 
-    let builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .manage(location_meta)
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if args.iter().any(|arg| arg == fuzen_launch::MOVE_DATA_FLAG) {
@@ -271,7 +278,12 @@ pub fn run() {
             }
         });
 
+    if IS_DEV_BUILD {
+        builder = builder.plugin(tauri_plugin_fuzen_dev::init());
+    }
+
     let updater_plugin = tauri_plugin_fuzen_updater::Builder::new()
+        .dev_build(IS_DEV_BUILD)
         .updates_dir(updates_dir)
         .companion_paths(["cli"])
         .allow_locked_rename_paths(["cli/koma.exe"])
@@ -323,7 +335,7 @@ pub fn run() {
                 NOTIFICATION_ICON_PNG,
                 notifications::APP_NAME,
             );
-            let engine = Arc::new(Engine::open(&data_dir.join(DB_FILE_NAME))?);
+            let engine = Arc::new(Engine::open_for_this_build(&data_dir.join(DB_FILE_NAME))?);
             let _ = engine.scan_watched_roots_and_register();
             // Drain signals queued while Koma was closed before starting the live watcher.
             let startup_signals = engine.drain_notify_signals().unwrap_or_default();

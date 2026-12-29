@@ -14,6 +14,8 @@ export const KOMA_APP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBo
   <polyline points="398,578 512,472 626,578" fill="none" stroke="#51a2ff" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`
 
+export { default as KOMA_DEV_ICON_SVG } from "../src-tauri/icons/dev/icon-dev.svg?raw"
+
 export type WhatsNewStartupDecision =
   | { action: "none" }
   | { action: "seed-only" }

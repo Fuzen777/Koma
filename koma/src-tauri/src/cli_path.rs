@@ -42,6 +42,9 @@ pub fn status() -> Result<CliPathStatus, String> {
 /// Puts the command-line tool's folder first in the user PATH, removing the app's folder, then
 /// tells Windows so new terminals pick it up.
 pub fn add_cli_to_path() -> Result<CliPathStatus, String> {
+    if koma_core::config::IS_DEV_BUILD {
+        return Err("Koma Dev never goes on PATH: agents keep using Koma.".to_string());
+    }
     let (app_exe, cli_exe) = installed_paths()?;
     let cli_folder = cli_exe
         .as_deref()

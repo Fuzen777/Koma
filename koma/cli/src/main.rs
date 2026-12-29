@@ -1087,7 +1087,7 @@ fn derive_default_prefix(name: &str) -> String {
 fn open_engine() -> KomaResult<(Engine, PathBuf)> {
     let data_dir = resolve_data_dir(BuildKind::current())?;
     let db_path = data_dir.join(DB_FILE_NAME);
-    let engine = Engine::open(&db_path)?;
+    let engine = Engine::open_for_this_build(&db_path)?;
     let cwd = std::env::current_dir()?;
     Ok((engine, cwd))
 }

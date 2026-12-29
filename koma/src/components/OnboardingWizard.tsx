@@ -5,7 +5,7 @@ import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { BACKDROP_MOTION, MODAL_PANEL_MOTION, VIEW_ENTER_MOTION } from "../motion"
 import { ONBOARDING_STEPS, type OnboardingStep } from "../onboarding"
-import { useSaveSettings, useSettings } from "../queries"
+import { useIsDevBuild, useSaveSettings, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { AgentsMdRow } from "./AgentsMdRow"
@@ -32,6 +32,7 @@ export function OnboardingWizard({
 }) {
   const [step, setStep] = useState<OnboardingStep>(initialStep)
   const { data: settings } = useSettings()
+  const { data: devBuild = false } = useIsDevBuild()
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
   const stepIndex = ONBOARDING_STEPS.indexOf(step)
@@ -133,7 +134,14 @@ export function OnboardingWizard({
 
           {step === "agents" ? (
             <>
-              <p className="text-sm text-fg-secondary">{strings.onboarding.agentsBody}</p>
+              <p className="text-sm text-fg-secondary">
+                {devBuild ? strings.settings.agentSetupDevHint : strings.onboarding.agentsBody}
+              </p>
+            </>
+          ) : null}
+
+          {step === "agents" && !devBuild ? (
+            <>
               <CliPathRow />
               {projects.length === 0 ? (
                 <p className="text-xs text-fg-muted">{strings.onboarding.noProjectsYet}</p>

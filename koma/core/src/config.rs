@@ -8,7 +8,55 @@ use crate::error::{KomaError, KomaResult};
 
 pub const DATA_DIR_ENV: &str = "KOMA_DATA_DIR";
 pub const APP_IDENTIFIER: &str = "io.github.fuzen777.koma";
-pub const DEV_DATA_DIR_NAME: &str = "Koma Dev";
+pub const DEV_APP_IDENTIFIER: &str = "io.github.fuzen777.koma.dev";
+/// The only folder Koma Dev opens projects from, inside its data folder.
+pub const DEV_PROJECTS_DIR_NAME: &str = "Projects";
+/// Where development runs kept their data before Koma Dev was an app of its own.
+const OLD_DEV_DATA_DIR_NAME: &str = "Koma Dev";
+
+/// Whether this is Koma Dev, which runs beside the daily app on copies of its boards. Every debug build is, and so is an
+/// optimized one compiled with `FUZEN_CHANNEL=dev`. The same rule as `tauri_plugin_fuzen_dev::is_dev_build!`, which the
+/// command line can't use without the whole of Tauri.
+pub const IS_DEV_BUILD: bool = cfg!(debug_assertions)
+    || match option_env!("FUZEN_CHANNEL") {
+        Some(channel) => matches!(channel.as_bytes(), b"dev"),
+        None => false,
+    };
+
+/// What Koma Dev is limited to, so work in progress never reaches a real board.
+#[derive(Debug, Clone)]
+pub struct DevSandbox {
+    /// Projects anywhere else are refused.
+    pub folders: Vec<PathBuf>,
+    pub is_test: bool,
+}
+
+impl DevSandbox {
+    /// `<data folder>\Projects`. A run with `KOMA_DATA_DIR` is a test, whose projects are in the temporary folder.
+    pub fn of(data_dir: &Path) -> Self {
+        let is_test = data_dir_override().is_some();
+        let mut folders = vec![data_dir.join(DEV_PROJECTS_DIR_NAME)];
+        if is_test {
+            folders.push(env::temp_dir());
+        }
+        Self { folders, is_test }
+    }
+}
+
+fn data_dir_override() -> Option<PathBuf> {
+    env::var_os(DATA_DIR_ENV)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
+/// Gives the old development data its new name, once.
+pub fn move_old_dev_data(data_dir: &Path) {
+    let old = data_dir.with_file_name(OLD_DEV_DATA_DIR_NAME);
+    if data_dir_override().is_none() && old.join("koma.db").is_file() && !data_dir.exists() {
+        // Dev only starts empty when it can't be moved.
+        let _ = std::fs::rename(old, data_dir);
+    }
+}
 
 /// Build profile controlling whether `KOMA_DATA_DIR` overrides are honored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,9 +66,9 @@ pub enum BuildKind {
 }
 
 impl BuildKind {
-    /// Returns `Development` in debug builds and `Release` in optimized release builds.
+    /// Returns `Development` in Koma Dev and `Release` in the daily app.
     pub fn current() -> Self {
-        if cfg!(debug_assertions) {
+        if IS_DEV_BUILD {
             Self::Development
         } else {
             Self::Release
@@ -75,11 +123,15 @@ pub fn resolve_data_dir(build: BuildKind) -> KomaResult<PathBuf> {
     {
         return Ok(resolved.data_dir);
     }
-    let env_override = env::var_os(DATA_DIR_ENV)
-        .filter(|val| !val.is_empty())
-        .map(PathBuf::from);
     let local_app_data = dirs::data_local_dir();
-    resolve_data_dir_with(build, env_override, local_app_data)
+    let data_dir = resolve_data_dir_with(build, data_dir_override(), local_app_data)?;
+    if build == BuildKind::Development && real_app_data_dir().is_some_and(|daily| daily == data_dir)
+    {
+        return Err(KomaError::Validation(
+            "Koma Dev never opens the daily app's data".to_string(),
+        ));
+    }
+    Ok(data_dir)
 }
 
 /// Pure testable resolver separating env/system lookup from folder selection rules.
@@ -96,7 +148,7 @@ pub fn resolve_data_dir_with(
             let base = local_app_data.ok_or_else(|| {
                 KomaError::NotFound("System local app data directory is unavailable".to_string())
             })?;
-            Ok(base.join(DEV_DATA_DIR_NAME))
+            Ok(base.join(DEV_APP_IDENTIFIER))
         }
         BuildKind::Release => {
             let base = local_app_data.ok_or_else(|| {
@@ -130,7 +182,7 @@ mod tests {
 
         assert_eq!(
             resolve_data_dir_with(BuildKind::Development, None, Some(local.clone())).unwrap(),
-            local.join(DEV_DATA_DIR_NAME)
+            local.join(DEV_APP_IDENTIFIER)
         );
 
         // Release builds ignore KOMA_DATA_DIR overrides so installed apps never read dev data.

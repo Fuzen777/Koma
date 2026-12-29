@@ -47,7 +47,8 @@ pub fn format_tray_status(review_count: u32, waiting_checks_count: usize) -> Str
 /// Formats the tray hover tooltip with the live status summary.
 pub fn format_tray_tooltip(review_count: u32, waiting_checks_count: usize) -> String {
     format!(
-        "Koma — {}",
+        "{} — {}",
+        crate::notifications::APP_NAME,
         format_tray_status(review_count, waiting_checks_count)
     )
 }
@@ -137,9 +138,12 @@ pub fn sync_tray(
     }
 
     let (review_count, waiting_checks) = compute_tray_counts(engine);
-    let open_item = MenuItemBuilder::with_id(MENU_OPEN, "Open Koma")
-        .build(app)
-        .map_err(|error| error.to_string())?;
+    let open_item = MenuItemBuilder::with_id(
+        MENU_OPEN,
+        format!("Open {}", crate::notifications::APP_NAME),
+    )
+    .build(app)
+    .map_err(|error| error.to_string())?;
     let new_task_item = MenuItemBuilder::with_id(MENU_NEW_TASK, "New Task")
         .build(app)
         .map_err(|error| error.to_string())?;
@@ -229,9 +233,9 @@ mod tests {
         assert_eq!(format_tray_status(3, 2), "Review: 3 · Checks Waiting: 2");
         assert_eq!(
             format_tray_tooltip(3, 2),
-            "Koma — Review: 3 · Checks Waiting: 2"
+            "Koma Dev — Review: 3 · Checks Waiting: 2"
         );
-        assert_eq!(format_tray_tooltip(0, 0), "Koma — All Clear");
+        assert_eq!(format_tray_tooltip(0, 0), "Koma Dev — All Clear");
     }
 
     #[test]

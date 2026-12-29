@@ -7,7 +7,7 @@ import {
   updateOutdatedSkills,
 } from "./api"
 import { agentsMdErrors, countOutdatedAgentsMd } from "./agentsMdStatus"
-import { useAppMeta, usePatchSettings, useSettings } from "./queries"
+import { useAppMeta, useIsDevBuild, usePatchSettings, useSettings } from "./queries"
 import { strings } from "./strings"
 import { useToast } from "./toast"
 import { settingsNotificationTarget } from "./notificationTargets"
@@ -28,6 +28,7 @@ export function useStartupAgentsMdCheck({
 }) {
   const { data: settings } = useSettings()
   const { data: meta } = useAppMeta()
+  const { data: devBuild } = useIsDevBuild()
   const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
   const checkedRef = useRef(false)
@@ -37,13 +38,17 @@ export function useStartupAgentsMdCheck({
   })
 
   useEffect(() => {
-    if (!projectsLoaded || !settings || !meta || checkedRef.current) {
+    if (!projectsLoaded || !settings || !meta || devBuild === undefined || checkedRef.current) {
       return
     }
     checkedRef.current = true
     const previousVersion = settings.last_run_version
     if (previousVersion !== meta.version) {
       patchSettings.mutate({ last_run_version: meta.version })
+    }
+    // Koma Dev never changes agent files or skills.
+    if (devBuild) {
+      return
     }
     const justUpdated = previousVersion !== "" && previousVersion !== meta.version
 
@@ -135,5 +140,5 @@ export function useStartupAgentsMdCheck({
         message: formatApiError(error),
       }),
     )
-  }, [projectsLoaded, projectCount, settings, meta, patchSettings, pushToast])
+  }, [projectsLoaded, projectCount, settings, meta, devBuild, patchSettings, pushToast])
 }

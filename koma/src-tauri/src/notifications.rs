@@ -1,5 +1,6 @@
 //! Desktop notification coordination (`tauri-plugin-fuzen-notifications` + native Windows fallback).
 
+use koma_core::config::IS_DEV_BUILD;
 use koma_core::model::{AppSettings, DesktopNotificationMode, NotificationCorner};
 use koma_core::signals::{
     NotifySignal, SignalChipTone, signal_count_chips, signal_is_attention, signal_message,
@@ -14,10 +15,14 @@ use tauri_plugin_fuzen_notifications::{
 };
 use tauri_plugin_notification::NotificationExt;
 
-pub const APP_ID: &str = "koma";
-pub const APP_NAME: &str = "Koma";
+pub const APP_ID: &str = if IS_DEV_BUILD { "koma-dev" } else { "koma" };
+pub const APP_NAME: &str = if IS_DEV_BUILD { "Koma Dev" } else { "Koma" };
 pub const OVERLAY_URL: &str = "index.html?window=fuzen-toasts";
-pub const APP_ICON_SVG: &str = include_str!("../icons/source.svg");
+pub const APP_ICON_SVG: &str = if IS_DEV_BUILD {
+    include_str!("../icons/dev/icon-dev.svg")
+} else {
+    include_str!("../icons/source.svg")
+};
 pub const THEME_CHANGED_EVENT: &str = "koma://theme-changed";
 
 pub fn app_identity() -> AppIdentity {
