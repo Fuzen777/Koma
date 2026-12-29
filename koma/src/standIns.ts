@@ -731,9 +731,9 @@ function isStandInAgentReady(record: TaskRecord): boolean {
 function recalculateProjectCounts(): void {
   for (const proj of store.projects) {
     const owned = store.tasks.filter((t) => t.project_uid === proj.uid)
-    const work = owned.filter((t) => !isConcern(t))
+    const work = owned.filter((t) => !isConcern(t) && !isOngoing(t.task.labels))
     const actionable = work.filter(
-      (t) => (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t) && !isOngoing(t.task.labels),
+      (t) => (t.status_group === "triage" || t.status_group === "pending") && isStandInUnblocked(t),
     )
     proj.open_count = work.filter(
       (t) => t.status_group !== "done" && t.status_group !== "parked",

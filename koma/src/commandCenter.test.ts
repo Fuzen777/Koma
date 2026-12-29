@@ -129,6 +129,7 @@ describe("commandCenter helpers", () => {
         project_uid: "proj-1",
         closed_at: "2026-11-01T09:00:00Z",
       }),
+      makeTask("ALPH-007", "review", { project_uid: "proj-1", labels: ["ongoing"] }),
     ]
 
     expect(computeCommandCenterSummary(tasks, [], NOW_MS)).toEqual({

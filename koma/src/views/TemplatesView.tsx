@@ -7,11 +7,11 @@ import {
   RotateCcw,
   Star,
   Trash2,
-  Zap,
 } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
+import { LabelIcon } from "../components/LabelIcon"
 import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
@@ -503,7 +503,7 @@ function TemplateEditorCard({
                   : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
               }`}
             >
-              <Zap className="size-3" aria-hidden="true" />
+              <LabelIcon labelId={QUICK_WIN_LABEL} />
               <span>{strings.task.quickWin}</span>
             </button>
             {extraLabels.map((label) => {
@@ -516,13 +516,14 @@ function TemplateEditorCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleLabel(label.id)}
-                  className={`h-7 rounded border px-2.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
                     active
                       ? "border-line-strong bg-active text-fg"
                       : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
                   }`}
                 >
-                  {label.label}
+                  <LabelIcon labelId={label.id} />
+                  <span>{label.label}</span>
                 </button>
               )
             })}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Clock, EyeOff, Palette, Pencil, Pin, Trash2, Zap } from "lucide-react"
+import { Clock, EyeOff, Palette, Pencil, Pin, Trash2 } from "lucide-react"
 import { formatApiError } from "../api"
 import type { GlobalTaxonomy } from "../bindings/GlobalTaxonomy"
 import type { LabelDef } from "../bindings/LabelDef"
@@ -25,6 +25,7 @@ import { sameId } from "../taxonomyModel"
 import { hasActiveQuickWin, QUICK_WIN_LABEL } from "../taskUtils"
 import { useToast } from "../toast"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
+import { LabelIcon } from "./LabelIcon"
 import { QuickLabelButton } from "./QuickLabelButton"
 
 interface LabelMenuTarget {
@@ -533,14 +534,10 @@ export function TaskLabelsRow({
     return groups
   }
 
-  const quickWinSizeClass =
+  const pillSizeClass =
     size === "sm"
       ? "inline-flex h-6 items-center gap-1 rounded border px-2 text-[11px] font-medium transition-colors"
       : "inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors"
-  const pillSizeClass =
-    size === "sm"
-      ? "h-6 rounded border px-2 text-[11px] font-medium transition-colors"
-      : "h-7 rounded-md border px-2.5 text-xs font-medium transition-colors"
 
   return (
     <>
@@ -549,13 +546,13 @@ export function TaskLabelsRow({
           type="button"
           aria-pressed={isQuickWin}
           onClick={() => onToggle(QUICK_WIN_LABEL)}
-          className={`${quickWinSizeClass} ${
+          className={`${pillSizeClass} ${
             isQuickWin
               ? "border-accent-border bg-accent-soft text-accent"
               : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
           }`}
         >
-          <Zap className="size-3" aria-hidden="true" />
+          <LabelIcon labelId={QUICK_WIN_LABEL} />
           <span>{strings.task.quickWin}</span>
         </button>
 
@@ -594,7 +591,8 @@ export function TaskLabelsRow({
                   : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
               }`}
             >
-              {label.label}
+              <LabelIcon labelId={label.id} />
+              <span>{label.label}</span>
             </button>
           )
         })}

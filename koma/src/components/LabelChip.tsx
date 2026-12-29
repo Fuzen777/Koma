@@ -1,7 +1,7 @@
-import { Zap } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import { QUICK_WIN_LABEL } from "../taskUtils"
 import { resolveLabelColor, tintedBadgeStyle } from "../taxonomyColors"
+import { LabelIcon } from "./LabelIcon"
 
 interface LabelChipProps {
   labelId: string
@@ -24,7 +24,7 @@ export function LabelChip({ labelId, labelText, projectConfig, color }: LabelChi
             : "border-line bg-input text-fg-secondary"
       }`}
     >
-      {isQuickWin ? <Zap className="size-2.5 shrink-0" aria-hidden="true" /> : null}
+      <LabelIcon labelId={labelId} className="size-2.5" />
       <span className="truncate max-w-32">{labelText}</span>
     </span>
   )

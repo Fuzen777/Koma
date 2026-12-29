@@ -2834,10 +2834,10 @@ impl Engine {
                 .task
                 .task_type
                 .eq_ignore_ascii_case(crate::model::CONCERN_TYPE_ID);
-            if !is_concern {
+            // An ongoing task is never finished, so it isn't work left to do.
+            if !is_concern && !is_ongoing(&row.task) {
                 let is_actionable =
                     matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending)
-                        && !is_ongoing(&row.task)
                         && !self.has_unresolved_blocker(&row.task)?;
                 let is_agent_ready = is_actionable
                     && row
@@ -5085,6 +5085,28 @@ mod tests {
             summary.review_last_activity.as_deref(),
             Some("2026-01-04T10:00:00Z")
         );
+
+        // Ongoing tasks are never finished, so they add nothing to the counts.
+        for status in ["pending", "review"] {
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: project.uid.clone(),
+                    title: format!("Ongoing in {status}"),
+                    status: Some(status.to_string()),
+                    labels: Some(vec![crate::model::LABEL_ONGOING.to_string()]),
+                    ..Default::default()
+                })
+                .unwrap();
+        }
+        let with_ongoing = engine
+            .list_projects_summary()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.uid == project.uid)
+            .unwrap();
+        assert_eq!(with_ongoing.open_count, 4);
+        assert_eq!(with_ongoing.pending_count, 1);
+        assert_eq!(with_ongoing.review_count, 1);
     }
 }
 

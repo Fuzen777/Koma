@@ -10,6 +10,7 @@ import { ColorPickerPopover } from "./ColorPickerPopover"
 import { CommitTextInput } from "./CommitTextInput"
 import { DeleteItemButton } from "./DeleteItemButton"
 import { ExpandingIconButton } from "./ExpandingIconButton"
+import { LabelIcon } from "./LabelIcon"
 import { SortableList } from "./SortableList"
 
 export interface TaxonomyEditorActions {
@@ -263,6 +264,7 @@ export function TaxonomyEditor({
               lockedHint={rowLockedHint(row)}
               onChange={(color) => actions.onChangeColor(kind, row.id, color)}
             />
+            {kind === "label" ? <LabelIcon labelId={row.id} className="size-3.5" /> : null}
             <RowLabel kind={kind} row={row} actions={actions} />
             {kind === "label" && row.ephemeral ? (
               <>

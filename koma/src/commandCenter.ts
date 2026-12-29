@@ -298,6 +298,10 @@ export function computeCommandCenterSummary(
     if (projectSet && !projectSet.has(rec.project_uid)) {
       continue
     }
+    // An ongoing task is never finished, so only closing it counts.
+    if (rec.status_group !== "done" && isOngoing(rec.task.labels)) {
+      continue
+    }
     switch (rec.status_group) {
       case "triage":
         counts.triage += 1

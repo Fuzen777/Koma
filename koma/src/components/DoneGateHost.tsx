@@ -8,6 +8,7 @@ import { useCheckMutation, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { TierIcon } from "./CheckBadges"
+import { LabelIcon } from "./LabelIcon"
 import { MarkdownBody } from "./MarkdownBody"
 import { TaskId, TaskReference } from "./TaskReference"
 
@@ -87,11 +88,13 @@ export function DoneGateHost() {
     <AnimatePresence>
       {pending ? (
         <motion.div
-          key={pending.request.taskId}
+          key={`${pending.request.taskId}-${pending.request.isOngoing ? "ongoing" : "checks"}`}
           {...BACKDROP_MOTION}
           role="dialog"
           aria-modal="true"
-          aria-label={strings.checks.gateTitle}
+          aria-label={
+            pending.request.isOngoing ? strings.checks.gateOngoingTitle : strings.checks.gateTitle
+          }
           onClick={() => (validating ? undefined : answer(false))}
           className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
         >
@@ -101,14 +104,23 @@ export function DoneGateHost() {
             className="flex max-h-[85vh] w-full max-w-lg flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
           >
             <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
-              <FlaskConical className="size-4 text-warning" aria-hidden="true" />
-              {strings.checks.gateTitle}
+              {pending.request.isOngoing ? (
+                <LabelIcon labelId="ongoing" className="size-4 text-warning" />
+              ) : (
+                <FlaskConical className="size-4 text-warning" aria-hidden="true" />
+              )}
+              {pending.request.isOngoing
+                ? strings.checks.gateOngoingTitle
+                : strings.checks.gateTitle}
             </h2>
             <p className="text-sm text-fg-secondary">
               <TaskReference as="span" taskId={pending.request.taskId} className="font-mono text-fg">
                 <TaskId id={pending.request.taskId} />
               </TaskReference>{" "}
-              — {pending.request.taskTitle}. {strings.checks.gateBody}
+              — {pending.request.taskTitle}.{" "}
+              {pending.request.isOngoing
+                ? strings.checks.gateOngoingBody
+                : strings.checks.gateBody}
             </p>
             <ul className="koma-scroll flex min-h-0 flex-col gap-2 overflow-y-auto">
               {pending.request.checks.map((check) => (
@@ -176,23 +188,29 @@ export function DoneGateHost() {
               >
                 {strings.actions.cancel}
               </button>
-              <button
-                type="button"
-                disabled={validating}
-                onClick={() => answer(true)}
-                className="h-8 rounded-lg border border-line bg-input px-3 text-sm font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-              >
-                {strings.checks.gateConfirm}
-              </button>
+              {pending.request.isOngoing ? null : (
+                <button
+                  type="button"
+                  disabled={validating}
+                  onClick={() => answer(true)}
+                  className="h-8 rounded-lg border border-line bg-input px-3 text-sm font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+                >
+                  {strings.checks.gateConfirm}
+                </button>
+              )}
               <button
                 type="button"
                 autoFocus
                 disabled={validating}
-                onClick={() => void validateAndAnswer()}
+                onClick={() =>
+                  pending.request.isOngoing ? answer(true) : void validateAndAnswer()
+                }
                 className="relative h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
               >
                 <span className={validating ? "invisible" : undefined}>
-                  {strings.checks.gateValidate}
+                  {pending.request.isOngoing
+                    ? strings.checks.gateOngoingConfirm
+                    : strings.checks.gateValidate}
                 </span>
                 {validating ? (
                   <LoaderCircle

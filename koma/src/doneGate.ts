@@ -18,6 +18,8 @@ export interface DoneGateRequest {
   taskId: string
   taskTitle: string
   checks: DoneGateCheck[]
+  /** Asks about closing an ongoing task instead, before any question about its checks. */
+  isOngoing?: boolean
 }
 
 type DoneGateHandler = (request: DoneGateRequest) => Promise<boolean>

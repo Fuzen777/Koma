@@ -104,6 +104,7 @@ import {
 } from "./api"
 import { announceTaskParked } from "./deferral"
 import { askDoneGate } from "./doneGate"
+import { isOngoing } from "./ongoing"
 import { isFileIcon } from "./projectIcons"
 
 export const queryKeys = {
@@ -398,14 +399,15 @@ function wasCachedParked(
 }
 
 /**
- * Whether a move to `statusId` may go ahead: moving into Done while linked manual checks are
- * outstanding asks first (and never blocks). Other moves pass at once.
+ * Whether a move to `statusId` may go ahead: moving an ongoing task into Done, or any task while
+ * linked manual checks are outstanding, asks first (and never blocks). Other moves pass at once.
  */
 async function passesDoneGate(
   queryClient: ReturnType<typeof useQueryClient>,
   idOrAlias: string,
   projectUid: string | null | undefined,
   statusId: string,
+  skipChecks = false,
 ): Promise<boolean> {
   const cached = findCachedTask(queryClient, idOrAlias, projectUid)
   const uid = projectUid ?? cached?.project_uid
@@ -422,15 +424,27 @@ async function passesDoneGate(
   if (detail.record.status_group === "done") {
     return true
   }
+  const task = {
+    projectUid: detail.record.project_uid,
+    taskId: detail.record.task.id,
+    taskTitle: detail.record.task.title,
+  }
+  if (
+    isOngoing(detail.record.task.labels) &&
+    !(await askDoneGate({ ...task, checks: [], isOngoing: true }))
+  ) {
+    return false
+  }
+  if (skipChecks) {
+    return true
+  }
   const outstanding = (detail.checks ?? []).filter((check) => check.outstanding)
   if (outstanding.length === 0) {
     return true
   }
   const projectChecks = await listChecks(detail.record.project_uid).catch(() => [])
   return askDoneGate({
-    projectUid: detail.record.project_uid,
-    taskId: detail.record.task.id,
-    taskTitle: detail.record.task.title,
+    ...task,
     checks: outstanding.map((status) => {
       const check = projectChecks.find((summary) => summary.check.id === status.check_id)?.check
       return {
@@ -452,12 +466,17 @@ export function useUpdateTask() {
       projectUid?: string | null
       input: Partial<UpdateTaskInput>
       /** The caller already dealt with the task's outstanding checks. */
-      skipDoneGate?: boolean
+      skipCheckGate?: boolean
     }) => {
       if (
         args.input.status &&
-        !args.skipDoneGate &&
-        !(await passesDoneGate(queryClient, args.idOrAlias, args.projectUid, args.input.status))
+        !(await passesDoneGate(
+          queryClient,
+          args.idOrAlias,
+          args.projectUid,
+          args.input.status,
+          args.skipCheckGate,
+        ))
       ) {
         void queryClient.invalidateQueries({ queryKey: ["tasks"] })
         return getTask(args.idOrAlias, args.projectUid ?? null)

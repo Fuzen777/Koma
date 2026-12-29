@@ -136,7 +136,7 @@ export function CheckRunForm({
         idOrAlias: taskId,
         projectUid,
         input: { status: targetStatus },
-        skipDoneGate: hasFollowUp,
+        skipCheckGate: hasFollowUp,
       })
       if (record.status_group === "done") {
         moved.push(taskId)

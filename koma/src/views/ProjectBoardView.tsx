@@ -82,12 +82,14 @@ import {
 } from "../boardMath"
 import { resolveHideEmptyTriageColumn, useBoardViewPrefs } from "../boardViewPrefs"
 import { canOverrideColumnSort, resolveColumnSort, setColumnSortOverride } from "../columnSort"
+import { isOngoing } from "../ongoing"
 import { AnimatedCount } from "../components/AnimatedCount"
 import { ColumnResizeHandle } from "../components/ColumnResizeHandle"
 import { ContextMenu } from "../components/ContextMenu"
 import { EffortFilterSelect } from "../components/EffortBadge"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { HiddenColumnStrip } from "../components/HiddenColumnStrip"
+import { LabelIcon } from "../components/LabelIcon"
 import { SubprojectBadge, SubprojectFilterSelect } from "../components/SubprojectControls"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SortControl } from "../components/SortControl"
@@ -223,6 +225,8 @@ interface RenderedColumn {
   column: BoardColumnDef
   cards: TaskRecord[]
   subGroups: ColumnSubGroup[] | null
+  /** Ongoing cards, kept apart at the bottom; null when there are none, and in Done. */
+  ongoing: OngoingGroup | null
   totalCount: number
   hiddenDoneCount: number
   columnSort: SortPrefs
@@ -240,6 +244,14 @@ interface ColumnSubGroup {
   cards: TaskRecord[]
   collapseKey: string
 }
+
+interface OngoingGroup {
+  cards: TaskRecord[]
+  collapseKey: string
+}
+
+/** Never a type or status ID, so its collapsed state can't be mistaken for a sub-group's. */
+const ONGOING_GROUP_KEY = "@ongoing"
 
 /** Type columns have no manual order, so cards stay put while another card is dragged. */
 const keepCardsInPlace: SortingStrategy = () => null
@@ -423,11 +435,64 @@ function SubGroupSection({
   )
 }
 
+/**
+ * A column's ongoing tasks. Unlike a sub-group it is no drop target of its own: a card is ongoing
+ * by its label, so dropping here only places it in the column.
+ */
+function OngoingSection({
+  group,
+  collapsed,
+  onToggleCollapsed,
+  renderCard,
+  manualOrder,
+}: {
+  group: OngoingGroup
+  collapsed: boolean
+  onToggleCollapsed: () => void
+  renderCard: (card: TaskRecord) => ReactNode
+  manualOrder: boolean
+}) {
+  return (
+    <section className="flex shrink-0 flex-col gap-2 border-t border-line pt-1">
+      <button
+        type="button"
+        aria-expanded={!collapsed}
+        onClick={onToggleCollapsed}
+        className="flex h-7 w-full items-center gap-1 rounded-md pr-1 text-xs text-fg-muted transition-colors hover:bg-input hover:text-fg"
+      >
+        <span className="flex size-6 shrink-0 items-center justify-center">
+          <ChevronRight
+            className={`size-3.5 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${collapsed ? "" : "rotate-90"}`}
+            aria-hidden="true"
+          />
+        </span>
+        <LabelIcon labelId="ongoing" className="size-3.5" />
+        <span className="min-w-0 flex-1 truncate text-left font-medium text-fg-secondary">
+          {strings.board.ongoingGroup}
+        </span>
+        <span className="tabular-nums text-[11px]">
+          <AnimatedCount value={group.cards.length} />
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {collapsed ? null : (
+          <motion.div key="ongoing-body" {...COLLAPSE_MOTION} className="overflow-hidden">
+            <div className="flex flex-col gap-2">
+              <CardList cards={group.cards} sortable={manualOrder} renderCard={renderCard} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}
+
 function BoardColumn({
   column,
   projectConfig,
   cards,
   subGroups,
+  ongoing,
   manualOrder,
   columnSort,
   hasSortOverride,
@@ -460,6 +525,7 @@ function BoardColumn({
   cards: TaskRecord[]
   /** Set when the board is sub-grouped: the column's cards split into headed sections. */
   subGroups: ColumnSubGroup[] | null
+  ongoing: OngoingGroup | null
   /** Under Manual sort cards can be reordered within a column. */
   manualOrder: boolean
   columnSort: SortPrefs
@@ -523,7 +589,7 @@ function BoardColumn({
   )
 
   const landingId =
-    dropTarget && draggedTask ? landingSubGroupId(dropTarget, draggedTask, column.axis) : null
+    dropTarget && draggedTask && !isOngoing(draggedTask.task.labels) ? landingSubGroupId(dropTarget, draggedTask, column.axis) : null
   const visibleSubGroups = subGroups?.filter(
     (subGroup) => showEmptySubGroups || subGroup.cards.length > 0,
   )
@@ -618,7 +684,7 @@ function BoardColumn({
         className="koma-scroll relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5"
       >
         {visibleSubGroups ? (
-          visibleSubGroups.length === 0 ? (
+          visibleSubGroups.length === 0 ? ongoing ? null : (
             <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
               {strings.board.emptyColumn}
             </div>
@@ -646,7 +712,7 @@ function BoardColumn({
               ))}
             </SortableContext>
           )
-        ) : cards.length === 0 ? (
+        ) : cards.length === 0 ? ongoing ? null : (
           <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
             {strings.board.emptyColumn}
           </div>
@@ -657,6 +723,16 @@ function BoardColumn({
             renderCard={renderCard}
           />
         )}
+
+        {ongoing ? (
+          <OngoingSection
+            group={ongoing}
+            collapsed={collapsedSubGroups.has(ongoing.collapseKey)}
+            onToggleCollapsed={() => onToggleSubGroup(ongoing.collapseKey)}
+            renderCard={renderCard}
+            manualOrder={manualOrder && column.axis === "status"}
+          />
+        ) : null}
 
         {column.statusGroup === "done" && hiddenDoneCount > 0 ? (
           <button
@@ -883,6 +959,19 @@ export function ProjectBoardView({
         collapseKey: collapseKeyOf(columnId, def.id),
       }))
     }
+    const splitOngoing = (column: BoardColumnDef, cards: TaskRecord[]) => {
+      const ongoing =
+        column.statusGroup === "done"
+          ? []
+          : cards.filter((card) => isOngoing(card.task.labels))
+      return {
+        cards: ongoing.length > 0 ? cards.filter((card) => !ongoing.includes(card)) : cards,
+        ongoing:
+          ongoing.length > 0
+            ? { cards: ongoing, collapseKey: collapseKeyOf(column.id, ONGOING_GROUP_KEY) }
+            : null,
+      }
+    }
     // Done keeps its closed-date cutoff order whatever the sort; filtering bypasses the cutoff so older matches show in place.
     const doneCutoff = resolveBoardDoneCutoff(isFiltered, doneBoardDays, doneBoardLimit)
     const withDoneCutoff = (
@@ -931,11 +1020,13 @@ export function ProjectBoardView({
         }
         const sortState = resolveSortForColumn(column)
         const partition = withDoneCutoff(column, content.tasks, sortState.columnSort)
+        const { cards, ongoing } = splitOngoing(column, partition.visible)
         return {
           column,
-          cards: partition.visible,
+          cards,
+          ongoing,
           subGroups: content.subGroups
-            ? toSubGroups(column.id, partition.visible, content.subGroups, otherAxis(content.axis))
+            ? toSubGroups(column.id, cards, content.subGroups, otherAxis(content.axis))
             : null,
           totalCount: content.tasks.length,
           hiddenDoneCount: partition.hiddenCount,
@@ -972,11 +1063,13 @@ export function ProjectBoardView({
           )
       const sortState = resolveSortForColumn(column)
       const partition = withDoneCutoff(column, columnTasks, sortState.columnSort)
+      const { cards, ongoing } = splitOngoing(column, partition.visible)
       return {
         column,
-        cards: partition.visible,
+        cards,
+        ongoing,
         subGroups: subGrouped
-          ? toSubGroups(column.id, partition.visible, subGroupDefs, otherAxis(column.axis))
+          ? toSubGroups(column.id, cards, subGroupDefs, otherAxis(column.axis))
           : null,
         totalCount: columnTasks.length,
         hiddenDoneCount: partition.hiddenCount,
@@ -1021,6 +1114,9 @@ export function ProjectBoardView({
           map.set(card.internal_uid, { columnId: rendered.column.id, subGroupId: null })
         }
       }
+      for (const card of rendered.ongoing?.cards ?? []) {
+        map.set(card.internal_uid, { columnId: rendered.column.id, subGroupId: null })
+      }
     }
     return map
   }, [renderedColumns])
@@ -1028,7 +1124,7 @@ export function ProjectBoardView({
   const shownTaskUids = useMemo(() => {
     const uids = new Set<string>()
     for (const rendered of renderedColumns) {
-      for (const card of rendered.cards) {
+      for (const card of [...rendered.cards, ...(rendered.ongoing?.cards ?? [])]) {
         uids.add(card.internal_uid)
       }
     }
@@ -1568,6 +1664,7 @@ export function ProjectBoardView({
                     projectConfig={project.config}
                     cards={rendered.cards}
                     subGroups={rendered.subGroups}
+                    ongoing={rendered.ongoing}
                     manualOrder={rendered.manualOrder}
                     columnSort={rendered.columnSort}
                     hasSortOverride={rendered.hasSortOverride}
