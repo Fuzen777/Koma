@@ -105,6 +105,8 @@ interface TaskDrawerProps {
   onOpenCheck?: (projectUid: string, checkId: string) => void
   onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
   onDeletedTask: () => void
+  /** A dialog is open over the drawer, so Escape belongs to it. */
+  isCovered?: boolean
 }
 
 function DrawerBody({
@@ -118,6 +120,7 @@ function DrawerBody({
   onOpenCheck,
   onMovedTask,
   onDeletedTask,
+  isCovered,
 }: {
   detail: TaskDetail
   projects: ProjectSummary[]
@@ -129,6 +132,7 @@ function DrawerBody({
   onOpenCheck?: (projectUid: string, checkId: string) => void
   onMovedTask: (result: MoveTaskResult, targetProjectUid: string) => void
   onDeletedTask: () => void
+  isCovered: boolean
 }) {
   const { record, blockers, mentions } = detail
   const { task } = record
@@ -322,7 +326,12 @@ function DrawerBody({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && previewFilePath === null) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !isCovered &&
+        previewFilePath === null
+      ) {
         if (titleTimerRef.current !== null) {
           window.clearTimeout(titleTimerRef.current)
           titleTimerRef.current = null
@@ -336,7 +345,7 @@ function DrawerBody({
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose, previewFilePath])
+  }, [isCovered, onClose, previewFilePath])
 
   const handleTitleChange = (nextTitle: string) => {
     setTitleDraft(nextTitle)
@@ -1353,6 +1362,7 @@ export function TaskDrawer({
   onOpenCheck,
   onMovedTask,
   onDeletedTask,
+  isCovered = false,
 }: TaskDrawerProps) {
   const [expanded, setExpanded] = useState(false)
   const { data: detail, isLoading, isError } = useTaskDetail(taskId, projectUid)
@@ -1379,6 +1389,7 @@ export function TaskDrawer({
           onOpenCheck={onOpenCheck}
           onMovedTask={onMovedTask}
           onDeletedTask={onDeletedTask}
+          isCovered={isCovered}
         />
       ) : (
         <motion.aside

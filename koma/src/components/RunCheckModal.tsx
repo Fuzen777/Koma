@@ -46,9 +46,14 @@ export function RunCheckModal({
   const { check } = summary
   const [tab, setTab] = useState<ModalTab>("run")
   const [busy, setBusy] = useState(false)
+  // Out of the way while New Task is open for a follow-up; kept mounted to finish the run after it.
+  const [followUpOpen, setFollowUpOpen] = useState(false)
   const isOutstanding = gatedTaskIds.length > 0
 
   useEffect(() => {
+    if (followUpOpen) {
+      return
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault()
@@ -60,7 +65,7 @@ export function RunCheckModal({
     }
     document.addEventListener("keydown", onKeyDown, true)
     return () => document.removeEventListener("keydown", onKeyDown, true)
-  }, [busy, onClose])
+  }, [busy, followUpOpen, onClose])
 
   return createPortal(
     <motion.div
@@ -72,7 +77,9 @@ export function RunCheckModal({
           onClose()
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
+      className={`fixed inset-0 z-50 items-center justify-center bg-backdrop p-4 ${
+        followUpOpen ? "hidden" : "flex"
+      }`}
     >
       <motion.div
         {...MODAL_PANEL_MOTION}
@@ -167,6 +174,7 @@ export function RunCheckModal({
             otherOutstanding={otherOutstanding}
             reviewSince={gatedTasks.map((task) => task.reviewSince)}
             onBusyChange={setBusy}
+            onFollowUpOpenChange={setFollowUpOpen}
             onCancel={onClose}
             onDone={onClose}
           />

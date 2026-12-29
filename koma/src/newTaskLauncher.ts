@@ -9,6 +9,19 @@ export interface NewTaskLauncher {
   openFollowUp: (record: TaskRecord) => void
   /** Opens New Task in the task's project, pre-linked in Related with the project default template. */
   openRelated: (record: TaskRecord) => void
+  /** Opens New Task for what a check run found, reporting whether the follow-up was created. */
+  openCheckFollowUp: (request: CheckFollowUpRequest) => void
+}
+
+export interface CheckFollowUpRequest {
+  projectUid: string
+  /** Tasks the check is about: one becomes the parent, several are related. */
+  taskIds: ReadonlyArray<string>
+  /** Text the description starts with. */
+  intro: string
+  onCreated: () => void
+  /** New Task was closed without creating anything. */
+  onCancelled: () => void
 }
 
 export const NewTaskLauncherContext = createContext<NewTaskLauncher | null>(null)

@@ -52,6 +52,7 @@ export function CheckRunnerPane({
   otherOutstanding,
   reviewSince = [],
   onBusyChange,
+  onFollowUpOpenChange,
   onCancel,
   onDone,
   onRecorded,
@@ -63,6 +64,7 @@ export function CheckRunnerPane({
   /** When each gated task last entered Review, to tell ticks made before the latest work. */
   reviewSince?: ReadonlyArray<string | null | undefined>
   onBusyChange?: (busy: boolean) => void
+  onFollowUpOpenChange?: (open: boolean) => void
   onCancel?: () => void
   onDone?: () => void
   onRecorded?: (move: CheckRunMove) => void
@@ -575,6 +577,8 @@ export function CheckRunnerPane({
           variant="footer"
           projectUid={projectUid}
           checkId={check.id}
+          checkTitle={check.title}
+          linkedTaskIds={check.tasks}
           gatedTaskIds={gatedTaskIds}
           otherOutstanding={otherOutstanding}
           controlledResult={effectiveResult}
@@ -590,6 +594,7 @@ export function CheckRunnerPane({
           itemResults={itemResults}
           onResetTicks={resetTicks}
           onBusyChange={onBusyChange}
+          onFollowUpOpenChange={onFollowUpOpenChange}
           onCancel={onCancel}
           onDone={onDone}
           onRecorded={(move) => {

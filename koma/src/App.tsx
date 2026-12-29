@@ -34,6 +34,7 @@ import {
   CardQuickActionHost,
   type CardQuickActionPopover,
 } from "./components/CardQuickActionHost"
+import { followUpLinks, sharedSubproject } from "./checkFollowUp"
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DeleteSubprojectDialog } from "./components/DeleteSubprojectDialog"
@@ -87,6 +88,7 @@ import {
 } from "./queries"
 import {
   NewTaskLauncherContext,
+  type CheckFollowUpRequest,
   resolveFollowUpTemplateId,
   resolveInheritedSubproject,
 } from "./newTaskLauncher"
@@ -471,6 +473,9 @@ function KomaShell({
     related?: string[] | null
     templateId?: string | null
     subproject?: string | null
+    descriptionIntro?: string | null
+    onCreated?: () => void
+    onCancelled?: () => void
   } | null>(null)
   const [paletteSession, setPaletteSession] = useState<number | null>(null)
   const [drawerTarget, setDrawerTarget] = useState<{
@@ -1075,9 +1080,33 @@ function KomaShell({
             subproject,
           }))
         },
+        openCheckFollowUp: (request: CheckFollowUpRequest) => {
+          const project = projects.find((candidate) => candidate.uid === request.projectUid)
+          const wanted = new Set(request.taskIds.map((id) => id.toLowerCase()))
+          const records = allTasks.filter(
+            (record) =>
+              record.project_uid === request.projectUid &&
+              wanted.has(record.task.id.toLowerCase()),
+          )
+          setModalSession((prev) => ({
+            id: (prev?.id ?? 0) + 1,
+            statusOverride: null,
+            typeOverride: null,
+            projectUid: request.projectUid,
+            ...followUpLinks(request.taskIds),
+            templateId: resolveFollowUpTemplateId(
+              project?.config.follow_up_template,
+              followUpTemplateSetting,
+            ),
+            subproject: sharedSubproject(records),
+            descriptionIntro: request.intro,
+            onCreated: request.onCreated,
+            onCancelled: request.onCancelled,
+          }))
+        },
       }
     },
-    [projects, followUpTemplateSetting, nav.route, currentRouteSubproject],
+    [allTasks, projects, followUpTemplateSetting, nav.route, currentRouteSubproject],
   )
 
   const focusSearch = useCallback(() => {
@@ -1918,6 +1947,7 @@ function KomaShell({
               initialRelated={modalSession.related ?? null}
               initialTemplateId={modalSession.templateId ?? null}
               initialSubproject={modalSession.subproject ?? null}
+              descriptionIntro={modalSession.descriptionIntro ?? null}
               allTasks={allTasks}
               defaultProjectUid={
                 modalSession.projectUid ??
@@ -1925,8 +1955,14 @@ function KomaShell({
                   visibleProjects[0]?.uid ??
                   null
               }
-              onClose={() => setModalSession(null)}
-              onCreated={() => setModalSession(null)}
+              onClose={() => {
+                modalSession.onCancelled?.()
+                setModalSession(null)
+              }}
+              onCreated={() => {
+                modalSession.onCreated?.()
+                setModalSession(null)
+              }}
             />
           ) : null}
         </AnimatePresence>
@@ -2021,6 +2057,7 @@ function KomaShell({
           {drawerTarget ? (
             <TaskDrawer
               key="task-drawer"
+              isCovered={modalSession !== null}
               taskId={drawerTarget.idOrAlias}
               projectUid={drawerTarget.projectUid}
               projects={projects}

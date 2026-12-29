@@ -5,6 +5,7 @@ import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import type { Template } from "../bindings/Template"
+import { withDescriptionIntro } from "../checkFollowUp"
 import {
   applyTemplateToNewTaskDraft,
   buildInitialNewTaskDraft,
@@ -57,6 +58,8 @@ interface NewTaskModalProps {
   initialTemplateId?: string | null
   /** Subproject to preselect, when it belongs to the starting project. */
   initialSubproject?: string | null
+  /** Text the description starts with, above or in the first section of the template. */
+  descriptionIntro?: string | null
   onClose: () => void
   onCreated: (record: TaskRecord) => void
 }
@@ -85,6 +88,7 @@ export function NewTaskModal({
   initialRelated = null,
   initialTemplateId = null,
   initialSubproject = null,
+  descriptionIntro = null,
   onClose,
   onCreated,
 }: NewTaskModalProps) {
@@ -135,6 +139,13 @@ export function NewTaskModal({
     const normalizedRelated = normalizeInitialRelated(initialRelated)
     return keepOverrides({
       ...initialDraft,
+      description: descriptionIntro
+        ? withDescriptionIntro(
+            initialTemplates.find((template) => template.id === initialDraft.templateId),
+            initialDraft.description,
+            descriptionIntro,
+          )
+        : initialDraft.description,
       parent: initialParent ?? "",
       related: normalizedRelated.length > 0 ? normalizedRelated : initialDraft.related,
       subproject: resolvedInitialSubproject ?? initialDraft.subproject,

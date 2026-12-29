@@ -451,9 +451,12 @@ export function useUpdateTask() {
       idOrAlias: string
       projectUid?: string | null
       input: Partial<UpdateTaskInput>
+      /** The caller already dealt with the task's outstanding checks. */
+      skipDoneGate?: boolean
     }) => {
       if (
         args.input.status &&
+        !args.skipDoneGate &&
         !(await passesDoneGate(queryClient, args.idOrAlias, args.projectUid, args.input.status))
       ) {
         void queryClient.invalidateQueries({ queryKey: ["tasks"] })

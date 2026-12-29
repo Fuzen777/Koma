@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { CircleDashed, FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
+import { ChevronDown, CircleDashed, FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
 import type { CheckResult } from "../bindings/CheckResult"
 import type { RecordRunItemInput } from "../bindings/RecordRunItemInput"
 import { formatApiError, getTaskDetail, recordCheckRun } from "../api"
 import { appendUncheckedToEvidence } from "../checkChecklist"
+import { buildFollowUpIntro } from "../checkFollowUp"
 import {
   allTaskChecksPassed,
   pendingDoneBadge,
@@ -11,11 +12,13 @@ import {
   type CheckRunMove,
   type OtherOutstandingChecks,
 } from "../checkRunActions"
+import { useNewTaskLauncher } from "../newTaskLauncher"
 import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu"
 import { SegmentedControl } from "./SegmentedControl"
 
 const secondaryButton =
@@ -33,6 +36,8 @@ const dangerButton =
 export function CheckRunForm({
   projectUid,
   checkId,
+  checkTitle,
+  linkedTaskIds = [],
   gatedTaskIds = [],
   otherOutstanding,
   uncheckedSteps,
@@ -45,6 +50,7 @@ export function CheckRunForm({
   itemResults,
   onResetTicks,
   onBusyChange,
+  onFollowUpOpenChange,
   variant = "card",
   onCancel,
   onDone,
@@ -52,6 +58,9 @@ export function CheckRunForm({
 }: {
   projectUid: string
   checkId: string
+  checkTitle: string
+  /** Every task linked to the check, for a follow-up when none is waiting on it. */
+  linkedTaskIds?: ReadonlyArray<string>
   /** Tasks in Review this check still holds back from Done. */
   gatedTaskIds?: ReadonlyArray<string>
   /** Remaining outstanding checks on gated tasks, for the badge beside Record & Mark Done. */
@@ -74,6 +83,8 @@ export function CheckRunForm({
   onResetTicks?: () => void
   /** Notified when recording starts or finishes so enclosing modals can lock dismissal. */
   onBusyChange?: (busy: boolean) => void
+  /** Notified while New Task is open for a follow-up to this run. */
+  onFollowUpOpenChange?: (open: boolean) => void
   variant?: "card" | "footer"
   /** Optional Cancel button callback (omitted inside the persistent Split Inbox pane). */
   onCancel?: () => void
@@ -85,6 +96,8 @@ export function CheckRunForm({
   const evidence = controlledEvidence ?? internalEvidence
   const setEvidence = onEvidenceChange ?? setInternalEvidence
   const [inFlight, setInFlight] = useState<CheckRunMove | null>(null)
+  const [followUpMenu, setFollowUpMenu] = useState<{ x: number; y: number } | null>(null)
+  const launcher = useNewTaskLauncher()
   const mutation = useCheckMutation()
   const updateTask = useUpdateTask()
   const { data: settings } = useSettings()
@@ -98,7 +111,7 @@ export function CheckRunForm({
   const fail = (error: unknown) =>
     pushToast({ tone: "error", title: strings.checks.failedTitle, message: formatApiError(error) })
 
-  const moveGatedTasks = async (move: CheckRunMove): Promise<string[]> => {
+  const moveGatedTasks = async (move: CheckRunMove, hasFollowUp: boolean): Promise<string[]> => {
     if (!config || move === "none") {
       return []
     }
@@ -112,13 +125,18 @@ export function CheckRunForm({
     const moved: string[] = []
     for (const taskId of gatedTaskIds) {
       const detail = await getTaskDetail(taskId, projectUid)
-      if (detail.record.status_group === "done" || !allTaskChecksPassed(detail.checks)) {
+      // A follow-up takes over what this check found, so only the task's other checks count.
+      const remaining = hasFollowUp
+        ? detail.checks?.filter((check) => check.check_id !== checkId)
+        : detail.checks
+      if (detail.record.status_group === "done" || !allTaskChecksPassed(remaining)) {
         continue
       }
       const record = await updateTask.mutateAsync({
         idOrAlias: taskId,
         projectUid,
         input: { status: targetStatus },
+        skipDoneGate: hasFollowUp,
       })
       if (record.status_group === "done") {
         moved.push(taskId)
@@ -127,7 +145,7 @@ export function CheckRunForm({
     return moved
   }
 
-  const save = async (move: CheckRunMove) => {
+  const save = async (move: CheckRunMove, hasFollowUp = false) => {
     setInFlight(move)
     onBusyChange?.(true)
     try {
@@ -143,7 +161,7 @@ export function CheckRunForm({
               move === "back" && gatedTaskIds.length > 0 ? [...gatedTaskIds] : undefined,
           }),
       })
-      const moved = await moveGatedTasks(move)
+      const moved = await moveGatedTasks(move, hasFollowUp)
       if (moved.length > 0) {
         pushToast({
           tone: "success",
@@ -161,6 +179,42 @@ export function CheckRunForm({
       onBusyChange?.(false)
     }
   }
+
+  // The run and the move wait until the follow-up exists, so closing New Task changes nothing.
+  const openFollowUp = (move: CheckRunMove) => {
+    onFollowUpOpenChange?.(true)
+    launcher?.openCheckFollowUp({
+      projectUid,
+      taskIds: gatedTaskIds.length > 0 ? gatedTaskIds : linkedTaskIds,
+      intro: buildFollowUpIntro(
+        strings.checks.followUpLead(checkTitle),
+        itemResults ?? [],
+        evidence,
+      ),
+      onCreated: () => {
+        onFollowUpOpenChange?.(false)
+        void save(move, true)
+      },
+      onCancelled: () => onFollowUpOpenChange?.(false),
+    })
+  }
+  const followUpItems: ContextMenuItem[] = [
+    { id: "none", label: strings.checks.followUpOnly, onSelect: () => openFollowUp("none") },
+    ...(gatedTaskIds.length > 0
+      ? [
+          {
+            id: "back",
+            label: strings.checks.followUpAndSendBack,
+            onSelect: () => openFollowUp("back"),
+          },
+          {
+            id: "done",
+            label: strings.checks.followUpAndMarkDone,
+            onSelect: () => openFollowUp("done"),
+          },
+        ]
+      : []),
+  ]
 
   const suggested = suggestedMove(result)
   const primary: CheckRunMove | null =
@@ -318,6 +372,35 @@ export function CheckRunForm({
             >
               {strings.actions.cancel}
             </button>
+          ) : null}
+          {launcher ? (
+            <button
+              type="button"
+              disabled={inFlight !== null}
+              aria-haspopup={followUpItems.length > 1 ? "menu" : undefined}
+              onClick={(event) => {
+                if (followUpItems.length === 1) {
+                  openFollowUp("none")
+                  return
+                }
+                const rect = event.currentTarget.getBoundingClientRect()
+                setFollowUpMenu({ x: rect.left, y: rect.bottom + 4 })
+              }}
+              className={`${secondaryButton} inline-flex items-center gap-1.5`}
+            >
+              <span>{strings.checks.followUp}</span>
+              {followUpItems.length > 1 ? (
+                <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
+              ) : null}
+            </button>
+          ) : null}
+          {followUpMenu ? (
+            <ContextMenu
+              x={followUpMenu.x}
+              y={followUpMenu.y}
+              groups={[{ id: "follow-up", items: followUpItems }]}
+              onClose={() => setFollowUpMenu(null)}
+            />
           ) : null}
           {gatedTaskIds.length > 0
             ? [
