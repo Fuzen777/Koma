@@ -58,6 +58,7 @@ import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
 import type { SkillInstallEntry } from "./bindings/SkillInstallEntry"
 import type { SkillTargetId } from "./bindings/SkillTargetId"
 import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
+import type { CliHealth } from "./bindings/CliHealth"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
@@ -1011,6 +1012,16 @@ export function standInCliPathStatus(): CliPathStatus {
   return standInCliOnPath
     ? { state: "cli", resolved: `${STAND_IN_CLI_FOLDER}\\koma.exe`, cli_folder: STAND_IN_CLI_FOLDER }
     : { state: "app", resolved: "D:\\Apps\\Koma\\Koma.exe", cli_folder: STAND_IN_CLI_FOLDER }
+}
+
+/** Add `?cli=outdated` to the preview's address to see the version warnings. */
+export function standInCliHealth(): CliHealth {
+  const outdated = new URLSearchParams(window.location.search).get("cli") === "outdated"
+  return {
+    app_version: "0.4.0",
+    cli_version: outdated ? "0.3.0" : "0.4.0",
+    outdated_sessions: outdated ? 2 : 0,
+  }
 }
 
 export function standInAddCliToPath(): CliPathStatus {

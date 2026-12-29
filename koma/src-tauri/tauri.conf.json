@@ -46,7 +46,8 @@
     "shortDescription": "Local-first project management and issue triage for humans and coding agents.",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh"
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

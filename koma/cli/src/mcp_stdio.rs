@@ -5,6 +5,7 @@
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
+use koma_core::cli_version::{SessionVersionWatch, add_notice_to_reply, is_tool_reply};
 use koma_core::engine::Engine;
 use koma_core::error::KomaResult;
 use koma_core::mcp_core::{McpOptions, handle_json_line_with_options};
@@ -16,6 +17,9 @@ pub fn run_with_options(engine: &Engine, cwd: &Path, options: McpOptions) -> Kom
     let mut reader = io::BufReader::new(stdin.lock());
     let mut writer = io::BufWriter::new(stdout.lock());
     let mut line = String::new();
+    let mut version_watch = std::env::current_exe()
+        .ok()
+        .map(|path| SessionVersionWatch::new(path, env!("CARGO_PKG_VERSION")));
 
     loop {
         line.clear();
@@ -28,6 +32,13 @@ pub fn run_with_options(engine: &Engine, cwd: &Path, options: McpOptions) -> Kom
             continue;
         }
         if let Some(response) = handle_json_line_with_options(engine, cwd, trimmed, options) {
+            // Checked for tool replies only: they are what the agent reads.
+            let noticed = version_watch
+                .as_mut()
+                .filter(|_| is_tool_reply(&response))
+                .and_then(SessionVersionWatch::notice)
+                .and_then(|notice| add_notice_to_reply(&response, &notice));
+            let response = noticed.unwrap_or(response);
             writeln!(writer, "{response}")?;
             writer.flush()?;
         }

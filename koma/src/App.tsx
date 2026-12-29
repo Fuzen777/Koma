@@ -35,6 +35,7 @@ import {
   type CardQuickActionPopover,
 } from "./components/CardQuickActionHost"
 import { followUpLinks, sharedSubproject } from "./checkFollowUp"
+import { CliHealthNotice } from "./components/CliHealthNotice"
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DeleteSubprojectDialog } from "./components/DeleteSubprojectDialog"
@@ -1694,6 +1695,7 @@ function KomaShell({
     <TaskHoverProvider tasks={allTasks} projects={projects}>
       <UpdaterContext value={updaterContextValue}>
       <DoneGateHost />
+      <CliHealthNotice />
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <div className="flex h-full flex-col">
         <WindowTitleBar

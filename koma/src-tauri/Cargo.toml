@@ -17,6 +17,9 @@ name = "koma_lib"
 # Omit staticlib and cdylib (mobile targets) to avoid multi-gigabyte link artifacts on Windows.
 crate-type = ["rlib"]
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -41,4 +44,4 @@ window-vibrancy = "0.8.1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }

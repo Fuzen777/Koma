@@ -27,6 +27,7 @@ import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { BundledSkillOverview } from "./bindings/BundledSkillOverview"
 import type { SkillTargetId } from "./bindings/SkillTargetId"
 import type { SkillTargetStatus } from "./bindings/SkillTargetStatus"
+import type { CliHealth } from "./bindings/CliHealth"
 import type { CliPathStatus } from "./bindings/CliPathStatus"
 import type { DuplicatePair } from "./bindings/DuplicatePair"
 import type { SimilarTask } from "./bindings/SimilarTask"
@@ -133,6 +134,7 @@ import {
   standInInstallBundledSkill,
   standInUpdateOutdatedSkills,
   standInRestoreSkillBackup,
+  standInCliHealth,
   standInCliPathStatus,
   standInAddCliToPath,
   standInBuiltinTaxonomy,
@@ -479,6 +481,14 @@ export async function cliPathStatus(): Promise<CliPathStatus> {
     return standInCliPathStatus()
   }
   return invoke<CliPathStatus>("cli_path_status")
+}
+
+/** Whether the installed command line and agents' open sessions are on the app's version. */
+export async function getCliHealth(): Promise<CliHealth> {
+  if (!isTauri()) {
+    return standInCliHealth()
+  }
+  return invoke<CliHealth>("cli_health")
 }
 
 /** Puts Koma's command-line tool first in the user PATH; returns the new status. */

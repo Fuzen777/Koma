@@ -78,6 +78,7 @@ import {
   updateOutdatedSkills,
   restoreSkillBackup,
   cliPathStatus,
+  getCliHealth,
   addCliToPath,
   builtinTaxonomy,
   inheritanceReview,
@@ -799,6 +800,16 @@ export function useRestoreSkillBackup() {
 
 export function useCliPathStatus() {
   return useQuery({ queryKey: ["cliPath"], queryFn: cliPathStatus })
+}
+
+/** Read when shown, never in the background: it runs the command line to ask its version. */
+export function useCliHealth() {
+  return useQuery({
+    queryKey: ["cliHealth"],
+    queryFn: getCliHealth,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  })
 }
 
 export function useAddCliToPath() {

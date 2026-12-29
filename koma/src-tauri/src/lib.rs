@@ -2,6 +2,7 @@
 
 mod autostart;
 mod cli_path;
+mod cli_sessions;
 mod commands;
 mod events;
 mod notifications;
@@ -482,6 +483,7 @@ pub fn run() {
             commands::read_task_file_preview,
             commands::open_project_folder,
             commands::cli_path_status,
+            commands::cli_health,
             commands::add_cli_to_path,
             commands::move_task,
             commands::list_templates,

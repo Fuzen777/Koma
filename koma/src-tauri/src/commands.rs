@@ -17,6 +17,7 @@ use koma_core::checks::{
     UpdateCheckInput,
 };
 use koma_core::cli_path::CliPathStatus;
+use koma_core::cli_version::CliHealth;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
 use koma_core::git_sync::{GitAction, GitRepository, GitStatus};
@@ -1223,6 +1224,15 @@ fn cli_path_error(message: String) -> CommandError {
 #[tauri::command]
 pub async fn cli_path_status() -> Result<CliPathStatus, CommandError> {
     crate::cli_path::status().map_err(cli_path_error)
+}
+
+/// Whether the installed command line and agents' open sessions are on the app's version.
+#[tauri::command]
+pub async fn cli_health() -> Result<CliHealth, CommandError> {
+    tauri::async_runtime::spawn_blocking(crate::cli_path::health)
+        .await
+        .map_err(|error| cli_path_error(error.to_string()))?
+        .map_err(cli_path_error)
 }
 
 /// Puts Koma's command-line tool first in the user PATH and returns the new status.

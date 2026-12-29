@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use koma_core::cli_path::{
     CLI_COMMAND, CliPathStatus, classify, expand_env_refs, resolve_on_path, same_path, split_path,
 };
+use koma_core::cli_version::{CliHealth, read_cli_version};
 
 /// The running app and the command-line tool installed beside it (`cli\koma.exe` in the portable
 /// layout, or a sibling `koma.exe` in a development build).
@@ -36,6 +37,25 @@ pub fn status() -> Result<CliPathStatus, String> {
             .as_deref()
             .and_then(Path::parent)
             .map(|dir| dir.to_string_lossy().to_string()),
+    })
+}
+
+/// Whether the command line beside the app has the app's version, and how many agents' sessions
+/// still run one that an update replaced. Koma Dev has no part in either.
+pub fn health() -> Result<CliHealth, String> {
+    let app_version = env!("CARGO_PKG_VERSION").to_string();
+    let cli_exe = if koma_core::config::IS_DEV_BUILD {
+        None
+    } else {
+        installed_paths()?.1
+    };
+    Ok(CliHealth {
+        app_version,
+        cli_version: cli_exe.as_deref().and_then(read_cli_version),
+        outdated_sessions: cli_exe
+            .as_deref()
+            .and_then(Path::parent)
+            .map_or(0, crate::cli_sessions::count_outdated),
     })
 }
 

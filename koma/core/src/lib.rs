@@ -6,6 +6,7 @@ pub mod builtin_defaults;
 pub mod changelog;
 pub mod checks;
 pub mod cli_path;
+pub mod cli_version;
 pub mod config;
 pub mod db;
 pub mod engine;

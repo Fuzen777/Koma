@@ -1213,6 +1213,21 @@ export const strings = {
     },
   },
 
+  cliHealth: {
+    mismatchTitle: "Command Line on Another Version",
+    mismatchBody: (cliVersion: string, appVersion: string) =>
+      `Agents use Koma ${cliVersion}, but the app is ${appVersion}.`,
+    sessionsTitle: "Agent Sessions to Restart",
+    sessionsBody: (count: number) =>
+      count === 1
+        ? "1 open agent session still uses the previous version of Koma. Restart it when it's done."
+        : `${count} open agent sessions still use the previous version of Koma. Restart them when they're done.`,
+    settingsTarget: "Setup",
+    repair: "Repair",
+    downloadRelease: "Download Release",
+    repairHint: "Installs the latest version of Koma again.",
+    repairFailedTitle: "Could Not Repair Koma",
+  },
   gitSync: {
     fetchAll: "Check Remotes",
     syncAll: "Sync All",
