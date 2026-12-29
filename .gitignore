@@ -12,3 +12,6 @@ koma/portable/
 *.log
 /desktop.ini
 /folder-icon.ico
+
+# Koma tasks are kept in a private repository.
+/.tasks/
