@@ -3,7 +3,8 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { getProjectColor } from "../projectColor"
 import { LUCIDE_ICONS, isFileIcon } from "../projectIcons"
-import { useProjectFileIcon } from "../queries"
+import { useProjectFileIcon, useSettings } from "../queries"
+import { iconFromSubprojectName } from "../subprojectIcons"
 
 /**
  * The project's chosen icon (Lucide name or `file:<relpath>`, FolderGit2 by default).
@@ -76,28 +77,43 @@ export function ProjectIcon({
   return glyph
 }
 
-/**
- * A subproject's chosen icon (Lucide name or `file:<relpath>`, Boxes by default).
- * File icons keep their native colors and fall back cleanly to Boxes when missing.
- */
-export function SubprojectIcon({
-  projectUid,
-  subproject,
-  className = "size-3.5",
-  slotClassName,
-  roundedFileIcon = false,
-  muted = false,
-}: {
+interface SubprojectIconProps {
   projectUid?: string
-  subproject: Pick<SubprojectDef, "icon"> | undefined
   className?: string
   /** Centers Lucide icons inside a fixed slot while letting custom file icons fill it. */
   slotClassName?: string
   /** Applies soft 4 px rounded corners to custom file icons. */
   roundedFileIcon?: boolean
   muted?: boolean
+}
+
+/**
+ * A subproject's chosen icon (Lucide name or `file:<relpath>`), else one matching a word of its name
+ * unless Settings turns that off, else Boxes.
+ */
+export function SubprojectIcon({
+  subproject,
+  ...props
+}: SubprojectIconProps & {
+  subproject: Pick<SubprojectDef, "icon" | "name"> | undefined
 }) {
-  const icon = subproject?.icon
+  const { data: settings } = useSettings()
+  const fromName =
+    subproject && (settings?.subproject_icons_from_names ?? true)
+      ? iconFromSubprojectName(subproject.name)
+      : null
+  return <SubprojectGlyph {...props} icon={subproject?.icon || fromName} />
+}
+
+/** File icons keep their native colors and fall back cleanly to Boxes when missing. */
+function SubprojectGlyph({
+  projectUid,
+  icon,
+  className = "size-3.5",
+  slotClassName,
+  roundedFileIcon = false,
+  muted = false,
+}: SubprojectIconProps & { icon: string | null }) {
   const fileIcon = isFileIcon(icon)
   const { data: resolved } = useProjectFileIcon(projectUid, fileIcon ? icon : null)
   const radiusClass = roundedFileIcon ? "rounded-[4px]" : ""

@@ -1655,6 +1655,10 @@ export const strings = {
     boardHeading: "Board",
     themeAndBackdropHeading: "Theme and Backdrop",
     cardsAndButtonsHeading: "Cards and Buttons",
+    iconsHeading: "Icons",
+    subprojectIconsFromNamesLabel: "Pick Subproject Icons From Names",
+    subprojectIconsFromNamesHint:
+      "A subproject without a chosen icon shows one that matches its name, such as a phone for Phone App.",
     sidebarHeading: "Sidebar",
     setupWizardHeading: "Setup Wizard",
     setupWizardHint: "Add projects, set up your agents, and personalize Koma, step by step.",

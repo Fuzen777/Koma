@@ -218,6 +218,7 @@ function initialSettings(): AppSettings {
     whats_new_auto_open: true,
     update_mode: "notify",
     hide_empty_triage_column: true,
+    subproject_icons_from_names: true,
     project_sort: "manual",
     project_sort_exclude_pinned: true,
     sidebar_activity_scope: "all",

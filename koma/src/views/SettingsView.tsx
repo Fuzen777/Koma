@@ -281,6 +281,25 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
         <AppearanceControls settings={settings} />
       </SettingsSection>
 
+      <SettingsSection title={strings.settings.iconsHeading}>
+        <div className="flex flex-col gap-0.5">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
+            <input
+              type="checkbox"
+              checked={settings.subproject_icons_from_names}
+              onChange={(event) =>
+                void savePreference({ subproject_icons_from_names: event.target.checked })
+              }
+              className="size-3.5 rounded border-line accent-accent"
+            />
+            <span>{strings.settings.subprojectIconsFromNamesLabel}</span>
+          </label>
+          <p className="text-[11px] text-fg-muted">
+            {strings.settings.subprojectIconsFromNamesHint}
+          </p>
+        </div>
+      </SettingsSection>
+
       <SettingsSection title={strings.settings.cardsAndButtonsHeading}>
         <div className="grid gap-4 sm:grid-cols-2">
           <SettingNumberField

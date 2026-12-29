@@ -63,6 +63,10 @@ update_mode: UpdateMode,
  */
 hide_empty_triage_column: boolean, 
 /**
+ * Subprojects without a chosen icon show one matching a word of their name (global only).
+ */
+subproject_icons_from_names: boolean, 
+/**
  * Projects kept at the top of the sidebar and the Projects page, whatever the sort.
  */
 top_pinned_projects: Array<string>, 

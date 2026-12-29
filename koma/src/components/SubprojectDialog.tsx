@@ -134,7 +134,7 @@ export function SubprojectDialog({
               >
                 <SubprojectIcon
                   projectUid={project.uid}
-                  subproject={{ icon }}
+                  subproject={{ icon, name }}
                   className="size-4"
                 />
                 <span>{strings.projectIdentity.chooseIcon}</span>

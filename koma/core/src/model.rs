@@ -1802,6 +1802,9 @@ pub struct AppSettings {
     /// Hide empty Triage columns on the Status board by default (projects can override via `BoardViewPrefs`).
     #[serde(default = "default_true")]
     pub hide_empty_triage_column: bool,
+    /// Subprojects without a chosen icon show one matching a word of their name (global only).
+    #[serde(default = "default_true")]
+    pub subproject_icons_from_names: bool,
     /// Projects kept at the top of the sidebar and the Projects page, whatever the sort.
     #[serde(default)]
     pub top_pinned_projects: Vec<String>,
@@ -2005,6 +2008,7 @@ impl Default for AppSettings {
             whats_new_auto_open: true,
             update_mode: UpdateMode::default(),
             hide_empty_triage_column: true,
+            subproject_icons_from_names: true,
             project_sort: ProjectSort::default(),
             project_sort_exclude_pinned: true,
             sidebar_activity_scope: SidebarActivityScope::default(),
@@ -2708,6 +2712,7 @@ mod tests {
         assert_eq!(settings.whats_new_seen_version, "");
         assert!(settings.whats_new_auto_open);
         assert!(settings.hide_empty_triage_column);
+        assert!(settings.subproject_icons_from_names);
     }
 
     #[test]
