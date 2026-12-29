@@ -42,7 +42,7 @@ describe("agentSetup snippets", () => {
       mcpServers: { koma: { command: string; args: string[] } }
     }
     expect(standard.mcpServers.koma).toEqual({
-      command: "koma",
+      command: "Koma-CLI",
       args: ["mcp"],
     })
 
@@ -50,7 +50,7 @@ describe("agentSetup snippets", () => {
       mcpServers: { koma: { command: string; args: string[] } }
     }
     expect(safe.mcpServers.koma).toEqual({
-      command: "koma",
+      command: "Koma-CLI",
       args: ["mcp", "--no-destructive"],
     })
     expect(buildMcpConfigSnippet(true)).toBe(MCP_SAFE_CONFIG_SNIPPET)
@@ -72,10 +72,10 @@ describe("agentSetup snippets", () => {
     expect(MCP_CLIENT_GUIDES.claude_code.cliCommand).toBe(CLAUDE_CODE_MCP_COMMAND)
     expect(MCP_CLIENT_GUIDES.codex.cliCommand).toBe(CODEX_MCP_COMMAND)
     expect(buildMcpCliCommand("claude_code", true)).toBe(
-      "claude mcp add koma -- koma mcp --no-destructive",
+      "claude mcp add koma -- Koma-CLI mcp --no-destructive",
     )
     expect(buildMcpCliCommand("codex", true)).toBe(
-      "codex mcp add koma -- koma mcp --no-destructive",
+      "codex mcp add koma -- Koma-CLI mcp --no-destructive",
     )
     expect(buildMcpCliCommand("antigravity", true)).toBeNull()
 

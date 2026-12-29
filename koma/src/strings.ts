@@ -1769,12 +1769,12 @@ export const strings = {
 
     agentSetupHeading: "Agent and MCP Setup",
     agentSetupSubtitle: "Use the same local SQLite database safely from Claude Code, Codex, or scripts.",
-    mcpConfigHeading: "MCP Client Config (koma mcp)",
+    mcpConfigHeading: "MCP Client Config (Koma-CLI mcp)",
     copySnippet: "Copy",
     copiedSnippet: "Copied",
 
     mcpSetup: {
-      heading: "MCP Client Config (koma mcp)",
+      heading: "MCP Client Config (Koma-CLI mcp)",
       subtitle:
         "Pick your AI client for setup steps, or copy a prompt and let your agent configure Koma and its permissions for you.",
       clientTabsLabel: "MCP Client",

@@ -25,11 +25,14 @@ export const MCP_SAFE_TOOLS = [
   "koma_notify",
 ] as const
 
-/** Destructive Koma MCP tools omitted when running `koma mcp --no-destructive`. */
+/** Destructive Koma MCP tools omitted when running `Koma-CLI mcp --no-destructive`. */
 export const MCP_DESTRUCTIVE_TOOLS = ["koma_move_task", "koma_delete_task"] as const
 
 /** Comma-separated list of all non-destructive Koma MCP tools for allowlist copy/paste. */
 export const MCP_SAFE_TOOLS_LIST = MCP_SAFE_TOOLS.join(", ")
+
+/** What agents run. `koma` works too, but it starts this one, so each session would be two programs. */
+const MCP_PROGRAM = "Koma-CLI"
 
 /** Builds the canonical MCP client JSON config snippet, optionally using `--no-destructive`. */
 export function buildMcpConfigSnippet(safeMode: boolean): string {
@@ -37,7 +40,7 @@ export function buildMcpConfigSnippet(safeMode: boolean): string {
     {
       mcpServers: {
         koma: {
-          command: "koma",
+          command: MCP_PROGRAM,
           args: safeMode ? ["mcp", "--no-destructive"] : ["mcp"],
         },
       },
@@ -56,8 +59,8 @@ export const MCP_SAFE_CONFIG_SNIPPET = buildMcpConfigSnippet(true)
 export const MCP_CLIENTS = ["claude_code", "antigravity", "codex", "cursor", "other"] as const
 export type McpClientId = (typeof MCP_CLIENTS)[number]
 
-export const CLAUDE_CODE_MCP_COMMAND = "claude mcp add koma -- koma mcp"
-export const CODEX_MCP_COMMAND = "codex mcp add koma -- koma mcp"
+export const CLAUDE_CODE_MCP_COMMAND = `claude mcp add koma -- ${MCP_PROGRAM} mcp`
+export const CODEX_MCP_COMMAND = `codex mcp add koma -- ${MCP_PROGRAM} mcp`
 
 export const MCP_CLIENT_GUIDES: Record<McpClientId, { cliCommand?: string; showJson: boolean }> = {
   claude_code: { cliCommand: CLAUDE_CODE_MCP_COMMAND, showJson: true },
@@ -69,7 +72,7 @@ export const MCP_CLIENT_GUIDES: Record<McpClientId, { cliCommand?: string; showJ
 
 /** Returns the terminal setup command for CLI-capable clients, respecting safe mode. */
 export function buildMcpCliCommand(client: McpClientId, safeMode: boolean): string | null {
-  const args = safeMode ? "koma mcp --no-destructive" : "koma mcp"
+  const args = `${MCP_PROGRAM} mcp${safeMode ? " --no-destructive" : ""}`
   switch (client) {
     case "claude_code":
       return `claude mcp add koma -- ${args}`
@@ -147,7 +150,7 @@ export function buildPermissionPrompt(client: McpClientId): string {
         `- Auto-approve (${MCP_SAFE_TOOLS.length} tools): ${MCP_SAFE_TOOLS_LIST}`,
         `- Keep prompted: ${destructiveList}`,
         "",
-        "If Antigravity only supports server-wide trust for stdio servers, update `mcp_config.json` to run `koma mcp --no-destructive` so destructive tools stay disabled before trusting the `koma` server:",
+        "If Antigravity only supports server-wide trust for stdio servers, update `mcp_config.json` to run `Koma-CLI mcp --no-destructive` so destructive tools stay disabled before trusting the `koma` server:",
         MCP_SAFE_CONFIG_SNIPPET,
       ].join("\n")
     case "codex":
@@ -164,7 +167,7 @@ export function buildPermissionPrompt(client: McpClientId): string {
         `- Allowlist only Koma's ${MCP_SAFE_TOOLS.length} non-destructive tools: ${MCP_SAFE_TOOLS_LIST}`,
         `- Keep prompted: ${destructiveList}`,
         "",
-        "If you prefer one-click server trust in Cursor Settings -> MCP, update `mcp.json` to run `koma mcp --no-destructive` first:",
+        "If you prefer one-click server trust in Cursor Settings -> MCP, update `mcp.json` to run `Koma-CLI mcp --no-destructive` first:",
         MCP_SAFE_CONFIG_SNIPPET,
       ].join("\n")
     case "other":

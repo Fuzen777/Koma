@@ -46,7 +46,7 @@ The base layer is opinionated, and everything above it is editable. **Global Def
 
 ## Working With Coding Agents
 
-A standalone `koma` binary ships right beside the desktop app with both a `--json` CLI and a stdio MCP server (`koma mcp`, with an optional `--no-destructive` safe mode). Both run on the same Rust core as the desktop app.
+A standalone command line, typed as `koma`, ships right beside the desktop app with both a `--json` CLI and a stdio MCP server (`Koma-CLI mcp`, with an optional `--no-destructive` safe mode). Both run on the same Rust core as the desktop app.
 
 - **Repo-Native Storage and Branch Sync** - Each repo’s `.tasks/` folder stores `project.json` and one pretty-printed JSON file per task, mirrored by a local SQLite database for fast search and cross-project views. Switching Git branches or pulling updates never silently wipes tasks : Koma detects divergences and lets you resolve them per task or project-wide (including one-click **Sync Latest**).
 - **Templates, Markdown, and Files** - Task descriptions and comments use a live-preview Markdown editor (with `@ID-###` task links, checklists, tables, callouts, and Mermaid diagrams) and let you paste screenshots or link files right into `.tasks/files/`. Comments keep agent notes separate from the original spec, tagged with the model name and reasoning effort.
