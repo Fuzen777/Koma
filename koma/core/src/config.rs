@@ -1,5 +1,5 @@
 //! Application data folder resolution isolating development/test state from installed releases
-//! and keeping `Koma.exe` and `cli\koma.exe` pointed at the same `.meta.json`-resolved folder.
+//! and keeping `Koma.exe` and `cli\Koma-CLI.exe` pointed at the same `.meta.json`-resolved folder.
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -76,7 +76,7 @@ impl BuildKind {
     }
 }
 
-/// Options identifying the app root when launched from either `Koma.exe` or `cli\koma.exe`.
+/// Options identifying the app root when launched from either `Koma.exe` or `cli\Koma-CLI.exe`.
 pub fn app_root_options() -> fuzen_launch::AppRootOptions {
     fuzen_launch::AppRootOptions {
         launcher_names: vec!["Koma.exe".to_owned()],
@@ -101,7 +101,7 @@ pub fn real_app_data_dir() -> Option<PathBuf> {
         .map(|dir| dir.join(APP_IDENTIFIER))
 }
 
-/// Resolves install status and active data folder for a release executable (`Koma.exe` or `cli\koma.exe`).
+/// Resolves install status and active data folder for a release executable (`Koma.exe` or `cli\Koma-CLI.exe`).
 pub fn resolve_release_location_from_exe(
     exe_path: &Path,
 ) -> Option<fuzen_launch::ResolvedLocation> {

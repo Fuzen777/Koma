@@ -4,21 +4,20 @@
 use std::path::{Path, PathBuf};
 
 use koma_core::cli_path::{
-    CLI_COMMAND, CliPathStatus, classify, expand_env_refs, resolve_on_path, same_path, split_path,
+    CLI_COMMAND, CLI_LAUNCHER, CLI_PROGRAM, CliPathStatus, classify, expand_env_refs,
+    resolve_on_path, same_path, split_path,
 };
 use koma_core::cli_version::{CliHealth, read_cli_version};
 
-/// The running app and the command-line tool installed beside it (`cli\koma.exe` in the portable
-/// layout, or a sibling `koma.exe` in a development build).
+/// The running app and the command-line tool installed beside it (`cli\Koma-CLI.exe` in an
+/// installed or portable copy, or a sibling `Koma-CLI.exe` in a development build).
 fn installed_paths() -> Result<(PathBuf, Option<PathBuf>), String> {
     let app_exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let app_dir = app_exe.parent().map(Path::to_path_buf).unwrap_or_default();
-    let cli_exe = [
-        app_dir.join("cli").join("koma.exe"),
-        app_dir.join("koma.exe"),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.is_file() && !same_path(candidate, &app_exe));
+    let cli_exe = [app_dir.join("cli"), app_dir]
+        .into_iter()
+        .map(|folder| folder.join(CLI_PROGRAM))
+        .find(|candidate| candidate.is_file());
     Ok((app_exe, cli_exe))
 }
 
@@ -30,8 +29,12 @@ pub fn status() -> Result<CliPathStatus, String> {
     let dirs = split_path(&expand_env_refs(&combined, lookup));
     let pathext = std::env::var("PATHEXT").ok();
     let resolved = resolve_on_path(CLI_COMMAND, &dirs, pathext.as_deref(), Path::is_file);
+    let launcher = cli_exe
+        .as_deref()
+        .map(|cli| cli.with_file_name(CLI_LAUNCHER))
+        .filter(|launcher| launcher.is_file() && !same_path(launcher, &app_exe));
     Ok(CliPathStatus {
-        state: classify(resolved.as_deref(), cli_exe.as_deref(), &app_exe),
+        state: classify(resolved.as_deref(), launcher.as_deref(), &app_exe),
         resolved: resolved.map(|path| path.to_string_lossy().to_string()),
         cli_folder: cli_exe
             .as_deref()

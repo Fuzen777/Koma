@@ -6,10 +6,16 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
+default-run = "Koma-CLI"
 
 [[bin]]
-name = "koma"
+name = "Koma-CLI"
 path = "src/main.rs"
+
+# The `koma` command, which runs the one above.
+[[bin]]
+name = "koma"
+path = "src/launcher.rs"
 
 [build-dependencies]
 # Already built for the app, through tauri-build.
@@ -20,6 +26,9 @@ clap = { version = "4", features = ["derive"] }
 koma-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile.workspace = true

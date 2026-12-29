@@ -39,7 +39,7 @@ title: AGENTS
 | Path | Contents |
 | --- | --- |
 | `koma/core` | `koma-core`: UI-free Rust domain models, `.tasks/` storage, SQLite mirror, 3-way divergence sync, file watcher, and MCP handler |
-| `koma/cli` | `koma`: standalone CLI (`--json`) and stdio MCP server (`koma mcp`) over `koma-core` |
+| `koma/cli` | `Koma-CLI.exe`: standalone CLI (`--json`) and stdio MCP server (`koma mcp`) over `koma-core`, and `koma.exe`, the launcher behind the `koma` command (a program because Git Bash and MCP clients can't start a `.cmd` by its short name) |
 | `koma/src-tauri` | Thin Tauri v2 shell (`koma-desktop` binary + `koma_lib` rlib; bundled as `Koma.exe`): frameless Mica window, IPC commands, watcher event bridge |
 | `koma/src` | React 19 + TypeScript + Tailwind v4 UI (`strings.ts`, `api.ts`, `standIns.ts`, `index.css`, `bindings/`, `components/`, `views/`) |
 | `Scripts/` | `Check.cmd`, `Dev.cmd`, `Build.cmd`, `Koma - Build-Portable.cmd`, `Prune-Build.ps1`, and `Remove-Worktree.ps1` |
@@ -55,13 +55,13 @@ title: AGENTS
 | `Scripts\Koma Dev - Build-Portable.cmd` | Builds Koma Dev and its CLI into `D:\Dev\Apps\Koma Dev` and opens it, leaving the daily app alone |
 | `Scripts\Koma Dev - Copy-Boards.cmd` | Copies every tracked board into Koma Dev, never the other way |
 | `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
-| `Scripts\Koma - Build-Portable.cmd` | Builds and publishes release `Koma.exe` and standalone `cli\koma.exe` to `D:\Apps\Fuzen\Koma` via `..\Publish-Portable.ps1`, swapping `cli\koma.exe` in place even while MCP servers are running |
+| `Scripts\Koma - Build-Portable.cmd` | Builds and publishes release `Koma.exe` and standalone `cli\Koma-CLI.exe` to `D:\Apps\Fuzen\Koma` via `..\Publish-Portable.ps1`, swapping the `cli` files in place even while MCP servers are running |
 | `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
 | `Scripts\Remove-Worktree.ps1 <worktree>` | Removes a worktree whose work is on main, with its build folder: see Build Folders and Worktrees |
 
 - On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` so build artifacts stay out of Google Drive.
 - `koma/.cargo/config.toml` sets `TS_RS_EXPORT_DIR = src/bindings`.
-- Run `Scripts\Koma - Build-Portable.cmd` to publish both `Koma.exe` and `cli\koma.exe` to `D:\Apps\Fuzen\Koma` (or run `cargo build --release -p koma-cli` inside `koma/` for a standalone CLI-only build in Cargo's target directory).
+- Run `Scripts\Koma - Build-Portable.cmd` to publish both `Koma.exe` and `cli\Koma-CLI.exe` to `D:\Apps\Fuzen\Koma` (or run `cargo build --release -p koma-cli` inside `koma/` for a standalone CLI-only build in Cargo's target directory).
 - Bump the patch version together in `koma/package.json` (plus `koma/package-lock.json` root fields) and `[workspace.package]` of `koma/Cargo.toml` on dev commits without editing `CHANGELOG.md` or tagging. Use the shared `/release` skill (configured via `.release.json`) to curate `CHANGELOG.md`, tag `vX.Y.Z`, and run releases.
 
 ### Build Folders and Worktrees

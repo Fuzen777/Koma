@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-const KOMA_BIN: &str = env!("CARGO_BIN_EXE_koma");
+const KOMA_BIN: &str = env!("CARGO_BIN_EXE_Koma-CLI");
+/// The `koma` command, which runs the program above.
+const KOMA_LAUNCHER: &str = env!("CARGO_BIN_EXE_koma");
 
 fn run_koma(data_dir: &Path, cwd: &Path, args: &[&str]) -> Value {
     run_koma_at_effort(data_dir, cwd, args, "")
@@ -1189,4 +1191,71 @@ fn cli_duplicates_report_the_total_when_limited() {
     let limited = run_koma(&data_dir, &proj, &["duplicates", "--limit", "1", "--json"]);
     assert_eq!(limited["total"], 3);
     assert_eq!(limited["pairs"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn the_koma_command_passes_everything_through() {
+    let temp = TempDir::new().unwrap();
+    let launch = |args: &[&str]| {
+        Command::new(KOMA_LAUNCHER)
+            .current_dir(temp.path())
+            .env("KOMA_DATA_DIR", temp.path())
+            .args(args)
+            .output()
+            .expect("spawn the koma command")
+    };
+    let version = launch(&["version"]);
+    assert_eq!(
+        String::from_utf8_lossy(&version.stdout).trim(),
+        format!("Koma {}", env!("CARGO_PKG_VERSION"))
+    );
+
+    // Arguments that a script would cut or change arrive whole.
+    let title = "First line\nsecond \"quoted\" 100% ^&| line";
+    let refused = launch(&["--json", "--project", title, "list"]);
+    assert_eq!(refused.status.code(), Some(1));
+    let reply: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert!(
+        reply["error"]["message"].as_str().unwrap().contains(title),
+        "{reply}"
+    );
+
+    let usage = launch(&["no-such-command"]);
+    assert_eq!(usage.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&usage.stderr).contains("Usage: koma "));
+}
+
+/// An agent that ends the `koma` command must not leave the MCP server behind it running.
+#[cfg(windows)]
+#[test]
+fn ending_the_koma_command_ends_the_command_line() {
+    use std::io::Read;
+
+    let temp = TempDir::new().unwrap();
+    let mut launcher = Command::new(KOMA_LAUNCHER)
+        .arg("mcp")
+        .current_dir(temp.path())
+        .env("KOMA_DATA_DIR", temp.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut input = launcher.stdin.take().unwrap();
+    let mut output = BufReader::new(launcher.stdout.take().unwrap());
+    writeln!(input, r#"{{"jsonrpc":"2.0","id":1,"method":"ping"}}"#).unwrap();
+    let mut reply = String::new();
+    output.read_line(&mut reply).unwrap();
+    assert!(reply.contains("\"id\":1"), "{reply}");
+
+    launcher.kill().unwrap();
+    launcher.wait().unwrap();
+    // Its output only closes once the program that writes to it is gone. Its input is still open, so it had no other reason.
+    let (done, ended) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let _ = output.read_to_end(&mut Vec::new());
+        let _ = done.send(());
+    });
+    assert!(ended.recv_timeout(Duration::from_secs(10)).is_ok());
+    drop(input);
 }

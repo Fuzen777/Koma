@@ -1,17 +1,24 @@
 //! Finds agents' `koma mcp` sessions that still run a command line an update has replaced.
 //!
-//! Windows can't overwrite a running program, so an update renames it to `koma.exe….old` beside the
-//! new one, and the sessions already open keep running from that name.
+//! Windows can't overwrite a running program, so an update renames it to `Koma-CLI.exe….old` beside
+//! the new one, and the sessions already open keep running from that name. So does the `koma.exe` that starts it, which was
+//! the command line itself up to 0.3.10.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use koma_core::cli_path::{CLI_LAUNCHER, CLI_PROGRAM};
 
 /// Whether `file_name` is a command line an update moved aside.
 fn is_replaced_cli(file_name: &str) -> bool {
     let name = file_name.to_ascii_lowercase();
-    name.starts_with("koma.exe") && name.ends_with(".old")
+    [CLI_PROGRAM, CLI_LAUNCHER]
+        .iter()
+        .any(|program| name.starts_with(&program.to_ascii_lowercase()))
+        && name.ends_with(".old")
 }
 
-/// How many running programs are replaced command lines from `cli_folder`.
+/// How many sessions run a replaced command line from `cli_folder`. One that `koma` started is two programs, counted once.
 pub fn count_outdated(cli_folder: &Path) -> u32 {
     let is_outdated = |path: &Path| {
         path.file_name()
@@ -21,16 +28,29 @@ pub fn count_outdated(cli_folder: &Path) -> u32 {
                 .parent()
                 .is_some_and(|folder| koma_core::cli_path::same_path(folder, cli_folder))
     };
-    let count = processes::running_programs()
+    let outdated: Vec<_> = processes::running_programs()
+        .into_iter()
+        .filter(|program| is_outdated(&program.path))
+        .collect();
+    let ids: HashSet<u32> = outdated.iter().map(|program| program.id).collect();
+    let count = outdated
         .iter()
-        .filter(|path| is_outdated(path))
+        .filter(|program| !ids.contains(&program.parent_id))
         .count();
     u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+struct RunningProgram {
+    id: u32,
+    parent_id: u32,
+    path: PathBuf,
 }
 
 #[cfg(windows)]
 mod processes {
     use std::path::PathBuf;
+
+    use super::RunningProgram;
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
@@ -76,7 +96,7 @@ mod processes {
     }
 
     /// The programs of every process this user may look at.
-    pub fn running_programs() -> Vec<PathBuf> {
+    pub fn running_programs() -> Vec<RunningProgram> {
         let mut programs = Vec::new();
         // SAFETY: `entry` has its size set as the calls require and outlives them.
         unsafe {
@@ -89,7 +109,13 @@ mod processes {
             entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
             let mut more = Process32FirstW(snapshot.0, &mut entry) != 0;
             while more {
-                programs.extend(program_path(entry.th32ProcessID));
+                programs.extend(
+                    program_path(entry.th32ProcessID).map(|path| RunningProgram {
+                        id: entry.th32ProcessID,
+                        parent_id: entry.th32ParentProcessID,
+                        path,
+                    }),
+                );
                 more = Process32NextW(snapshot.0, &mut entry) != 0;
             }
         }
@@ -99,7 +125,7 @@ mod processes {
 
 #[cfg(not(windows))]
 mod processes {
-    pub fn running_programs() -> Vec<std::path::PathBuf> {
+    pub fn running_programs() -> Vec<super::RunningProgram> {
         Vec::new()
     }
 }
@@ -110,10 +136,15 @@ mod tests {
 
     #[test]
     fn only_moved_command_lines_count_as_replaced() {
-        for name in ["koma.exe.old", "koma.exe.1.old", "Koma.EXE.12.OLD"] {
+        for name in [
+            "koma.exe.old",
+            "koma.exe.1.old",
+            "Koma.EXE.12.OLD",
+            "Koma-CLI.exe.1.old",
+        ] {
             assert!(is_replaced_cli(name), "{name}");
         }
-        for name in ["koma.exe", "koma.old.txt", "other.exe.old"] {
+        for name in ["koma.exe", "Koma-CLI.exe", "koma.old.txt", "other.exe.old"] {
             assert!(!is_replaced_cli(name), "{name}");
         }
     }

@@ -1,5 +1,5 @@
 # Builds Koma for Windows on GitHub Actions and publishes a dual-target signed release.
-# - Trigger via /release --publish (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`) to check, build, sign, and publish NSIS + portable ZIP (both bundling cli\koma.exe) with a single combined latest.json.
+# - Trigger via /release --publish (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`) to check, build, sign, and publish NSIS + portable ZIP (both bundling cli\Koma-CLI.exe and the cli\koma.exe that starts it) with a single combined latest.json.
 # - Run manually without a tag for a dry-run check and artifact build without signing or publishing.
 name: Release
 
@@ -82,35 +82,35 @@ jobs:
           $cliExit = $LASTEXITCODE
           Pop-Location
           if ($cliExit -ne 0) { throw "Failed to build koma-cli ($cliExit)" }
-          $cliSource = "koma/target/cli-release/release/koma.exe"
-          if (-not (Test-Path -LiteralPath $cliSource)) { throw "CLI binary not found at $cliSource" }
           $cliDir = Join-Path $env:RUNNER_TEMP "cli-bundle"
           if (Test-Path $cliDir) { Remove-Item -Recurse -Force $cliDir }
           New-Item -ItemType Directory -Path $cliDir | Out-Null
-          $cliStaged = Join-Path $cliDir "koma.exe"
-          Copy-Item -LiteralPath $cliSource -Destination $cliStaged
+          # Koma-CLI.exe is the command line, and koma.exe the command that starts it.
+          $cliResources = @{}
+          foreach ($name in "Koma-CLI.exe", "koma.exe") {
+            $cliSource = "koma/target/cli-release/release/$name"
+            if (-not (Test-Path -LiteralPath $cliSource)) { throw "CLI binary not found at $cliSource" }
+            $cliStaged = Join-Path $cliDir $name
+            Copy-Item -LiteralPath $cliSource -Destination $cliStaged
+            $cliResources[$cliStaged.Replace('\', '/')] = "cli/$name"
+          }
 
-          $cliForward = $cliStaged.Replace('\', '/')
           $releaseOverlay = Join-Path $env:RUNNER_TEMP "tauri.release.overlay.json"
           @{
             bundle = @{
               createUpdaterArtifacts = $true
-              resources = @{
-                $cliForward = "cli/koma.exe"
-              }
+              resources = $cliResources
             }
           } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $releaseOverlay -Encoding utf8NoBOM
 
           $dryRunOverlay = Join-Path $env:RUNNER_TEMP "tauri.dryrun.overlay.json"
           @{
             bundle = @{
-              resources = @{
-                $cliForward = "cli/koma.exe"
-              }
+              resources = $cliResources
             }
           } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $dryRunOverlay -Encoding utf8NoBOM
 
-          "cli_path=$cliStaged" >> $env:GITHUB_OUTPUT
+          "cli_dir=$cliDir" >> $env:GITHUB_OUTPUT
           "release_overlay=$releaseOverlay" >> $env:GITHUB_OUTPUT
           "dryrun_overlay=$dryRunOverlay" >> $env:GITHUB_OUTPUT
 
@@ -196,7 +196,7 @@ jobs:
           New-Item -ItemType Directory -Path $stage | Out-Null
           Copy-Item -LiteralPath $exePath -Destination (Join-Path $stage "Koma.exe")
           New-Item -ItemType Directory -Path (Join-Path $stage "cli") | Out-Null
-          Copy-Item -LiteralPath '${{ steps.cli.outputs.cli_path }}' -Destination (Join-Path $stage "cli\koma.exe")
+          Copy-Item -Path (Join-Path '${{ steps.cli.outputs.cli_dir }}' '*.exe') -Destination (Join-Path $stage "cli")
           $meta = [ordered]@{
             schemaVersion = 1
             installKind   = "portable"
@@ -264,7 +264,7 @@ jobs:
           New-Item -ItemType Directory -Path $stage | Out-Null
           Copy-Item -LiteralPath $exePath -Destination (Join-Path $stage "Koma.exe")
           New-Item -ItemType Directory -Path (Join-Path $stage "cli") | Out-Null
-          Copy-Item -LiteralPath '${{ steps.cli.outputs.cli_path }}' -Destination (Join-Path $stage "cli\koma.exe")
+          Copy-Item -Path (Join-Path '${{ steps.cli.outputs.cli_dir }}' '*.exe') -Destination (Join-Path $stage "cli")
           $meta = [ordered]@{
             schemaVersion = 1
             installKind   = "portable"

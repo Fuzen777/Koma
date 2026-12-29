@@ -424,7 +424,7 @@ Implement 3-way divergence detection across `.tasks/` and `koma.db`, Push/Pull/K
 
 #### Goal
 
-Expose all `koma-core` capabilities through a fast standalone `koma.exe` supporting human terminal output, strict `--json` output, and a stdio MCP server.
+Expose all `koma-core` capabilities through a fast standalone `Koma-CLI.exe` (typed as `koma`) supporting human terminal output, strict `--json` output, and a stdio MCP server.
 
 #### Deliverables
 
@@ -563,7 +563,7 @@ Complete the `Ctrl+K` Command Palette, Settings (watched roots, pinned projects,
 | Pitfall | Risk if Ignored | Guardrail |
 | --- | --- | --- |
 | Watcher echo loops | App writes `.json` → `notify` fires → app thinks file diverged externally | Record path in `SelfWriteGuard` (500 ms TTL) before every internal write |
-| `SQLITE_BUSY` across GUI + CLI/MCP | Concurrent writes from Tauri and `koma.exe` fail with lock errors | Set `WAL` mode + `busy_timeout = 5000` on every connection open in `db.rs` |
+| `SQLITE_BUSY` across GUI + CLI/MCP | Concurrent writes from Tauri and `Koma-CLI.exe` fail with lock errors | Set `WAL` mode + `busy_timeout = 5000` on every connection open in `db.rs` |
 | Non-atomic JSON writes | Watcher or crash reads truncated half-written `.json` task file | Write to temp file inside `.tasks/` and atomically rename (`persist`) |
 | MCP stdout pollution | Any `println!` or debug print corrupts JSON-RPC stream and crashes MCP client | Enforce stderr-only logging in `cli` and forbid `println!` outside stdout envelope/JSON-RPC writer |
 | Rebalancing entire columns on drag | Reordering one card dirties dozens of `.json` files in Git | Use fractional `order` midpoints; rebalance only when `gap < 1e-6` |

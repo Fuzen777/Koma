@@ -74,10 +74,13 @@ fn to_plugin_update_mode(mode: UpdateMode) -> tauri_plugin_fuzen_updater::Update
     }
 }
 
+/// Agents keep both running as their MCP server, so an update renames them instead of waiting.
+const LOCKED_CLI_FILES: [&str; 2] = ["cli/Koma-CLI.exe", "cli/koma.exe"];
+
 fn koma_swap_config() -> tauri_plugin_fuzen_updater::PortableSwapConfig {
     tauri_plugin_fuzen_updater::PortableSwapConfig {
         companion_paths: vec!["cli".to_owned()],
-        allow_locked_rename_paths: vec!["cli/koma.exe".to_owned()],
+        allow_locked_rename_paths: LOCKED_CLI_FILES.map(str::to_owned).to_vec(),
         ..tauri_plugin_fuzen_updater::PortableSwapConfig::default()
     }
 }
@@ -288,7 +291,7 @@ pub fn run() {
         .dev_build(IS_DEV_BUILD)
         .updates_dir(updates_dir)
         .companion_paths(["cli"])
-        .allow_locked_rename_paths(["cli/koma.exe"])
+        .allow_locked_rename_paths(LOCKED_CLI_FILES)
         .initial_mode(initial_update_mode)
         .is_busy(move || {
             let Ok(guard) = busy_slot.lock() else {

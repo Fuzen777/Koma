@@ -10,6 +10,12 @@ use ts_rs::TS;
 /// The command agents and terminals type.
 pub const CLI_COMMAND: &str = "koma";
 
+/// The command-line tool itself.
+pub const CLI_PROGRAM: &str = "Koma-CLI.exe";
+
+/// What `koma` runs, beside [`CLI_PROGRAM`], which it starts. Up to 0.3.10 it was the tool itself.
+pub const CLI_LAUNCHER: &str = "koma.exe";
+
 /// Extensions tried when `PATHEXT` is unset, as Windows does.
 const DEFAULT_PATHEXT: &str = ".COM;.EXE;.BAT;.CMD";
 
@@ -107,9 +113,13 @@ fn normalize(path: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// Names what `resolved` is, given the command-line tool and the running app.
-pub fn classify(resolved: Option<&Path>, cli_exe: Option<&Path>, app_exe: &Path) -> CliPathState {
-    match (resolved, cli_exe) {
+/// Names what `resolved` is, given the command-line tool's launcher and the running app.
+pub fn classify(
+    resolved: Option<&Path>,
+    cli_launcher: Option<&Path>,
+    app_exe: &Path,
+) -> CliPathState {
+    match (resolved, cli_launcher) {
         (_, None) => CliPathState::CliNotFound,
         (None, Some(_)) => CliPathState::Missing,
         (Some(found), Some(cli)) if same_path(found, cli) => CliPathState::Cli,

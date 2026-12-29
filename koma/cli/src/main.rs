@@ -37,6 +37,8 @@ const DB_FILE_NAME: &str = "koma.db";
 #[derive(Debug, Parser)]
 #[command(
     name = "koma",
+    // What people type, rather than the name of the program behind it.
+    bin_name = "koma",
     about = "Local-first project management and issue triage for humans and agents"
 )]
 struct Cli {

@@ -65,8 +65,8 @@ A standalone `koma` binary ships right beside the desktop app with both a `--jso
 
 Grab either build from the [latest release](https://github.com/Fuzen777/Koma/releases/latest) :
 
-- **Installer (`Koma-*-setup.exe`)** - Installs Koma and `cli\koma.exe` for your Windows account only (no admin rights), adds a Start menu shortcut, and updates itself from GitHub releases.
-- **Portable (`Koma-*-portable.zip`)** - Extract anywhere and run `Koma.exe`. Ships with `cli\koma.exe` and `.meta.json` to keep its database and app data in a local `data` folder beside the app, and updates itself from GitHub releases (even while an MCP client is running). Switch between local `data` and `%LocalAppData%` anytime in Settings → **About**.
+- **Installer (`Koma-*-setup.exe`)** - Installs Koma and `cli\Koma-CLI.exe` for your Windows account only (no admin rights), adds a Start menu shortcut, and updates itself from GitHub releases.
+- **Portable (`Koma-*-portable.zip`)** - Extract anywhere and run `Koma.exe`. Ships with `cli\Koma-CLI.exe` and `.meta.json` to keep its database and app data in a local `data` folder beside the app, and updates itself from GitHub releases (even while an MCP client is running). Switch between local `data` and `%LocalAppData%` anytime in Settings → **About**.
 
 The app isn’t code-signed, so Windows SmartScreen warns on first run : choose **More info**, then **Run anyway**.
 
@@ -84,7 +84,7 @@ npm install
 npm run tauri dev
 ```
 
-`Scripts\Check.cmd` runs formatting, Clippy, Rust tests, TypeScript, ESLint, and Vitest ; `Scripts\Koma - Build-Portable.cmd` builds a portable copy with `Koma.exe` and `cli\koma.exe`.
+`Scripts\Check.cmd` runs formatting, Clippy, Rust tests, TypeScript, ESLint, and Vitest ; `Scripts\Koma - Build-Portable.cmd` builds a portable copy with `Koma.exe` and `cli\Koma-CLI.exe`.
 
 ## Credits and License
 

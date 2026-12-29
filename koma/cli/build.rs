@@ -1,4 +1,4 @@
-//! Embeds the command line's icon in the Windows executable: its own, or the one with the DEV ribbon in Koma Dev.
+//! Embeds the command line's name and icon in its Windows executables: its own, or Koma Dev's with the DEV ribbon.
 
 use std::env;
 
@@ -15,17 +15,17 @@ fn main() {
     // The same rule as `koma_core::config::IS_DEV_BUILD`, which a build script can't read for the target.
     let is_dev_build = env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some()
         || env::var("FUZEN_CHANNEL").as_deref() == Ok("dev");
-    let icon = if is_dev_build {
-        "icons/dev/icon.ico"
+    let (app, description, icon) = if is_dev_build {
+        ("Koma Dev", "Koma Dev CLI", "icons/dev/icon.ico")
     } else {
-        "icons/icon.ico"
+        ("Koma", "Koma CLI", "icons/icon.ico")
     };
 
     tauri_winres::WindowsResource::new()
-        // Left out while empty, so Windows keeps showing the file name.
-        .set("FileDescription", "")
-        .set("ProductName", "Koma")
+        // The name Task Manager shows.
+        .set("FileDescription", description)
+        .set("ProductName", app)
         .set_icon(icon)
         .compile()
-        .expect("embed the command line's icon");
+        .expect("embed the command line's name and icon");
 }
