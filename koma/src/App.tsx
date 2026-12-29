@@ -38,6 +38,7 @@ import {
 import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DeleteSubprojectDialog } from "./components/DeleteSubprojectDialog"
+import { BackupConflictBanner } from "./components/BackupConflictBanner"
 import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { OnboardingWizard } from "./components/OnboardingWizard"
@@ -1867,8 +1868,11 @@ function KomaShell({
             }
           />
 
-          <main className="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
-            <motion.div key={mainViewKey} {...VIEW_ENTER_MOTION} className="h-full min-h-0">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
+            <BackupConflictBanner
+              onOpenSettings={() => setNav((prev) => selectSettingsRoute(prev, "about"))}
+            />
+            <motion.div key={mainViewKey} {...VIEW_ENTER_MOTION} className="min-h-0 flex-1">
               {route.kind === "project" && selectedProject ? (
                 <ProjectWorkspace
                   project={selectedProject}

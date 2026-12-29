@@ -13,6 +13,7 @@ pub const EVENT_TRAY_NEW_TASK: &str = "koma://tray-new-task";
 pub const EVENT_WORK_CYCLE_NOTIFY: &str = "koma://work-cycle-notify";
 pub const EVENT_WORK_CYCLE_MISSED: &str = "koma://work-cycle-missed";
 pub const EVENT_PLAY_COMPLETION_CHIME: &str = "koma://play-completion-chime";
+pub const EVENT_BACKUP_STATUS_CHANGED: &str = "koma://backup-status-changed";
 
 /// Dispatches semantic Tauri events corresponding to a debounced `WatchEvent`.
 pub fn emit_watch_event(app: &AppHandle, event: &WatchEvent) {

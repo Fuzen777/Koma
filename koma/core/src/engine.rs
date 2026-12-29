@@ -56,6 +56,7 @@ pub struct Engine {
     pub(crate) self_writes: Arc<SelfWriteGuard>,
     pub(crate) io_lock: Mutex<()>,
     pub(crate) icon_cache: Mutex<HashMap<PathBuf, CachedIconEntry>>,
+    pub(crate) startup_backup_note: Mutex<crate::backup::StartupBackupSyncNote>,
     /// Set in Koma Dev only.
     sandbox: Option<DevSandbox>,
 }
@@ -81,8 +82,13 @@ impl Engine {
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
+            startup_backup_note: Mutex::new(crate::backup::StartupBackupSyncNote::default()),
             sandbox,
         };
+        let note = engine.apply_startup_backup_sync();
+        if let Ok(mut guard) = engine.startup_backup_note.lock() {
+            *guard = note;
+        }
         // Before the upgrade below, which writes to every project it knows.
         engine.forget_projects_outside_sandbox()?;
         // A failed upgrade never stops Koma from opening; it is tried again next time.
@@ -162,12 +168,13 @@ impl Engine {
             self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
+            startup_backup_note: Mutex::new(crate::backup::StartupBackupSyncNote::default()),
             sandbox: None,
         })
     }
 
     /// Makes Koma Dev's project folder, watches it, and drops whatever an older database knew elsewhere.
-    fn forget_projects_outside_sandbox(&self) -> KomaResult<()> {
+    pub(crate) fn forget_projects_outside_sandbox(&self) -> KomaResult<()> {
         let Some(sandbox) = &self.sandbox else {
             return Ok(());
         };

@@ -7,6 +7,10 @@ use std::sync::{Arc, Mutex};
 
 use koma_core::AppMeta;
 use koma_core::agents_md::{AgentsMdPreview, AgentsMdStatus};
+use koma_core::backup::{
+    BackupConflictResolution, BackupRunReport, BackupStatus, BackupTrigger, RestoreBackupInput,
+    RestoreBackupReport, RestoreInspection, UpdateBackupSettingsInput,
+};
 use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
 use koma_core::checks::{
     Check, CheckSummary, CreateCheckInput, ImportChecksResult, OutstandingCheck, RecordRunInput,
@@ -1311,6 +1315,81 @@ pub async fn resolve_project_sync(
     let summary = state.engine.resolve_project_sync(&project_uid, direction)?;
     crate::tray::refresh_tray_status(&app);
     Ok(summary)
+}
+
+fn emit_full_workspace_refresh(app: &tauri::AppHandle, state: &AppState) {
+    state.refresh_watches();
+    crate::tray::refresh_tray_status(app);
+    let payload = koma_core::model::WatchEvent {
+        project_uid: String::new(),
+        task_ids: Vec::new(),
+        has_divergence: false,
+        projects_changed: true,
+    };
+    let _ = app.emit(crate::events::EVENT_PROJECTS_CHANGED, &payload);
+    let _ = app.emit(crate::events::EVENT_TASKS_CHANGED, &payload);
+    let _ = app.emit(crate::events::EVENT_BACKUP_STATUS_CHANGED, ());
+}
+
+#[tauri::command]
+pub async fn get_backup_status(state: State<'_, AppState>) -> Result<BackupStatus, CommandError> {
+    state.engine.backup_status().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn update_backup_settings(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    input: UpdateBackupSettingsInput,
+) -> Result<BackupStatus, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    let status = state.engine.update_backup_settings(input)?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn run_backup_now(state: State<'_, AppState>) -> Result<BackupRunReport, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    state
+        .engine
+        .run_backup(BackupTrigger::Manual)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn inspect_restore_points(
+    state: State<'_, AppState>,
+    source_folder: Option<String>,
+) -> Result<RestoreInspection, CommandError> {
+    state
+        .engine
+        .inspect_restore_points(source_folder.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn restore_backup(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    input: RestoreBackupInput,
+) -> Result<RestoreBackupReport, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    let report = state.engine.restore_backup(input)?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn resolve_backup_conflict(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    resolution: BackupConflictResolution,
+) -> Result<BackupStatus, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    let status = state.engine.resolve_backup_conflict(resolution)?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(status)
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ import type { DesktopNotificationMode } from "../bindings/DesktopNotificationMod
 import type { NotificationCorner } from "../bindings/NotificationCorner"
 import { AgentsMdCard } from "../components/AgentsMdCard"
 import { AppearanceControls } from "../components/AppearanceControls"
+import { BackupSettingsCard } from "../components/BackupSettingsCard"
 import { BundledSkillCard } from "../components/BundledSkillCard"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
@@ -744,6 +745,7 @@ function AboutTab({
         onOpenFolder={() => void handleOpenDataFolder()}
         onMoveData={(toLocal) => void handleMoveData(toLocal)}
       />
+      <BackupSettingsCard />
     </>
   )
 }

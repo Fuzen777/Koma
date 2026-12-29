@@ -1772,6 +1772,83 @@ export const strings = {
     aboutHeading: "About",
   },
 
+  backup: {
+    heading: "Automatic Backup",
+    subtitle:
+      "Mirrors Koma's SQLite database and companion files to a folder you choose so backups stay safe on cloud-synced drives without WAL sidecars.",
+    folderLabel: "Backup Folder",
+    disabledBadge: "Disabled — no folder set",
+    emptyFolderPlaceholder: "—",
+    chooseFolder: "Choose Folder…",
+    chooseFolderDialogTitle: "Choose Backup Folder",
+    clearFolder: "Disable Backup",
+    cloudDetectedHint: (provider: string) =>
+      `Detected cloud sync (${provider}). Backups will be mirrored offsite.`,
+    cloudMissingWarning:
+      "This folder does not look cloud-synced (Google Drive, OneDrive, Dropbox). Backups here only live on this PC.",
+    intervalLabel: "Backup Interval",
+    intervalHint:
+      "Minutes between automatic backups while changes are pending (1–1440).",
+    minutesUnit: "min",
+    backupOnCloseLabel: "Back Up on Close",
+    backupOnCloseHint: "Runs one final backup when Koma closes with unsaved changes.",
+    loadOnOpenLabel: "Load Newer Backup on Open",
+    loadOnOpenHint:
+      "Automatically loads a strictly newer backup on launch when this PC has no unsynced local edits.",
+    lastBackupLabel: "Last Backup",
+    noBackupYet: "No backup has run yet.",
+    changesPendingBadge: "Changes Pending",
+    upToDateBadge: "Up to Date",
+    failedPrefix: "Failed",
+    snapshotsKept: (count: number) =>
+      `${count} rolling ${count === 1 ? "snapshot" : "snapshots"} kept`,
+    autoLoadedNotice: (machine: string) =>
+      `Loaded newer backup from ${machine} when Koma opened.`,
+    backUpNow: "Back Up Now",
+    backUpNowRunning: "Backing Up…",
+    restoreButton: "Restore from Backup…",
+    backupSuccessTitle: "Backup Completed",
+    backupSuccessBody: (folder: string) => `Saved clean snapshot to ${folder}.`,
+    backupFailedTitle: "Backup Failed",
+    saveFailedTitle: "Could Not Update Backup Settings",
+    conflictHeading: "Backup Conflict Across Machines",
+    conflictBody: (remoteMachine: string, localMachine: string) =>
+      `Both ${remoteMachine} (in the backup folder) and ${localMachine} (this PC) changed independently. Automatic backups are paused until you choose which side to keep.`,
+    conflictLoadRemote: (remoteMachine: string) => `Load ${remoteMachine} Backup`,
+    conflictKeepLocal: "Keep This PC's Data",
+    conflictOpenSettings: "Review in Settings",
+    conflictResolvedLoadTitle: "Loaded Shared Backup",
+    conflictResolvedKeepTitle: "Kept This PC's Data",
+    conflictResolvedBody:
+      "The other copy was preserved as a snapshot before applying your choice.",
+    conflictFailedTitle: "Could Not Resolve Backup Conflict",
+    restoreModalTitle: "Restore from Backup",
+    restoreModalSubtitle:
+      "Koma saves a local safety snapshot of your current database before restoring so you can always undo.",
+    restoreSourceFolderLabel: "Source Folder",
+    restoreUsingConfigured: "Configured Backup Folder",
+    restoreBrowseOther: "Choose Another Folder…",
+    restoreUseConfigured: "Use Configured Folder",
+    restoreChooseDialogTitle: "Choose Backup Folder to Restore From",
+    restoreNoSnapshots:
+      "No Koma backup database or snapshots were found in this folder.",
+    restoreKindLabels: {
+      latest: "Latest Mirror",
+      rolling: "Rolling Snapshot",
+      local_safety: "Local Safety Copy",
+    },
+    restoreFromMachine: (machine: string) => `From ${machine}`,
+    restoreConfirmPrompt:
+      "Replace this PC's live Koma database with the selected snapshot? A local safety copy will be saved first.",
+    restoreConfirmAction: "Confirm Restore",
+    restoreCancel: "Cancel",
+    restoreRunning: "Restoring…",
+    restoreSuccessTitle: "Backup Restored",
+    restoreSuccessBody: (machine: string) =>
+      `Restored Koma database from ${machine}.`,
+    restoreFailedTitle: "Restore Failed",
+  },
+
   shortcuts: {
     heading: "Keyboard Shortcuts",
     hint: "Click any shortcut, then press the keys to rebind it. Ctrl+letter chords follow your physical key positions so split layouts like BÉPO work reliably; New Task modal keys stay fixed.",

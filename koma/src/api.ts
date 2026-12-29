@@ -65,6 +65,13 @@ import type { Template } from "./bindings/Template"
 import type { UpdateMode } from "./bindings/UpdateMode"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
+import type { BackupConflictResolution } from "./bindings/BackupConflictResolution"
+import type { BackupRunReport } from "./bindings/BackupRunReport"
+import type { BackupStatus } from "./bindings/BackupStatus"
+import type { RestoreBackupInput } from "./bindings/RestoreBackupInput"
+import type { RestoreBackupReport } from "./bindings/RestoreBackupReport"
+import type { RestoreInspection } from "./bindings/RestoreInspection"
+import type { UpdateBackupSettingsInput } from "./bindings/UpdateBackupSettingsInput"
 import {
   standInAddComment,
   standInCleanupUnusedProjectIcons,
@@ -136,6 +143,12 @@ import {
   standInSyncStatusAll,
   standInUpdateProjectConfig,
   standInUpdateTask,
+  standInGetBackupStatus,
+  standInUpdateBackupSettings,
+  standInRunBackupNow,
+  standInInspectRestorePoints,
+  standInRestoreBackup,
+  standInResolveBackupConflict,
 } from "./standIns"
 
 export const EVENT_TASKS_CHANGED = "koma://tasks-changed"
@@ -146,6 +159,7 @@ export const EVENT_THEME_CHANGED = "koma://theme-changed"
 export const EVENT_WORK_CYCLE_NOTIFY = "koma://work-cycle-notify"
 export const EVENT_WORK_CYCLE_MISSED = "koma://work-cycle-missed"
 export const EVENT_PLAY_COMPLETION_CHIME = "koma://play-completion-chime"
+export const EVENT_BACKUP_STATUS_CHANGED = "koma://backup-status-changed"
 
 export interface WorkCycleNotificationEvent {
   signal: NotifySignal
@@ -160,6 +174,7 @@ export interface KomaEventHandlers {
   onWorkCycleNotify?: (event: WorkCycleNotificationEvent) => void
   onWorkCycleMissed?: (signal: NotifySignal) => void
   onPlayCompletionChime?: () => void
+  onBackupStatusChanged?: () => void
 }
 
 function isTauri(): boolean {
@@ -1148,6 +1163,58 @@ export async function resolveProjectSync(
   return invoke<SyncResolutionSummary>("resolve_project_sync", { projectUid, direction })
 }
 
+export async function getBackupStatus(): Promise<BackupStatus> {
+  if (!isTauri()) {
+    return standInGetBackupStatus()
+  }
+  return invoke<BackupStatus>("get_backup_status")
+}
+
+export async function updateBackupSettings(
+  input: UpdateBackupSettingsInput,
+): Promise<BackupStatus> {
+  if (!isTauri()) {
+    return standInUpdateBackupSettings(input)
+  }
+  return invoke<BackupStatus>("update_backup_settings", { input })
+}
+
+export async function runBackupNow(): Promise<BackupRunReport> {
+  if (!isTauri()) {
+    return standInRunBackupNow()
+  }
+  return invoke<BackupRunReport>("run_backup_now")
+}
+
+export async function inspectRestorePoints(
+  sourceFolder?: string | null,
+): Promise<RestoreInspection> {
+  if (!isTauri()) {
+    return standInInspectRestorePoints(sourceFolder ?? null)
+  }
+  return invoke<RestoreInspection>("inspect_restore_points", {
+    sourceFolder: sourceFolder ?? null,
+  })
+}
+
+export async function restoreBackup(
+  input: RestoreBackupInput,
+): Promise<RestoreBackupReport> {
+  if (!isTauri()) {
+    return standInRestoreBackup(input)
+  }
+  return invoke<RestoreBackupReport>("restore_backup", { input })
+}
+
+export async function resolveBackupConflict(
+  resolution: BackupConflictResolution,
+): Promise<BackupStatus> {
+  if (!isTauri()) {
+    return standInResolveBackupConflict(resolution)
+  }
+  return invoke<BackupStatus>("resolve_backup_conflict", { resolution })
+}
+
 export async function subscribeKomaEvents(
   handlers: KomaEventHandlers,
 ): Promise<() => void> {
@@ -1188,6 +1255,10 @@ export async function subscribeKomaEvents(
   if (handlers.onPlayCompletionChime) {
     const cb = handlers.onPlayCompletionChime
     unlisteners.push(await listen<void>(EVENT_PLAY_COMPLETION_CHIME, () => cb()))
+  }
+  if (handlers.onBackupStatusChanged) {
+    const cb = handlers.onBackupStatusChanged
+    unlisteners.push(await listen<void>(EVENT_BACKUP_STATUS_CHANGED, () => cb()))
   }
   return () => {
     for (const unlisten of unlisteners) {

@@ -5,6 +5,13 @@ import type { CheckRunItemResult } from "./bindings/CheckRunItemResult"
 import type { DiscoveredIconCandidate } from "./bindings/DiscoveredIconCandidate"
 import type { ImportProjectIconResult } from "./bindings/ImportProjectIconResult"
 import type { ResolvedFileIcon } from "./bindings/ResolvedFileIcon"
+import type { BackupConflictResolution } from "./bindings/BackupConflictResolution"
+import type { BackupRunReport } from "./bindings/BackupRunReport"
+import type { BackupStatus } from "./bindings/BackupStatus"
+import type { RestoreBackupInput } from "./bindings/RestoreBackupInput"
+import type { RestoreBackupReport } from "./bindings/RestoreBackupReport"
+import type { RestoreInspection } from "./bindings/RestoreInspection"
+import type { UpdateBackupSettingsInput } from "./bindings/UpdateBackupSettingsInput"
 import type { CheckSummary } from "./bindings/CheckSummary"
 import type { CreateCheckInput } from "./bindings/CreateCheckInput"
 import type { UpdateCheckInput } from "./bindings/UpdateCheckInput"
@@ -3128,4 +3135,134 @@ export function standInImportProjectIcon(
 
 export function standInCleanupUnusedProjectIcons(_projectUid: string): void {
   // Browser preview stores no files on disk.
+}
+
+let standInBackupState: BackupStatus = {
+  backup_dir: "",
+  interval_minutes: 10,
+  backup_on_close: true,
+  load_backup_on_open: true,
+  is_dirty: false,
+  cloud_sync_warning: false,
+  snapshot_count: 0,
+  auto_loaded_on_open: false,
+}
+
+export function standInGetBackupStatus(): BackupStatus {
+  return structuredClone(standInBackupState)
+}
+
+export function standInUpdateBackupSettings(
+  input: UpdateBackupSettingsInput,
+): BackupStatus {
+  if (input.backup_dir !== undefined) {
+    const dir = input.backup_dir.trim()
+    standInBackupState.backup_dir = dir
+    const lower = dir.toLowerCase()
+    const provider = lower.includes("google drive")
+      ? "Google Drive"
+      : lower.includes("onedrive")
+        ? "OneDrive"
+        : lower.includes("dropbox")
+          ? "Dropbox"
+          : undefined
+    standInBackupState.cloud_sync_provider = dir ? provider : undefined
+    standInBackupState.cloud_sync_warning = Boolean(dir && !provider)
+    if (dir) {
+      standInBackupState.last_at = new Date().toISOString()
+      standInBackupState.last_result = "success"
+      standInBackupState.snapshot_count = Math.max(1, standInBackupState.snapshot_count)
+    }
+  }
+  if (input.backup_interval_minutes !== undefined) {
+    standInBackupState.interval_minutes = Math.min(
+      1440,
+      Math.max(1, Math.round(input.backup_interval_minutes)),
+    )
+  }
+  if (input.backup_on_close !== undefined) {
+    standInBackupState.backup_on_close = input.backup_on_close
+  }
+  if (input.load_backup_on_open !== undefined) {
+    standInBackupState.load_backup_on_open = input.load_backup_on_open
+  }
+  return structuredClone(standInBackupState)
+}
+
+export function standInRunBackupNow(): BackupRunReport {
+  const now = new Date().toISOString()
+  standInBackupState = {
+    ...standInBackupState,
+    is_dirty: false,
+    last_at: now,
+    last_result: "success",
+    last_error: undefined,
+    snapshot_count: standInBackupState.snapshot_count + 1,
+  }
+  return {
+    backup_id: "standin-backup",
+    created_at: now,
+    trigger: "manual",
+    copied: ["koma.db"],
+    skipped: [],
+    snapshot_saved: true,
+    status: structuredClone(standInBackupState),
+  }
+}
+
+export function standInInspectRestorePoints(
+  sourceFolder: string | null,
+): RestoreInspection {
+  const folder = sourceFolder?.trim() || standInBackupState.backup_dir
+  if (!folder) {
+    return { folder_path: "", has_latest: false, snapshots: [] }
+  }
+  const created = standInBackupState.last_at ?? new Date().toISOString()
+  return {
+    folder_path: folder,
+    has_latest: true,
+    latest_meta: {
+      id: "latest",
+      kind: "latest",
+      created_at: created,
+      source_machine: "Preview PC",
+      size_bytes: 524_288,
+      reason: "Latest mirror",
+    },
+    snapshots: [
+      {
+        id: "rolling:sample",
+        kind: "rolling",
+        created_at: created,
+        source_machine: "Preview PC",
+        size_bytes: 524_288,
+        reason: "Rolling snapshot",
+      },
+    ],
+  }
+}
+
+export function standInRestoreBackup(
+  input: RestoreBackupInput,
+): RestoreBackupReport {
+  const now = new Date().toISOString()
+  return {
+    restored_from: input.snapshot_id ?? "latest",
+    source_machine: "Preview PC",
+    backup_created_at: standInBackupState.last_at ?? now,
+    safety_snapshot_id: "safety:preview",
+    copied: ["koma.db"],
+    status: structuredClone(standInBackupState),
+  }
+}
+
+export function standInResolveBackupConflict(
+  _resolution: BackupConflictResolution,
+): BackupStatus {
+  standInBackupState = {
+    ...standInBackupState,
+    pending_conflict: undefined,
+    is_dirty: false,
+  }
+  return structuredClone(standInBackupState)
 }

@@ -23,7 +23,7 @@ use koma_core::engine::Engine;
 use koma_core::model::{BackdropMode, UpdateMode};
 use koma_core::watcher::WorkspaceWatcher;
 use tauri::utils::config::AppDirectoriesOverride;
-use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, WindowEvent};
 use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -87,6 +87,7 @@ pub(crate) fn shutdown_runtime(app: &AppHandle) {
         if let Ok(mut watcher) = state.watcher.lock() {
             watcher.take();
         }
+        state.engine.run_shutdown_backup_if_needed();
         state.engine.checkpoint();
     }
 }
@@ -359,6 +360,18 @@ pub fn run() {
 
             app.manage(commands::Backdrop(Mutex::new(applied)));
             app.manage(commands::PendingStartupSignals(Mutex::new(startup_signals)));
+            let timer_engine = Arc::clone(&engine);
+            let timer_app = app.handle().clone();
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(Duration::from_secs(30));
+                    if let Ok(Some(_)) =
+                        timer_engine.run_backup_if_due(koma_core::backup::BackupTrigger::Timer)
+                    {
+                        let _ = timer_app.emit(events::EVENT_BACKUP_STATUS_CHANGED, ());
+                    }
+                }
+            });
             app.manage(commands::AppState {
                 engine,
                 watcher: Mutex::new(watcher),
@@ -478,6 +491,12 @@ pub fn run() {
             commands::sync_status_all,
             commands::resolve_task_sync,
             commands::resolve_project_sync,
+            commands::get_backup_status,
+            commands::update_backup_settings,
+            commands::run_backup_now,
+            commands::inspect_restore_points,
+            commands::restore_backup,
+            commands::resolve_backup_conflict,
             commands::take_pending_startup_signals,
             notifications::send_test_notification,
         ])

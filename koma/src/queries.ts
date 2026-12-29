@@ -24,6 +24,9 @@ import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
+import type { BackupConflictResolution } from "./bindings/BackupConflictResolution"
+import type { RestoreBackupInput } from "./bindings/RestoreBackupInput"
+import type { UpdateBackupSettingsInput } from "./bindings/UpdateBackupSettingsInput"
 import {
   addComment,
   changelogPreview,
@@ -92,6 +95,12 @@ import {
   updateTask,
   upsertGlobalTemplate,
   upsertProjectTemplate,
+  getBackupStatus,
+  updateBackupSettings,
+  runBackupNow,
+  inspectRestorePoints,
+  restoreBackup,
+  resolveBackupConflict,
 } from "./api"
 import { announceTaskParked } from "./deferral"
 import { askDoneGate } from "./doneGate"
@@ -114,6 +123,9 @@ export const queryKeys = {
     ["discoveredProjectIcons", projectUid, subprojectFolder ?? ""] as const,
   syncStatusAll: ["syncStatusAll"] as const,
   projectSyncStatus: (projectUid: string) => ["projectSyncStatus", projectUid] as const,
+  backupStatus: ["backupStatus"] as const,
+  restorePoints: (sourceFolder: string | null = null) =>
+    ["restorePoints", sourceFolder ?? ""] as const,
 }
 
 export function useAppMeta() {
@@ -1046,6 +1058,68 @@ export function useImportProjectIcon() {
   })
 }
 
+export function useBackupStatus() {
+  return useQuery({
+    queryKey: queryKeys.backupStatus,
+    queryFn: getBackupStatus,
+  })
+}
+
+export function useUpdateBackupSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UpdateBackupSettingsInput) => updateBackupSettings(input),
+    onSuccess: (status) => {
+      queryClient.setQueryData(queryKeys.backupStatus, status)
+      void queryClient.invalidateQueries({ queryKey: ["restorePoints"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.settings })
+    },
+  })
+}
+
+export function useRunBackupNow() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => runBackupNow(),
+    onSuccess: (report) => {
+      queryClient.setQueryData(queryKeys.backupStatus, report.status)
+      void queryClient.invalidateQueries({ queryKey: ["restorePoints"] })
+    },
+  })
+}
+
+export function useInspectRestorePoints(sourceFolder: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.restorePoints(sourceFolder),
+    queryFn: () => inspectRestorePoints(sourceFolder),
+    enabled,
+  })
+}
+
+export function useRestoreBackup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: RestoreBackupInput) => restoreBackup(input),
+    onSuccess: (report) => {
+      queryClient.setQueryData(queryKeys.backupStatus, report.status)
+      void queryClient.invalidateQueries()
+    },
+  })
+}
+
+export function useResolveBackupConflict() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (resolution: BackupConflictResolution) => resolveBackupConflict(resolution),
+    onSuccess: (status) => {
+      queryClient.setQueryData(queryKeys.backupStatus, status)
+      void queryClient.invalidateQueries()
+    },
+  })
+}
+
 export function useKomaEventSync(
   onWatchEvent?: (event: WatchEvent) => void,
   onTrayNewTask?: () => void,
@@ -1079,6 +1153,10 @@ export function useKomaEventSync(
         void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
         void queryClient.invalidateQueries({ queryKey: ["templates"] })
         onWatchEvent?.(event)
+      },
+      onBackupStatusChanged: () => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.backupStatus })
+        void queryClient.invalidateQueries({ queryKey: ["restorePoints"] })
       },
       onTrayNewTask,
     }).then((unlisten) => {

@@ -15,6 +15,13 @@ use crate::model::{
 
 const APP_SETTINGS_KEY: &str = "app_settings";
 
+/// Monotonic SQLite mutation counter used for dirty-gated backups and multi-machine sync.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DbSyncState {
+    pub mutation_seq: u64,
+    pub last_mutation_at: Option<String>,
+}
+
 /// Stored project row hydrated from SQLite `projects`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredProject {
@@ -126,6 +133,92 @@ impl Database {
         }
     }
 
+    /// Reads the current monotonic `mutation_seq` and `last_mutation_at` from `db_sync_state`.
+    pub fn read_sync_state(&self) -> KomaResult<DbSyncState> {
+        let conn = self.lock_conn()?;
+        let row: Option<(i64, Option<String>)> = conn
+            .query_row(
+                "SELECT mutation_seq, last_mutation_at FROM db_sync_state WHERE id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        Ok(match row {
+            Some((seq, at)) => DbSyncState {
+                mutation_seq: u64::try_from(seq.max(0)).unwrap_or(0),
+                last_mutation_at: at,
+            },
+            None => DbSyncState::default(),
+        })
+    }
+
+    /// Explicitly bumps `mutation_seq` (for companion file/check/release mutations outside core SQL tables).
+    pub fn record_mutation(&self) -> KomaResult<DbSyncState> {
+        let conn = self.lock_conn()?;
+        bump_sync_state(&conn)?;
+        let (seq, at): (i64, Option<String>) = conn.query_row(
+            "SELECT mutation_seq, last_mutation_at FROM db_sync_state WHERE id = 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(DbSyncState {
+            mutation_seq: u64::try_from(seq.max(0)).unwrap_or(0),
+            last_mutation_at: at,
+        })
+    }
+
+    /// Returns `true` when at least one project or task exists in `koma.db`.
+    pub fn has_any_user_data(&self) -> KomaResult<bool> {
+        let conn = self.lock_conn()?;
+        let exists: i32 = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM projects UNION ALL SELECT 1 FROM tasks)",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(exists != 0)
+    }
+
+    /// Performs an online SQLite hot backup into `dst_path` via atomic `.tmp` staging, producing
+    /// a standalone, sidecar-free database file safe for cloud-synced backup folders.
+    pub fn backup_to_file(&self, dst_path: &Path) -> KomaResult<()> {
+        if let Some(parent) = dst_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let tmp_path = dst_path.with_extension(format!("db.tmp-{}", uuid::Uuid::new_v4().simple()));
+        let result: KomaResult<()> = (|| {
+            let src_conn = self.lock_conn()?;
+            let mut dst_conn = Connection::open(&tmp_path)?;
+            {
+                let backup = rusqlite::backup::Backup::new(&src_conn, &mut dst_conn)?;
+                backup.run_to_completion(256, std::time::Duration::from_millis(2), None)?;
+            }
+            let _ = dst_conn.execute_batch("PRAGMA journal_mode = DELETE;");
+            drop(dst_conn);
+            fs::rename(&tmp_path, dst_path)?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp_path);
+        }
+        result
+    }
+
+    /// Live-restores `src_path` directly into the open `koma.db` connection using SQLite's online
+    /// backup API (safe on Windows even while external `koma mcp` processes hold WAL handles).
+    pub fn restore_from_file(&self, src_path: &Path) -> KomaResult<()> {
+        let src_conn = Connection::open_with_flags(
+            src_path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        let mut dst_conn = self.lock_conn()?;
+        {
+            let backup = rusqlite::backup::Backup::new(&src_conn, &mut dst_conn)?;
+            backup.run_to_completion(256, std::time::Duration::from_millis(2), None)?;
+        }
+        init_connection(&dst_conn)?;
+        Ok(())
+    }
+
     /// Reads the persisted `update_mode` before the engine starts, defaulting cleanly on any error.
     pub fn read_update_mode_readonly(db_path: &Path) -> crate::model::UpdateMode {
         if !db_path.is_file() {
@@ -170,21 +263,83 @@ impl Database {
 
     /// Persists `AppSettings` into `app_settings`.
     pub fn save_settings(&self, settings: &AppSettings) -> KomaResult<()> {
-        let conn = self.lock_conn()?;
+        let mut conn = self.lock_conn()?;
         let json = serde_json::to_string(settings)?;
-        conn.execute(
+        let tx = conn.transaction()?;
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT value_json FROM app_settings WHERE key = ?1",
+                [APP_SETTINGS_KEY],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if existing.as_deref() == Some(json.as_str()) {
+            return Ok(());
+        }
+        tx.execute(
             "INSERT INTO app_settings (key, value_json) VALUES (?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
             params![APP_SETTINGS_KEY, json],
         )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
         Ok(())
     }
 
     /// Inserts or updates a registered project row.
     pub fn upsert_project(&self, project: &StoredProject) -> KomaResult<()> {
-        let conn = self.lock_conn()?;
+        let mut conn = self.lock_conn()?;
         let config_json = serde_json::to_string(&project.config)?;
-        conn.execute(
+        let pinned_int = i32::from(project.is_pinned);
+        let tx = conn.transaction()?;
+        struct ExistingProjectColumns {
+            path: String,
+            name: String,
+            prefix: String,
+            next_id: u32,
+            config_json: String,
+            is_pinned: i32,
+            last_branch: Option<String>,
+        }
+
+        let existing: Option<ExistingProjectColumns> = tx
+            .query_row(
+                "SELECT path, name, prefix, next_id, config_json, is_pinned, last_branch
+                 FROM projects WHERE uid = ?1",
+                [&project.uid],
+                |r| {
+                    Ok(ExistingProjectColumns {
+                        path: r.get(0)?,
+                        name: r.get(1)?,
+                        prefix: r.get(2)?,
+                        next_id: r.get(3)?,
+                        config_json: r.get(4)?,
+                        is_pinned: r.get(5)?,
+                        last_branch: r.get(6)?,
+                    })
+                },
+            )
+            .optional()?;
+
+        if let Some(prev) = existing
+            && prev.path == project.path
+            && prev.name == project.name
+            && prev.prefix == project.prefix
+            && prev.next_id == project.next_id
+            && prev.config_json == config_json
+            && prev.is_pinned == pinned_int
+        {
+            if prev.last_branch != project.last_branch {
+                tx.execute(
+                    "UPDATE projects SET last_branch = ?1, updated_at = ?2 WHERE uid = ?3",
+                    params![project.last_branch, project.updated_at, project.uid],
+                )?;
+                tx.commit()?;
+            }
+            return Ok(());
+        }
+
+        tx.execute(
             "INSERT INTO projects (uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT(uid) DO UPDATE SET
@@ -203,11 +358,13 @@ impl Database {
                 project.prefix,
                 project.next_id,
                 config_json,
-                i32::from(project.is_pinned),
+                pinned_int,
                 project.last_branch,
                 project.updated_at,
             ],
         )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -277,6 +434,9 @@ impl Database {
             [project_uid],
         )?;
         let deleted = tx.execute("DELETE FROM projects WHERE uid = ?1", [project_uid])?;
+        if deleted > 0 {
+            bump_sync_state(&tx)?;
+        }
         tx.commit()?;
         Ok(deleted > 0)
     }
@@ -402,6 +562,7 @@ impl Database {
             ],
         )?;
 
+        bump_sync_state(&tx)?;
         tx.commit()?;
         Ok(())
     }
@@ -466,6 +627,7 @@ impl Database {
                 ],
             )?;
         }
+        bump_sync_state(&tx)?;
         tx.commit()?;
         Ok(())
     }
@@ -770,13 +932,73 @@ SELECT
 FROM tasks t
 JOIN projects p ON p.uid = t.project_uid";
 
+fn bump_sync_state(conn: &Connection) -> rusqlite::Result<()> {
+    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    conn.execute(
+        "INSERT INTO db_sync_state (id, mutation_seq, last_mutation_at)
+         VALUES (1, 1, ?1)
+         ON CONFLICT(id) DO UPDATE SET
+           mutation_seq = db_sync_state.mutation_seq + 1,
+           last_mutation_at = excluded.last_mutation_at",
+        [now],
+    )?;
+    Ok(())
+}
+
 fn init_connection(conn: &Connection) -> KomaResult<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA busy_timeout = 5000;
          PRAGMA foreign_keys = ON;",
     )?;
-    migrate_v1(conn)
+    migrate_v1(conn)?;
+    migrate_v2(conn)
+}
+
+fn migrate_v2(conn: &Connection) -> KomaResult<()> {
+    let applied: Option<i64> = conn
+        .query_row(
+            "SELECT version FROM schema_migrations WHERE version = 2",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS db_sync_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            mutation_seq INTEGER NOT NULL DEFAULT 0,
+            last_mutation_at TEXT
+        );",
+    )?;
+    if applied.is_some() {
+        conn.execute(
+            "INSERT OR IGNORE INTO db_sync_state (id, mutation_seq) VALUES (1, 0)",
+            [],
+        )?;
+        return Ok(());
+    }
+    let has_data: i32 = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM projects UNION ALL SELECT 1 FROM tasks)",
+        [],
+        |row| row.get(0),
+    )?;
+    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    if has_data != 0 {
+        conn.execute(
+            "INSERT OR REPLACE INTO db_sync_state (id, mutation_seq, last_mutation_at) VALUES (1, 1, ?1)",
+            [&now],
+        )?;
+    } else {
+        conn.execute(
+            "INSERT OR IGNORE INTO db_sync_state (id, mutation_seq, last_mutation_at) VALUES (1, 0, NULL)",
+            [],
+        )?;
+    }
+    conn.execute(
+        "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+        [now],
+    )?;
+    Ok(())
 }
 
 fn migrate_v1(conn: &Connection) -> KomaResult<()> {

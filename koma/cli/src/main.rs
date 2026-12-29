@@ -7,6 +7,7 @@ use std::process;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use koma_core::agents_md::AgentsMdAction;
+use koma_core::backup::{BackupResultKind, BackupStatus, BackupTrigger};
 use koma_core::changelog::ChangelogRange;
 use koma_core::checks::{
     CheckFilter, CheckGroup, CheckItem, CheckResult, CheckSections, CreateCheckInput,
@@ -276,6 +277,20 @@ enum Command {
 
     /// Queue an ephemeral work-cycle completion signal for Koma without touching `.tasks/`.
     Notify(NotifyArgs),
+
+    /// Inspect backup status or trigger an immediate SQLite hot backup (`status` by default).
+    Backup {
+        #[command(subcommand)]
+        action: Option<BackupAction>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Subcommand)]
+enum BackupAction {
+    /// Show configured backup folder, dirty state, snapshot count, and last backup result.
+    Status,
+    /// Run an online hot backup into the configured backup folder right away.
+    Run,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -2680,9 +2695,69 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 signal.deferred_count,
                 signal.remaining_count
             );
+            engine.maybe_run_headless_backup(true);
             RenderedOutput::from_data(signal, human)
         }
+        Command::Backup { action } => {
+            let (engine, _cwd) = open_engine()?;
+            match action.unwrap_or(BackupAction::Status) {
+                BackupAction::Status => {
+                    let status = engine.backup_status()?;
+                    let human = format_backup_status_human(&status);
+                    RenderedOutput::from_data(status, human)
+                }
+                BackupAction::Run => {
+                    let report = engine.run_backup(BackupTrigger::Manual)?;
+                    let human = format!(
+                        "Backup completed at {} ({} copied, {} unchanged, {} rolling snapshot(s)) -> {}",
+                        report.created_at,
+                        report.copied.len(),
+                        report.skipped.len(),
+                        report.status.snapshot_count,
+                        report.status.backup_dir
+                    );
+                    RenderedOutput::from_data(report, human)
+                }
+            }
+        }
     }
+}
+
+fn format_backup_status_human(status: &BackupStatus) -> String {
+    if status.backup_dir.is_empty() {
+        return "Backup: disabled (no backup folder configured in Settings -> About).".to_string();
+    }
+    let mut lines = vec![format!("Backup Folder: {}", status.backup_dir)];
+    if let Some(provider) = &status.cloud_sync_provider {
+        lines.push(format!("Cloud Sync: detected ({provider})"));
+    } else if status.cloud_sync_warning {
+        lines.push("Cloud Sync: not detected (local folder only)".to_string());
+    }
+    lines.push(format!(
+        "Schedule: every {} min | on close: {} | load on open: {} | pending changes: {} | snapshots: {}",
+        status.interval_minutes,
+        if status.backup_on_close { "on" } else { "off" },
+        if status.load_backup_on_open { "on" } else { "off" },
+        if status.is_dirty { "yes" } else { "no" },
+        status.snapshot_count
+    ));
+    match (&status.last_at, status.last_result) {
+        (Some(at), Some(BackupResultKind::Success)) => {
+            lines.push(format!("Last Backup: {at} (success)"));
+        }
+        (Some(at), Some(BackupResultKind::Failed)) => {
+            let err = status.last_error.as_deref().unwrap_or("unknown error");
+            lines.push(format!("Last Backup: {at} (failed — {err})"));
+        }
+        _ => lines.push("Last Backup: none recorded yet".to_string()),
+    }
+    if let Some(conflict) = &status.pending_conflict {
+        lines.push(format!(
+            "Conflict: backup folder has unmerged changes from {} ({}) while this PC also has unsynced edits.",
+            conflict.backup_source_machine, conflict.backup_created_at
+        ));
+    }
+    lines.join("\n")
 }
 
 /// What `koma agents-md` reports for a section's state.
@@ -2706,13 +2781,64 @@ fn print_structure_warnings(engine: &Engine, record: &TaskRecord) -> KomaResult<
     Ok(())
 }
 
+fn is_mutating_cli_command(cmd: &Command) -> bool {
+    matches!(
+        cmd,
+        Command::Init { .. }
+            | Command::Projects {
+                action: Some(
+                    ProjectsAction::Archive { .. }
+                        | ProjectsAction::Restore { .. }
+                        | ProjectsAction::Add { .. }
+                        | ProjectsAction::Watch { .. }
+                        | ProjectsAction::Remove { .. }
+                )
+            }
+            | Command::Create(_)
+            | Command::Update(_)
+            | Command::Comment { .. }
+            | Command::Move { .. }
+            | Command::Delete { .. }
+            | Command::Check { .. }
+            | Command::Changelog { write: true, .. }
+            | Command::Release { .. }
+            | Command::File { .. }
+            | Command::Sync { .. }
+            | Command::Templates { action: Some(_) }
+            | Command::Subproject { .. }
+    )
+}
+
+fn maybe_run_cli_post_write_backup() {
+    let Ok(data_dir) = resolve_data_dir(BuildKind::current()) else {
+        return;
+    };
+    let machine = koma_core::backup::load_machine_config(&data_dir);
+    if machine
+        .backup_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .is_none()
+    {
+        return;
+    }
+    if let Ok((engine, _)) = open_engine() {
+        engine.maybe_run_headless_backup(false);
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
     let json_mode = cli.json;
+    let should_check_backup = is_mutating_cli_command(&cli.command);
 
     match execute_command(cli) {
         Ok(RenderedOutput::Nothing) => {}
         Ok(RenderedOutput::Output { json, human }) => {
+            if should_check_backup {
+                maybe_run_cli_post_write_backup();
+            }
             if json_mode {
                 match format_json_success(&json) {
                     Ok(line) => println!("{line}"),
@@ -2809,5 +2935,23 @@ mod tests {
         let drained = engine.drain_notify_signals().expect("drain");
         assert_eq!(drained.len(), 1);
         assert_eq!(drained[0].id, signal.id);
+    }
+
+    #[test]
+    fn backup_cli_commands_parse_cleanly() {
+        let status_default = Cli::try_parse_from(["koma", "backup"]).expect("parse default backup");
+        assert!(matches!(
+            status_default.command,
+            Command::Backup { action: None }
+        ));
+        let run_cmd =
+            Cli::try_parse_from(["koma", "--json", "backup", "run"]).expect("parse backup run");
+        assert!(run_cmd.json);
+        assert!(matches!(
+            run_cmd.command,
+            Command::Backup {
+                action: Some(BackupAction::Run)
+            }
+        ));
     }
 }

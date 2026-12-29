@@ -328,22 +328,49 @@ fn handle_tools_call(
     }
 
     match dispatch_tool(engine, default_cwd, name, arguments, options) {
-        Ok(payload) => match serde_json::to_string(&payload) {
-            Ok(text) => JsonRpcResponse::ok(
-                id,
-                json!({
-                    "content": [{ "type": "text", "text": text }],
-                    "isError": false
-                }),
-            ),
-            Err(err) => tool_error_response(
-                id,
-                "JSON_ERROR",
-                format!("Failed to serialize tool output: {err}"),
-            ),
-        },
+        Ok(payload) => {
+            if is_mutating_or_notify_tool(name) {
+                engine.maybe_run_headless_backup(name == "koma_notify");
+            }
+            match serde_json::to_string(&payload) {
+                Ok(text) => JsonRpcResponse::ok(
+                    id,
+                    json!({
+                        "content": [{ "type": "text", "text": text }],
+                        "isError": false
+                    }),
+                ),
+                Err(err) => tool_error_response(
+                    id,
+                    "JSON_ERROR",
+                    format!("Failed to serialize tool output: {err}"),
+                ),
+            }
+        }
         Err(error) => tool_error_response(id, error.code(), error.to_string()),
     }
+}
+
+fn is_mutating_or_notify_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "koma_update_project"
+            | "koma_create_task"
+            | "koma_update_task"
+            | "koma_add_comment"
+            | "koma_move_task"
+            | "koma_delete_task"
+            | "koma_create_check"
+            | "koma_update_check"
+            | "koma_link_check"
+            | "koma_record_check_run"
+            | "koma_changelog"
+            | "koma_save_release_draft"
+            | "koma_publish_release"
+            | "koma_attach_file"
+            | "koma_detach_file"
+            | "koma_notify"
+    )
 }
 
 fn tool_error_response(id: Value, code: &str, message: String) -> JsonRpcResponse {
