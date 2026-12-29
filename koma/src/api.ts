@@ -2,6 +2,9 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
+import type { GitAction } from "./bindings/GitAction"
+import type { GitRepository } from "./bindings/GitRepository"
+import type { GitStatus } from "./bindings/GitStatus"
 import type { ReviewChoice } from "./bindings/ReviewChoice"
 import type { InheritanceDifference } from "./bindings/InheritanceDifference"
 import type { GlobalTaxonomy } from "./bindings/GlobalTaxonomy"
@@ -137,6 +140,8 @@ import {
   standInApplyInheritanceReview,
   standInWriteAgentsMd,
   standInReorderTask,
+  standInGitAction,
+  standInGitRepositories,
   standInSaveSettings,
   standInUpdateProjectConfig,
   standInUpdateTask,
@@ -674,6 +679,22 @@ export async function ghStatus(): Promise<GhStatus> {
     return { available: true, message: null }
   }
   return invoke<GhStatus>("gh_status")
+}
+
+/** The projects' Git repositories as of their last fetch; contacts no remote. */
+export async function getGitRepositories(): Promise<GitRepository[]> {
+  if (!isTauri()) {
+    return standInGitRepositories()
+  }
+  return invoke<GitRepository[]>("git_repositories")
+}
+
+/** Fetches, pulls, pushes or syncs the repository a project is in. */
+export async function gitAction(projectUid: string, action: GitAction): Promise<GitStatus> {
+  if (!isTauri()) {
+    return standInGitAction(projectUid, action)
+  }
+  return invoke<GitStatus>("git_action", { projectUid, action })
 }
 
 export async function detectGithubRepo(projectUid: string): Promise<string | null> {

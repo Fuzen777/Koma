@@ -1213,6 +1213,27 @@ export const strings = {
     },
   },
 
+  gitSync: {
+    fetchAll: "Check Remotes",
+    syncAll: "Sync All",
+    syncAllHint: "Pulls and pushes every repository that can sync without a conflict.",
+    fetch: "Fetch",
+    pull: "Pull",
+    push: "Push",
+    detached: "No Branch",
+    localOnly: "Local Only",
+    noUpstream: "Not on the Remote Yet",
+    synced: "Synced",
+    uncommitted: (count: number) => `${count} Uncommitted`,
+    toPush: (count: number) => `${count} to Push`,
+    toPull: (count: number) => `${count} to Pull`,
+    diverged: "This PC and the remote both have new commits. Merge or rebase them in a terminal.",
+    syncedTitle: "Repositories Synced",
+    partlySyncedTitle: "Some Repositories Didn't Sync",
+    syncedBody: (done: number, total: number) => `${done} of ${total} synced.`,
+    partlySyncedBody: (done: number, total: number) =>
+      `${done} of ${total} synced. The others say why on their tile.`,
+  },
   projectsPage: {
     title: "Projects",
     subtitle: "Every tracked project, where Koma finds them, and how each one is configured.",

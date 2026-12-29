@@ -448,6 +448,8 @@ pub fn run() {
             commands::delete_task,
             commands::gh_status,
             commands::detect_github_repo,
+            commands::git_repositories,
+            commands::git_action,
             commands::github_sync,
             commands::github_publish,
             commands::github_post_comment,

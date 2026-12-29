@@ -4,7 +4,9 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  ArrowDownUp,
   CheckCircle2,
+  CloudDownload,
   FolderOpen,
   FolderSearch,
   Globe,
@@ -21,11 +23,13 @@ import { formatApiError, pickDirectory } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
+import { GitStatusRow } from "../components/GitStatusRow"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { ProjectSourceActions } from "../components/ProjectSourceActions"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SmartRelinkModal } from "../components/SmartRelinkModal"
 import { SortableList } from "../components/SortableList"
+import { useGitSync } from "../gitSync"
 import { getProjectColor } from "../projectColor"
 import { canDragReorderProject } from "../projectOrder"
 import { useProjectSources } from "../projectSources"
@@ -145,6 +149,7 @@ interface TileAction {
 
 function ProjectTileCard({
   project,
+  gitRow,
   lastActivity,
   roundFileIcons,
   dragHandle,
@@ -154,6 +159,7 @@ function ProjectTileCard({
   footerEnd,
 }: {
   project: ProjectSummary
+  gitRow?: ReactNode
   lastActivity: string | undefined
   roundFileIcons: boolean
   dragHandle?: ReactNode
@@ -218,26 +224,29 @@ function ProjectTileCard({
 
       <ProjectGroupSummary project={project} hasTasks={lastActivity !== undefined} />
 
-      <div className="mt-auto flex items-center justify-between gap-2">
-        <span className="tabular-nums text-xs text-fg-muted">
-          {lastActivity
-            ? `${strings.projectsPage.lastActivity} ${formatShortDate(lastActivity)}`
-            : null}
-        </span>
-        <div className="flex items-center gap-0.5">
-          {actions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              onClick={action.onClick}
-              aria-label={action.label}
-              title={action.label}
-              className={iconButtonClass}
-            >
-              {action.icon}
-            </button>
-          ))}
-          {footerEnd}
+      <div className="mt-auto flex flex-col gap-2">
+        {gitRow}
+        <div className="flex items-center justify-between gap-2">
+          <span className="tabular-nums text-xs text-fg-muted">
+            {lastActivity
+              ? `${strings.projectsPage.lastActivity} ${formatShortDate(lastActivity)}`
+              : null}
+          </span>
+          <div className="flex items-center gap-0.5">
+            {actions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                onClick={action.onClick}
+                aria-label={action.label}
+                title={action.label}
+                className={iconButtonClass}
+              >
+                {action.icon}
+              </button>
+            ))}
+            {footerEnd}
+          </div>
         </div>
       </div>
     </>
@@ -255,6 +264,7 @@ const tileClass =
 
 function ActiveProjectTile({
   project,
+  gitRow,
   lastActivity,
   roundFileIcons,
   onOpenBoard,
@@ -267,6 +277,7 @@ function ActiveProjectTile({
   draggable,
 }: {
   project: ProjectSummary
+  gitRow: ReactNode
   lastActivity: string | undefined
   roundFileIcons: boolean
   onOpenBoard: () => void
@@ -288,6 +299,7 @@ function ActiveProjectTile({
     >
       <ProjectTileCard
         project={project}
+        gitRow={gitRow}
         lastActivity={lastActivity}
         roundFileIcons={roundFileIcons}
         onOpenBoard={onOpenBoard}
@@ -456,6 +468,39 @@ export function ProjectsView({
   const relinkProjectPath = useRelinkProjectPath()
   const { pushToast } = useToast()
 
+  const git = useGitSync()
+
+  const handleSyncAll = async () => {
+    const total = git.syncable.length
+    const done = await git.runAll(git.syncable, "sync")
+    pushToast(
+      done === total
+        ? {
+            tone: "success",
+            title: strings.gitSync.syncedTitle,
+            message: strings.gitSync.syncedBody(done, total),
+          }
+        : {
+            tone: "warning",
+            title: strings.gitSync.partlySyncedTitle,
+            message: strings.gitSync.partlySyncedBody(done, total),
+          },
+    )
+  }
+
+  const gitRowOf = (project: ProjectSummary) => {
+    const repository = git.repositoryOf(project.uid)
+    return repository ? (
+      <GitStatusRow
+        repository={repository}
+        running={git.running[repository.root]}
+        problem={git.problems[repository.root]}
+        canAct={git.canAct}
+        onRun={(action) => void git.run(repository, action)}
+      />
+    ) : null
+  }
+
   const reportError = (title: string, error: unknown) =>
     pushToast({ tone: "error", title, message: formatApiError(error) })
 
@@ -524,6 +569,29 @@ export function ProjectsView({
                 <Globe className="size-3.5" aria-hidden="true" />
                 <span>{strings.globalSettings.headerButton}</span>
               </button>
+              {git.canAct && git.syncable.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={git.isBusy}
+                    onClick={() => void git.runAll(git.syncable, "fetch")}
+                    className={secondaryButtonClass}
+                  >
+                    <CloudDownload className="size-3.5" aria-hidden="true" />
+                    <span>{strings.gitSync.fetchAll}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={git.isBusy}
+                    onClick={() => void handleSyncAll()}
+                    data-tooltip={strings.gitSync.syncAllHint}
+                    className={secondaryButtonClass}
+                  >
+                    <ArrowDownUp className="size-3.5" aria-hidden="true" />
+                    <span>{strings.gitSync.syncAll}</span>
+                  </button>
+                </>
+              ) : null}
             </>
           }
         />
@@ -628,6 +696,7 @@ export function ProjectsView({
                     <ActiveProjectTile
                       key={proj.uid}
                       project={proj}
+                      gitRow={gitRowOf(proj)}
                       lastActivity={proj.last_activity ?? undefined}
                       roundFileIcons={roundFileIcons}
                       onOpenBoard={() => onOpenBoard(proj.uid)}

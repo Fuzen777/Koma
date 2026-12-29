@@ -19,6 +19,7 @@ use koma_core::checks::{
 use koma_core::cli_path::CliPathStatus;
 use koma_core::engine::Engine;
 use koma_core::error::KomaError;
+use koma_core::git_sync::{GitAction, GitRepository, GitStatus};
 use koma_core::github::{GhStatus, GithubSyncReport, SystemGh};
 use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
 use koma_core::model::{
@@ -777,6 +778,39 @@ pub async fn delete_task(
 #[tauri::command]
 pub async fn gh_status(state: State<'_, AppState>) -> Result<GhStatus, CommandError> {
     Ok(state.engine.gh_status(&SystemGh))
+}
+
+fn git_task_error(error: impl std::fmt::Display) -> CommandError {
+    CommandError {
+        code: "GIT_FAILED".to_string(),
+        message: error.to_string(),
+    }
+}
+
+/// The projects' Git repositories, read off the UI thread without contacting any remote.
+#[tauri::command]
+pub async fn git_repositories(
+    state: State<'_, AppState>,
+) -> Result<Vec<GitRepository>, CommandError> {
+    let engine = Arc::clone(&state.engine);
+    tauri::async_runtime::spawn_blocking(move || engine.git_repositories().map_err(Into::into))
+        .await
+        .map_err(git_task_error)?
+}
+
+#[tauri::command]
+pub async fn git_action(
+    state: State<'_, AppState>,
+    project_uid: String,
+    action: GitAction,
+) -> Result<GitStatus, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    let engine = Arc::clone(&state.engine);
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.git_action(&project_uid, action).map_err(Into::into)
+    })
+    .await
+    .map_err(git_task_error)?
 }
 
 #[tauri::command]

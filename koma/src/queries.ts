@@ -54,6 +54,7 @@ import {
   resolveProjectFileIcon,
   getAppChangelog,
   getAppMeta,
+  getGitRepositories,
   getSettings,
   isDevBuild,
   getTaskDetail,
@@ -112,6 +113,7 @@ export const queryKeys = {
   appChangelog: ["appChangelog"] as const,
   isDevBuild: ["isDevBuild"] as const,
   settings: ["settings"] as const,
+  gitRepositories: ["gitRepositories"] as const,
   projects: ["projects"] as const,
   tasks: (filter?: Partial<TaskFilter>) => ["tasks", filter ?? {}] as const,
   readyTasks: (projectUid: string | null = null) => ["readyTasks", projectUid] as const,
@@ -142,6 +144,14 @@ export function useAppChangelog() {
     queryKey: queryKeys.appChangelog,
     queryFn: getAppChangelog,
     staleTime: Infinity,
+  })
+}
+
+/** The projects' Git repositories as of their last fetch; reads this PC only. */
+export function useGitRepositories() {
+  return useQuery({
+    queryKey: queryKeys.gitRepositories,
+    queryFn: getGitRepositories,
   })
 }
 

@@ -1,5 +1,8 @@
 import { SENT_BACK_LABEL } from "./ephemeralLabels"
 import { isOngoing } from "./ongoing"
+import type { GitAction } from "./bindings/GitAction"
+import type { GitRepository } from "./bindings/GitRepository"
+import type { GitStatus } from "./bindings/GitStatus"
 import type { Check } from "./bindings/Check"
 import type { CheckReturnComment } from "./bindings/CheckReturnComment"
 import type { CheckRunItemResult } from "./bindings/CheckRunItemResult"
@@ -3285,4 +3288,35 @@ export function standInResolveBackupConflict(
     is_dirty: false,
   }
   return structuredClone(standInBackupState)
+}
+
+const standInGit: GitRepository[] = store.projects.slice(0, 3).map((project, index) => ({
+  root: project.path.replace(/\\/g, "/"),
+  project_uids: [project.uid],
+  status: [
+    { branch: "main", upstream: "origin/main", has_remote: true, uncommitted: 3, ahead: 2, behind: 0 },
+    { branch: "main", upstream: "origin/main", has_remote: true, uncommitted: 0, ahead: 1, behind: 4 },
+    { branch: "main", upstream: null, has_remote: false, uncommitted: 0, ahead: 0, behind: 0 },
+  ][index],
+}))
+
+export function standInGitRepositories(): GitRepository[] {
+  return structuredClone(standInGit)
+}
+
+export async function standInGitAction(projectUid: string, action: GitAction): Promise<GitStatus> {
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  const repository = standInGit.find((entry) => entry.project_uids.includes(projectUid))
+  if (!repository) {
+    throw new Error("This project isn't in a Git repository.")
+  }
+  if (action !== "fetch") {
+    if (repository.status.ahead > 0 && repository.status.behind > 0) {
+      throw new Error(
+        "This PC and the remote both have new commits (1 to push, 4 to pull). Merge or rebase them in a terminal.",
+      )
+    }
+    repository.status = { ...repository.status, ahead: 0, behind: 0 }
+  }
+  return { ...repository.status }
 }
