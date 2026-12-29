@@ -83,8 +83,8 @@ title: AGENTS
 - Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
 - Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
 - Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\Users\<name>\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.
-- Use your model name when commenting (Claude, Gemini, Deepseek…) instead of your harness name when commenting.
-- Tasks with paths like C:\Users\Fuzen\ with no actual identifying information are fine to commit.
 - Always document your work in Koma, even outside of a /koma-grill or /koma-work flow. If a task is missing, create it - don’t stop to ask if you should create it if it is already defined enough to work on it.
-- Run Build-Portable after a koma-work session.
+- When koma-grill or koma-cycle has ordered its queue, read the koma-grill-page skill. Put the questions in one Fuzen-Lab page unless they are few (<4) and quickly answered. If the user asks for the page or the chat, that always wins.
+- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
+- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\Users\<name>\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.
 <!-- koma:end -->
