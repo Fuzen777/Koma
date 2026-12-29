@@ -20,9 +20,8 @@ Managing project tasks in a single `TODO.md` file becomes brittle as projects gr
 | --- | --- | --- |
 | Name and CLI | Koma (`koma`) | Short CLI binary name that sits naturally beside Kotodama and Tsundoku |
 | Architecture and Stack | Tauri v2 Cargo workspace (`core` library, Tauri `app`, standalone `koma` CLI/MCP binary) with React 19, TypeScript, Vite, Tailwind v4, and Lucide | Fast startup and responsiveness compared to Electron, aligned with Tsundoku, with one shared core ensuring GUI, CLI, and MCP logic never drift |
-| Per-Task File Format | One pretty-printed `.json` file per task (`ID-###.json`) plus `project.json` inside each project's `.tasks/` folder; Markdown text in `description` and `comments[].body` | Eliminates Markdown/YAML delimiter fragility, handles structured Linear-style comments and aliases cleanly, keeps Git diffs isolated per task, and stays readable for agents through `koma` |
-| Storage and Branch Sync | Per-project `.tasks/` files stay inside each project repo, mirrored by an app-level SQLite layer with 3-way divergence sync in v1 | Keeps tasks versioned with each project for Git/GitHub backups while enabling cross-project speed and preventing branch switches from silently erasing or hiding tasks |
-| Project Discovery | Watched parent folders for auto-discovery plus manually pinned external projects; top-level app config acts as an index while per-project settings live in `.tasks/project.json` | Zero-friction discovery for repositories under `Coding/` without breaking support for standalone folders elsewhere |
+| Storage and Backups | Pure-SQLite WAL database (`koma.db`) in Koma's data folder with Koma-managed attachments (`files/`) and project icons (`project-icons/`), paired with automatic rolling SQLite hot backups (`machine.json`) and minimal per-project `.koma` UUID trackers (auto-ignored via `.git/info/exclude`) | Eliminates multi-file `.tasks/*.json` dual-write overhead, branch-switch divergence, and Git staging noise while preserving cross-machine sync, fast FTS5 search, atomic `BEGIN IMMEDIATE` ID allocation, and automatic folder relinking |
+| Project Discovery | Watched parent folders scanning `.koma` UUID trackers (plus unified **Add Project…** and **Smart Relink…** for moved or multi-PC folders); per-PC local path overrides live in `machine.json` while project settings live in SQLite | Zero-friction auto-relink across folder renames and multiple PCs without modifying public `.gitignore` files |
 | Triage Axes | `type`, `status`, `priority` (`1–10`), and `labels` | Lightweight triage without Jira/Linear bloat while remaining structured for filtering and agent queries |
 | Priority Scale | `1–10` scale (`10 = Highest`, `1 = Lowest`, default `5`), set in one click via a stepped slider | Intuitive left-to-right urgency scale for rapid triage |
 | Status Customization | Customizable `status` names, visibility, and display order per project, each mapped to one of six semantic groups (`triage`, `pending`, `active`, `review`, `done`, `parked`) | Gives every project full control over board columns while allowing global views and agent logic to understand every project consistently |
@@ -35,18 +34,18 @@ Managing project tasks in a single `TODO.md` file becomes brittle as projects gr
 
 ---
 
-## Storage and Sync Model
+## Storage and Multi-Machine Model
 
-1. **Repo Source of Truth (`.tasks/`)**
-   - Each tracked project stores `.tasks/project.json` (project name, `ID` prefix, `next_id`, default template, custom `type`/`status`/`label` configuration, and project templates) alongside one pretty-printed `ID-###.json` file per task.
-   - Watching one or more parent directories automatically discovers `.tasks/` folders, while manually pinned paths handle projects outside watched roots.
-2. **App-Level SQLite Mirror**
-   - Every mutation performed through the GUI, CLI, or MCP server updates both the project's `.tasks/` file and the app's SQLite database together, so normal work produces zero divergence.
-   - SQLite also backs fast cross-project queries, `@ID-###` autocomplete, hover previews, and global search.
-3. **Three-Way Divergence Detection and Sync**
-   - SQLite stores `last_synced_hash` and `last_synced_branch` per task alongside explicit deletion tombstones.
-   - External filesystem changes (such as switching Git branches, pulling updates, or manual edits) are flagged as divergences rather than blindly overwriting SQLite or wiping tasks missing on another branch.
-   - Projects and individual tasks expose one-click resolution in the UI: whole-project **Push App to Repo** or **Pull Repo to App**, and per-task **Keep App** or **Keep Repo**.
+1. **Pure-SQLite Source of Truth (`koma.db` + Companion Data)**
+   - All projects, tasks, comments, manual checks, check runs, and release drafts/published records live directly in `<data_dir>/koma.db` (SQLite WAL mode with FTS5 full-text search and cross-process `BEGIN IMMEDIATE` ID allocation).
+   - Task-owned files live under `<data_dir>/files/<project_uid>/<task_id>/` and imported external project icons under `<data_dir>/project-icons/<project_uid>/`.
+   - On upgrade from legacy `.tasks/` storage, Koma performs a one-time automatic import of all tasks, configs, checks, releases, attachments, and icons without deleting `.tasks/` folders until the user confirms cleanup in **Settings → About**.
+2. **Automatic Rolling Backups and PC-Local Overrides (`machine.json`)**
+   - `<data_dir>/machine.json` stores PC-local backup preferences (`backup_dir`, interval, on-close/on-open toggles) and `local_project_paths` overrides outside `koma.db`.
+   - Automatic dirty-gated hot backups mirror `koma.db`, `files/`, `project-icons/`, and `agents-md-backups/` into a cloud-synced folder alongside rolling snapshots and pre-restore local safety copies.
+3. **UUID `.koma` Trackers and Smart Relink**
+   - Each tracked project root receives a minimal `.koma` JSON tracker (`{ "uid": "<project_uid>" }`) and `/.koma` is appended to `<repo>/.git/info/exclude` (never modifying public `.gitignore`).
+   - Watched roots and CLI/MCP subdirectory lookup recognize `.koma` UUIDs automatically, while **Smart Relink** matches missing folders across machines by `.koma` UUID first, then folder name, project name, and prefix.
 
 ---
 

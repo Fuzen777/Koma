@@ -19,8 +19,8 @@ use crate::mcp_replies::{
 };
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
-    MoveTaskInput, StatusGroup, SyncState, TaskFilter, TaskRecord, UpdateProjectInput,
-    UpdateTaskInput, normalize_reasoning_effort,
+    MoveTaskInput, StatusGroup, TaskFilter, TaskRecord, UpdateProjectInput, UpdateTaskInput,
+    normalize_reasoning_effort,
 };
 use crate::prime::CompactProjectEntry;
 use crate::releases::{PublishReleaseInput, ReleaseKind, SaveReleaseDraftInput};
@@ -58,7 +58,6 @@ pub const MCP_TOOL_NAMES: &[&str] = &[
     "koma_find_duplicates",
     "koma_attach_file",
     "koma_detach_file",
-    "koma_sync_status",
     "koma_list_templates",
     "koma_notify",
 ];
@@ -152,7 +151,6 @@ pub struct McpTaskSummary {
     pub comment_count: usize,
     /// Attached files; their paths need `koma_get_task`.
     pub file_count: usize,
-    pub sync_state: SyncState,
     pub updated_at: String,
     /// Markdown description, present only when the caller asked for `include_descriptions`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -181,7 +179,6 @@ impl From<TaskRecord> for McpTaskSummary {
             related: record.task.related,
             comment_count: record.task.comments.len(),
             file_count: record.task.files.len(),
-            sync_state: record.sync_state,
             updated_at: record.task.updated_at,
             description: None,
             effort: record.task.effort,
@@ -1409,16 +1406,6 @@ fn dispatch_tool(
             let files = engine.resolve_task_files(&record)?;
             Ok(json!({ "id": record.task.id, "files": files }))
         }
-        "koma_sync_status" => {
-            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
-            let project_uid =
-                resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
-            let statuses = match project_uid {
-                Some(uid) => vec![engine.scan_project_sync(&uid)?],
-                None => engine.sync_status_all()?,
-            };
-            Ok(serde_json::to_value(statuses)?)
-        }
         "koma_list_templates" => {
             let args: OptionalProjectArgs = parse_tool_args(arguments)?;
             let project_uid =
@@ -1528,7 +1515,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_projects",
-            "description": "List tracked projects: uid, name, prefix, folder path, task and divergence counts, pinned/archived flags, subprojects {id, name}. For one project's statuses, types, labels and notes, use koma_prime with project. Archived projects need include_archived, but still work when named.",
+            "description": "List tracked projects: uid, name, prefix, folder path, path_exists, task counts, pinned/archived flags, subprojects {id, name}. For one project's statuses, types, labels and notes, use koma_prime with project. Archived projects need include_archived, but still work when named.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1638,7 +1625,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Get one task (id) or several (ids) in full: description, comments, blockers, linked checks, files and @ID-### previews. Returns {record: {project_uid, project_name, status_group, sync_state, task: {id, title, description, type, status, priority, labels, comments, github?, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}, or an array of them for ids. The task fields are under record.task. checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review.",
+            "description": "Get one task (id) or several (ids) in full: description, comments, blockers, linked checks, files and @ID-### previews. Returns {record: {project_uid, project_name, status_group, task: {id, title, description, type, status, priority, labels, comments, github?, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}, or an array of them for ids. The task fields are under record.task. checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1735,7 +1722,7 @@ pub fn tool_definitions() -> Vec<Value> {
                             "type": "object",
                             "properties": {
                                 "path": { "type": "string", "description": EXISTING_FILE_HINT },
-                                "new_file": { "type": "string", "description": "Name of a file to create in .tasks/files/<ID>/." },
+                                "new_file": { "type": "string", "description": "Name of a file to create in the task's managed files folder." },
                                 "title": { "type": "string" }
                             },
                             "additionalProperties": false
@@ -1763,7 +1750,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_delete_task",
-            "description": "Delete a task: removes its file from .tasks/ and records the deletion.",
+            "description": "Delete a task from Koma's database.",
             "annotations": destructive_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -1771,7 +1758,7 @@ pub fn tool_definitions() -> Vec<Value> {
                 "properties": {
                     "id": { "type": "string", "description": TASK_ID_HINT },
                     "project": { "type": "string" },
-                    "delete_files": { "type": "boolean", "description": "Also delete its .tasks/files/<ID>/ folder (files created from the task). Ask the user first." }
+                    "delete_files": { "type": "boolean", "description": "Also delete its managed task files folder (files created from the task). Ask the user first." }
                 },
                 "additionalProperties": false
             }
@@ -2027,7 +2014,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_release_workspace",
-            "description": "Inspect the project's release preparation (.tasks/releases/): current/target version, draft, seeded user-facing Markdown, unreleased tasks, probable merge clusters, patch sections a Minor/Major release would collapse, and published releases as {version, kind, status, published_at?, superseded_by?, source_task_count}.",
+            "description": "Inspect the project's release preparation: current/target version, draft, seeded user-facing Markdown, unreleased tasks, probable merge clusters, patch sections a Minor/Major release would collapse, and published releases as {version, kind, status, published_at?, superseded_by?, source_task_count}.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -2042,7 +2029,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_save_release_draft",
-            "description": "Save a release draft (.tasks/releases/draft.json) for the user to review in Koma's Changelog tab. markdown is the section body only (no '## X.Y.Z' heading), in plain English per /user-docs: '**Label** - Definition' bullets under ### headings (Features, Improved, Fixed, Breaking, Upgrading, Known), keeping any trailing <!-- icon: <name> --> comments. Leave out internal work, code symbols, file paths and task IDs unless a user must act on them; leave it empty for internal patches.",
+            "description": "Save a release draft for the user to review in Koma's Changelog tab. markdown is the section body only (no '## X.Y.Z' heading), in plain English per /user-docs: '**Label** - Definition' bullets under ### headings (Features, Improved, Fixed, Breaking, Upgrading, Known), keeping any trailing <!-- icon: <name> --> comments. Leave out internal work, code symbols, file paths and task IDs unless a user must act on them; leave it empty for internal patches.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -2059,7 +2046,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_publish_release",
-            "description": "Publish a release: records it in .tasks/releases/ and updates the project's changelog file (CHANGELOG.md by default). Ask the user before calling. Empty markdown on a Patch leaves the changelog file alone; Minor/Major collapses the patch sections in between and marks them superseded.",
+            "description": "Publish a release: records it in Koma and updates the project's changelog file (CHANGELOG.md by default). Ask the user before calling. Empty markdown on a Patch leaves the changelog file alone; Minor/Major collapses the patch sections in between and marks them superseded.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -2088,7 +2075,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_attach_file",
-            "description": "Attach a file to a task, or to one comment with comment_id, so later sessions find it: path links an existing project file; new_file creates one in .tasks/files/<ID>/ (.md is added without an extension), then you write into the returned absolute_path. Returns {id, files: [{path, title, comment_id?, absolute_path, exists}]}.",
+            "description": "Attach a file to a task, or to one comment with comment_id, so later sessions find it: path links an existing project file; new_file creates one in the task's managed files folder (.md is added without an extension), then you write into the returned absolute_path. Returns {id, files: [{path, title, comment_id?, absolute_path, exists}]}.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
@@ -2116,18 +2103,6 @@ pub fn tool_definitions() -> Vec<Value> {
                     "path": { "type": "string", "description": "The linked path as koma_get_task lists it." },
                     "project": { "type": "string" },
                     "comment_id": { "type": "string", "description": "Comment whose link to remove." }
-                },
-                "additionalProperties": false
-            }
-        }),
-        json!({
-            "name": "koma_sync_status",
-            "description": "Check sync status: tasks that differ between .tasks/ and Koma's database, before or after a Git branch change.",
-            "annotations": read_only_annotations(),
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "project": { "type": "string", "description": "Optional project scope (pass 'all' for every project)." }
                 },
                 "additionalProperties": false
             }
@@ -2237,7 +2212,6 @@ mod tests {
             "koma_list_checks",
             "koma_release_workspace",
             "koma_find_duplicates",
-            "koma_sync_status",
             "koma_list_templates",
         ];
         for tool in tools {
@@ -3110,13 +3084,11 @@ mod tests {
                 assert_eq!(listed[0]["id"], "KOTO-001");
             }
         }
-        for name in ["koma_sync_status", "koma_list_templates"] {
-            assert_eq!(
-                tool_call(&engine, outside, name, json!({}))["isError"],
-                false,
-                "{name} still covers everything"
-            );
-        }
+        assert_eq!(
+            tool_call(&engine, outside, "koma_list_templates", json!({}))["isError"],
+            false,
+            "koma_list_templates still covers everything"
+        );
     }
 
     #[test]
@@ -3618,10 +3590,13 @@ mod tests {
             project["labels"]
         );
 
-        // The first call on a computer that hasn't seen the project yet finds it too.
-        let fresh = Engine::open_in_memory().expect("engine");
-        let first = tool_payload(&tool_call(&fresh, &active, "koma_prime", json!({})));
-        assert_eq!(first["active_project"]["prefix"], "KOTO");
+        // Moving the folder (carrying `.koma`) auto-relinks on the next prime call.
+        let moved_active = dir.path().join("KotodamaMoved");
+        std::fs::rename(&active, &moved_active).expect("rename active");
+        let relinked = call(&moved_active, "koma_prime", json!({}));
+        assert_eq!(relinked["active_project"]["prefix"], "KOTO");
+        std::fs::rename(&moved_active, &active).expect("rename back");
+        let _ = call(&active, "koma_prime", json!({}));
 
         let with_projects = call(&active, "koma_prime", json!({ "include_projects": true }));
         let outside = call(dir.path(), "koma_prime", json!({}));

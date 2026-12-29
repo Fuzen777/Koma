@@ -15,6 +15,7 @@ function makeProject(uid: string, subprojects: SubprojectDef[] = []): ProjectSum
     next_id: 1,
     is_pinned: false,
     is_archived: false,
+    path_exists: true,
     last_branch: null,
     config: {
       schema_version: 1,
@@ -35,7 +36,6 @@ function makeProject(uid: string, subprojects: SubprojectDef[] = []): ProjectSum
     active_count: 0,
     agent_ready_count: 0,
     agent_unready_count: 0,
-    divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
     open_last_activity: null,

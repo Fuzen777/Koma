@@ -77,19 +77,20 @@ import {
   findTemplateForTaskType,
   resolveTaskTemplate,
 } from "./templateStructure"
-import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
-import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { StatusDef } from "./bindings/StatusDef"
 import type { StatusGroup } from "./bindings/StatusGroup"
-import type { SyncResolutionSummary } from "./bindings/SyncResolutionSummary"
 import type { TaskDetail } from "./bindings/TaskDetail"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskPreview } from "./bindings/TaskPreview"
 import type { TaskRecord } from "./bindings/TaskRecord"
-import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
+import type { ApplySmartRelinkItem } from "./bindings/ApplySmartRelinkItem"
+import type { ApplySmartRelinkResult } from "./bindings/ApplySmartRelinkResult"
+import type { LegacyTasksSummary } from "./bindings/LegacyTasksSummary"
+import type { RemoveLegacyTasksResult } from "./bindings/RemoveLegacyTasksResult"
+import type { SmartRelinkCandidate } from "./bindings/SmartRelinkCandidate"
 import { newTaskDefaults } from "./newTaskDefaults"
 
 function defaultStatuses(): StatusDef[] {
@@ -238,7 +239,6 @@ function initialSettings(): AppSettings {
     notification_show_countdown: true,
     notification_sound: false,
     notification_keep_history: true,
-    notify_sync_divergence: true,
     notify_review_ready: true,
     notify_work_complete: true,
     notify_work_complete_sound: true,
@@ -285,6 +285,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 4,
       is_pinned: false,
       is_archived: false,
+      path_exists: true,
     inheritance: "legacy",
       last_branch: "main",
       config: tsunConfig,
@@ -295,7 +296,6 @@ function initialProjects(): ProjectSummary[] {
       active_count: 0,
       agent_ready_count: 0,
       agent_unready_count: 0,
-      divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
     open_last_activity: null,
@@ -312,6 +312,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 8,
       is_pinned: false,
       is_archived: false,
+      path_exists: true,
     inheritance: "legacy",
       last_branch: "feat/gapless-eq",
       config: kotoConfig,
@@ -322,7 +323,6 @@ function initialProjects(): ProjectSummary[] {
       active_count: 1,
       agent_ready_count: 0,
       agent_unready_count: 0,
-      divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
     open_last_activity: null,
@@ -339,6 +339,7 @@ function initialProjects(): ProjectSummary[] {
       next_id: 3,
       is_pinned: true,
       is_archived: false,
+      path_exists: false,
     inheritance: "legacy",
       last_branch: "main",
       config: emodConfig,
@@ -349,7 +350,6 @@ function initialProjects(): ProjectSummary[] {
       active_count: 1,
       agent_ready_count: 0,
       agent_unready_count: 0,
-      divergence_count: 1,
       subproject_counts: [],
       last_activity: null,
       open_last_activity: null,
@@ -369,7 +369,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "review",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-001",
@@ -411,7 +410,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "active",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-002",
@@ -437,7 +435,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "triage",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-003",
@@ -464,7 +461,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "pending",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-004",
@@ -490,7 +486,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "parked",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-005",
@@ -516,7 +511,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "done",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-006",
@@ -545,7 +539,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Kotodama",
       project_prefix: "KOTO",
       status_group: "done",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "KOTO-007",
@@ -571,7 +564,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Tsundoku",
       project_prefix: "TSUN",
       status_group: "review",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "TSUN-001",
@@ -606,7 +598,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Tsundoku",
       project_prefix: "TSUN",
       status_group: "triage",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "TSUN-002",
@@ -633,7 +624,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Tsundoku",
       project_prefix: "TSUN",
       status_group: "done",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "TSUN-003",
@@ -659,7 +649,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Enshrouded Mods",
       project_prefix: "EMOD",
       status_group: "active",
-      sync_state: "diverged_repo_newer",
       task: {
         schema_version: 1,
         id: "EMOD-001",
@@ -685,7 +674,6 @@ function initialTasks(): TaskRecord[] {
       project_name: "Enshrouded Mods",
       project_prefix: "EMOD",
       status_group: "parked",
-      sync_state: "synced",
       task: {
         schema_version: 1,
         id: "EMOD-002",
@@ -753,7 +741,6 @@ function recalculateProjectCounts(): void {
     proj.active_count = work.filter((t) => t.status_group === "active").length
     proj.agent_ready_count = actionable.filter(isStandInAgentReady).length
     proj.agent_unready_count = actionable.length - proj.agent_ready_count
-    proj.divergence_count = owned.filter((t) => t.sync_state !== "synced").length
     const latestUpdated = (items: TaskRecord[]): string | null =>
       items.reduce<string | null>(
         (latest, t) =>
@@ -871,6 +858,7 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     next_id: 1,
     is_pinned: false,
     is_archived: false,
+    path_exists: true,
     inheritance: "legacy",
     last_branch: "main",
     config: makeProjectConfig(name, cleanPrefix, 1),
@@ -881,7 +869,6 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     active_count: 0,
     agent_ready_count: 0,
     agent_unready_count: 0,
-    divergence_count: 0,
     subproject_counts: [],
     last_activity: null,
     open_last_activity: null,
@@ -946,9 +933,7 @@ const STAND_IN_AGENTS_MD_BODY = [
   "- Sign comments and check runs with your model name, not your harness name (`Gemini`, not `Antigravity`). Include the version only if your system prompt or environment states it (`Claude Opus 5.6`); otherwise use the family name alone (`Claude`). Never guess a version.",
   "- Record your reasoning effort with each comment (`comment_reasoning_effort` on `koma_update_task`, `reasoning_effort` on `koma_add_comment`) only when your environment or system prompt states it. In Claude Code, run `echo $CLAUDE_EFFORT` in the Bash tool (the `koma` CLI reads it by itself there). Leave it out when unknown; never guess.",
   "- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.",
-  "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
-  "- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.",
-  "- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.",
+  "- Manage tasks, comments, checks, and release drafts only through Koma (MCP or CLI). Koma stores workspace data in its local SQLite database with automatic rolling backups.",
 ].join("\n")
 
 function appendStandInNotes(body: string, raw?: string): string {
@@ -1302,10 +1287,14 @@ export function standInPreviewDeleteSubproject(
       continue
     }
     total_tasks += 1
-    const ownPrefix = `.tasks/files/${row.task.id.toLowerCase()}/`
-    const hasOwnFiles = (row.task.files ?? []).some((f) =>
-      f.path.replaceAll("\\", "/").toLowerCase().startsWith(ownPrefix),
-    )
+    const lowerId = row.task.id.toLowerCase()
+    const hasOwnFiles = (row.task.files ?? []).some((f) => {
+      const normalized = f.path.replaceAll("\\", "/").toLowerCase()
+      return (
+        normalized.startsWith(`.koma-data/files/${lowerId}/`) ||
+        normalized.startsWith(`.tasks/files/${lowerId}/`)
+      )
+    })
     if (row.status_group === "done") {
       done_tasks += 1
       if (hasOwnFiles) {
@@ -1408,10 +1397,14 @@ export function standInDeleteSubproject(
       tasks_reassigned += 1
     } else {
       tasks_deleted += 1
-      const ownPrefix = `.tasks/files/${row.task.id.toLowerCase()}/`
-      const hasOwnFiles = (row.task.files ?? []).some((f) =>
-        f.path.replaceAll("\\", "/").toLowerCase().startsWith(ownPrefix),
-      )
+      const lowerId = row.task.id.toLowerCase()
+      const hasOwnFiles = (row.task.files ?? []).some((f) => {
+        const normalized = f.path.replaceAll("\\", "/").toLowerCase()
+        return (
+          normalized.startsWith(`.koma-data/files/${lowerId}/`) ||
+          normalized.startsWith(`.tasks/files/${lowerId}/`)
+        )
+      })
       if (input.tasks.delete_files && hasOwnFiles) {
         task_files_deleted += 1
       }
@@ -1771,7 +1764,6 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
     project_name: proj.name,
     project_prefix: proj.prefix,
     status_group: group,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id: `${proj.prefix}-${String(nextNum).padStart(3, "0")}`,
@@ -1958,7 +1950,7 @@ export function standInAddComment(
     let path = fileInput.path?.trim().replaceAll("\\", "/") ?? ""
     if (fileInput.new_file) {
       const name = fileInput.new_file.trim()
-      path = `.tasks/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
+      path = `.koma-data/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
     }
     if (!path) {
       throw new Error("Pass exactly one of path or new_file")
@@ -2396,7 +2388,7 @@ export function standInAddTaskFile(
   let path = input.path?.trim().replaceAll("\\", "/") ?? ""
   if (input.new_file) {
     const name = input.new_file.trim()
-    path = `.tasks/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
+    path = `.koma-data/files/${row.task.id}/${name.includes(".") ? name : `${name}.md`}`
   }
   if (!path) {
     throw new Error("Pass exactly one of path or new_file")
@@ -2584,67 +2576,71 @@ export function standInListTemplates(projectUid: string | null): Template[] {
   return structuredClone(merged)
 }
 
-export function standInScanProjectSync(projectUid: string): ProjectSyncStatus {
+let standInLegacyFolders: Array<{ project_uid: string; project_name: string; tasks_path: string }> = [
+  {
+    project_uid: TSUN_UID,
+    project_name: "Tsundoku",
+    tasks_path: "D:\\Projects\\Tsundoku\\.tasks",
+  },
+]
+
+export function standInRelinkProjectPath(projectUid: string, newPath: string): ProjectSummary {
   const proj = store.projects.find((p) => p.uid === projectUid)
   if (!proj) {
     throw new Error(`Project '${projectUid}' not found`)
   }
-  const diverged = store.tasks.filter(
-    (t) => t.project_uid === projectUid && t.sync_state !== "synced",
-  )
-  return {
-    project_uid: proj.uid,
-    project_name: proj.name,
-    current_branch: proj.last_branch,
-    last_synced_branch: proj.last_branch,
-    divergences: diverged.map((t) => ({
+  proj.path = newPath.trim()
+  proj.path_exists = true
+  return structuredClone(proj)
+}
+
+export function standInPreviewSmartRelink(
+  scanRoot: string | null,
+  onlyMissing: boolean,
+): SmartRelinkCandidate[] {
+  const root = scanRoot?.trim() || "D:\\Projects"
+  return store.projects
+    .filter((proj) => !onlyMissing || !proj.path_exists)
+    .map((proj) => ({
       project_uid: proj.uid,
-      task_id: t.task.id,
-      sync_state: t.sync_state,
-      db_hash: "standin-db",
-      disk_hash: "standin-disk",
-      last_synced_hash: "standin-base",
-      last_synced_branch: proj.last_branch,
-      current_branch: proj.last_branch,
-    })),
-    parse_warnings: [],
-  }
+      project_name: proj.name,
+      project_prefix: proj.prefix,
+      previous_path: proj.path,
+      path_exists: proj.path_exists,
+      matched_path: `${root}\\${proj.name}`,
+      match_kind: "tracker_uuid",
+      alternatives: [],
+    }))
 }
 
-export function standInSyncStatusAll(): ProjectSyncStatus[] {
-  return store.projects.map((p) => standInScanProjectSync(p.uid))
-}
-
-export function standInResolveTaskSync(
-  projectUid: string,
-  taskId: string,
-  _resolution: TaskSyncResolution,
-): ProjectSyncStatus {
-  const row = findStandInTask(taskId, projectUid)
-  row.sync_state = "synced"
-  recalculateProjectCounts()
-  return standInScanProjectSync(projectUid)
-}
-
-export function standInResolveProjectSync(
-  projectUid: string,
-  _direction: ProjectSyncDirection,
-): SyncResolutionSummary {
-  let resolvedCount = 0
-  for (const row of store.tasks) {
-    if (row.project_uid === projectUid && row.sync_state !== "synced") {
-      row.sync_state = "synced"
-      resolvedCount += 1
+export function standInApplySmartRelink(items: ApplySmartRelinkItem[]): ApplySmartRelinkResult {
+  let relinked_count = 0
+  for (const item of items) {
+    if (!item.new_path.trim()) {
+      continue
     }
+    standInRelinkProjectPath(item.project_uid, item.new_path)
+    relinked_count += 1
   }
-  recalculateProjectCounts()
   return {
-    project_uid: projectUid,
-    pushed_count: resolvedCount,
-    pulled_count: 0,
-    deleted_files_count: 0,
-    removed_db_count: 0,
-    remaining_divergences: 0,
+    relinked_count,
+    projects: standInListProjects(),
+  }
+}
+
+export function standInInspectLegacyTasksFolders(): LegacyTasksSummary {
+  return {
+    project_count: standInLegacyFolders.length,
+    projects: structuredClone(standInLegacyFolders),
+  }
+}
+
+export function standInRemoveLegacyTasksFolders(): RemoveLegacyTasksResult {
+  const removed_paths = standInLegacyFolders.map((entry) => entry.tasks_path)
+  standInLegacyFolders = []
+  return {
+    removed_count: removed_paths.length,
+    removed_paths,
   }
 }
 

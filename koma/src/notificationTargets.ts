@@ -2,22 +2,10 @@ import type { NotificationTarget } from "@fuzen/ui/core"
 import { SETTINGS_TABS, type SettingsTab } from "./navigation"
 
 export type NotificationRouteTarget =
-  | { kind: "divergence"; projectUid: string }
   | { kind: "project"; projectUid: string; subprojectId?: string }
   | { kind: "task"; taskId: string; projectUid?: string }
   | { kind: "whats-new" }
   | { kind: "settings"; tab?: SettingsTab }
-
-/** Builds a target that switches to a project and opens its Sync / Divergence modal. */
-export function divergenceNotificationTarget(
-  projectUid: string,
-  projectName: string,
-): NotificationTarget {
-  return {
-    id: `divergence:${projectUid}`,
-    label: projectName,
-  }
-}
 
 /** Builds a target that switches to a project (or one of its subprojects). */
 export function projectNotificationTarget(
@@ -66,10 +54,6 @@ export function parseNotificationTarget(
   if (rawId.startsWith("settings:")) {
     const tab = SETTINGS_TABS.find((entry) => entry === rawId.slice("settings:".length))
     return tab ? { kind: "settings", tab } : { kind: "settings" }
-  }
-  if (rawId.startsWith("divergence:")) {
-    const projectUid = rawId.slice("divergence:".length).trim()
-    return projectUid ? { kind: "divergence", projectUid } : null
   }
   if (rawId.startsWith("project:")) {
     const rest = rawId.slice("project:".length).trim()

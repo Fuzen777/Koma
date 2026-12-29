@@ -28,7 +28,6 @@ function makeTask(
     project_name: project_uid === "proj-2" ? "Beta" : "Alpha",
     project_prefix: project_uid === "proj-2" ? "BETA" : "ALPH",
     status_group: statusGroup,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

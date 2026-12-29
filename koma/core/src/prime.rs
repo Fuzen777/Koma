@@ -40,10 +40,10 @@ pub struct PrimeProjectEntry {
     pub prefix: String,
     /// The project's folder.
     pub path: String,
+    pub path_exists: bool,
     pub open_count: u32,
     pub review_count: u32,
     pub triage_count: u32,
-    pub divergence_count: u32,
     pub types: Vec<String>,
     pub labels: Vec<PrimeLabelEntry>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -75,6 +75,7 @@ pub struct CompactProjectEntry {
     pub prefix: String,
     /// The project's folder.
     pub path: String,
+    pub path_exists: bool,
     pub open_count: u32,
     pub triage_count: u32,
     pub pending_count: u32,
@@ -82,7 +83,6 @@ pub struct CompactProjectEntry {
     pub review_count: u32,
     pub agent_ready_count: u32,
     pub agent_unready_count: u32,
-    pub divergence_count: u32,
     pub is_pinned: bool,
     pub is_archived: bool,
     /// Subprojects that aren't archived.
@@ -97,6 +97,7 @@ impl From<&ProjectSummary> for CompactProjectEntry {
             name: summary.name.clone(),
             prefix: summary.prefix.clone(),
             path: summary.path.clone(),
+            path_exists: summary.path_exists,
             open_count: summary.open_count,
             triage_count: summary.triage_count,
             pending_count: summary.pending_count,
@@ -104,7 +105,6 @@ impl From<&ProjectSummary> for CompactProjectEntry {
             review_count: summary.review_count,
             agent_ready_count: summary.agent_ready_count,
             agent_unready_count: summary.agent_unready_count,
-            divergence_count: summary.divergence_count,
             is_pinned: summary.is_pinned,
             is_archived: summary.is_archived,
             subprojects: summary
@@ -175,10 +175,10 @@ pub fn build_prime(
             name: summary.name.clone(),
             prefix: summary.prefix.clone(),
             path: summary.path.clone(),
+            path_exists: summary.path_exists,
             open_count: summary.open_count,
             review_count: summary.review_count,
             triage_count: summary.triage_count,
-            divergence_count: summary.divergence_count,
             types: summary.config.types.iter().map(|t| t.id.clone()).collect(),
             labels: summary
                 .config
@@ -216,13 +216,8 @@ pub fn build_prime(
     let mut text = String::from("# Koma Agent Context\n\n");
     if let Some(active) = &active_entry {
         text.push_str(&format!(
-            "Active Project: {} (prefix: {})\nCounts: {} open, {} triage, {} review, {} diverged\n",
-            active.name,
-            active.prefix,
-            active.open_count,
-            active.triage_count,
-            active.review_count,
-            active.divergence_count
+            "Active Project: {} (prefix: {})\nCounts: {} open, {} triage, {} review\n",
+            active.name, active.prefix, active.open_count, active.triage_count, active.review_count
         ));
         text.push_str(&format!("Valid Types: {}\n", active.types.join(", ")));
         if !active.template_headings.is_empty() {
@@ -269,8 +264,8 @@ pub fn build_prime(
         text.push_str(&format!("Tracked Projects: {}\n", visible.len()));
         for proj in visible {
             text.push_str(&format!(
-                "- {} [{}]: {} open, {} review, {} diverged\n",
-                proj.name, proj.prefix, proj.open_count, proj.review_count, proj.divergence_count
+                "- {} [{}]: {} open, {} review\n",
+                proj.name, proj.prefix, proj.open_count, proj.review_count
             ));
         }
         text.push('\n');
@@ -278,10 +273,10 @@ pub fn build_prime(
 
     text.push_str("Workflow Rules:\n");
     text.push_str("1. Prefer MCP when connected (`koma_prime`, `koma_ready_tasks`), and fall back to CLI (`koma ready --json`) otherwise.\n");
-    text.push_str("2. Never silently overwrite `.tasks/*.json` manually when updating status; use MCP tools or `koma update` / `koma comment`.\n");
+    text.push_str("2. Change tasks, comments, checks, and releases strictly through Koma MCP tools or the `koma` CLI (`koma.db` is the sole source of truth).\n");
     text.push_str("3. Record progress in agent comments (`koma_update_task` with `comment`, or `koma_add_comment` / `koma comment`) instead of mutating task descriptions, and sign them with your model name (never your harness name; add the version only if your environment states it) and your reasoning effort when your environment states it (never guessed).\n");
     text.push_str("4. Move tasks into a `review` semantic status when work is ready for human sign-off, rather than straight to `done` unless asked, and set a user-facing `changelog_entry` (leave empty for chores) plus optional kebab-case Lucide `changelog_icon` (e.g. `app-window`); create structured manual checks with `koma_create_check` (`sections: { main, sub }` with optional subheaders & inline `expected`, plus initial `run` evidence) and revise them with `koma_update_check`.\n");
-    text.push_str("5. Commit only .tasks/ files for tasks you worked on (never unready triage/pending drafts without agent-ready), and check all staged files (code, docs, .tasks/, attachments) for secrets or identifying local info before committing—if found in .tasks/, update via Koma or leave unstaged and inform the user.\n");
+    text.push_str("5. Before committing, check all staged files (code, docs, and attachments) for secrets or identifying local info (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders.\n");
 
     let listed_projects = (include_projects || active_entry.is_none()).then(|| {
         projects
@@ -298,8 +293,7 @@ pub fn build_prime(
             "Fetch full task context and `@ID-###` mentions with `koma_get_task` (or `koma show <ID> --json`).",
             "Update tasks and log agent notes in one call via `koma_update_task` with `comment` (or `koma_add_comment` / `koma comment`), signed with your model name (never your harness name; add the version only if your environment states it) and your reasoning effort when your environment states it (never guessed).",
             "Create structured manual checks (`sections.main` / `sections.sub` with optional subheaders & inline `expected`) and initial agent evidence via `koma_create_check` (revise with `koma_update_check`).",
-            "Verify branch consistency anytime with `koma_sync_status` (or `koma sync-status --json`).",
-            "Commit only `.tasks/` files for worked-on tasks (never unready drafts) and check all staged files for secrets or identifying local info; if found in `.tasks/`, update via Koma or leave unstaged and inform the user.",
+            "Before committing, check all staged files (code, docs, and attachments) for secrets or identifying local info and replace with repo-relative paths or placeholders.",
         ],
         mcp_tools: MCP_TOOL_NAMES.to_vec(),
     };

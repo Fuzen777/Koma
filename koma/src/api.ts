@@ -52,15 +52,11 @@ import type { SaveReleaseDraftInput } from "./bindings/SaveReleaseDraftInput"
 import type { UpdatePublishedReleaseInput } from "./bindings/UpdatePublishedReleaseInput"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { SubprojectDeletePreview } from "./bindings/SubprojectDeletePreview"
-import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
-import type { ProjectSyncStatus } from "./bindings/ProjectSyncStatus"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
-import type { SyncResolutionSummary } from "./bindings/SyncResolutionSummary"
 import type { TaskDetail } from "./bindings/TaskDetail"
 import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
-import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateMode } from "./bindings/UpdateMode"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
@@ -72,6 +68,11 @@ import type { RestoreBackupInput } from "./bindings/RestoreBackupInput"
 import type { RestoreBackupReport } from "./bindings/RestoreBackupReport"
 import type { RestoreInspection } from "./bindings/RestoreInspection"
 import type { UpdateBackupSettingsInput } from "./bindings/UpdateBackupSettingsInput"
+import type { ApplySmartRelinkItem } from "./bindings/ApplySmartRelinkItem"
+import type { ApplySmartRelinkResult } from "./bindings/ApplySmartRelinkResult"
+import type { LegacyTasksSummary } from "./bindings/LegacyTasksSummary"
+import type { RemoveLegacyTasksResult } from "./bindings/RemoveLegacyTasksResult"
+import type { SmartRelinkCandidate } from "./bindings/SmartRelinkCandidate"
 import {
   standInAddComment,
   standInCleanupUnusedProjectIcons,
@@ -136,11 +137,7 @@ import {
   standInApplyInheritanceReview,
   standInWriteAgentsMd,
   standInReorderTask,
-  standInResolveProjectSync,
-  standInResolveTaskSync,
   standInSaveSettings,
-  standInScanProjectSync,
-  standInSyncStatusAll,
   standInUpdateProjectConfig,
   standInUpdateTask,
   standInGetBackupStatus,
@@ -149,10 +146,14 @@ import {
   standInInspectRestorePoints,
   standInRestoreBackup,
   standInResolveBackupConflict,
+  standInRelinkProjectPath,
+  standInPreviewSmartRelink,
+  standInApplySmartRelink,
+  standInInspectLegacyTasksFolders,
+  standInRemoveLegacyTasksFolders,
 } from "./standIns"
 
 export const EVENT_TASKS_CHANGED = "koma://tasks-changed"
-export const EVENT_DIVERGENCE_CHANGED = "koma://divergence-changed"
 export const EVENT_PROJECTS_CHANGED = "koma://projects-changed"
 export const EVENT_TRAY_NEW_TASK = "koma://tray-new-task"
 export const EVENT_THEME_CHANGED = "koma://theme-changed"
@@ -168,7 +169,6 @@ export interface WorkCycleNotificationEvent {
 
 export interface KomaEventHandlers {
   onTasksChanged?: (event: WatchEvent) => void
-  onDivergenceChanged?: (event: WatchEvent) => void
   onProjectsChanged?: (event: WatchEvent) => void
   onTrayNewTask?: () => void
   onWorkCycleNotify?: (event: WorkCycleNotificationEvent) => void
@@ -1128,39 +1128,50 @@ export async function deleteProjectTemplate(
   return invoke<ProjectSummary>("delete_project_template", { projectUid, templateId })
 }
 
-export async function scanProjectSync(projectUid: string): Promise<ProjectSyncStatus> {
-  if (!isTauri()) {
-    return standInScanProjectSync(projectUid)
-  }
-  return invoke<ProjectSyncStatus>("scan_project_sync", { projectUid })
-}
-
-export async function syncStatusAll(): Promise<ProjectSyncStatus[]> {
-  if (!isTauri()) {
-    return standInSyncStatusAll()
-  }
-  return invoke<ProjectSyncStatus[]>("sync_status_all")
-}
-
-export async function resolveTaskSync(
+export async function relinkProjectPath(
   projectUid: string,
-  taskId: string,
-  resolution: TaskSyncResolution,
-): Promise<ProjectSyncStatus> {
+  newPath: string,
+): Promise<ProjectSummary> {
   if (!isTauri()) {
-    return standInResolveTaskSync(projectUid, taskId, resolution)
+    return standInRelinkProjectPath(projectUid, newPath)
   }
-  return invoke<ProjectSyncStatus>("resolve_task_sync", { projectUid, taskId, resolution })
+  return invoke<ProjectSummary>("relink_project_path", { projectUid, newPath })
 }
 
-export async function resolveProjectSync(
-  projectUid: string,
-  direction: ProjectSyncDirection,
-): Promise<SyncResolutionSummary> {
+export async function previewSmartRelink(
+  scanRoot: string | null = null,
+  onlyMissing = true,
+): Promise<SmartRelinkCandidate[]> {
   if (!isTauri()) {
-    return standInResolveProjectSync(projectUid, direction)
+    return standInPreviewSmartRelink(scanRoot, onlyMissing)
   }
-  return invoke<SyncResolutionSummary>("resolve_project_sync", { projectUid, direction })
+  return invoke<SmartRelinkCandidate[]>("preview_smart_relink", {
+    scanRoot: scanRoot ?? null,
+    onlyMissing,
+  })
+}
+
+export async function applySmartRelink(
+  items: ApplySmartRelinkItem[],
+): Promise<ApplySmartRelinkResult> {
+  if (!isTauri()) {
+    return standInApplySmartRelink(items)
+  }
+  return invoke<ApplySmartRelinkResult>("apply_smart_relink", { items })
+}
+
+export async function inspectLegacyTasksFolders(): Promise<LegacyTasksSummary> {
+  if (!isTauri()) {
+    return standInInspectLegacyTasksFolders()
+  }
+  return invoke<LegacyTasksSummary>("inspect_legacy_tasks_folders")
+}
+
+export async function removeLegacyTasksFolders(): Promise<RemoveLegacyTasksResult> {
+  if (!isTauri()) {
+    return standInRemoveLegacyTasksFolders()
+  }
+  return invoke<RemoveLegacyTasksResult>("remove_legacy_tasks_folders")
 }
 
 export async function getBackupStatus(): Promise<BackupStatus> {
@@ -1225,12 +1236,6 @@ export async function subscribeKomaEvents(
   if (handlers.onTasksChanged) {
     const cb = handlers.onTasksChanged
     unlisteners.push(await listen<WatchEvent>(EVENT_TASKS_CHANGED, (evt) => cb(evt.payload)))
-  }
-  if (handlers.onDivergenceChanged) {
-    const cb = handlers.onDivergenceChanged
-    unlisteners.push(
-      await listen<WatchEvent>(EVENT_DIVERGENCE_CHANGED, (evt) => cb(evt.payload)),
-    )
   }
   if (handlers.onProjectsChanged) {
     const cb = handlers.onProjectsChanged

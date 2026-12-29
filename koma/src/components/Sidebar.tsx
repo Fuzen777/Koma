@@ -402,13 +402,12 @@ function SidebarProjectButton({
 
           {!collapsed ? (
             <span className="flex shrink-0 items-center gap-1">
-              {project.divergence_count > 0 ? (
+              {!project.path_exists ? (
                 <span
-                  title={strings.sidebar.divergenceBadgeTitle}
-                  className="tabular-nums flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[10px] leading-none font-medium text-warning"
+                  title={strings.sidebar.missingFolderBadgeTitle}
+                  className="flex items-center rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-warning"
                 >
                   <AlertTriangle className="size-2.5" aria-hidden="true" />
-                  <AnimatedCount value={project.divergence_count} />
                 </span>
               ) : null}
               <WaitingChecksBadge count={waitingChecks} />

@@ -14,7 +14,6 @@ function record(
     project_name: "Kotodama",
     project_prefix: "KOTO",
     status_group: "pending",
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

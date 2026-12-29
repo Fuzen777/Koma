@@ -15,7 +15,6 @@ function makeTask(id: string, statusGroup: TaskRecord["status_group"], labels: s
     project_name: "Koma",
     project_prefix: "KOMA",
     status_group: statusGroup,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

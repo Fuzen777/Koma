@@ -119,7 +119,7 @@ When the queue finishes or the user stops early, summarize in numbered bullets:
 ## Guardrails
 
 - **Never write code or move tasks to `In Progress`**: This skill prepares the backlog; implementation is a separate, explicitly-authorized step.
-- **Never overwrite `description` or edit `.tasks/` files by hand**: Descriptions are the user's original record, and manual edits desync Koma's SQLite index. (Tightening a vague `title` via `koma_update_task` is allowed and encouraged when the grill clarifies what the task is about.)
+- **Never overwrite `description` or bypass Koma's tools**: Descriptions are the user's original record, and Koma's SQLite database is the sole source of truth. (Tightening a vague `title` via `koma_update_task` is allowed and encouraged when the grill clarifies what the task is about.)
 - **Never ask what code, docs, attached files, or comments already answer**: Grounding keeps interviews short and prevents question fatigue.
 - **Never add `agent-ready` while product/UX forks remain open**: Premature readiness forces the implementing agent to guess.
 - **Stop after at most two question rounds per task**: Spiraling questions rarely converge; save partial decisions without `agent-ready` or offer to park/spike instead.

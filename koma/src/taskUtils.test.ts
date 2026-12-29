@@ -47,7 +47,6 @@ function makeTaskRecord(overrides: {
     project_name: overrides.projectUid === "proj-b" ? "Tsundoku" : "Kotodama",
     project_prefix: overrides.projectUid === "proj-b" ? "TSUN" : "KOTO",
     status_group: group,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id: overrides.id,

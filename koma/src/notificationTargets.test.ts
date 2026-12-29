@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  divergenceNotificationTarget,
   parseNotificationTarget,
   projectNotificationTarget,
   settingsNotificationTarget,
@@ -9,15 +8,6 @@ import {
 } from "./notificationTargets"
 
 describe("notificationTargets", () => {
-  it("round-trips divergence targets", () => {
-    const target = divergenceNotificationTarget("proj-123", "Koma")
-    expect(target).toEqual({ id: "divergence:proj-123", label: "Koma" })
-    expect(parseNotificationTarget(target)).toEqual({
-      kind: "divergence",
-      projectUid: "proj-123",
-    })
-  })
-
   it("round-trips project and subproject targets", () => {
     expect(parseNotificationTarget(projectNotificationTarget("proj-1", "Koma"))).toEqual({
       kind: "project",
@@ -69,7 +59,6 @@ describe("notificationTargets", () => {
     expect(parseNotificationTarget(null)).toBeNull()
     expect(parseNotificationTarget(undefined)).toBeNull()
     expect(parseNotificationTarget({ id: "", label: "Empty" })).toBeNull()
-    expect(parseNotificationTarget({ id: "divergence:", label: "No UID" })).toBeNull()
     expect(parseNotificationTarget({ id: "project:   ", label: "Blank" })).toBeNull()
     expect(parseNotificationTarget({ id: "task:proj-1/", label: "No Task" })).toBeNull()
     expect(parseNotificationTarget({ id: "unknown:123", label: "Other" })).toBeNull()

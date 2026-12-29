@@ -1,6 +1,7 @@
-//! Filesystem watcher with self-write suppression and debounced external change notifications.
+//! Lightweight local `data_dir` watcher monitoring SQLite's `PRAGMA data_version` for external
+//! CLI/MCP writes and `<data_dir>/signals/` for work-cycle completion alerts.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -12,56 +13,11 @@ use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
-use crate::files::TASKS_DIR_NAME;
 use crate::model::WatchEvent;
 use crate::signals::{NotifySignal, is_signal_file, signals_dir};
 
-pub const DEFAULT_SUPPRESSION_TTL: Duration = Duration::from_millis(500);
-pub const DEFAULT_DEBOUNCE_WINDOW: Duration = Duration::from_millis(150);
-
-/// Tracks recent internal file writes so Windows `notify` echoes do not trigger false external divergences.
-#[derive(Debug)]
-pub struct SelfWriteGuard {
-    ttl: Duration,
-    entries: Mutex<HashMap<String, Instant>>,
-}
-
-impl Default for SelfWriteGuard {
-    fn default() -> Self {
-        Self::new(DEFAULT_SUPPRESSION_TTL)
-    }
-}
-
-impl SelfWriteGuard {
-    pub fn new(ttl: Duration) -> Self {
-        Self {
-            ttl,
-            entries: Mutex::new(HashMap::new()),
-        }
-    }
-
-    /// Marks `path` as written internally right before modifying disk.
-    pub fn record_write(&self, path: &Path) {
-        let key = normalize_path_key(path);
-        let expiry = Instant::now() + self.ttl;
-        if let Ok(mut map) = self.entries.lock() {
-            let now = Instant::now();
-            map.retain(|_, exp| *exp > now);
-            map.insert(key, expiry);
-        }
-    }
-
-    /// Returns `true` if `path` was written internally within the suppression window.
-    pub fn is_suppressed(&self, path: &Path) -> bool {
-        let key = normalize_path_key(path);
-        if let Ok(mut map) = self.entries.lock() {
-            let now = Instant::now();
-            map.retain(|_, exp| *exp > now);
-            return map.get(&key).is_some_and(|exp| *exp > now);
-        }
-        false
-    }
-}
+pub const DEFAULT_DEBOUNCE_WINDOW: Duration = Duration::from_millis(120);
+const DATA_VERSION_POLL_INTERVAL: Duration = Duration::from_millis(1500);
 
 /// Normalizes paths across Windows `\\?\` canonical prefixes and slash/casing differences.
 pub fn normalize_path_key(path: &Path) -> String {
@@ -100,7 +56,8 @@ enum WorkerMsg {
 pub type WatchCallback = Arc<dyn Fn(WatchEvent) + Send + Sync>;
 pub type SignalCallback = Arc<dyn Fn(NotifySignal) + Send + Sync>;
 
-/// Debounced directory watcher keeping registered `.tasks/` workspaces synchronized with the UI.
+/// Watches Koma's local `data_dir` (`koma.db` / `-wal` + `signals/`) so external MCP/CLI mutations
+/// refresh the open desktop UI immediately without watching any project folders.
 pub struct WorkspaceWatcher {
     _watcher: Mutex<RecommendedWatcher>,
     watched_paths: Mutex<HashSet<PathBuf>>,
@@ -109,95 +66,86 @@ pub struct WorkspaceWatcher {
 }
 
 impl WorkspaceWatcher {
-    /// Starts the background watcher and debounce worker bound to `engine`.
+    /// Starts watching `engine.data_dir()` with default debounce.
     pub fn start(engine: Arc<Engine>, callback: WatchCallback) -> KomaResult<Self> {
-        Self::start_with_signals(engine, callback, None)
+        Self::start_with_debounce(engine, DEFAULT_DEBOUNCE_WINDOW, callback, None)
     }
 
-    /// Starts the background watcher with an optional callback for `<data_dir>/signals/` alerts.
+    /// Starts watching `engine.data_dir()` and `<data_dir>/signals/` for work-cycle notifications.
     pub fn start_with_signals(
         engine: Arc<Engine>,
         callback: WatchCallback,
         signal_callback: Option<SignalCallback>,
     ) -> KomaResult<Self> {
-        let (tx, rx) = mpsc::channel::<WorkerMsg>();
-        let tx_notify = tx.clone();
+        Self::start_with_debounce(engine, DEFAULT_DEBOUNCE_WINDOW, callback, signal_callback)
+    }
 
-        let watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
+    pub fn start_with_debounce(
+        engine: Arc<Engine>,
+        debounce: Duration,
+        callback: WatchCallback,
+        signal_callback: Option<SignalCallback>,
+    ) -> KomaResult<Self> {
+        let (tx, rx) = mpsc::channel::<WorkerMsg>();
+        let event_tx = tx.clone();
+
+        let raw_watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
             if let Ok(event) = res {
-                let _ = tx_notify.send(WorkerMsg::FsEvent(event));
+                let _ = event_tx.send(WorkerMsg::FsEvent(event));
             }
         })
         .map_err(|err| KomaError::Io(std::io::Error::other(err.to_string())))?;
 
-        let worker_engine = Arc::clone(&engine);
-        let worker = thread::spawn(move || {
-            run_debounce_loop(
-                rx,
-                &worker_engine,
-                &callback,
-                signal_callback.as_ref(),
-                DEFAULT_DEBOUNCE_WINDOW,
-            );
-        });
-
-        let instance = Self {
-            _watcher: Mutex::new(watcher),
+        let mut instance = Self {
+            _watcher: Mutex::new(raw_watcher),
             watched_paths: Mutex::new(HashSet::new()),
             tx,
-            worker: Some(worker),
+            worker: None,
         };
         instance.sync_watches(&engine)?;
+
+        let worker_engine = Arc::clone(&engine);
+        let handle = thread::spawn(move || {
+            run_worker_loop(
+                rx,
+                &worker_engine,
+                debounce,
+                &callback,
+                signal_callback.as_ref(),
+            );
+        });
+        instance.worker = Some(handle);
+
         Ok(instance)
     }
 
-    /// Registers directory `path` with the underlying `notify` watcher if not already watched.
-    pub fn watch_path(&self, path: &Path, recursive: RecursiveMode) -> KomaResult<()> {
-        if !path.exists() {
+    /// Ensures Koma's local `data_dir` and `<data_dir>/signals/` are watched.
+    pub fn sync_watches(&self, engine: &Engine) -> KomaResult<()> {
+        let Some(data_dir) = engine.data_dir() else {
             return Ok(());
-        }
-        let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let mut set = self
-            .watched_paths
-            .lock()
-            .map_err(|_| KomaError::Conflict("Watcher state mutex poisoned".to_string()))?;
-        if set.contains(&canon) {
-            return Ok(());
-        }
+        };
+        let _ = fs::create_dir_all(data_dir);
+        let sig_dir = signals_dir(data_dir);
+        let _ = fs::create_dir_all(&sig_dir);
+
         let mut watcher = self
             ._watcher
             .lock()
             .map_err(|_| KomaError::Conflict("Watcher mutex poisoned".to_string()))?;
-        watcher
-            .watch(&canon, recursive)
-            .map_err(|err| KomaError::Io(std::io::Error::other(err.to_string())))?;
-        set.insert(canon);
-        Ok(())
-    }
+        let mut tracked = self
+            .watched_paths
+            .lock()
+            .map_err(|_| KomaError::Conflict("Watcher set poisoned".to_string()))?;
 
-    /// Ensures all registered projects' `.tasks/` folders and watched parent roots are watched.
-    pub fn sync_watches(&self, engine: &Engine) -> KomaResult<()> {
-        let projects = engine.db().list_projects()?;
-        for proj in projects {
-            let tasks_dir = Path::new(&proj.path).join(TASKS_DIR_NAME);
-            if tasks_dir.is_dir() {
-                self.watch_path(&tasks_dir, RecursiveMode::NonRecursive)?;
-            } else if Path::new(&proj.path).is_dir() {
-                self.watch_path(Path::new(&proj.path), RecursiveMode::NonRecursive)?;
+        for target in [data_dir.to_path_buf(), sig_dir] {
+            if !target.exists() {
+                continue;
             }
-        }
-        let settings = engine.db().load_settings()?;
-        for root in settings.watched_roots {
-            let root_path = PathBuf::from(root);
-            if root_path.is_dir() {
-                self.watch_path(&root_path, RecursiveMode::Recursive)?;
-            }
-        }
-        if let Some(data_dir) = engine.data_dir() {
-            let sig_dir = signals_dir(data_dir);
-            let _ = fs::create_dir_all(&sig_dir);
-            if sig_dir.is_dir() {
-                self.watch_path(&sig_dir, RecursiveMode::NonRecursive)?;
+            let canon = fs::canonicalize(&target).unwrap_or(target);
+            if !tracked.contains(&canon)
+                && watcher.watch(&canon, RecursiveMode::NonRecursive).is_ok()
+            {
+                tracked.insert(canon);
             }
         }
         Ok(())
@@ -213,155 +161,90 @@ impl Drop for WorkspaceWatcher {
     }
 }
 
-fn run_debounce_loop(
+fn is_db_touch_path(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|name| {
+            let lower = name.to_ascii_lowercase();
+            lower == "koma.db" || lower == "koma.db-wal" || lower == "koma.db-journal"
+        })
+}
+
+fn run_worker_loop(
     rx: mpsc::Receiver<WorkerMsg>,
     engine: &Engine,
+    debounce: Duration,
     callback: &WatchCallback,
     signal_callback: Option<&SignalCallback>,
-    debounce: Duration,
 ) {
-    let mut dirty_paths: Vec<PathBuf> = Vec::new();
-    let mut last_event_at: Option<Instant> = None;
-    let mut signals_dirty = false;
+    let mut last_data_version = engine.db().data_version().unwrap_or(0);
+    let mut last_db_touch: Option<Instant> = None;
     let mut last_signal_at: Option<Instant> = None;
-    let sig_dir = engine.data_dir().map(signals_dir);
+    let mut last_poll_at = Instant::now();
+
+    let check_and_emit_db_change = |last_ver: &mut i64| {
+        if let Ok(current_ver) = engine.db().data_version()
+            && current_ver != *last_ver
+        {
+            *last_ver = current_ver;
+            callback(WatchEvent {
+                project_uid: String::new(),
+                task_ids: Vec::new(),
+                projects_changed: true,
+            });
+        }
+    };
 
     loop {
-        match rx.recv_timeout(Duration::from_millis(40)) {
+        let timeout = match (last_db_touch, last_signal_at) {
+            (Some(_), _) | (_, Some(_)) => Duration::from_millis(35),
+            (None, None) => Duration::from_millis(350),
+        };
+
+        match rx.recv_timeout(timeout) {
             Ok(WorkerMsg::Stop) => break,
             Ok(WorkerMsg::FsEvent(event)) => {
                 if matches!(event.kind, EventKind::Access(_)) {
                     continue;
                 }
-                let mut accepted = false;
+                let sig_dir = engine.data_dir().map(signals_dir);
                 for path in event.paths {
-                    if let Some(dir) = sig_dir.as_deref()
-                        && is_signal_file(&path, dir)
+                    if sig_dir
+                        .as_deref()
+                        .is_some_and(|dir| is_signal_file(&path, dir))
                     {
-                        signals_dirty = true;
                         last_signal_at = Some(Instant::now());
-                        continue;
+                    } else if is_db_touch_path(&path) {
+                        last_db_touch = Some(Instant::now());
                     }
-                    if is_relevant_path(&path) && !engine.self_writes().is_suppressed(&path) {
-                        dirty_paths.push(path);
-                        accepted = true;
-                    }
-                }
-                if accepted {
-                    last_event_at = Some(Instant::now());
                 }
             }
-            Err(RecvTimeoutError::Timeout) => {
-                if signals_dirty
-                    && let Some(ts) = last_signal_at
-                    && ts.elapsed() >= Duration::from_millis(50)
-                {
-                    signals_dirty = false;
-                    last_signal_at = None;
-                    if let Some(cb) = signal_callback
-                        && let Ok(signals) = engine.drain_notify_signals()
-                    {
-                        for signal in signals {
-                            cb(signal);
-                        }
-                    }
-                }
-                if let Some(ts) = last_event_at
-                    && ts.elapsed() >= debounce
-                    && !dirty_paths.is_empty()
-                {
-                    let batch = std::mem::take(&mut dirty_paths);
-                    last_event_at = None;
-                    process_dirty_batch(batch, engine, callback);
-                }
-            }
+            Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
-    }
-}
 
-fn is_relevant_path(path: &Path) -> bool {
-    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-        return false;
-    };
-    let in_tasks_dir = path
-        .parent()
-        .and_then(|p| p.file_name())
-        .and_then(|n| n.to_str())
-        .is_some_and(|parent| parent == TASKS_DIR_NAME);
-
-    if in_tasks_dir {
-        return !name.starts_with('.')
-            && path
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"));
-    }
-
-    name == TASKS_DIR_NAME || name.eq_ignore_ascii_case("project.json")
-}
-
-fn process_dirty_batch(batch: Vec<PathBuf>, engine: &Engine, callback: &WatchCallback) {
-    let mut normalized_paths = Vec::with_capacity(batch.len());
-    let mut maybe_new_project = false;
-
-    for path in &batch {
-        if path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.eq_ignore_ascii_case("project.json"))
+        if let Some(ts) = last_signal_at
+            && ts.elapsed() >= Duration::from_millis(60)
         {
-            maybe_new_project = true;
-        }
-        normalized_paths.push(normalize_path_key(path));
-    }
-
-    let mut projects_changed = false;
-    if maybe_new_project && engine.scan_watched_roots_and_register().is_ok() {
-        projects_changed = true;
-    }
-
-    let Ok(projects) = engine.db().list_projects() else {
-        return;
-    };
-
-    let mut affected_projects: HashMap<String, HashSet<String>> = HashMap::new();
-    for dirty in &normalized_paths {
-        for proj in &projects {
-            let proj_tasks_dir = normalize_path_key(&Path::new(&proj.path).join(TASKS_DIR_NAME));
-            if dirty.starts_with(&proj_tasks_dir)
-                || dirty == &normalize_path_key(Path::new(&proj.path))
+            last_signal_at = None;
+            if let Some(cb) = signal_callback
+                && let Ok(signals) = engine.drain_notify_signals()
             {
-                let entry = affected_projects.entry(proj.uid.clone()).or_default();
-                if let Some(stem) = Path::new(dirty).file_stem().and_then(|s| s.to_str())
-                    && !stem.eq_ignore_ascii_case("project")
-                {
-                    entry.insert(stem.to_string());
+                for signal in signals {
+                    cb(signal);
                 }
             }
         }
-    }
 
-    if affected_projects.is_empty() && projects_changed {
-        callback(WatchEvent {
-            project_uid: String::new(),
-            task_ids: Vec::new(),
-            has_divergence: false,
-            projects_changed: true,
-        });
-        return;
-    }
-
-    for (project_uid, task_ids) in affected_projects {
-        if let Ok(sync_status) = engine.scan_project_sync(&project_uid) {
-            let mut ids: Vec<String> = task_ids.into_iter().collect();
-            ids.sort();
-            callback(WatchEvent {
-                project_uid,
-                task_ids: ids,
-                has_divergence: !sync_status.divergences.is_empty(),
-                projects_changed,
-            });
+        if let Some(ts) = last_db_touch
+            && ts.elapsed() >= debounce
+        {
+            last_db_touch = None;
+            check_and_emit_db_change(&mut last_data_version);
+            last_poll_at = Instant::now();
+        } else if last_poll_at.elapsed() >= DATA_VERSION_POLL_INTERVAL {
+            last_poll_at = Instant::now();
+            check_and_emit_db_change(&mut last_data_version);
         }
     }
 }
@@ -373,81 +256,61 @@ mod tests {
     use tempfile::TempDir;
 
     #[test]
-    fn self_write_guard_suppresses_recent_writes_and_expires() {
-        let guard = SelfWriteGuard::new(Duration::from_millis(80));
-        let path = PathBuf::from(r"C:\Temp\Koma\.tasks\KOTO-001.json");
-        assert!(!guard.is_suppressed(&path));
-
-        guard.record_write(&path);
-        assert!(guard.is_suppressed(&path));
-
-        thread::sleep(Duration::from_millis(120));
-        assert!(!guard.is_suppressed(&path));
-    }
-
-    #[test]
-    fn workspace_watcher_ignores_self_writes_and_emits_on_external_edits() {
+    fn watcher_ignores_same_engine_writes_and_emits_on_external_process_sqlite_commits() {
         let temp = TempDir::new().unwrap();
         let db_path = temp.path().join("koma.db");
         let proj_dir = temp.path().join("Kotodama");
-        let engine = Arc::new(Engine::open(&db_path).unwrap());
-        let project = engine.init_project(&proj_dir, "Kotodama", "KOTO").unwrap();
+        let ui_engine = Arc::new(Engine::open(&db_path).unwrap());
+        let project = ui_engine
+            .init_project(&proj_dir, "Kotodama", "KOTO")
+            .unwrap();
 
         let event_count = Arc::new(AtomicUsize::new(0));
-        let last_event = Arc::new(Mutex::new(None::<WatchEvent>));
         let count_ref = Arc::clone(&event_count);
-        let last_ref = Arc::clone(&last_event);
 
         let watcher = WorkspaceWatcher::start(
-            Arc::clone(&engine),
-            Arc::new(move |ev| {
+            Arc::clone(&ui_engine),
+            Arc::new(move |_| {
                 count_ref.fetch_add(1, Ordering::SeqCst);
-                if let Ok(mut guard) = last_ref.lock() {
-                    *guard = Some(ev);
-                }
             }),
         )
         .unwrap();
 
-        // Give Windows ReadDirectoryChangesW a brief moment to settle.
-        thread::sleep(Duration::from_millis(150));
+        thread::sleep(Duration::from_millis(120));
 
-        // Internal write through Engine must be suppressed by SelfWriteGuard.
-        let created = engine
+        // Same-engine mutation does NOT increment SQLite `PRAGMA data_version` on `ui_engine`.
+        ui_engine
             .create_task(crate::model::CreateTaskInput {
                 project_uid: project.uid.clone(),
-                title: "Internal task".to_string(),
+                title: "UI task".to_string(),
                 ..Default::default()
             })
             .unwrap();
-        thread::sleep(Duration::from_millis(350));
+        thread::sleep(Duration::from_millis(250));
         assert_eq!(event_count.load(Ordering::SeqCst), 0);
 
-        //Wait past suppression TTL, then modify task JSON externally.
-        thread::sleep(Duration::from_millis(300));
-        let task_path = proj_dir
-            .join(TASKS_DIR_NAME)
-            .join(format!("{}.json", created.task.id));
-        let mut modified = created.task.clone();
-        modified.title = "Edited externally".to_string();
-        let json = crate::files::canonical_task_json(&modified).unwrap();
-        fs::write(&task_path, json).unwrap();
+        // External `koma mcp` engine committing to the same `koma.db` increments `data_version` and triggers refresh!
+        let mcp_engine = Engine::open(&db_path).unwrap();
+        mcp_engine
+            .create_task(crate::model::CreateTaskInput {
+                project_uid: project.uid,
+                title: "External MCP task".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
 
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
             if event_count.load(Ordering::SeqCst) > 0 {
                 break;
             }
-            thread::sleep(Duration::from_millis(50));
+            thread::sleep(Duration::from_millis(40));
         }
 
         assert!(
             event_count.load(Ordering::SeqCst) > 0,
-            "expected external edit to emit a WatchEvent"
+            "expected external SQLite commit to emit WatchEvent"
         );
-        let captured = last_event.lock().unwrap().clone().unwrap();
-        assert_eq!(captured.project_uid, project.uid);
-        assert!(captured.has_divergence);
 
         drop(watcher);
     }
@@ -478,7 +341,7 @@ mod tests {
         )
         .unwrap();
 
-        thread::sleep(Duration::from_millis(150));
+        thread::sleep(Duration::from_millis(120));
 
         let emitted = engine
             .emit_notify_signal(

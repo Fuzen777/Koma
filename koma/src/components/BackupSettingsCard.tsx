@@ -7,6 +7,7 @@ import {
   FolderOpen,
   History,
   RefreshCw,
+  Trash2,
   X,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -15,7 +16,9 @@ import type { BackupSnapshotEntry } from "../bindings/BackupSnapshotEntry"
 import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import {
   useBackupStatus,
+  useInspectLegacyTasksFolders,
   useInspectRestorePoints,
+  useRemoveLegacyTasksFolders,
   useResolveBackupConflict,
   useRestoreBackup,
   useRunBackupNow,
@@ -281,10 +284,13 @@ function RestoreBackupModal({
 export function BackupSettingsCard() {
   const { pushToast } = useToast()
   const { data: status } = useBackupStatus()
+  const { data: legacyTasks } = useInspectLegacyTasksFolders()
+  const removeLegacyTasks = useRemoveLegacyTasksFolders()
   const updateSettings = useUpdateBackupSettings()
   const runNow = useRunBackupNow()
   const resolveConflict = useResolveBackupConflict()
   const [restoreOpen, setRestoreOpen] = useState(false)
+  const [confirmLegacyDelete, setConfirmLegacyDelete] = useState(false)
   const [intervalDraft, setIntervalDraft] = useState<string>("10")
   const [syncedInterval, setSyncedInterval] = useState<number>(10)
 
@@ -359,6 +365,24 @@ export function BackupSettingsCard() {
       pushToast({
         tone: "error",
         title: strings.backup.conflictFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
+
+  const handleRemoveLegacyTasks = async () => {
+    try {
+      const result = await removeLegacyTasks.mutateAsync()
+      setConfirmLegacyDelete(false)
+      pushToast({
+        tone: "success",
+        title: strings.legacyCleanup.removedTitle,
+        message: strings.legacyCleanup.removedBody(result.removed_count),
+      })
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.legacyCleanup.failedTitle,
         message: formatApiError(error),
       })
     }
@@ -587,6 +611,73 @@ export function BackupSettingsCard() {
           </div>
         </div>
       </section>
+
+      {legacyTasks && legacyTasks.project_count > 0 ? (
+        <section className="flex flex-col gap-3.5 rounded-xl border border-line bg-card p-5">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-semibold text-fg">{strings.legacyCleanup.heading}</h2>
+            <p className="text-xs text-fg-muted">
+              {strings.legacyCleanup.description(legacyTasks.project_count)}
+            </p>
+          </div>
+
+          <ul className="koma-scroll flex max-h-36 flex-col gap-1 overflow-y-auto rounded-lg border border-line bg-surface p-2">
+            {legacyTasks.projects.map((entry) => (
+              <li
+                key={entry.project_uid}
+                className="flex items-center justify-between gap-3 px-1.5 py-0.5 text-xs"
+              >
+                <span className="shrink-0 font-medium text-fg">{entry.project_name}</span>
+                <code className="truncate font-mono text-[11px] text-fg-muted">
+                  {entry.tasks_path}
+                </code>
+              </li>
+            ))}
+          </ul>
+
+          {confirmLegacyDelete ? (
+            <div className="flex flex-col gap-2.5 rounded-xl border border-warning-border bg-warning-soft p-3">
+              <p className="text-xs text-fg">
+                {strings.legacyCleanup.confirmPrompt(legacyTasks.project_count)}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={removeLegacyTasks.isPending}
+                  onClick={() => setConfirmLegacyDelete(false)}
+                  className="h-8 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+                >
+                  {strings.actions.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={removeLegacyTasks.isPending}
+                  onClick={() => void handleRemoveLegacyTasks()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger-border bg-danger-fill px-3 text-xs font-medium text-on-danger transition-colors hover:opacity-90 disabled:opacity-50"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <span>
+                    {removeLegacyTasks.isPending
+                      ? strings.legacyCleanup.removing
+                      : strings.legacyCleanup.confirmAction}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConfirmLegacyDelete(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-danger-border hover:text-danger"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>{strings.legacyCleanup.removeButton}</span>
+              </button>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       <AnimatePresence>
         {restoreOpen ? (

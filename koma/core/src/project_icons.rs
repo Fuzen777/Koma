@@ -20,9 +20,12 @@ use crate::files::TASKS_DIR_NAME;
 use crate::model::{
     FILE_ICON_PREFIX, ProjectConfig, SUPPORTED_ICON_EXTENSIONS, validate_optional_icon,
 };
+use crate::task_files::DATA_MANAGED_DIR_NAME;
 
-/// Folder under `.tasks/` holding external icons imported into a project for portability.
+/// Subfolder holding external icons imported into Koma's data folder for portability.
 pub const PROJECT_ICONS_DIR_NAME: &str = "icons";
+/// Folder inside `data_dir` storing `<project_uid>/<icon_file>` imported icons.
+pub const DATA_PROJECT_ICONS_FOLDER: &str = "project-icons";
 
 const MAX_DIRECT_ICON_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_ICON_PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
@@ -57,6 +60,8 @@ const DISCOVERY_SKIPPED_DIRS: &[&str] = &[
     ".idea",
     ".vscode",
     ".tasks",
+    ".koma",
+    ".koma-data",
 ];
 
 const RT_ICON: u32 = 3;
@@ -944,26 +949,66 @@ fn is_icon_like_image(path: &Path) -> bool {
         || stem.ends_with("_icon")
 }
 
-/// Removes any files in `<project>/.tasks/icons/` that are no longer referenced by the project
-/// or any of its subprojects, and deletes the folder itself once empty.
-pub(crate) fn cleanup_unused_imported_icons(project_root: &Path, config: &ProjectConfig) {
-    let icons_dir = project_root
-        .join(TASKS_DIR_NAME)
-        .join(PROJECT_ICONS_DIR_NAME);
+/// Physical directory storing imported external icons for `project_uid` (`<data_dir>/project-icons/<project_uid>`,
+/// falling back to `<project_root>/.koma-data/icons` only for in-memory test engines).
+pub fn owned_project_icons_dir(
+    data_dir: Option<&Path>,
+    project_uid: &str,
+    project_root: &Path,
+) -> PathBuf {
+    match data_dir {
+        Some(dir) => dir.join(DATA_PROJECT_ICONS_FOLDER).join(project_uid),
+        None => project_root
+            .join(DATA_MANAGED_DIR_NAME)
+            .join(PROJECT_ICONS_DIR_NAME),
+    }
+}
+
+/// Extracts the bare icon filename if `relative_path` points to a Koma-managed imported icon
+/// (matching both `.koma-data/icons/<name>` and legacy `.tasks/icons/<name>`).
+pub fn strip_owned_icon_file_name(relative_path: &str) -> Option<&str> {
+    let norm = relative_path.trim();
+    for prefix in [
+        format!("{DATA_MANAGED_DIR_NAME}/{PROJECT_ICONS_DIR_NAME}/"),
+        format!("{TASKS_DIR_NAME}/{PROJECT_ICONS_DIR_NAME}/"),
+    ] {
+        if norm.len() > prefix.len()
+            && norm
+                .as_bytes()
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix.as_bytes()))
+        {
+            let rest = &norm[prefix.len()..];
+            if !rest.is_empty() && !rest.contains('/') && !rest.contains('\\') && rest != ".." {
+                return Some(rest);
+            }
+        }
+    }
+    None
+}
+
+/// Removes any files in Koma's managed icon folder for `project_uid` that are no longer referenced
+/// by the project or any of its subprojects, and deletes the folder itself once empty.
+pub(crate) fn cleanup_unused_imported_icons(
+    data_dir: Option<&Path>,
+    project_uid: &str,
+    project_root: &Path,
+    config: &ProjectConfig,
+) {
+    let icons_dir = owned_project_icons_dir(data_dir, project_uid, project_root);
     if !icons_dir.is_dir() {
         return;
     }
 
-    let managed_prefix = format!("{TASKS_DIR_NAME}/{PROJECT_ICONS_DIR_NAME}/").to_ascii_lowercase();
-    let mut keep = HashSet::new();
+    let mut keep_names = HashSet::new();
     for icon in std::iter::once(config.icon.as_deref())
         .chain(config.subprojects.iter().map(|s| s.icon.as_deref()))
         .flatten()
     {
         if let Some(rel) = icon.strip_prefix(FILE_ICON_PREFIX) {
-            let lower = rel.replace('\\', "/").to_ascii_lowercase();
-            if lower.starts_with(&managed_prefix) {
-                keep.insert(lower);
+            let clean = rel.replace('\\', "/");
+            if let Some(file_name) = strip_owned_icon_file_name(&clean) {
+                keep_names.insert(file_name.to_ascii_lowercase());
             }
         }
     }
@@ -982,8 +1027,7 @@ pub(crate) fn cleanup_unused_imported_icons(project_root: &Path, config: &Projec
             any_left = true;
             continue;
         };
-        let rel_lower = format!("{managed_prefix}{}", file_name.to_ascii_lowercase());
-        if !keep.contains(&rel_lower) {
+        if !keep_names.contains(&file_name.to_ascii_lowercase()) {
             if fs::remove_file(&path).is_err() {
                 any_left = true;
             }
@@ -1059,7 +1103,19 @@ impl Engine {
         };
         let project = self.require_project(project_uid)?;
         let root = Path::new(&project.path);
-        let abs = root.join(relative_path);
+        let (abs, is_managed_icon) =
+            if let Some(file_name) = strip_owned_icon_file_name(relative_path) {
+                let primary =
+                    owned_project_icons_dir(self.data_dir(), &project.uid, root).join(file_name);
+                if primary.is_file() {
+                    (primary, true)
+                } else {
+                    let legacy = root.join(relative_path);
+                    (legacy, true)
+                }
+            } else {
+                (root.join(relative_path), false)
+            };
 
         let Ok(meta) = fs::metadata(&abs) else {
             return Ok(ResolvedFileIcon {
@@ -1080,7 +1136,7 @@ impl Engine {
             });
         }
 
-        if normalize_relative_if_inside(root, &abs).is_none() {
+        if !is_managed_icon && normalize_relative_if_inside(root, &abs).is_none() {
             return Ok(ResolvedFileIcon {
                 icon: icon.to_string(),
                 relative_path: relative_path.to_string(),
@@ -1179,11 +1235,12 @@ impl Engine {
             "png"
         };
         let file_name = format!("{stem}-{hash_hex}.{ext}");
-        let rel = format!("{TASKS_DIR_NAME}/{PROJECT_ICONS_DIR_NAME}/{file_name}");
-        let icons_dir = root.join(TASKS_DIR_NAME).join(PROJECT_ICONS_DIR_NAME);
+        let rel = format!("{DATA_MANAGED_DIR_NAME}/{PROJECT_ICONS_DIR_NAME}/{file_name}");
+        let icons_dir = owned_project_icons_dir(self.data_dir(), &project.uid, root);
         fs::create_dir_all(&icons_dir)?;
         let dest = icons_dir.join(&file_name);
         fs::write(&dest, &asset_bytes)?;
+        let _ = self.db().record_mutation();
 
         if let Ok(dest_meta) = fs::metadata(&dest)
             && let Ok(mut cache) = self.icon_cache.lock()
@@ -1211,10 +1268,15 @@ impl Engine {
         })
     }
 
-    /// Removes any unreferenced files in `<project>/.tasks/icons/`.
+    /// Removes any unreferenced imported icon files for `project_uid`.
     pub fn cleanup_unused_project_icons(&self, project_uid: &str) -> KomaResult<()> {
         let project = self.require_project(project_uid)?;
-        cleanup_unused_imported_icons(Path::new(&project.path), &project.config);
+        cleanup_unused_imported_icons(
+            self.data_dir(),
+            &project.uid,
+            Path::new(&project.path),
+            &project.config,
+        );
         Ok(())
     }
 
@@ -1713,7 +1775,7 @@ mod tests {
         assert!(!in_place.imported);
         assert_eq!(in_place.icon, "file:apps/mobile/logo.svg");
 
-        // Importing an external file writes a PNG into .tasks/icons/.
+        // Importing an external file writes a PNG into managed icon storage.
         let imported = engine
             .import_project_icon(&proj.uid, Some("mobile"), &ext_ico.to_string_lossy())
             .expect("external import");
@@ -1721,7 +1783,7 @@ mod tests {
         assert!(
             imported
                 .relative_path
-                .starts_with(".tasks/icons/subproject-mobile-")
+                .starts_with(".koma-data/icons/subproject-mobile-")
         );
         assert!(imported.relative_path.ends_with(".png"));
         assert!(proj_dir.join(&imported.relative_path).is_file());
@@ -1759,11 +1821,11 @@ mod tests {
         assert!(!missing.exists);
         assert!(missing.data_url.is_none());
 
-        // Clearing icon deletes the orphaned .tasks/icons/ file and empty folder.
+        // Clearing icon deletes the orphaned managed icon file and empty folder.
         cfg.subprojects[0].icon = None;
         engine.update_project_config(&proj.uid, cfg).unwrap();
         assert!(!proj_dir.join(&imported.relative_path).exists());
-        assert!(!proj_dir.join(".tasks").join("icons").exists());
+        assert!(!proj_dir.join(".koma-data").join("icons").exists());
     }
 
     #[test]

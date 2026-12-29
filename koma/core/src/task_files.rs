@@ -17,7 +17,9 @@ use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
 use crate::model::{AddTaskFileInput, ResolvedTaskFile, Task, TaskFile, TaskRecord};
 
-/// Folder under `.tasks/` holding files created from a task.
+/// Virtual prefix marking Koma-managed assets stored inside `data_dir` rather than the project repo.
+pub const DATA_MANAGED_DIR_NAME: &str = ".koma-data";
+/// Subfolder holding files created or pasted onto a task.
 pub const TASK_FILES_DIR_NAME: &str = "files";
 
 /// Maximum byte length returned for text, Markdown, and HTML previews.
@@ -59,27 +61,100 @@ pub struct TaskFilePreview {
 }
 
 /// Folders never searched when relinking a moved file.
-const RELINK_SKIPPED_DIRS: [&str; 4] = [".git", "node_modules", "target", "dist"];
+const RELINK_SKIPPED_DIRS: [&str; 6] = [
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    ".tasks",
+    ".koma-data",
+];
 /// Upper bound on entries visited while relinking, so huge trees stay fast.
 const RELINK_MAX_ENTRIES: usize = 50_000;
 
-/// Project-relative folder (forward slashes) holding a task's own files.
+/// Virtual folder prefix (forward slashes) holding a task's own Koma-managed files.
 pub fn task_files_folder(task_id: &str) -> String {
+    format!("{DATA_MANAGED_DIR_NAME}/{TASK_FILES_DIR_NAME}/{task_id}")
+}
+
+/// Legacy virtual folder prefix from pre-SQLite `.tasks/files/<ID>` tasks.
+pub fn legacy_task_files_folder(task_id: &str) -> String {
     format!("{TASKS_DIR_NAME}/{TASK_FILES_DIR_NAME}/{task_id}")
 }
 
-/// Absolute folder holding a task's own files.
-pub fn task_files_dir(project_root: &Path, task_id: &str) -> PathBuf {
+/// Physical directory holding a task's owned files (`<data_dir>/files/<project_uid>/<task_id>`,
+/// falling back to `<project_root>/.koma-data/files/<task_id>` only for in-memory test engines).
+pub fn owned_task_files_dir(
+    data_dir: Option<&Path>,
+    project_uid: &str,
+    project_root: &Path,
+    task_id: &str,
+) -> PathBuf {
+    match data_dir {
+        Some(dir) => dir
+            .join(TASK_FILES_DIR_NAME)
+            .join(project_uid)
+            .join(task_id),
+        None => project_root
+            .join(DATA_MANAGED_DIR_NAME)
+            .join(TASK_FILES_DIR_NAME)
+            .join(task_id),
+    }
+}
+
+/// Legacy physical directory `<project_root>/.tasks/files/<task_id>`.
+pub fn legacy_task_files_dir(project_root: &Path, task_id: &str) -> PathBuf {
     project_root
         .join(TASKS_DIR_NAME)
         .join(TASK_FILES_DIR_NAME)
         .join(task_id)
 }
 
-/// Whether `path` (project-relative) lives in the task's own folder.
+/// Extracts the trailing filename portion when `path` belongs to the task's owned folder
+/// (matching both `.koma-data/files/<ID>/...` and legacy `.tasks/files/<ID>/...`).
+pub fn strip_owned_task_file_suffix<'a>(path: &'a str, task_id: &str) -> Option<&'a str> {
+    let norm = path.trim();
+    for prefix in [
+        format!("{}/", task_files_folder(task_id)),
+        format!("{}/", legacy_task_files_folder(task_id)),
+    ] {
+        if norm.len() > prefix.len()
+            && norm
+                .as_bytes()
+                .get(..prefix.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(prefix.as_bytes()))
+        {
+            return Some(&norm[prefix.len()..]);
+        }
+    }
+    None
+}
+
+/// Whether `path` lives in the task's own Koma-managed folder.
 pub fn is_in_task_folder(path: &str, task_id: &str) -> bool {
-    let folder = format!("{}/", task_files_folder(task_id));
-    path.len() > folder.len() && path[..folder.len()].eq_ignore_ascii_case(&folder)
+    strip_owned_task_file_suffix(path, task_id).is_some()
+}
+
+fn resolve_file_on_disk(
+    data_dir: Option<&Path>,
+    project_uid: &str,
+    project_root: &Path,
+    task_id: &str,
+    stored_path: &str,
+) -> (PathBuf, bool) {
+    let normalized = stored_path.replace('\\', "/");
+    if let Some(rest) = strip_owned_task_file_suffix(&normalized, task_id) {
+        let primary = owned_task_files_dir(data_dir, project_uid, project_root, task_id).join(rest);
+        if primary.is_file() {
+            return (primary, true);
+        }
+        let legacy = legacy_task_files_dir(project_root, task_id).join(rest);
+        if legacy.is_file() {
+            return (legacy, true);
+        }
+        return (primary, true);
+    }
+    (project_root.join(&normalized), false)
 }
 
 fn same_path(a: &str, b: &str) -> bool {
@@ -234,6 +309,7 @@ struct PreparedFileInput {
 /// Validates and applies a batch of file inputs to `task`, ensuring every comment ID, path,
 /// file name, and base64 payload is valid before creating any files on disk.
 pub(crate) fn apply_task_file_inputs(
+    data_dir: Option<&Path>,
     project: &StoredProject,
     task: &mut Task,
     inputs: Vec<AddTaskFileInput>,
@@ -306,7 +382,7 @@ pub(crate) fn apply_task_file_inputs(
         let path = match item.source {
             PreparedFileSource::Existing { relative } => relative,
             PreparedFileSource::New { name, bytes } => {
-                let dir = task_files_dir(&root, &task.id);
+                let dir = owned_task_files_dir(data_dir, &project.uid, &root, &task.id);
                 fs::create_dir_all(&dir)?;
                 let final_name = match bytes {
                     Some(data) => {
@@ -385,7 +461,7 @@ impl Engine {
         let _guard = self.lock_io()?;
         let (row, project) = self.load_task_for_files(id_or_alias, project_uid)?;
         let mut task = row.task.clone();
-        apply_task_file_inputs(&project, &mut task, vec![input], None)?;
+        apply_task_file_inputs(self.data_dir(), &project, &mut task, vec![input], None)?;
         self.save_task_files(&row, &project, task.files)
     }
 
@@ -464,8 +540,10 @@ impl Engine {
 
         for file in &record.task.files {
             let mut path = file.path.clone();
-            let mut absolute = root.join(&path);
-            if !absolute.is_file()
+            let (mut absolute, is_owned) =
+                resolve_file_on_disk(self.data_dir(), &project.uid, &root, &record.task.id, &path);
+            if !is_owned
+                && !absolute.is_file()
                 && let Some(name) = Path::new(&path).file_name()
             {
                 let matches = find_files_named(&root, &name.to_string_lossy());
@@ -523,7 +601,14 @@ impl Engine {
             )));
         }
         let project = self.require_project(&record.project_uid)?;
-        Ok(PathBuf::from(&project.path).join(path))
+        let (abs, _) = resolve_file_on_disk(
+            self.data_dir(),
+            &project.uid,
+            Path::new(&project.path),
+            &record.task.id,
+            path,
+        );
+        Ok(abs)
     }
 
     /// Reads a bounded, read-only preview for a file linked to a task. Only files linked to that
@@ -562,7 +647,14 @@ impl Engine {
     ) -> KomaResult<bool> {
         let record = self.get_task(id_or_alias, project_uid)?;
         let project = self.require_project(&record.project_uid)?;
-        Ok(task_files_dir(Path::new(&project.path), &record.task.id).is_dir())
+        let owned = owned_task_files_dir(
+            self.data_dir(),
+            &project.uid,
+            Path::new(&project.path),
+            &record.task.id,
+        );
+        Ok(owned.is_dir()
+            || legacy_task_files_dir(Path::new(&project.path), &record.task.id).is_dir())
     }
 
     /// Deletes a task and, when asked, its `.tasks/files/<ID>/` folder.
@@ -582,29 +674,40 @@ impl Engine {
 /// Moves a task's own folder to its new project and ID, rewriting its file paths. Returns
 /// warnings for files linked elsewhere in the old project, which no longer resolve.
 pub(crate) fn move_task_files(
+    data_dir: Option<&Path>,
     files: &mut [TaskFile],
-    source_root: &Path,
-    target_root: &Path,
+    source_project: &StoredProject,
+    target_project: &StoredProject,
     old_id: &str,
     new_id: &str,
 ) -> KomaResult<Vec<String>> {
+    let source_root = Path::new(&source_project.path);
+    let target_root = Path::new(&target_project.path);
     let mut warnings = Vec::new();
-    let old_dir = task_files_dir(source_root, old_id);
-    if old_dir.is_dir() {
-        let new_dir = task_files_dir(target_root, new_id);
+    let old_dir = owned_task_files_dir(data_dir, &source_project.uid, source_root, old_id);
+    let legacy_old_dir = legacy_task_files_dir(source_root, old_id);
+    let actual_old_dir = if old_dir.is_dir() {
+        Some(old_dir)
+    } else if legacy_old_dir.is_dir() {
+        Some(legacy_old_dir)
+    } else {
+        None
+    };
+
+    if let Some(src_dir) = actual_old_dir {
+        let new_dir = owned_task_files_dir(data_dir, &target_project.uid, target_root, new_id);
         if let Some(parent) = new_dir.parent() {
             fs::create_dir_all(parent)?;
         }
-        if fs::rename(&old_dir, &new_dir).is_err() {
-            copy_dir(&old_dir, &new_dir)?;
-            fs::remove_dir_all(&old_dir)?;
+        if fs::rename(&src_dir, &new_dir).is_err() {
+            copy_dir(&src_dir, &new_dir)?;
+            fs::remove_dir_all(&src_dir)?;
         }
     }
-    let old_prefix = format!("{}/", task_files_folder(old_id));
     let new_prefix = format!("{}/", task_files_folder(new_id));
     for file in files.iter_mut() {
-        if is_in_task_folder(&file.path, old_id) {
-            file.path = format!("{new_prefix}{}", &file.path[old_prefix.len()..]);
+        if let Some(rest) = strip_owned_task_file_suffix(&file.path, old_id) {
+            file.path = format!("{new_prefix}{rest}");
         } else {
             warnings.push(format!(
                 "Linked file '{}' stays in the old project and no longer resolves.",
@@ -995,9 +1098,13 @@ mod tests {
             .unwrap();
         assert_eq!(
             created.task.files[1].path,
-            ".tasks/files/KOTO-001/pattern.md"
+            ".koma-data/files/KOTO-001/pattern.md"
         );
-        assert!(koto_root.join(".tasks/files/KOTO-001/pattern.md").is_file());
+        assert!(
+            koto_root
+                .join(".koma-data/files/KOTO-001/pattern.md")
+                .is_file()
+        );
 
         // Pasted contents are written as given and never replace a file with the same name.
         let paste = |name: &str, base64: &str| {
@@ -1017,9 +1124,9 @@ mod tests {
         let second = paste("shot.png", "AwQ=");
         assert_eq!(
             second.task.files.last().unwrap().path,
-            ".tasks/files/KOTO-001/shot (2).png"
+            ".koma-data/files/KOTO-001/shot (2).png"
         );
-        let folder = koto_root.join(".tasks/files/KOTO-001");
+        let folder = koto_root.join(".koma-data/files/KOTO-001");
         assert_eq!(fs::read(folder.join("shot.png")).unwrap(), [0, 1, 2]);
         assert_eq!(fs::read(folder.join("shot (2).png")).unwrap(), [3, 4]);
         for name in ["shot.png", "shot (2).png"] {
@@ -1027,7 +1134,7 @@ mod tests {
                 .remove_task_file(
                     &task.task.id,
                     None,
-                    &format!(".tasks/files/KOTO-001/{name}"),
+                    &format!(".koma-data/files/KOTO-001/{name}"),
                     None,
                 )
                 .unwrap();
@@ -1064,15 +1171,22 @@ mod tests {
                 rewrite_mentions: false,
             })
             .unwrap();
-        assert_eq!(moved.task.files[0].path, ".tasks/files/TSUN-001/pattern.md");
-        assert!(tsun_root.join(".tasks/files/TSUN-001/pattern.md").is_file());
-        assert!(!koto_root.join(".tasks/files/KOTO-001").exists());
+        assert_eq!(
+            moved.task.files[0].path,
+            ".koma-data/files/TSUN-001/pattern.md"
+        );
+        assert!(
+            tsun_root
+                .join(".koma-data/files/TSUN-001/pattern.md")
+                .is_file()
+        );
+        assert!(!koto_root.join(".koma-data/files/KOTO-001").exists());
 
         assert!(engine.task_has_files_folder("TSUN-001", None).unwrap());
         engine
             .delete_task_with_files("TSUN-001", None, true)
             .unwrap();
-        assert!(!tsun_root.join(".tasks/files/TSUN-001").exists());
+        assert!(!tsun_root.join(".koma-data/files/TSUN-001").exists());
     }
 
     #[test]
@@ -1129,7 +1243,11 @@ mod tests {
                 .comments
                 .is_empty()
         );
-        assert!(!koto_root.join(".tasks/files/KOTO-001/partial.md").exists());
+        assert!(
+            !koto_root
+                .join(".koma-data/files/KOTO-001/partial.md")
+                .exists()
+        );
 
         // Atomic add_comment with existing + new file.
         let commented = engine
@@ -1275,7 +1393,7 @@ mod tests {
             })
             .unwrap();
         assert!(moved.task.files.iter().any(|f| {
-            f.path == ".tasks/files/TSUN-001/analysis.md"
+            f.path == ".koma-data/files/TSUN-001/analysis.md"
                 && f.comment_id.as_deref() == Some(c1.as_str())
         }));
     }

@@ -25,9 +25,8 @@ pub const AGENTS_MD_SECTION_BODY: &str = "## Issue Tracking (Koma)
 - Sign comments and check runs with your model name, not your harness name (`Gemini`, not `Antigravity`). Include the version only if your system prompt or environment states it (`Claude Opus 5.6`); otherwise use the family name alone (`Claude`). Never guess a version.
 - Record your reasoning effort with each comment (`comment_reasoning_effort` on `koma_update_task`, `reasoning_effort` on `koma_add_comment`) only when your environment or system prompt states it. In Claude Code, run `echo $CLAUDE_EFFORT` in the Bash tool (the `koma` CLI reads it by itself there). Leave it out when unknown; never guess.
 - Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
-- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
-- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
-- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.";
+- Change tasks, comments, checks, and releases only through Koma (MCP or CLI); `koma.db` is the sole source of truth (never create or edit legacy `.tasks/` files).
+- Before committing, check all staged files (code, docs, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders.";
 
 /// Lines Koma once wrote in its section but no longer does. They are recognized as Koma's own,
 /// so a refresh drops them instead of offering them as the project's agent notes. When a line of
@@ -36,6 +35,9 @@ const RETIRED_SECTION_LINES: &[&str] = &[
     "- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.",
     "- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.",
     "- Log implementation notes with `koma_add_comment` (`author_type: \"agent\"`) instead of overwriting descriptions.",
+    "- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.",
+    "- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.",
+    "- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.",
 ];
 
 /// What writing Koma's section would do to a project's `AGENTS.md`.
@@ -474,7 +476,7 @@ mod tests {
         assert!(written.custom_lines.is_empty());
         let content = fs::read_to_string(&path).unwrap();
         assert!(content.starts_with("# Rules\n\n<!-- koma:start -->\n## Issue Tracking (Koma)"));
-        assert!(content.contains("editing `.tasks/` by hand.\n- The root uses CODE as its prefix.\n<!-- koma:end -->\n\n## Other\n\nKeep this.\n"));
+        assert!(content.contains("repo-relative paths or placeholders.\n- The root uses CODE as its prefix.\n<!-- koma:end -->\n\n## Other\n\nKeep this.\n"));
         assert_eq!(content.matches("## Issue Tracking (Koma)").count(), 1);
 
         // Changing the notes makes the section stale; a hand edit inside it is reported.
@@ -614,28 +616,60 @@ mod tests {
         assert!(updated.contains("Structure agent comments for quick scanning"));
         assert!(updated.contains("with your model name, not your harness name"));
         assert!(updated.contains("Record your reasoning effort with each comment"));
-        assert!(updated.contains("never commit unready backlog drafts"));
+        assert!(updated.contains("`koma.db` is the sole source of truth"));
         assert!(updated.contains("Before committing, check all staged files"));
         assert!(updated.contains("- Keep this project note."));
+    }
+
+    #[test]
+    fn retires_legacy_dot_tasks_section_lines_cleanly_without_custom_notes() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        let previous = "\
+# Rules
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
+- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: \"agent\"`) instead of overwriting descriptions.
+- Structure agent comments for quick scanning: lead with a plain-English `> [!abstract] TL;DR` callout (1–2 sentences, no file paths or code symbols), follow with short plain-English bullets, tuck file paths, symbols and commands inside a collapsed `> [!note]- Technical Details` callout, and end with a single-line status strip (`> [!tip] **Now:** ...` for ready/done, `> [!info] **Now:** ...` for review, `> [!warning] **Now:** ...` for blocked/partial). Preserve `**Pass**` and `**Deferred**` first-line headings when applicable.
+- Sign comments and check runs with your model name, not your harness name (`Gemini`, not `Antigravity`). Include the version only if your system prompt or environment states it (`Claude Opus 5.6`); otherwise use the family name alone (`Claude`). Never guess a version.
+- Record your reasoning effort with each comment (`comment_reasoning_effort` on `koma_update_task`, `reasoning_effort` on `koma_add_comment`) only when your environment or system prompt states it. In Claude Code, run `echo $CLAUDE_EFFORT` in the Bash tool (the `koma` CLI reads it by itself there). Leave it out when unknown; never guess.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+- Stage and commit only `.tasks/` files for tasks you worked on (`agent-ready`, active, `review`, or `done`); never commit unready backlog drafts (`triage`/`pending` without `agent-ready`) or unrelated `.tasks/` files.
+- Before committing, check all staged files (code, docs, `.tasks/`, and attachments) for secrets and identifying information (local user paths such as `C:\\Users\\<name>\\...`, emails, real names, private URLs) and replace with repo-relative paths or placeholders; if identifying info is inside a `.tasks/` file, update it through Koma or leave that `.tasks/` file unstaged and tell the user rather than editing `.tasks/` by hand.
+<!-- koma:end -->
+";
+        fs::write(root.join(AGENTS_MD_FILE), previous).unwrap();
+
+        let preview = preview_agents_md(root, AgentsMdNotes::default()).unwrap();
+        assert_eq!(preview.action, AgentsMdAction::Update);
+        assert!(
+            preview.custom_lines.is_empty(),
+            "{:?}",
+            preview.custom_lines
+        );
     }
 
     #[test]
     fn combines_global_addendum_and_project_notes_and_ignores_known_global_lines() {
         let bullet_both = section_block(Some("- Global rule."), Some("- Project rule."));
         assert!(bullet_both.contains(
-            "editing `.tasks/` by hand.\n- Global rule.\n- Project rule.\n<!-- koma:end -->"
+            "repo-relative paths or placeholders.\n- Global rule.\n- Project rule.\n<!-- koma:end -->"
         ));
 
         let prose_global_bullet_project =
             section_block(Some("Global prose."), Some("- Project rule."));
         assert!(prose_global_bullet_project.contains(
-            "editing `.tasks/` by hand.\n\nGlobal prose.\n\n- Project rule.\n<!-- koma:end -->"
+            "repo-relative paths or placeholders.\n\nGlobal prose.\n\n- Project rule.\n<!-- koma:end -->"
         ));
 
         let bullet_global_prose_project =
             section_block(Some("- Global rule."), Some("Project prose."));
         assert!(bullet_global_prose_project.contains(
-            "editing `.tasks/` by hand.\n- Global rule.\n\nProject prose.\n<!-- koma:end -->"
+            "repo-relative paths or placeholders.\n- Global rule.\n\nProject prose.\n<!-- koma:end -->"
         ));
 
         let temp = TempDir::new().unwrap();

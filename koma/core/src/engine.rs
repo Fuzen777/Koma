@@ -16,14 +16,13 @@ use crate::builtin_defaults::{
     RETIRED_LABELS, RETIRED_STATUSES, upgrade_project_config, upgrade_settings,
 };
 use crate::config::{DevSandbox, IS_DEV_BUILD};
-use crate::db::{Database, StoredProject, StoredTask, StoredTombstone, UpsertTaskParams};
+use crate::db::{Database, StoredProject, StoredTask, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
 use crate::files::{
-    TASKS_DIR_NAME, canonical_task_json, list_task_files, project_config_path, read_project_config,
-    read_task_file, scan_watched_roots, task_file_path, write_project_config, write_task_file,
+    TASKS_DIR_NAME, canonical_task_json, hash_bytes, project_config_path, scan_watched_roots,
 };
 use crate::git::read_current_branch;
-use crate::id::{extract_mentions, format_id, normalize_lookup_key, parse_id, rewrite_mentions};
+use crate::id::{extract_mentions, normalize_lookup_key, rewrite_mentions};
 use crate::inheritance::{
     InheritanceDifference, InheritanceState, ReviewChoice, apply_review, inheritance_state,
     regenerate_snapshot, review_differences,
@@ -40,20 +39,18 @@ use crate::model::{
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::project_icons::{CachedIconEntry, cleanup_unused_imported_icons};
 use crate::template_structure;
-use crate::watcher::SelfWriteGuard;
 
 /// How many earlier global-configuration fingerprints this PC remembers.
 const MAX_GLOBAL_FINGERPRINT_HISTORY: usize = 50;
 
 const WATCHED_SCAN_MAX_DEPTH: usize = 4;
 
-/// Single source of coordination over `.tasks/` files and the SQLite mirror (`koma.db`).
+/// Single source of coordination over Koma's SQLite store (`koma.db`) and `data_dir` assets.
 pub struct Engine {
     pub(crate) db: Arc<Database>,
-    /// Folder holding `koma.db`, where Koma keeps its own files (AGENTS.md backups). None in
-    /// memory.
+    /// Folder holding `koma.db`, where Koma keeps its own files (attachments, icons, backups).
+    /// None in memory.
     pub(crate) data_dir: Option<PathBuf>,
-    pub(crate) self_writes: Arc<SelfWriteGuard>,
     pub(crate) io_lock: Mutex<()>,
     pub(crate) icon_cache: Mutex<HashMap<PathBuf, CachedIconEntry>>,
     pub(crate) startup_backup_note: Mutex<crate::backup::StartupBackupSyncNote>,
@@ -79,7 +76,6 @@ impl Engine {
         let engine = Self {
             db: Arc::new(Database::open(db_path)?),
             data_dir: db_path.parent().map(Path::to_path_buf),
-            self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
             startup_backup_note: Mutex::new(crate::backup::StartupBackupSyncNote::default()),
@@ -89,8 +85,11 @@ impl Engine {
         if let Ok(mut guard) = engine.startup_backup_note.lock() {
             *guard = note;
         }
-        // Before the upgrade below, which writes to every project it knows.
+        // Before upgrades below, drop projects outside Koma Dev's sandbox.
         engine.forget_projects_outside_sandbox()?;
+        if let Err(error) = engine.run_legacy_tasks_upgrade_once() {
+            eprintln!("warning: could not import legacy .tasks/ folders: {error}");
+        }
         // A failed upgrade never stops Koma from opening; it is tried again next time.
         if let Err(error) = engine.upgrade_builtin_defaults() {
             eprintln!("warning: could not upgrade Koma's built-in defaults: {error}");
@@ -104,7 +103,7 @@ impl Engine {
     }
 
     /// Brings an older configuration up to Koma's current built-in defaults, once per change of
-    /// them (KOMA-057, KOMA-091): the global configuration and templates, every reachable project,
+    /// them (KOMA-057, KOMA-091): the global configuration and templates, every tracked project,
     /// and tasks in a retired status or with a retired label. See `builtin_defaults`.
     pub fn upgrade_builtin_defaults(&self) -> KomaResult<()> {
         let mut settings = self.db.load_settings()?;
@@ -112,9 +111,6 @@ impl Engine {
             return Ok(());
         }
         for stored in self.db.list_projects()? {
-            if !Path::new(&stored.path).join(TASKS_DIR_NAME).is_dir() {
-                continue;
-            }
             let mut config = stored.config.clone();
             if upgrade_project_config(&mut config) {
                 self.update_project_config(&stored.uid, config)?;
@@ -165,7 +161,6 @@ impl Engine {
         Ok(Self {
             db: Arc::new(Database::open_in_memory()?),
             data_dir: None,
-            self_writes: Arc::new(SelfWriteGuard::default()),
             io_lock: Mutex::new(()),
             icon_cache: Mutex::new(HashMap::new()),
             startup_backup_note: Mutex::new(crate::backup::StartupBackupSyncNote::default()),
@@ -190,15 +185,17 @@ impl Engine {
         }
         self.db.save_settings(&settings)?;
         for project in self.db.list_projects()? {
-            if self.check_sandbox(Path::new(&project.path)).is_err() {
-                self.db.delete_project(&project.uid)?;
+            let hydrated = self.hydrate_local_project_path(project);
+            if self.check_sandbox(Path::new(&hydrated.path)).is_err() {
+                self.remove_local_project_path_override(&hydrated.uid);
+                self.db.delete_project(&hydrated.uid)?;
             }
         }
         Ok(())
     }
 
     /// Refuses a folder Koma Dev may not open. The daily app opens any.
-    fn check_sandbox(&self, path: &Path) -> KomaResult<()> {
+    pub(crate) fn check_sandbox(&self, path: &Path) -> KomaResult<()> {
         let Some(sandbox) = &self.sandbox else {
             return Ok(());
         };
@@ -253,10 +250,6 @@ impl Engine {
 
     pub fn db(&self) -> &Arc<Database> {
         &self.db
-    }
-
-    pub fn self_writes(&self) -> &Arc<SelfWriteGuard> {
-        &self.self_writes
     }
 
     pub fn data_dir(&self) -> Option<&Path> {
@@ -331,8 +324,7 @@ impl Engine {
         self.refresh_following_projects()
     }
 
-    /// Rewrites the snapshot of every following project whose folder is reachable. A project whose
-    /// folder is unavailable keeps a known older fingerprint and is refreshed when next opened.
+    /// Refreshes the generated taxonomy snapshot of every following project in SQLite.
     fn refresh_following_projects(&self) -> KomaResult<()> {
         let settings = self.db.load_settings()?;
         for stored in self.db.list_projects()? {
@@ -341,9 +333,7 @@ impl Engine {
                 &settings.global_taxonomy,
                 &settings.global_fingerprint_history,
             );
-            if state != InheritanceState::InSync
-                || !Path::new(&stored.path).join(TASKS_DIR_NAME).is_dir()
-            {
+            if state != InheritanceState::InSync {
                 continue;
             }
             let mut config = stored.config.clone();
@@ -353,33 +343,6 @@ impl Engine {
             }
         }
         Ok(())
-    }
-
-    /// A following project last refreshed from an earlier global configuration of this PC gets a
-    /// fresh snapshot when it is read again.
-    fn refresh_stale_snapshot(
-        &self,
-        tasks_dir: &Path,
-        mut config: ProjectConfig,
-    ) -> KomaResult<ProjectConfig> {
-        let settings = self.db.load_settings()?;
-        let Some(overrides) = &config.overrides else {
-            return Ok(config);
-        };
-        let current = settings.global_taxonomy.fingerprint();
-        if overrides.global_fingerprint == current
-            || !settings
-                .global_fingerprint_history
-                .contains(&overrides.global_fingerprint)
-        {
-            return Ok(config);
-        }
-        regenerate_snapshot(&mut config, &settings.global_taxonomy);
-        config.validate()?;
-        self.self_writes
-            .record_write(&project_config_path(tasks_dir));
-        write_project_config(tasks_dir, &config)?;
-        Ok(config)
     }
 
     /// How the project's current lists differ from the global configuration, for its review.
@@ -393,7 +356,7 @@ impl Engine {
     }
 
     /// Makes the project follow the global configuration, keeping or dropping each difference as
-    /// chosen, and writes the result to its `project.json`.
+    /// chosen, and updates the project configuration in SQLite.
     pub fn apply_inheritance_review(
         &self,
         project_uid: &str,
@@ -405,7 +368,7 @@ impl Engine {
         self.update_project_config(project_uid, config)
     }
 
-    /// Initializes `.tasks/project.json` in `root_path` and registers the project in SQLite.
+    /// Registers a new project in SQLite and writes `<root_path>/.koma` + `.git/info/exclude`.
     pub fn init_project(
         &self,
         root_path: &Path,
@@ -416,20 +379,46 @@ impl Engine {
         let _guard = self.lock_io()?;
         fs::create_dir_all(root_path)?;
         let canonical_root = canonicalize_root(root_path);
-        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
-        if project_config_path(&tasks_dir).is_file() {
+        let canon_key = crate::watcher::normalize_path_key(&canonical_root);
+
+        if let Some(tracker) = crate::tracker::read_project_tracker(&canonical_root)
+            && let Some(existing) = self.db.find_project(&tracker.uid)?
+        {
             return Err(KomaError::Conflict(format!(
-                "Project already initialized at {}",
-                tasks_dir.display()
+                "Project '{}' ({}) is already tracked at {}",
+                existing.name,
+                existing.prefix,
+                canonical_root.display()
             )));
+        }
+        for existing in self.db.list_projects()? {
+            let hydrated = self.hydrate_local_project_path(existing);
+            if crate::watcher::normalize_path_key(Path::new(&hydrated.path)) == canon_key {
+                return Err(KomaError::Conflict(format!(
+                    "Project '{}' ({}) is already tracked at {}",
+                    hydrated.name,
+                    hydrated.prefix,
+                    canonical_root.display()
+                )));
+            }
+        }
+
+        // If the selected folder still has an unimported legacy `.tasks/project.json`, import it
+        // seamlessly while honoring any custom name/prefix override if the legacy config fails.
+        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
+        if project_config_path(&tasks_dir).is_file()
+            && let Ok(imported) =
+                self.import_or_register_legacy_project_folder(&canonical_root, false)
+        {
+            return self.build_project_summary(&imported);
         }
 
         let config = ProjectConfig::default_for(name, prefix)?;
-        self.self_writes
-            .record_write(&project_config_path(&tasks_dir));
-        write_project_config(&tasks_dir, &config)?;
+        let uid = crate::tracker::read_project_tracker(&canonical_root)
+            .map(|t| t.uid)
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        crate::tracker::write_project_tracker_and_exclude(&canonical_root, &uid)?;
 
-        let uid = Uuid::new_v4().to_string();
         let branch = read_current_branch(&canonical_root);
         let now = now_rfc3339();
         let stored = StoredProject {
@@ -447,7 +436,7 @@ impl Engine {
         self.build_project_summary(&stored)
     }
 
-    /// Registers an existing `.tasks/` project (or refreshes its metadata if already tracked).
+    /// Registers or refreshes a project folder carrying `.koma` or a legacy `.tasks/project.json`.
     pub fn register_or_refresh_project(
         &self,
         root_path: &Path,
@@ -455,80 +444,59 @@ impl Engine {
     ) -> KomaResult<ProjectSummary> {
         self.check_sandbox(root_path)?;
         let canonical_root = canonicalize_root(root_path);
-        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
-        if !project_config_path(&tasks_dir).is_file() {
-            return Err(KomaError::ProjectNotFound(format!(
-                "No .tasks/project.json found under {}",
-                canonical_root.display()
-            )));
-        }
-        let path_str = canonical_root.to_string_lossy().to_string();
+        let canon_str = canonical_root.to_string_lossy().to_string();
+        let canon_key = crate::watcher::normalize_path_key(&canonical_root);
 
+        if let Some(tracker) = crate::tracker::read_project_tracker(&canonical_root)
+            && let Some(mut existing) = self.db.find_project(&tracker.uid)?
         {
             let _guard = self.lock_io()?;
-            let config =
-                self.refresh_stale_snapshot(&tasks_dir, read_project_config(&tasks_dir)?)?;
-            let branch = read_current_branch(&canonical_root);
-            let now = now_rfc3339();
-
-            if let Some(mut existing) = self.db.find_project_by_path(&path_str)? {
-                existing.name = config.name.clone();
-                existing.prefix = config.prefix.clone();
-                existing.next_id = config.next_id;
-                existing.config = config;
-                existing.is_pinned = existing.is_pinned || is_pinned;
-                existing.last_branch = branch;
-                existing.updated_at = now;
+            self.save_local_project_path_override(&existing.uid, &canon_str);
+            let _ = self.db.update_project_path(&existing.uid, &canon_str);
+            if is_pinned && !existing.is_pinned {
+                existing.is_pinned = true;
+                existing.updated_at = now_rfc3339();
                 self.db.upsert_project(&existing)?;
-            } else {
-                let uid = Uuid::new_v4().to_string();
-                let stored = StoredProject {
-                    uid: uid.clone(),
-                    path: path_str.clone(),
-                    name: config.name.clone(),
-                    prefix: config.prefix.clone(),
-                    next_id: config.next_id,
-                    config: config.clone(),
-                    is_pinned,
-                    last_branch: branch.clone(),
-                    updated_at: now,
-                };
-                self.db.upsert_project(&stored)?;
+            }
+            let hydrated = self.require_project(&existing.uid)?;
+            let _ = self.import_legacy_tasks_for_project(&hydrated);
+            return self.build_project_summary(&self.require_project(&existing.uid)?);
+        }
 
-                // Initial import treats pre-existing `.tasks/*.json` files as clean baseline.
-                for file in list_task_files(&tasks_dir)? {
-                    if let Ok((task, hash)) = read_task_file(&file) {
-                        let json = canonical_task_json(&task)?;
-                        let group = config
-                            .status_group_of(&task.status)
-                            .unwrap_or(StatusGroup::Pending);
-                        self.db.upsert_task(&UpsertTaskParams {
-                            internal_uid: &Uuid::new_v4().to_string(),
-                            project_uid: &uid,
-                            status_group: group,
-                            task: &task,
-                            payload_json: &json,
-                            db_hash: &hash,
-                            last_synced_hash: Some(&hash),
-                            last_synced_branch: branch.as_deref(),
-                            disk_hash: Some(&hash),
-                            disk_path: Some(&file.to_string_lossy()),
-                            sync_state: SyncState::Synced,
-                        })?;
-                    }
+        for mut existing in self.db.list_projects()? {
+            let hydrated = self.hydrate_local_project_path(existing.clone());
+            if crate::watcher::normalize_path_key(Path::new(&hydrated.path)) == canon_key {
+                let _guard = self.lock_io()?;
+                let _ = crate::tracker::write_project_tracker_and_exclude(
+                    &canonical_root,
+                    &existing.uid,
+                );
+                if is_pinned && !existing.is_pinned {
+                    existing.is_pinned = true;
+                    existing.updated_at = now_rfc3339();
+                    self.db.upsert_project(&existing)?;
                 }
+                let refreshed = self.require_project(&existing.uid)?;
+                let _ = self.import_legacy_tasks_for_project(&refreshed);
+                return self.build_project_summary(&self.require_project(&existing.uid)?);
             }
         }
 
-        let stored = self
-            .db
-            .find_project_by_path(&path_str)?
-            .ok_or(KomaError::ProjectNotFound(path_str))?;
-        self.scan_project_sync(&stored.uid)?;
-        self.build_project_summary(&stored)
+        let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
+        if project_config_path(&tasks_dir).is_file() {
+            let _guard = self.lock_io()?;
+            let imported =
+                self.import_or_register_legacy_project_folder(&canonical_root, is_pinned)?;
+            return self.build_project_summary(&imported);
+        }
+
+        Err(KomaError::ProjectNotFound(format!(
+            "No tracked Koma project found under {}",
+            canonical_root.display()
+        )))
     }
 
-    /// Adds a watched parent directory to `AppSettings` and scans for `.tasks/` projects.
+    /// Adds a watched parent directory to `AppSettings` and scans for `.koma` trackers and legacy `.tasks/`.
     pub fn add_watched_root(&self, root_path: &Path) -> KomaResult<Vec<ProjectSummary>> {
         self.check_sandbox(root_path)?;
         if !root_path.is_dir() {
@@ -550,9 +518,40 @@ impl Engine {
         self.scan_watched_roots_and_register()
     }
 
-    /// Pins an external `.tasks/` project directory in `AppSettings` and registers it.
+    /// Registers or relinks a project directory (or initializes a new project from the folder name
+    /// when untracked) and pins it in `AppSettings`.
     pub fn pin_project(&self, root_path: &Path) -> KomaResult<ProjectSummary> {
-        let summary = self.register_or_refresh_project(root_path, true)?;
+        self.check_sandbox(root_path)?;
+        let summary = match self.register_or_refresh_project(root_path, true) {
+            Ok(found) => found,
+            Err(KomaError::ProjectNotFound(_)) if root_path.is_dir() => {
+                let canonical_root = canonicalize_root(root_path);
+                let name = canonical_root
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("Project")
+                    .to_string();
+                let mut prefix: String = name
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric())
+                    .take(4)
+                    .map(|c| c.to_ascii_uppercase())
+                    .collect();
+                if prefix.len() < 2 {
+                    prefix = "PRJ".to_string();
+                }
+                let created = self.init_project(&canonical_root, &name, &prefix)?;
+                if let Some(mut stored) = self.db.find_project(&created.uid)? {
+                    stored.is_pinned = true;
+                    stored.updated_at = now_rfc3339();
+                    self.db.upsert_project(&stored)?;
+                }
+                self.build_project_summary(&self.require_project(&created.uid)?)?
+            }
+            Err(other) => return Err(other),
+        };
         let mut settings = self.db.load_settings()?;
         if !settings
             .pinned_projects
@@ -565,36 +564,75 @@ impl Engine {
         Ok(summary)
     }
 
-    /// Unregisters a project from SQLite (leaving on-disk `.tasks/` files intact).
+    /// Unregisters a project from SQLite.
     pub fn remove_project(&self, project_uid: &str) -> KomaResult<bool> {
         let project = self.db.find_project(project_uid)?;
         if let Some(proj) = project {
+            let hydrated = self.hydrate_local_project_path(proj);
             let mut settings = self.db.load_settings()?;
             settings
                 .pinned_projects
-                .retain(|p| !p.eq_ignore_ascii_case(&proj.path));
+                .retain(|p| !p.eq_ignore_ascii_case(&hydrated.path));
             settings
                 .sidebar_collapsed_projects
-                .retain(|uid| uid != &proj.uid);
+                .retain(|uid| uid != &hydrated.uid);
             self.db.save_settings(&settings)?;
-            return self.db.delete_project(&proj.uid);
+            self.remove_local_project_path_override(&hydrated.uid);
+            return self.db.delete_project(&hydrated.uid);
         }
         Ok(false)
     }
 
-    /// Scans all watched roots and pinned projects, registering discoveries and returning summaries.
+    /// Scans all watched roots and pinned projects: auto-relinks moved projects via `.koma` UUID
+    /// trackers, imports any newly discovered legacy `.tasks/` folders, and returns summaries.
     pub fn scan_watched_roots_and_register(&self) -> KomaResult<Vec<ProjectSummary>> {
         let settings = self.db.load_settings()?;
         let roots: Vec<PathBuf> = settings.watched_roots.iter().map(PathBuf::from).collect();
+
+        // 1. Auto-relink any tracked project whose `.koma` UUID tracker appears under watched roots.
+        for (tracker_uid, found_dir) in
+            crate::tracker::scan_roots_for_trackers(&roots, WATCHED_SCAN_MAX_DEPTH)
+        {
+            if self.check_sandbox(&found_dir).is_err() {
+                continue;
+            }
+            if let Ok(Some(existing)) = self.db.find_project(&tracker_uid) {
+                let hydrated = self.hydrate_local_project_path(existing);
+                let current_exists = Path::new(&hydrated.path).is_dir();
+                let same_dir = crate::watcher::normalize_path_key(Path::new(&hydrated.path))
+                    == crate::watcher::normalize_path_key(&found_dir);
+                if !current_exists || !same_dir {
+                    let found_str = found_dir.to_string_lossy().to_string();
+                    self.save_local_project_path_override(&hydrated.uid, &found_str);
+                    let _ = self.db.update_project_path(&hydrated.uid, &found_str);
+                }
+            }
+        }
+
+        // 2. Discover and import any legacy `.tasks/project.json` folders not yet in SQLite.
         for discovered in scan_watched_roots(&roots, WATCHED_SCAN_MAX_DEPTH) {
-            let _ = self.register_or_refresh_project(&discovered.root_path, false);
+            if self.check_sandbox(&discovered.root_path).is_ok() {
+                let _ = self.import_or_register_legacy_project_folder(&discovered.root_path, false);
+            }
         }
         for pinned in &settings.pinned_projects {
             let path = PathBuf::from(pinned);
-            if path.join(TASKS_DIR_NAME).is_dir() {
-                let _ = self.register_or_refresh_project(&path, true);
+            if path.join(TASKS_DIR_NAME).join("project.json").is_file()
+                && self.check_sandbox(&path).is_ok()
+            {
+                let _ = self.import_or_register_legacy_project_folder(&path, true);
             }
         }
+
+        // 3. Ensure every reachable tracked project folder carries its `.koma` tracker & exclude entry.
+        for stored in self.db.list_projects()? {
+            let hydrated = self.hydrate_local_project_path(stored);
+            let root = Path::new(&hydrated.path);
+            if root.is_dir() && self.check_sandbox(root).is_ok() {
+                let _ = crate::tracker::write_project_tracker_and_exclude(root, &hydrated.uid);
+            }
+        }
+
         self.list_projects_summary()
     }
 
@@ -906,7 +944,7 @@ impl Engine {
         Ok(summaries)
     }
 
-    /// Updates a project's `.tasks/project.json` configuration and refreshes mirrored task status groups.
+    /// Updates a project's configuration in SQLite and refreshes task status groups.
     pub fn update_project_config(
         &self,
         project_uid: &str,
@@ -923,18 +961,18 @@ impl Engine {
             new_config.next_id = stored.next_id;
         }
 
-        let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
-        self.self_writes
-            .record_write(&project_config_path(&tasks_dir));
-        write_project_config(&tasks_dir, &new_config)?;
-
         stored.name = new_config.name.clone();
         stored.prefix = new_config.prefix.clone();
         stored.next_id = new_config.next_id;
         stored.config = new_config.clone();
         stored.updated_at = now_rfc3339();
         self.db.upsert_project(&stored)?;
-        cleanup_unused_imported_icons(Path::new(&stored.path), &new_config);
+        cleanup_unused_imported_icons(
+            self.data_dir(),
+            &stored.uid,
+            Path::new(&stored.path),
+            &new_config,
+        );
 
         // Tasks in a removed subproject are left without one.
         for row in self.db.list_project_tasks(&stored.uid)? {
@@ -1187,15 +1225,15 @@ impl Engine {
             || !removed.is_empty()
             || templates_updated > 0;
         if has_changes {
-            let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
-            self.self_writes
-                .record_write(&project_config_path(&tasks_dir));
-            write_project_config(&tasks_dir, &next_config)?;
-
             stored.config = next_config.clone();
             stored.updated_at = now_rfc3339();
             self.db.upsert_project(&stored)?;
-            cleanup_unused_imported_icons(Path::new(&stored.path), &next_config);
+            cleanup_unused_imported_icons(
+                self.data_dir(),
+                &stored.uid,
+                Path::new(&stored.path),
+                &next_config,
+            );
 
             if !reassignments.is_empty() {
                 let now = now_rfc3339();
@@ -1271,8 +1309,14 @@ impl Engine {
                 continue;
             }
             total_tasks += 1;
-            let has_files_dir =
-                crate::task_files::task_files_dir(project_root, &row.task.id).is_dir();
+            let has_files_dir = crate::task_files::owned_task_files_dir(
+                self.data_dir(),
+                &stored.uid,
+                project_root,
+                &row.task.id,
+            )
+            .is_dir()
+                || crate::task_files::legacy_task_files_dir(project_root, &row.task.id).is_dir();
             match row.status_group {
                 StatusGroup::Done => {
                     done_tasks += 1;
@@ -1388,15 +1432,16 @@ impl Engine {
         next_config.validate()?;
 
         let project_tasks = self.db.list_project_tasks(&stored.uid)?;
-        let tasks_dir = Path::new(&stored.path).join(TASKS_DIR_NAME);
-        self.self_writes
-            .record_write(&project_config_path(&tasks_dir));
-        write_project_config(&tasks_dir, &next_config)?;
 
         stored.config = next_config.clone();
         stored.updated_at = now_rfc3339();
         self.db.upsert_project(&stored)?;
-        cleanup_unused_imported_icons(Path::new(&stored.path), &next_config);
+        cleanup_unused_imported_icons(
+            self.data_dir(),
+            &stored.uid,
+            Path::new(&stored.path),
+            &next_config,
+        );
 
         let mut tasks_reassigned = 0_u32;
         let mut tasks_deleted = 0_u32;
@@ -1449,7 +1494,6 @@ impl Engine {
         }
 
         let project = self.build_project_summary(&stored)?;
-        self.sync_dev_ledger_for_project(&stored)?;
         Ok(DeleteSubprojectResult {
             project,
             removed_subproject_id,
@@ -1460,41 +1504,59 @@ impl Engine {
         })
     }
 
-    /// Resolves a project by explicit selector, upward `.tasks/project.json` scan, or registered path prefix.
+    /// Resolves a project by explicit selector, upward `.koma` UUID tracker scan (auto-relinking moved
+    /// project roots), legacy `.tasks/project.json` import, or longest registered local path prefix.
     pub fn resolve_project_for_cwd(
         &self,
         cwd: &Path,
         explicit_selector: Option<&str>,
     ) -> KomaResult<StoredProject> {
         if let Some(selector) = explicit_selector {
-            return self.db.find_project(selector)?.ok_or_else(|| {
+            let stored = self.db.find_project(selector)?.ok_or_else(|| {
                 KomaError::ProjectNotFound(format!("No project matching '{selector}'"))
-            });
+            })?;
+            return Ok(self.hydrate_local_project_path(stored));
         }
 
         for ancestor in cwd.ancestors() {
+            if let Some(tracker) = crate::tracker::read_project_tracker(ancestor)
+                && let Some(stored) = self.db.find_project(&tracker.uid)?
+                && self.check_sandbox(ancestor).is_ok()
+            {
+                let canon = canonicalize_root(ancestor);
+                let canon_str = canon.to_string_lossy().to_string();
+                let hydrated = self.hydrate_local_project_path(stored);
+                if crate::watcher::normalize_path_key(Path::new(&hydrated.path))
+                    != crate::watcher::normalize_path_key(&canon)
+                {
+                    self.save_local_project_path_override(&hydrated.uid, &canon_str);
+                    let _ = self.db.update_project_path(&hydrated.uid, &canon_str);
+                }
+                return self.require_project(&hydrated.uid);
+            }
+
             let tasks_dir = ancestor.join(TASKS_DIR_NAME);
-            if project_config_path(&tasks_dir).is_file() {
-                let summary = self.register_or_refresh_project(ancestor, false)?;
-                return self.require_project(&summary.uid);
+            if project_config_path(&tasks_dir).is_file() && self.check_sandbox(ancestor).is_ok() {
+                return self.import_or_register_legacy_project_folder(ancestor, false);
             }
         }
 
         let norm_cwd = crate::watcher::normalize_path_key(cwd);
         let mut best: Option<(usize, StoredProject)> = None;
         for proj in self.db.list_projects()? {
-            let norm_proj = crate::watcher::normalize_path_key(Path::new(&proj.path));
+            let hydrated = self.hydrate_local_project_path(proj);
+            let norm_proj = crate::watcher::normalize_path_key(Path::new(&hydrated.path));
             if norm_cwd.starts_with(&norm_proj) {
                 let len = norm_proj.len();
                 if best.as_ref().is_none_or(|(best_len, _)| len > *best_len) {
-                    best = Some((len, proj));
+                    best = Some((len, hydrated));
                 }
             }
         }
 
         best.map(|(_, p)| p).ok_or_else(|| {
             KomaError::ProjectNotFound(format!(
-                "No .tasks/ project found for directory {}",
+                "No tracked Koma project found for directory {}",
                 cwd.display()
             ))
         })
@@ -1618,12 +1680,12 @@ impl Engine {
         self.update_project_config(project_uid, config)
     }
 
-    /// Creates a task, applies template defaults, allocates `ID-###`, and updates disk + SQLite atomically.
+    /// Creates a task, applies template defaults, allocates `ID-###` inside a cross-process
+    /// `BEGIN IMMEDIATE` transaction, and persists atomically to SQLite.
     pub fn create_task(&self, input: CreateTaskInput) -> KomaResult<TaskRecord> {
         let _guard = self.lock_io()?;
-        let mut project = self.require_project(&input.project_uid)?;
-        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
-        let mut config = read_project_config(&tasks_dir).unwrap_or_else(|_| project.config.clone());
+        let project = self.require_project(&input.project_uid)?;
+        let config = project.config.clone();
 
         let settings = self.db.load_settings()?;
         let explicit_template = input
@@ -1724,8 +1786,7 @@ impl Engine {
                 .unwrap_or_else(|| template.map(|t| t.default_labels).unwrap_or_default()),
         );
 
-        let next_num = self.allocate_next_number(&project.uid, &tasks_dir, &mut config)?;
-        let task_id = format_id(&config.prefix, next_num)?;
+        let (_next_num, task_id) = self.db.allocate_next_task_number(&project.uid)?;
         let max_order = self.db.max_column_order(&project.uid, &status)?;
         let order = append_order(max_order);
         let now = now_rfc3339();
@@ -1774,24 +1835,16 @@ impl Engine {
         };
         task.validate()?;
 
-        let target_path = task_file_path(&tasks_dir, &task.id);
-        self.self_writes.record_write(&target_path);
-        self.self_writes
-            .record_write(&project_config_path(&tasks_dir));
-
-        let (written_path, hash) = write_task_file(&tasks_dir, &task)?;
-        write_project_config(&tasks_dir, &config)?;
-
         let branch = read_current_branch(Path::new(&project.path));
-        project.next_id = config.next_id;
-        project.config = config;
-        project.last_branch = branch.clone();
-        project.updated_at = now;
-        self.db.upsert_project(&project)?;
+        if branch != project.last_branch {
+            let _ = self
+                .db
+                .update_project_branch(&project.uid, branch.as_deref());
+        }
 
         let internal_uid = Uuid::new_v4().to_string();
         let json = canonical_task_json(&task)?;
-        let disk_path_str = written_path.to_string_lossy().to_string();
+        let hash = hash_bytes(json.as_bytes());
         self.db.upsert_task(&UpsertTaskParams {
             internal_uid: &internal_uid,
             project_uid: &project.uid,
@@ -1801,13 +1854,10 @@ impl Engine {
             db_hash: &hash,
             last_synced_hash: Some(&hash),
             last_synced_branch: branch.as_deref(),
-            disk_hash: Some(&hash),
-            disk_path: Some(&disk_path_str),
+            disk_hash: None,
+            disk_path: None,
             sync_state: SyncState::Synced,
         })?;
-        if status_group == StatusGroup::Done {
-            self.sync_dev_ledger_for_project(&project)?;
-        }
 
         self.get_task(&task.id, Some(&project.uid))
     }
@@ -2307,6 +2357,7 @@ impl Engine {
         });
         if !input.files.is_empty() {
             crate::task_files::apply_task_file_inputs(
+                self.data_dir(),
                 &project,
                 &mut task,
                 input.files,
@@ -2319,46 +2370,39 @@ impl Engine {
         self.get_task(&task.id, Some(&project.uid))
     }
 
-    /// Deletes a task file from `.tasks/`, records a SQLite deletion tombstone, and optionally
-    /// removes `.tasks/files/<ID>/`. Caller must hold `self.lock_io()`.
+    /// Deletes a task from SQLite and optionally removes its owned attachment folder.
+    /// Caller must hold `self.lock_io()`.
     pub(crate) fn delete_task_locked(
         &self,
         project: &StoredProject,
         row: &StoredTask,
         delete_files: bool,
     ) -> KomaResult<bool> {
-        let disk_path =
-            task_file_path(&Path::new(&project.path).join(TASKS_DIR_NAME), &row.task.id);
+        self.db.delete_task(&row.internal_uid, None)?;
 
-        self.self_writes.record_write(&disk_path);
-        if disk_path.exists() {
-            fs::remove_file(&disk_path)?;
+        let mut removed_dir = false;
+        if delete_files {
+            let owned = crate::task_files::owned_task_files_dir(
+                self.data_dir(),
+                &project.uid,
+                Path::new(&project.path),
+                &row.task.id,
+            );
+            if owned.is_dir() {
+                fs::remove_dir_all(&owned)?;
+                removed_dir = true;
+            }
+            let legacy =
+                crate::task_files::legacy_task_files_dir(Path::new(&project.path), &row.task.id);
+            if legacy.is_dir() {
+                fs::remove_dir_all(&legacy)?;
+                removed_dir = true;
+            }
         }
-
-        let tombstone = StoredTombstone {
-            internal_uid: Some(row.internal_uid.clone()),
-            project_uid: project.uid.clone(),
-            task_id: row.task.id.clone(),
-            lookup_key: normalize_lookup_key(&row.task.id)?,
-            disk_path: disk_path.to_string_lossy().to_string(),
-            deleted_at: now_rfc3339(),
-        };
-        self.db.delete_task(&row.internal_uid, Some(&tombstone))?;
-
-        if row.status_group == StatusGroup::Done {
-            self.sync_dev_ledger_for_project(project)?;
-        }
-
-        let folder = crate::task_files::task_files_dir(Path::new(&project.path), &row.task.id);
-        if delete_files && folder.is_dir() {
-            fs::remove_dir_all(folder)?;
-            Ok(true)
-        } else {
-            Ok(false)
-        }
+        Ok(removed_dir)
     }
 
-    /// Deletes a task file from `.tasks/` and records a SQLite deletion tombstone.
+    /// Deletes a task from SQLite.
     pub fn delete_task(&self, id_or_alias: &str, project_uid: Option<&str>) -> KomaResult<()> {
         let _guard = self.lock_io()?;
         let row = self
@@ -2370,7 +2414,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Moves a task across projects: allocates new ID, records alias, maps status/type, deletes old file, and optionally rewrites `@` mentions.
+    /// Moves a task across projects: allocates new ID atomically, records alias, maps status/type,
+    /// relocates owned attachments, and optionally rewrites `@` mentions.
     pub fn move_task(&self, input: MoveTaskInput) -> KomaResult<MoveTaskResult> {
         let _guard = self.lock_io()?;
         let row = self
@@ -2378,7 +2423,7 @@ impl Engine {
             .find_task_by_id_or_alias(&input.task_id, None)?
             .ok_or_else(|| KomaError::NotFound(format!("Task '{}' not found", input.task_id)))?;
         let source_project = self.require_project(&row.project_uid)?;
-        let mut target_project = self.require_project(&input.target_project_uid)?;
+        let target_project = self.require_project(&input.target_project_uid)?;
 
         if source_project.uid == target_project.uid {
             return Err(KomaError::Validation(
@@ -2386,15 +2431,9 @@ impl Engine {
             ));
         }
 
-        let source_tasks_dir = Path::new(&source_project.path).join(TASKS_DIR_NAME);
-        let target_tasks_dir = Path::new(&target_project.path).join(TASKS_DIR_NAME);
-        let mut target_config = read_project_config(&target_tasks_dir)
-            .unwrap_or_else(|_| target_project.config.clone());
-
+        let target_config = target_project.config.clone();
         let old_id = row.task.id.clone();
-        let new_num =
-            self.allocate_next_number(&target_project.uid, &target_tasks_dir, &mut target_config)?;
-        let new_id = format_id(&target_config.prefix, new_num)?;
+        let (_new_num, new_id) = self.db.allocate_next_task_number(&target_project.uid)?;
 
         let mut moved = row.task.clone();
         if !moved
@@ -2408,9 +2447,10 @@ impl Engine {
         // Subprojects belong to one project, so a moved task leaves its subproject behind.
         moved.subproject = None;
         let file_warnings = crate::task_files::move_task_files(
+            self.data_dir(),
             &mut moved.files,
-            Path::new(&source_project.path),
-            Path::new(&target_project.path),
+            &source_project,
+            &target_project,
             &old_id,
             &new_id,
         )?;
@@ -2446,7 +2486,7 @@ impl Engine {
         let now = now_rfc3339();
         moved.updated_at = now.clone();
         if mapped_group == StatusGroup::Done && moved.closed_at.is_none() {
-            moved.closed_at = Some(now.clone());
+            moved.closed_at = Some(now);
             moved.done_version =
                 crate::changelog::project_version(Path::new(&target_project.path), &target_config);
         } else if mapped_group != StatusGroup::Done {
@@ -2455,39 +2495,15 @@ impl Engine {
         }
         moved.validate()?;
 
-        let new_disk_path = task_file_path(&target_tasks_dir, &new_id);
-        let old_disk_path = task_file_path(&source_tasks_dir, &old_id);
-
-        self.self_writes.record_write(&new_disk_path);
-        self.self_writes
-            .record_write(&project_config_path(&target_tasks_dir));
-        self.self_writes.record_write(&old_disk_path);
-
-        let (written_path, new_hash) = write_task_file(&target_tasks_dir, &moved)?;
-        write_project_config(&target_tasks_dir, &target_config)?;
-        if old_disk_path.exists() {
-            fs::remove_file(&old_disk_path)?;
+        let target_branch = read_current_branch(Path::new(&target_project.path));
+        if target_branch != target_project.last_branch {
+            let _ = self
+                .db
+                .update_project_branch(&target_project.uid, target_branch.as_deref());
         }
 
-        let target_branch = read_current_branch(Path::new(&target_project.path));
-        target_project.next_id = target_config.next_id;
-        target_project.config = target_config;
-        target_project.last_branch = target_branch.clone();
-        target_project.updated_at = now.clone();
-        self.db.upsert_project(&target_project)?;
-
-        let old_tombstone = StoredTombstone {
-            internal_uid: Some(row.internal_uid.clone()),
-            project_uid: source_project.uid.clone(),
-            task_id: old_id.clone(),
-            lookup_key: normalize_lookup_key(&old_id)?,
-            disk_path: old_disk_path.to_string_lossy().to_string(),
-            deleted_at: now,
-        };
-        self.db.upsert_tombstone(&old_tombstone)?;
-
         let new_json = canonical_task_json(&moved)?;
-        let written_str = written_path.to_string_lossy().to_string();
+        let new_hash = hash_bytes(new_json.as_bytes());
         self.db.upsert_task(&UpsertTaskParams {
             internal_uid: &row.internal_uid,
             project_uid: &target_project.uid,
@@ -2497,15 +2513,10 @@ impl Engine {
             db_hash: &new_hash,
             last_synced_hash: Some(&new_hash),
             last_synced_branch: target_branch.as_deref(),
-            disk_hash: Some(&new_hash),
-            disk_path: Some(&written_str),
+            disk_hash: None,
+            disk_path: None,
             sync_state: SyncState::Synced,
         })?;
-
-        if mapped_group == StatusGroup::Done || row.status_group == StatusGroup::Done {
-            self.sync_dev_ledger_for_project(&source_project)?;
-            self.sync_dev_ledger_for_project(&target_project)?;
-        }
 
         let mut rewritten_task_ids = Vec::new();
         if input.rewrite_mentions {
@@ -2602,9 +2613,10 @@ impl Engine {
     }
 
     pub(crate) fn require_project(&self, project_uid: &str) -> KomaResult<StoredProject> {
-        self.db.find_project(project_uid)?.ok_or_else(|| {
+        let stored = self.db.find_project(project_uid)?.ok_or_else(|| {
             KomaError::ProjectNotFound(format!("Project '{project_uid}' is not registered"))
-        })
+        })?;
+        Ok(self.hydrate_local_project_path(stored))
     }
 
     /// The template a task was created from, when it still exists (project templates win over global ones).
@@ -2660,27 +2672,6 @@ impl Engine {
             .find(|t| t.id.eq_ignore_ascii_case(id)))
     }
 
-    fn allocate_next_number(
-        &self,
-        project_uid: &str,
-        tasks_dir: &Path,
-        config: &mut ProjectConfig,
-    ) -> KomaResult<u32> {
-        let mut candidate = config.next_id.max(1);
-        loop {
-            let formatted = format_id(&config.prefix, candidate)?;
-            let exists_in_db = self
-                .db
-                .project_contains_id_or_alias(project_uid, &formatted)?;
-            let exists_on_disk = task_file_path(tasks_dir, &formatted).exists();
-            if !exists_in_db && !exists_on_disk {
-                config.next_id = candidate + 1;
-                return Ok(candidate);
-            }
-            candidate += 1;
-        }
-    }
-
     pub(crate) fn persist_task_mutation(
         &self,
         project: &StoredProject,
@@ -2688,37 +2679,10 @@ impl Engine {
         updated_task: &Task,
         status_group: StatusGroup,
     ) -> KomaResult<()> {
-        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
-        let disk_path = task_file_path(&tasks_dir, &updated_task.id);
-        self.self_writes.record_write(&disk_path);
-
-        let (written_path, hash) = write_task_file(&tasks_dir, updated_task)?;
         let json = canonical_task_json(updated_task)?;
+        let hash = hash_bytes(json.as_bytes());
         let branch = read_current_branch(Path::new(&project.path));
 
-        // Preserve baseline if task was already diverged before this edit; otherwise keep baseline synced.
-        let (last_synced_hash, last_synced_branch, disk_hash, sync_state) =
-            if existing_row.sync_state == SyncState::Synced {
-                (
-                    Some(hash.clone()),
-                    branch,
-                    Some(hash.clone()),
-                    SyncState::Synced,
-                )
-            } else {
-                (
-                    existing_row.last_synced_hash.clone(),
-                    existing_row.last_synced_branch.clone(),
-                    Some(hash.clone()),
-                    if existing_row.last_synced_hash.as_deref() == Some(hash.as_str()) {
-                        SyncState::Synced
-                    } else {
-                        SyncState::DivergedConflict
-                    },
-                )
-            };
-
-        let disk_path_str = written_path.to_string_lossy().to_string();
         self.db.upsert_task(&UpsertTaskParams {
             internal_uid: &existing_row.internal_uid,
             project_uid: &project.uid,
@@ -2726,15 +2690,12 @@ impl Engine {
             task: updated_task,
             payload_json: &json,
             db_hash: &hash,
-            last_synced_hash: last_synced_hash.as_deref(),
-            last_synced_branch: last_synced_branch.as_deref(),
-            disk_hash: disk_hash.as_deref(),
-            disk_path: Some(&disk_path_str),
-            sync_state,
+            last_synced_hash: Some(&hash),
+            last_synced_branch: branch.as_deref(),
+            disk_hash: None,
+            disk_path: None,
+            sync_state: SyncState::Synced,
         })?;
-        if existing_row.status_group == StatusGroup::Done || status_group == StatusGroup::Done {
-            self.sync_dev_ledger_for_project(project)?;
-        }
         Ok(())
     }
 
@@ -2818,9 +2779,10 @@ impl Engine {
         &self,
         project: &StoredProject,
     ) -> KomaResult<ProjectSummary> {
+        let hydrated = self.hydrate_local_project_path(project.clone());
+        let path_exists = Path::new(&hydrated.path).is_dir();
         let settings = self.db.load_settings()?;
-        let rows = self.db.list_project_tasks(&project.uid)?;
-        let tombstones = self.db.list_tombstones(&project.uid)?;
+        let rows = self.db.list_project_tasks(&hydrated.uid)?;
         let mut open_count = 0_u32;
         let mut review_count = 0_u32;
         let mut triage_count = 0_u32;
@@ -2828,7 +2790,6 @@ impl Engine {
         let mut active_count = 0_u32;
         let mut agent_ready_count = 0_u32;
         let mut agent_unready_count = 0_u32;
-        let mut divergence_count = 0_u32;
         let mut open_last_activity: Option<String> = None;
         let mut triage_last_activity: Option<String> = None;
         let mut pending_last_activity: Option<String> = None;
@@ -2935,51 +2896,27 @@ impl Engine {
                     StatusGroup::Done | StatusGroup::Parked => {}
                 }
             }
-            if row.sync_state != SyncState::Synced {
-                divergence_count += 1;
-            }
-        }
-
-        // Include untracked disk files or resurrected tombstones not represented in `tasks`.
-        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
-        if tasks_dir.is_dir()
-            && let Ok(files) = list_task_files(&tasks_dir)
-        {
-            let db_keys: HashSet<String> = rows
-                .iter()
-                .filter_map(|r| normalize_lookup_key(&r.task.id).ok())
-                .collect();
-            let tomb_keys: HashSet<String> =
-                tombstones.iter().map(|t| t.lookup_key.clone()).collect();
-            for file in files {
-                if let Some(stem) = file.file_stem().and_then(|s| s.to_str())
-                    && let Ok(key) = normalize_lookup_key(stem)
-                    && !db_keys.contains(&key)
-                    && (tomb_keys.contains(&key) || parse_id(stem).is_ok())
-                {
-                    divergence_count += 1;
-                }
-            }
         }
 
         Ok(ProjectSummary {
-            uid: project.uid.clone(),
-            path: project.path.clone(),
-            name: project.name.clone(),
-            prefix: project.prefix.clone(),
-            next_id: project.next_id,
-            is_pinned: project.is_pinned,
+            uid: hydrated.uid.clone(),
+            path: hydrated.path.clone(),
+            path_exists,
+            name: hydrated.name.clone(),
+            prefix: hydrated.prefix.clone(),
+            next_id: hydrated.next_id,
+            is_pinned: hydrated.is_pinned,
             is_archived: settings
                 .archived_projects
                 .iter()
-                .any(|uid| uid.eq_ignore_ascii_case(&project.uid)),
+                .any(|uid| uid.eq_ignore_ascii_case(&hydrated.uid)),
             inheritance: inheritance_state(
-                &project.config,
+                &hydrated.config,
                 &settings.global_taxonomy,
                 &settings.global_fingerprint_history,
             ),
-            last_branch: project.last_branch.clone(),
-            config: project.config.clone(),
+            last_branch: hydrated.last_branch.clone(),
+            config: hydrated.config.clone(),
             open_count,
             review_count,
             triage_count,
@@ -2987,7 +2924,6 @@ impl Engine {
             active_count,
             agent_ready_count,
             agent_unready_count,
-            divergence_count,
             subproject_counts,
             last_activity: rows
                 .iter()
@@ -3360,10 +3296,10 @@ mod tests {
         });
         engine.save_settings(&settings).unwrap();
 
-        let on_disk = read_project_config(&Path::new(&p1.path).join(TASKS_DIR_NAME)).unwrap();
-        assert!(on_disk.types.iter().any(|t| t.id == "spike"));
-        assert!(on_disk.overrides.is_some());
-        let untouched = read_project_config(&Path::new(&p2.path).join(TASKS_DIR_NAME)).unwrap();
+        let updated_p1 = engine.require_project(&p1.uid).unwrap().config;
+        assert!(updated_p1.types.iter().any(|t| t.id == "spike"));
+        assert!(updated_p1.overrides.is_some());
+        let untouched = engine.require_project(&p2.uid).unwrap().config;
         assert!(!untouched.types.iter().any(|t| t.id == "spike"));
         let summaries = engine.list_projects_summary().unwrap();
         assert!(
@@ -3432,12 +3368,8 @@ mod tests {
         };
         assert_eq!(engine.list_tasks(scoped).unwrap().len(), 1);
         assert_eq!(engine.ready_tasks(Some(&p1.uid), None).unwrap().len(), 1);
-        assert!(
-            Path::new(&p1.path)
-                .join(TASKS_DIR_NAME)
-                .join("KOTO-001.json")
-                .is_file()
-        );
+        assert!(engine.get_task("KOTO-001", Some(&p1.uid)).is_ok());
+        assert!(Path::new(&p1.path).join(".koma").is_file());
 
         let restored = engine.set_project_archived(&p1.uid, false).unwrap();
         assert!(!restored.is_archived);
@@ -3776,9 +3708,8 @@ mod tests {
             })
             .unwrap();
 
-        let tasks_dir = Path::new(&p1.path).join(TASKS_DIR_NAME);
-        let before_a = fs::read_to_string(task_file_path(&tasks_dir, &a.task.id)).unwrap();
-        let before_b = fs::read_to_string(task_file_path(&tasks_dir, &b.task.id)).unwrap();
+        let before_a = engine.get_task(&a.task.id, Some(&p1.uid)).unwrap().task;
+        let before_b = engine.get_task(&b.task.id, Some(&p1.uid)).unwrap().task;
 
         let reordered = engine
             .reorder_task(ReorderTaskInput {
@@ -3797,13 +3728,13 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![a.task.id.as_str(), c.task.id.as_str(), b.task.id.as_str()]
         );
-        // Untouched siblings must remain byte-for-byte unchanged on disk.
+        // Untouched siblings remain unchanged in SQLite.
         assert_eq!(
-            fs::read_to_string(task_file_path(&tasks_dir, &a.task.id)).unwrap(),
+            engine.get_task(&a.task.id, Some(&p1.uid)).unwrap().task,
             before_a
         );
         assert_eq!(
-            fs::read_to_string(task_file_path(&tasks_dir, &b.task.id)).unwrap(),
+            engine.get_task(&b.task.id, Some(&p1.uid)).unwrap().task,
             before_b
         );
     }
@@ -3869,9 +3800,9 @@ mod tests {
         assert!(!res.warnings.is_empty());
         assert_eq!(res.rewritten_task_ids, vec!["KOTO-002"]);
 
-        // Old file removed, new file written, old ID resolves as alias.
-        assert!(!task_file_path(&Path::new(&p1.path).join(TASKS_DIR_NAME), "KOTO-001").exists());
-        assert!(task_file_path(&Path::new(&p2.path).join(TASKS_DIR_NAME), "TSUN-001").exists());
+        // Task moved to target project and old ID resolves globally as alias.
+        assert!(engine.get_task("KOTO-001", Some(&p1.uid)).is_err());
+        assert!(engine.get_task("TSUN-001", Some(&p2.uid)).is_ok());
         assert_eq!(
             engine.get_task("KOTO-001", None).unwrap().task.id,
             "TSUN-001"
@@ -4271,7 +4202,7 @@ mod tests {
     }
 
     #[test]
-    fn excludes_concerns_from_summary_and_subproject_counts_but_tracks_activity_and_divergence() {
+    fn excludes_concerns_from_summary_and_subproject_counts_but_tracks_activity() {
         let sandbox = TempDir::new().expect("tempdir");
         let proj_dir = sandbox.path().join("SummaryProj");
         let engine = Engine::open_in_memory().expect("engine");
@@ -4340,24 +4271,7 @@ mod tests {
         assert_eq!(ui_counts.pending, 1);
         assert_eq!(ui_counts.active, 0);
         assert_eq!(ui_counts.review, 0);
-
-        // Diverging a concern file on disk must still raise divergence_count.
-        let concern_file = proj_dir.join(".tasks").join("SUM-002.json");
-        let mut raw: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&concern_file).unwrap()).unwrap();
-        raw["title"] = serde_json::json!("Edited concern on disk");
-        raw["updated_at"] = serde_json::json!("2099-01-01T00:00:00Z");
-        fs::write(&concern_file, serde_json::to_string_pretty(&raw).unwrap()).unwrap();
-        engine.scan_project_sync(&proj.uid).unwrap();
-
-        let after_sync = engine
-            .list_projects_summary()
-            .unwrap()
-            .into_iter()
-            .find(|p| p.uid == proj.uid)
-            .unwrap();
-        assert_eq!(after_sync.divergence_count, 1);
-        assert_eq!(after_sync.open_count, 1);
+        assert!(summary.path_exists);
     }
 
     #[test]
@@ -4607,9 +4521,12 @@ mod tests {
             )
             .unwrap();
 
-        // project.json persists archived: true.
-        let on_disk = fs::read_to_string(proj_dir.join(".tasks").join("project.json")).unwrap();
-        assert!(on_disk.contains("\"archived\": true") || on_disk.contains("\"archived\":true"));
+        // Stored ProjectConfig persists archived: true.
+        let serialized =
+            serde_json::to_string(&engine.require_project(&proj.uid).unwrap().config).unwrap();
+        assert!(
+            serialized.contains("\"archived\": true") || serialized.contains("\"archived\":true")
+        );
 
         // Task keeps its subproject tag and remains visible in parent list, open_count, and ready queue.
         let detail = engine.get_task(&task.task.id, Some(&proj.uid)).unwrap();
@@ -4664,9 +4581,9 @@ mod tests {
             )
             .unwrap();
 
-        let on_disk_after =
-            fs::read_to_string(proj_dir.join(".tasks").join("project.json")).unwrap();
-        assert!(!on_disk_after.contains("archived"));
+        let serialized_after =
+            serde_json::to_string(&engine.require_project(&proj.uid).unwrap().config).unwrap();
+        assert!(!serialized_after.contains("archived"));
         let (prime_after, _) = crate::prime::build_prime(&engine, &proj_dir, None, false).unwrap();
         assert_eq!(prime_after.active_project.unwrap().subprojects.len(), 2);
     }
@@ -4837,7 +4754,15 @@ mod tests {
         assert_eq!(del_result.task_files_deleted, 0);
         assert_eq!(del_result.templates_updated, 1);
         assert!(audio_src.join("keep.txt").is_file());
-        assert!(crate::task_files::task_files_dir(&proj_dir, &open_task.task.id).is_dir());
+        assert!(
+            crate::task_files::owned_task_files_dir(
+                engine.data_dir(),
+                &proj.uid,
+                &proj_dir,
+                &open_task.task.id
+            )
+            .is_dir()
+        );
         assert!(
             engine
                 .get_task(&open_task.task.id, Some(&proj.uid))
@@ -4865,7 +4790,6 @@ mod tests {
             engine.require_project(&proj.uid).unwrap().config.templates[0].default_subproject,
             None
         );
-        assert_eq!(engine.db.list_tombstones(&proj.uid).unwrap().len(), 3);
 
         // Verify Move and Clear, plus Delete with include_done + delete_files.
         let ui_done = engine
@@ -4923,7 +4847,15 @@ mod tests {
             .unwrap();
         assert_eq!(wiped.tasks_deleted, 1);
         assert_eq!(wiped.task_files_deleted, 1);
-        assert!(!crate::task_files::task_files_dir(&proj_dir, &ui_done.task.id).is_dir());
+        assert!(
+            !crate::task_files::owned_task_files_dir(
+                engine.data_dir(),
+                &proj.uid,
+                &proj_dir,
+                &ui_done.task.id
+            )
+            .is_dir()
+        );
     }
 
     #[test]
@@ -5172,8 +5104,8 @@ mod dev_sandbox_tests {
             .init_project(real.path(), "Real", "REAL")
             .unwrap()
             .uid;
-        let real_config = real.path().join(TASKS_DIR_NAME).join("project.json");
-        let before = fs::read(&real_config).unwrap();
+        let real_tracker = real.path().join(".koma");
+        let before = fs::read(&real_tracker).unwrap();
 
         let dev = Engine::open_with(&db, Some(sandbox_in(data.path()))).unwrap();
         assert!(dev.db().find_project(&real_uid).unwrap().is_none());
@@ -5188,7 +5120,7 @@ mod dev_sandbox_tests {
         assert!(dev.init_project(&sneaky, "Sneaky", "SNK").is_err());
         let beside = data.path().join("Projects Beside");
         assert!(dev.init_project(&beside, "Beside", "BES").is_err());
-        assert_eq!(fs::read(&real_config).unwrap(), before);
+        assert_eq!(fs::read(&real_tracker).unwrap(), before);
         assert!(!real.path().join("New").exists());
 
         let own = data.path().join("Projects").join("Copy");

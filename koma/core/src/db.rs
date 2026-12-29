@@ -61,7 +61,6 @@ impl StoredTask {
             project_name: self.project_name,
             project_prefix: self.project_prefix,
             status_group: self.status_group,
-            sync_state: self.sync_state,
             task: self.task,
         }
     }
@@ -913,6 +912,345 @@ impl Database {
         )?;
         Ok(exists != 0)
     }
+
+    /// Reads SQLite's per-connection `PRAGMA data_version`, which increments only when ANOTHER
+    /// process or connection commits a write to `koma.db`.
+    pub fn data_version(&self) -> KomaResult<i64> {
+        let conn = self.lock_conn()?;
+        conn.query_row("PRAGMA data_version", [], |row| row.get(0))
+            .map_err(KomaError::from)
+    }
+
+    /// Checks whether `schema_migrations` contains `version`.
+    pub fn has_migration(&self, version: i64) -> KomaResult<bool> {
+        let conn = self.lock_conn()?;
+        let found: Option<i64> = conn
+            .query_row(
+                "SELECT version FROM schema_migrations WHERE version = ?1",
+                [version],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
+
+    /// Marks `version` as applied in `schema_migrations`.
+    pub fn record_migration(&self, version: i64) -> KomaResult<()> {
+        let conn = self.lock_conn()?;
+        let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+            params![version, now],
+        )?;
+        Ok(())
+    }
+
+    /// Atomically allocates the next unused `ID-###` for `project_uid` across all processes using
+    /// a `BEGIN IMMEDIATE` SQLite transaction, updating `projects.next_id` and `config_json`.
+    pub fn allocate_next_task_number(&self, project_uid: &str) -> KomaResult<(u32, String)> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let (prefix, next_id, config_json): (String, u32, String) = tx
+            .query_row(
+                "SELECT prefix, next_id, config_json FROM projects WHERE uid = ?1",
+                [project_uid],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?
+            .ok_or_else(|| {
+                KomaError::ProjectNotFound(format!("Project '{project_uid}' is not registered"))
+            })?;
+
+        let mut candidate = next_id.max(1);
+        let formatted_id = loop {
+            let formatted = crate::id::format_id(&prefix, candidate)?;
+            let key = normalize_lookup_key(&formatted)?;
+            let exists: i32 = tx.query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM tasks WHERE project_uid = ?1 AND lookup_key = ?2
+                    UNION ALL
+                    SELECT 1 FROM task_aliases WHERE project_uid = ?1 AND alias_key = ?2
+                )",
+                params![project_uid, key],
+                |row| row.get(0),
+            )?;
+            if exists == 0 {
+                break formatted;
+            }
+            candidate += 1;
+        };
+
+        let new_next = candidate + 1;
+        let mut config: ProjectConfig = serde_json::from_str(&config_json)?;
+        config.next_id = new_next;
+        let updated_cfg_json = serde_json::to_string(&config)?;
+        let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        tx.execute(
+            "UPDATE projects SET next_id = ?1, config_json = ?2, updated_at = ?3 WHERE uid = ?4",
+            params![new_next, updated_cfg_json, now, project_uid],
+        )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
+        Ok((candidate, formatted_id))
+    }
+
+    /// Updates a registered project's stored folder path when no other project claims it.
+    pub fn update_project_path(&self, project_uid: &str, new_path: &str) -> KomaResult<()> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        let conflict_uid: Option<String> = tx
+            .query_row(
+                "SELECT uid FROM projects WHERE lower(path) = lower(?1) AND uid != ?2 LIMIT 1",
+                params![new_path, project_uid],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if conflict_uid.is_some() {
+            return Err(KomaError::Conflict(format!(
+                "Another tracked project already uses folder '{new_path}'"
+            )));
+        }
+        let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let changed = tx.execute(
+            "UPDATE projects SET path = ?1, updated_at = ?2 WHERE uid = ?3 AND path != ?1",
+            params![new_path, now, project_uid],
+        )?;
+        if changed > 0 {
+            bump_sync_state(&tx)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Lists all manual checks for `project_uid`, ordered alphabetically by title.
+    pub fn list_project_checks(&self, project_uid: &str) -> KomaResult<Vec<crate::checks::Check>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT payload_json FROM project_checks
+             WHERE project_uid = ?1
+             ORDER BY lower(title) ASC, lower(check_id) ASC",
+        )?;
+        let rows = stmt.query_map([project_uid], |row| {
+            let raw: String = row.get(0)?;
+            serde_json::from_str::<crate::checks::Check>(&raw).map_err(|err| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    Box::new(err),
+                )
+            })
+        })?;
+        collect_rows(rows)
+    }
+
+    /// Fetches a single check by case-insensitive ID for `project_uid`.
+    pub fn get_project_check(
+        &self,
+        project_uid: &str,
+        check_id: &str,
+    ) -> KomaResult<Option<crate::checks::Check>> {
+        let conn = self.lock_conn()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT payload_json FROM project_checks
+                 WHERE project_uid = ?1 AND lower(check_id) = lower(?2)
+                 LIMIT 1",
+                params![project_uid, check_id.trim()],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match raw {
+            Some(json) => Ok(Some(serde_json::from_str(&json)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Inserts or updates a manual check inside `project_checks`.
+    pub fn upsert_project_check(
+        &self,
+        project_uid: &str,
+        check: &crate::checks::Check,
+    ) -> KomaResult<()> {
+        let mut conn = self.lock_conn()?;
+        let payload_json = serde_json::to_string(check)?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO project_checks (project_uid, check_id, title, payload_json, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(project_uid, check_id) DO UPDATE SET
+               title = excluded.title,
+               payload_json = excluded.payload_json,
+               updated_at = excluded.updated_at",
+            params![
+                project_uid,
+                check.id,
+                check.title,
+                payload_json,
+                check.updated_at,
+            ],
+        )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Deletes a manual check by case-insensitive ID from `project_checks`.
+    pub fn delete_project_check(&self, project_uid: &str, check_id: &str) -> KomaResult<bool> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        let deleted = tx.execute(
+            "DELETE FROM project_checks WHERE project_uid = ?1 AND lower(check_id) = lower(?2)",
+            params![project_uid, check_id.trim()],
+        )?;
+        if deleted > 0 {
+            bump_sync_state(&tx)?;
+        }
+        tx.commit()?;
+        Ok(deleted > 0)
+    }
+
+    /// Reads the active unpublished release draft for `project_uid`, if any.
+    pub fn get_release_draft(
+        &self,
+        project_uid: &str,
+    ) -> KomaResult<Option<crate::releases::ReleaseRecord>> {
+        let conn = self.lock_conn()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT payload_json FROM project_releases
+                 WHERE project_uid = ?1 AND release_key = 'draft'
+                 LIMIT 1",
+                [project_uid],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match raw {
+            Some(json) => Ok(Some(serde_json::from_str(&json)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Inserts or updates the unpublished release draft for `project_uid`.
+    pub fn save_release_draft_row(
+        &self,
+        project_uid: &str,
+        record: &crate::releases::ReleaseRecord,
+    ) -> KomaResult<()> {
+        let mut conn = self.lock_conn()?;
+        let payload_json = serde_json::to_string(record)?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO project_releases (project_uid, release_key, is_draft, version, payload_json, published_at, updated_at)
+             VALUES (?1, 'draft', 1, ?2, ?3, NULL, ?4)
+             ON CONFLICT(project_uid, release_key) DO UPDATE SET
+               is_draft = 1,
+               version = excluded.version,
+               payload_json = excluded.payload_json,
+               published_at = NULL,
+               updated_at = excluded.updated_at",
+            params![project_uid, record.version, payload_json, record.updated_at],
+        )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Deletes the unpublished release draft for `project_uid` if present.
+    pub fn delete_release_draft_row(&self, project_uid: &str) -> KomaResult<bool> {
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        let deleted = tx.execute(
+            "DELETE FROM project_releases WHERE project_uid = ?1 AND release_key = 'draft'",
+            [project_uid],
+        )?;
+        if deleted > 0 {
+            bump_sync_state(&tx)?;
+        }
+        tx.commit()?;
+        Ok(deleted > 0)
+    }
+
+    /// Reads a published release record by normalized SemVer version.
+    pub fn get_published_release_row(
+        &self,
+        project_uid: &str,
+        normalized_version: &str,
+    ) -> KomaResult<Option<crate::releases::ReleaseRecord>> {
+        let conn = self.lock_conn()?;
+        let key = format!("ver:{}", normalized_version.trim().to_ascii_lowercase());
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT payload_json FROM project_releases
+                 WHERE project_uid = ?1 AND release_key = ?2
+                 LIMIT 1",
+                params![project_uid, key],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match raw {
+            Some(json) => Ok(Some(serde_json::from_str(&json)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Inserts or updates a published release record for `project_uid`.
+    pub fn upsert_published_release_row(
+        &self,
+        project_uid: &str,
+        record: &crate::releases::ReleaseRecord,
+    ) -> KomaResult<()> {
+        let mut conn = self.lock_conn()?;
+        let norm = crate::changelog::normalize_version(&record.version);
+        let key = format!("ver:{}", norm.to_ascii_lowercase());
+        let payload_json = serde_json::to_string(record)?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO project_releases (project_uid, release_key, is_draft, version, payload_json, published_at, updated_at)
+             VALUES (?1, ?2, 0, ?3, ?4, ?5, ?6)
+             ON CONFLICT(project_uid, release_key) DO UPDATE SET
+               is_draft = 0,
+               version = excluded.version,
+               payload_json = excluded.payload_json,
+               published_at = excluded.published_at,
+               updated_at = excluded.updated_at",
+            params![
+                project_uid,
+                key,
+                record.version,
+                payload_json,
+                record.published_at,
+                record.updated_at,
+            ],
+        )?;
+        bump_sync_state(&tx)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Lists all published release records for `project_uid` ordered newest version first.
+    pub fn list_published_release_rows(
+        &self,
+        project_uid: &str,
+    ) -> KomaResult<Vec<crate::releases::ReleaseRecord>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT payload_json FROM project_releases
+             WHERE project_uid = ?1 AND is_draft = 0",
+        )?;
+        let rows = stmt.query_map([project_uid], |row| {
+            let raw: String = row.get(0)?;
+            serde_json::from_str::<crate::releases::ReleaseRecord>(&raw).map_err(|err| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    Box::new(err),
+                )
+            })
+        })?;
+        let mut records = collect_rows(rows)?;
+        records.sort_by(|a, b| crate::changelog::compare_versions(&b.version, &a.version));
+        Ok(records)
+    }
 }
 
 const TASK_SELECT: &str = "
@@ -952,7 +1290,51 @@ fn init_connection(conn: &Connection) -> KomaResult<()> {
          PRAGMA foreign_keys = ON;",
     )?;
     migrate_v1(conn)?;
-    migrate_v2(conn)
+    migrate_v2(conn)?;
+    migrate_v3(conn)
+}
+
+fn migrate_v3(conn: &Connection) -> KomaResult<()> {
+    let applied: Option<i64> = conn
+        .query_row(
+            "SELECT version FROM schema_migrations WHERE version = 3",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS project_checks (
+            project_uid TEXT NOT NULL REFERENCES projects(uid) ON DELETE CASCADE,
+            check_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (project_uid, check_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_project_checks_project
+            ON project_checks(project_uid);
+        CREATE TABLE IF NOT EXISTS project_releases (
+            project_uid TEXT NOT NULL REFERENCES projects(uid) ON DELETE CASCADE,
+            release_key TEXT NOT NULL,
+            is_draft INTEGER NOT NULL,
+            version TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            published_at TEXT,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (project_uid, release_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_project_releases_project
+            ON project_releases(project_uid, is_draft);",
+    )?;
+    if applied.is_some() {
+        return Ok(());
+    }
+    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    conn.execute(
+        "INSERT INTO schema_migrations (version, applied_at) VALUES (3, ?1)",
+        [now],
+    )?;
+    Ok(())
 }
 
 fn migrate_v2(conn: &Connection) -> KomaResult<()> {

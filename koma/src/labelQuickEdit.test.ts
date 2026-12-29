@@ -56,6 +56,7 @@ function makeProject(options: {
     next_id: 2,
     is_pinned: false,
     is_archived: false,
+    path_exists: true,
     last_branch: null,
     open_count: 1,
     review_count: 0,
@@ -64,7 +65,6 @@ function makeProject(options: {
     active_count: 0,
     agent_ready_count: 0,
     agent_unready_count: 0,
-    divergence_count: 0,
     last_activity: null,
     open_last_activity: null,
     triage_last_activity: null,
@@ -101,7 +101,6 @@ function makeTask(id: string, labels: string[], statusGroup: TaskRecord["status_
     project_name: "Demo",
     project_prefix: "DEMO",
     status_group: statusGroup,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

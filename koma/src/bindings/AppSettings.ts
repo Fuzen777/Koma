@@ -179,10 +179,6 @@ notification_sound: boolean,
  */
 notification_keep_history: boolean, 
 /**
- * Notify when a sync divergence is detected while Koma is unfocused.
- */
-notify_sync_divergence: boolean, 
-/**
  * Notify when a task enters Review while Koma is unfocused.
  */
 notify_review_ready: boolean, 

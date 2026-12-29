@@ -269,16 +269,6 @@ fn draft_file_path(project_root: &Path) -> PathBuf {
     releases_dir(project_root).join(RELEASE_DRAFT_FILE_NAME)
 }
 
-fn published_file_path(project_root: &Path, version: &str) -> PathBuf {
-    releases_dir(project_root).join(format!("{}.json", normalize_version(version)))
-}
-
-fn canonical_release_json(record: &ReleaseRecord) -> KomaResult<String> {
-    let mut json = serde_json::to_string_pretty(record)?;
-    json.push('\n');
-    Ok(json)
-}
-
 fn read_release_file(path: &Path) -> KomaResult<Option<ReleaseRecord>> {
     if !path.is_file() {
         return Ok(None);
@@ -317,6 +307,17 @@ fn list_published_releases(project_root: &Path) -> KomaResult<Vec<ReleaseRecord>
     }
     records.sort_by(|a, b| compare_versions(&b.version, &a.version));
     Ok(records)
+}
+
+/// Reads legacy `.tasks/releases/` draft and published JSON files during one-time upgrade import.
+pub(crate) fn read_legacy_releases_from_disk(
+    project_root: &Path,
+) -> (Option<ReleaseRecord>, Vec<ReleaseRecord>) {
+    let draft = read_release_file(&draft_file_path(project_root))
+        .ok()
+        .flatten();
+    let published = list_published_releases(project_root).unwrap_or_default();
+    (draft, published)
 }
 
 /// Detects probable merge clusters among `items` using `parent` follow-up chains, `related`
@@ -585,8 +586,8 @@ impl Engine {
         let root = Path::new(&project.path);
         let config = &project.config;
         let current_version = project_version(root, config);
-        let draft = read_release_file(&draft_file_path(root))?;
-        let published = list_published_releases(root)?;
+        let draft = self.db().get_release_draft(&project.uid)?;
+        let published = self.db().list_published_release_rows(&project.uid)?;
         let changelog_file = resolve_changelog_path(root, config)?;
         let existing_changelog = fs::read_to_string(&changelog_file).unwrap_or_default();
         let latest_published = latest_published_version(config, &published, &existing_changelog);
@@ -683,20 +684,18 @@ impl Engine {
         })
     }
 
-    /// Saves or updates `.tasks/releases/draft.json` with a section-body-only Markdown rollup.
+    /// Saves or updates the project's unpublished release draft in SQLite.
     pub fn save_release_draft(
         &self,
         project_uid: &str,
         input: SaveReleaseDraftInput,
     ) -> KomaResult<ReleaseRecord> {
         let project = self.require_project(project_uid)?;
-        let root = Path::new(&project.path);
         let version = validate_release_version(&input.version)?;
         let kind = input
             .kind
             .unwrap_or_else(|| classify_release_kind(&version));
-        let path = draft_file_path(root);
-        let existing = read_release_file(&path)?;
+        let existing = self.db().get_release_draft(&project.uid)?;
         let now = now_rfc3339();
         let source_task_ids = match input.source_task_ids {
             Some(ids) => ids,
@@ -724,24 +723,20 @@ impl Engine {
                 .unwrap_or_else(|| now.clone()),
             updated_at: now,
         };
-        atomic_write_string(&path, &canonical_release_json(&record)?)?;
+        self.db().save_release_draft_row(&project.uid, &record)?;
         Ok(record)
     }
 
-    /// Deletes `.tasks/releases/draft.json` if it exists.
+    /// Deletes the unpublished release draft from SQLite if it exists.
     pub fn discard_release_draft(&self, project_uid: &str) -> KomaResult<()> {
         let project = self.require_project(project_uid)?;
-        let path = draft_file_path(Path::new(&project.path));
-        if path.is_file() {
-            fs::remove_file(path)?;
-        }
+        self.db().delete_release_draft_row(&project.uid)?;
         Ok(())
     }
 
-    /// Publishes a Patch, Minor, or Major release record into `.tasks/releases/<version>.json`,
-    /// updates `CHANGELOG.md` (skipping empty internal-only patches; collapsing intermediate patch
-    /// sections on Minor/Major), marks superseded patch records, clears `draft.json`, and keeps
-    /// `.tasks/ledger.md` uncollapsed.
+    /// Publishes a Patch, Minor, or Major release record into SQLite, updates `CHANGELOG.md`
+    /// (skipping empty internal-only patches; collapsing intermediate patch sections on Minor/Major),
+    /// marks superseded patch records, and clears the unpublished draft.
     pub fn publish_release(
         &self,
         project_uid: &str,
@@ -798,8 +793,10 @@ impl Engine {
             atomic_write_string(&changelog_file, &updated_changelog)?;
         }
 
-        let target_path = published_file_path(root, &version);
-        let prior = read_release_file(&target_path)?;
+        let norm_version = normalize_version(&version);
+        let prior = self
+            .db()
+            .get_published_release_row(&project.uid, norm_version)?;
         let record = ReleaseRecord {
             schema_version: RELEASE_SCHEMA_VERSION,
             version: version.clone(),
@@ -812,21 +809,23 @@ impl Engine {
             created_at: prior.map(|p| p.created_at).unwrap_or_else(|| now.clone()),
             updated_at: now.clone(),
         };
-        atomic_write_string(&target_path, &canonical_release_json(&record)?)?;
+        self.db()
+            .upsert_published_release_row(&project.uid, &record)?;
 
         for old_version in &superseded_releases {
-            let old_path = published_file_path(root, old_version);
-            if let Some(mut old_record) = read_release_file(&old_path)? {
+            let old_norm = normalize_version(old_version);
+            if let Some(mut old_record) = self
+                .db()
+                .get_published_release_row(&project.uid, old_norm)?
+            {
                 old_record.superseded_by = Some(version.clone());
                 old_record.updated_at = now.clone();
-                atomic_write_string(&old_path, &canonical_release_json(&old_record)?)?;
+                self.db()
+                    .upsert_published_release_row(&project.uid, &old_record)?;
             }
         }
 
-        let draft_path = draft_file_path(root);
-        if draft_path.is_file() {
-            fs::remove_file(draft_path)?;
-        }
+        self.db().delete_release_draft_row(&project.uid)?;
 
         let mut config = project.config.clone();
         config.changelog_publishes.push(ChangelogPublish {
@@ -834,7 +833,6 @@ impl Engine {
             published_at: now,
         });
         self.update_project_config(&project.uid, config)?;
-        self.sync_dev_ledger(&project.uid)?;
 
         Ok(PublishReleaseResult {
             release: record,
@@ -845,8 +843,8 @@ impl Engine {
         })
     }
 
-    /// Updates an already-published release record and optionally rewrites its section in place
-    /// inside `CHANGELOG.md` (or removes it when cleared to empty).
+    /// Updates an already-published release record in SQLite and optionally rewrites its section
+    /// in place inside `CHANGELOG.md` (or removes it when cleared to empty).
     pub fn update_published_release(
         &self,
         project_uid: &str,
@@ -855,13 +853,16 @@ impl Engine {
         let project = self.require_project(project_uid)?;
         let root = Path::new(&project.path);
         let version = validate_release_version(&input.version)?;
-        let path = published_file_path(root, &version);
-        let mut record = read_release_file(&path)?
+        let norm_version = normalize_version(&version);
+        let mut record = self
+            .db()
+            .get_published_release_row(&project.uid, norm_version)?
             .ok_or_else(|| KomaError::NotFound(format!("Release '{version}' not found")))?;
 
         record.markdown = strip_leading_version_heading(&input.markdown);
         record.updated_at = now_rfc3339();
-        atomic_write_string(&path, &canonical_release_json(&record)?)?;
+        self.db()
+            .upsert_published_release_row(&project.uid, &record)?;
 
         let mut wrote_changelog = false;
         if input.update_changelog_file {
@@ -895,8 +896,8 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::changelog::LEDGER_FILE_NAME;
-    use crate::model::{CreateTaskInput, SubprojectDef, UpdateTaskInput};
+    use crate::changelog::{ChangelogRange, ChangelogViewKind};
+    use crate::model::{CreateTaskInput, SubprojectDef};
 
     #[test]
     fn strip_heading_keeps_only_section_body() {
@@ -1022,7 +1023,7 @@ mod tests {
             )
             .unwrap();
         assert!(!draft.markdown.starts_with("## "));
-        assert!(draft_file_path(&root).is_file());
+        assert!(engine.db().get_release_draft(&proj.uid).unwrap().is_some());
 
         let m = engine
             .publish_release(
@@ -1036,14 +1037,16 @@ mod tests {
         assert!(m.wrote_changelog);
         assert_eq!(m.collapsed_sections, vec!["0.1.1"]);
         assert_eq!(m.superseded_releases, vec!["0.1.2", "0.1.1"]);
-        assert!(!draft_file_path(&root).exists());
+        assert!(engine.db().get_release_draft(&proj.uid).unwrap().is_none());
 
         let cl3 = fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
         assert!(cl3.contains("## 0.2.0"));
         assert!(!cl3.contains("## 0.1.1"));
 
-        // Superseded patch records keep audit history and task entry stays untouched.
-        let r1 = read_release_file(&published_file_path(&root, "0.1.1"))
+        // Superseded patch records keep audit history in SQLite and task entry stays untouched.
+        let r1 = engine
+            .db()
+            .get_published_release_row(&proj.uid, "0.1.1")
             .unwrap()
             .unwrap();
         assert_eq!(r1.superseded_by.as_deref(), Some("0.2.0"));
@@ -1053,8 +1056,17 @@ mod tests {
             Some("**Tabs** - Added tabs.")
         );
 
-        // Live dev ledger still contains BOTH tasks uncollapsed.
-        let ledger = fs::read_to_string(root.join(TASKS_DIR_NAME).join(LEDGER_FILE_NAME)).unwrap();
+        // Live dev ledger preview still contains BOTH tasks uncollapsed without writing `.tasks/ledger.md`.
+        let ledger = engine
+            .changelog_preview(
+                &proj.uid,
+                ChangelogRange {
+                    view: Some(ChangelogViewKind::Ledger),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .markdown;
         assert!(ledger.contains(&t1.task.id));
         assert!(ledger.contains("Internal cleanup."));
 
@@ -1073,21 +1085,6 @@ mod tests {
         let cl4 = fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
         assert_eq!(cl4.matches("## 0.2.0").count(), 1);
         assert!(cl4.contains("Polished tab workflow."));
-
-        // Ensure sync sees zero divergences with releases/ and ledger.md present.
-        let _ = engine
-            .update_task(
-                &t1.task.id,
-                Some(&proj.uid),
-                UpdateTaskInput {
-                    priority: Some(8),
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-        let sync = engine.scan_project_sync(&proj.uid).unwrap();
-        assert!(sync.divergences.is_empty());
-        assert!(sync.parse_warnings.is_empty());
     }
 
     #[test]

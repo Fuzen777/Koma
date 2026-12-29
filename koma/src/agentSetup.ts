@@ -21,7 +21,6 @@ export const MCP_SAFE_TOOLS = [
   "koma_find_duplicates",
   "koma_attach_file",
   "koma_detach_file",
-  "koma_sync_status",
   "koma_list_templates",
   "koma_notify",
 ] as const

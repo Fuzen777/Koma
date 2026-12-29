@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { FolderOpen, FolderPlus, Plus } from "lucide-react"
+import { FolderOpen, FolderPlus, FolderSearch } from "lucide-react"
 import { formatApiError, pickDirectory } from "../api"
 import { useProjectSources } from "../projectSources"
 import { useInitProject } from "../queries"
@@ -11,18 +11,20 @@ const secondaryButtonClass =
   "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
 /**
- * Ways to add projects: watch a parent folder, pin one project folder, or initialize a new
- * `.tasks/` folder. Used by the Projects page and the setup wizard.
+ * Ways to add or reconnect projects: watch a parent folder, add a project folder, or launch
+ * Smart Relink. Used by the Projects page and the setup wizard.
  */
 export function ProjectSourceActions({
   leading,
   showWatchedFolder = true,
+  onOpenSmartRelink,
 }: {
   /** Extra buttons placed first in the row (e.g. Rescan). */
   leading?: ReactNode
   showWatchedFolder?: boolean
+  onOpenSmartRelink?: () => void
 }) {
-  const { addWatchedFolder, pinFolder } = useProjectSources()
+  const { addWatchedFolder } = useProjectSources()
   const initProject = useInitProject()
   const { pushToast } = useToast()
   const [initOpen, setInitOpen] = useState(false)
@@ -88,19 +90,21 @@ export function ProjectSourceActions({
             <span>{strings.settings.addWatchedFolder}</span>
           </button>
         ) : null}
-        <button type="button" onClick={() => void pinFolder()} className={secondaryButtonClass}>
-          <FolderPlus className="size-3.5" aria-hidden="true" />
-          <span>{strings.settings.addProjectFolder}</span>
-        </button>
         <button
           type="button"
           aria-expanded={initOpen}
           onClick={() => setInitOpen((prev) => !prev)}
           className={secondaryButtonClass}
         >
-          <Plus className="size-3.5" aria-hidden="true" />
-          <span>{strings.settings.initializeNewProject}</span>
+          <FolderPlus className="size-3.5" aria-hidden="true" />
+          <span>{strings.settings.addProjectFolder}</span>
         </button>
+        {onOpenSmartRelink ? (
+          <button type="button" onClick={onOpenSmartRelink} className={secondaryButtonClass}>
+            <FolderSearch className="size-3.5" aria-hidden="true" />
+            <span>{strings.projectsPage.smartRelink}</span>
+          </button>
+        ) : null}
       </div>
 
       {initOpen ? (

@@ -18,7 +18,11 @@ import {
   recordCheckRun,
   removeTaskFile,
   restoreSkillBackup,
-  syncStatusAll,
+  relinkProjectPath,
+  previewSmartRelink,
+  applySmartRelink,
+  inspectLegacyTasksFolders,
+  removeLegacyTasksFolders,
   updateOutdatedSkills,
   updateProjectConfig,
   upsertProjectTemplate,
@@ -31,11 +35,11 @@ const apiSources = import.meta.glob<string>("./api.ts", {
 })
 
 describe("stand-in workspace fixtures", () => {
-  it("provides realistic multi-project data with review and divergence indicators", async () => {
+  it("provides realistic multi-project data with review and relink workflows", async () => {
     const projects = await listProjectsSummary()
     expect(projects.map((p) => p.name)).toEqual(["Tsundoku", "Kotodama", "Enshrouded Mods"])
     expect(projects.some((p) => p.review_count > 0)).toBe(true)
-    expect(projects.some((p) => p.divergence_count > 0)).toBe(true)
+    expect(projects.some((p) => !p.path_exists)).toBe(true)
 
     const tasks = await listTasks({})
     expect(tasks.length).toBeGreaterThan(0)
@@ -53,8 +57,20 @@ describe("stand-in workspace fixtures", () => {
     const templates = await listTemplates(null)
     expect(templates.length).toBeGreaterThanOrEqual(2)
 
-    const syncs = await syncStatusAll()
-    expect(syncs.some((s) => s.divergences.length > 0)).toBe(true)
+    const candidates = await previewSmartRelink(null, true)
+    expect(candidates.length).toBeGreaterThan(0)
+    const missingProj = projects.find((p) => !p.path_exists)!
+    const relinked = await relinkProjectPath(missingProj.uid, "D:/Projects/Enshrouded Mods")
+    expect(relinked.path_exists).toBe(true)
+    const batch = await applySmartRelink([
+      { project_uid: missingProj.uid, new_path: "D:/Projects/Enshrouded" },
+    ])
+    expect(batch.relinked_count).toBe(1)
+
+    const legacyBefore = await inspectLegacyTasksFolders()
+    expect(legacyBefore.project_count).toBeGreaterThanOrEqual(0)
+    const removed = await removeLegacyTasksFolders()
+    expect(removed.removed_count).toBe(legacyBefore.project_count)
   })
 
   it("forwards subproject in createTask and falls back to the template default", async () => {
@@ -209,7 +225,18 @@ describe("stand-in workspace fixtures", () => {
     expect(after.triage_count).toBe(before.triage_count)
     expect(after.active_count).toBe(before.active_count)
     expect(after.review_count).toBe(before.review_count)
-    expect(afterAndroid).toEqual(beforeAndroid)
+    expect(afterAndroid).toMatchObject({
+      subproject: beforeAndroid?.subproject,
+      triage: beforeAndroid?.triage,
+      pending: beforeAndroid?.pending,
+      active: beforeAndroid?.active,
+      review: beforeAndroid?.review,
+      agent_ready: beforeAndroid?.agent_ready,
+      agent_unready: beforeAndroid?.agent_unready,
+    })
+    expect(Date.parse(afterAndroid?.last_activity ?? "")).toBeGreaterThanOrEqual(
+      Date.parse(created.task.updated_at),
+    )
     expect(Date.parse(after.last_activity ?? "")).toBeGreaterThanOrEqual(
       Date.parse(created.task.updated_at),
     )

@@ -502,17 +502,6 @@ function NotificationsTab({ settings }: { settings: AppSettings }) {
           <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
             <input
               type="checkbox"
-              checked={settings.notify_sync_divergence ?? true}
-              onChange={(event) =>
-                void savePreference({ notify_sync_divergence: event.target.checked })
-              }
-              className="size-3.5 rounded border-line accent-accent"
-            />
-            <span>{strings.notifications.syncDivergenceLabel}</span>
-          </label>
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-            <input
-              type="checkbox"
               checked={settings.notify_review_ready ?? true}
               onChange={(event) =>
                 void savePreference({ notify_review_ready: event.target.checked })

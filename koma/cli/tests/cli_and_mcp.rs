@@ -185,30 +185,17 @@ fn cli_end_to_end_workflow() {
             .contains("@TSUN-001")
     );
 
-    // 6. Simulate external repo edit to TSUN-001.json, check sync-status, and pull into app.
-    let disk_file = proj_b.join(".tasks").join("TSUN-001.json");
-    let raw_disk = fs::read_to_string(&disk_file).expect("read TSUN-001.json");
-    let mut disk_json: Value = serde_json::from_str(&raw_disk).expect("parse TSUN-001.json");
-    disk_json["title"] = Value::String("Updated externally on branch".to_string());
-    fs::write(
-        &disk_file,
-        format!("{}\n", serde_json::to_string_pretty(&disk_json).unwrap()),
-    )
-    .expect("write modified TSUN-001.json");
-
-    let sync_status = run_koma(&data_dir, &proj_b, &["sync-status", "--json"]);
-    assert_eq!(sync_status["divergences"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        sync_status["divergences"][0]["sync_state"],
-        "diverged_repo_newer"
-    );
-
-    let synced = run_koma(
-        &data_dir,
-        &proj_b,
-        &["sync", "--direction", "pull", "--json"],
-    );
-    assert_eq!(synced["remaining_divergences"], 0);
+    // 6. Verify `.koma` UUID tracker (no `.tasks/` created), move folder, and verify auto-relink.
+    assert!(proj_b.join(".koma").is_file());
+    assert!(!proj_b.join(".tasks").exists());
+    let moved_proj_b = sandbox.path().join("TsundokuRelocated");
+    fs::rename(&proj_b, &moved_proj_b).expect("rename proj_b");
+    let prime_moved = run_koma(&data_dir, &moved_proj_b, &["prime", "--json"]);
+    assert_eq!(prime_moved["active_project"]["prefix"], "TSUN");
+    assert_eq!(prime_moved["active_project"]["path_exists"], true);
+    let tsun_tasks = run_koma(&data_dir, &moved_proj_b, &["list", "--json"]);
+    assert_eq!(tsun_tasks.as_array().unwrap().len(), 1);
+    assert_eq!(tsun_tasks[0]["id"], "TSUN-001");
 
     // 7. Verify `koma prime` and `koma delete`.
     let prime = run_koma(&data_dir, &nested, &["prime", "--json"]);
@@ -321,15 +308,6 @@ fn mcp_stdio_round_trip() {
                     "arguments": { "id": "KOTO-001" }
                 }
             }),
-            json!({
-                "jsonrpc": "2.0",
-                "id": 7,
-                "method": "tools/call",
-                "params": {
-                    "name": "koma_sync_status",
-                    "arguments": {}
-                }
-            }),
         ];
 
         for req in requests {
@@ -358,11 +336,11 @@ fn mcp_stdio_round_trip() {
         .collect::<Result<Vec<_>, _>>()
         .expect("read stdout lines");
 
-    // 8 messages sent, 1 notification -> strictly 7 JSON-RPC responses.
+    // 7 messages sent, 1 notification -> strictly 6 JSON-RPC responses.
     assert_eq!(
         lines.len(),
-        7,
-        "expected 7 stdout JSON lines, got {lines:?}"
+        6,
+        "expected 6 stdout JSON lines, got {lines:?}"
     );
 
     let responses: Vec<Value> = lines
@@ -377,7 +355,7 @@ fn mcp_stdio_round_trip() {
     assert_eq!(responses[1]["id"], 2);
     assert_eq!(
         responses[1]["result"]["tools"].as_array().unwrap().len(),
-        26
+        25
     );
 
     let ready_text = responses[3]["result"]["content"][0]["text"]
@@ -402,13 +380,6 @@ fn mcp_stdio_round_trip() {
         detail["record"]["task"]["comments"][0]["author_type"],
         "agent"
     );
-
-    let sync_text = responses[6]["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap();
-    let syncs: Vec<Value> = serde_json::from_str(sync_text).unwrap();
-    assert_eq!(syncs.len(), 1);
-    assert!(syncs[0]["divergences"].as_array().unwrap().is_empty());
 }
 
 #[test]
@@ -520,7 +491,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(|t| t.get("name").and_then(Value::as_str))
         .collect();
-    assert_eq!(tool_names.len(), 24);
+    assert_eq!(tool_names.len(), 23);
     assert!(tool_names.contains(&"koma_notify"));
     assert!(!tool_names.contains(&"koma_delete_task"));
     assert!(!tool_names.contains(&"koma_move_task"));
@@ -537,7 +508,7 @@ fn mcp_stdio_no_destructive_blocks_delete_and_move() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    assert_eq!(prime_tools.len(), 24);
+    assert_eq!(prime_tools.len(), 23);
     assert!(prime_tools.contains(&"koma_notify"));
     assert!(!prime_tools.contains(&"koma_delete_task"));
     assert!(!prime_tools.contains(&"koma_move_task"));
@@ -750,11 +721,12 @@ fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
     fs::create_dir_all(&source_dir).expect("create source folder");
     fs::write(source_dir.join("keep.txt"), "safe").expect("write keep.txt");
 
-    run_koma(
+    let init_proj = run_koma(
         &data_dir,
         &proj,
         &["init", "--name", "Proj", "--prefix", "PRJ", "--json"],
     );
+    let proj_uid = init_proj["uid"].as_str().unwrap().to_string();
     run_koma(
         &data_dir,
         &proj,
@@ -834,7 +806,13 @@ fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
     assert_eq!(removed["tasks_reassigned"], 1);
     assert_eq!(removed["task_files_deleted"], 0);
     assert!(source_dir.join("keep.txt").is_file());
-    assert!(proj.join(".tasks").join("files").join(&open_id).is_dir());
+    assert!(
+        data_dir
+            .join("files")
+            .join(&proj_uid)
+            .join(&open_id)
+            .is_dir()
+    );
 
     let remaining = run_koma(&data_dir, &proj, &["list", "--include-archived", "--json"]);
     let ids: Vec<&str> = remaining
@@ -885,9 +863,9 @@ fn cli_subproject_remove_delete_tasks_respects_done_and_files_flags() {
     assert_eq!(wiped["tasks_deleted"], 1);
     assert_eq!(wiped["task_files_deleted"], 1);
     assert!(
-        !proj
-            .join(".tasks")
+        !data_dir
             .join("files")
+            .join(&proj_uid)
             .join(&docs_done_id)
             .is_dir()
     );

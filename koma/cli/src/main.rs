@@ -22,9 +22,8 @@ use koma_core::mcp_replies::{DEFAULT_DUPLICATE_LIMIT, McpCheckSummary, McpDuplic
 use koma_core::model::{
     AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
     DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectTasks, Effort, MoveTaskInput,
-    MoveTaskResult, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus, RemoveSubprojectInput,
-    StatusGroup, SubprojectTaskHandling, SubprojectsPatch, SyncResolutionSummary, TaskDetail,
-    TaskFilter, TaskRecord, TaskSyncResolution, Template, UpdateProjectInput,
+    MoveTaskResult, ProjectSummary, RemoveSubprojectInput, StatusGroup, SubprojectTaskHandling,
+    SubprojectsPatch, TaskDetail, TaskFilter, TaskRecord, Template, UpdateProjectInput,
     UpdateSubprojectInput, UpdateTaskInput, normalize_reasoning_effort,
 };
 use koma_core::prime::CompactProjectEntry;
@@ -58,7 +57,7 @@ enum Command {
     /// Print Koma name and version.
     Version,
 
-    /// Initialize `.tasks/project.json` in the current directory and register the project.
+    /// Register the current directory as a Koma project and write a `.koma` UUID tracker.
     Init {
         /// Task ID prefix (e.g. KOTO, TSUN). Derived from directory name if omitted.
         #[arg(long)]
@@ -103,7 +102,7 @@ enum Command {
         id: String,
     },
 
-    /// Create a new task in `.tasks/` and SQLite.
+    /// Create a new task in Koma's SQLite database.
     Create(CreateArgs),
 
     /// Partially update an existing task without overwriting omitted fields.
@@ -133,7 +132,7 @@ enum Command {
         #[arg(long = "file")]
         files: Vec<String>,
 
-        /// New file to create in `.tasks/files/<ID>/` and link to the new comment (repeatable).
+        /// New file to create in the task's managed files folder and link to the new comment (repeatable).
         #[arg(long = "new-file")]
         new_files: Vec<String>,
     },
@@ -152,12 +151,12 @@ enum Command {
         rewrite_mentions: bool,
     },
 
-    /// Delete a task file from `.tasks/` and record a tombstone in SQLite.
+    /// Delete a task from Koma's SQLite database.
     Delete {
         /// Task ID or historical alias.
         id: String,
 
-        /// Also delete the task's own `.tasks/files/<ID>/` folder.
+        /// Also delete the task's managed files folder.
         #[arg(long)]
         delete_files: bool,
     },
@@ -170,7 +169,7 @@ enum Command {
         limit: Option<usize>,
     },
 
-    /// Manage the project's manual checks library (`.tasks/checks/`).
+    /// Manage the project's manual checks library.
     Check {
         #[command(subcommand)]
         action: CheckAction,
@@ -201,7 +200,7 @@ enum Command {
         write: bool,
     },
 
-    /// Manage persistent release drafts, rollups, and published release records (.tasks/releases/).
+    /// Manage persistent release drafts, rollups, and published release records.
     Release {
         #[command(subcommand)]
         action: ReleaseAction,
@@ -211,28 +210,6 @@ enum Command {
     File {
         #[command(subcommand)]
         action: FileAction,
-    },
-
-    /// Report three-way repo/SQLite sync divergences without modifying files.
-    SyncStatus {
-        /// Inspect all tracked projects rather than only the active project.
-        #[arg(long)]
-        all: bool,
-    },
-
-    /// Resolve repo/SQLite divergences at project or task granularity.
-    Sync {
-        /// Whole-project sync direction (`push`, `pull`, or `latest`: the newest side of each task).
-        #[arg(long, value_enum)]
-        direction: Option<CliSyncDirection>,
-
-        /// Resolve only a single task by ID or alias (requires `--keep`).
-        #[arg(long, value_name = "ID")]
-        task: Option<String>,
-
-        /// Side to keep when resolving `--task` (`app` or `repo`).
-        #[arg(long, value_enum)]
-        keep: Option<CliTaskKeep>,
     },
 
     /// Inspect global and project-specific task templates.
@@ -590,7 +567,7 @@ enum SubprojectAction {
 
 #[derive(Debug, Subcommand)]
 enum ProjectsAction {
-    /// List registered projects with task and divergence counts.
+    /// List registered projects with task counts and folder status.
     List {
         /// Include archived projects, which are hidden by default.
         #[arg(long)]
@@ -603,11 +580,13 @@ enum ProjectsAction {
     Archive { selector: String },
     /// Bring an archived project back.
     Restore { selector: String },
-    /// Pin an existing `.tasks/` project directory.
+    /// Register or pin a project directory.
     Add { path: PathBuf },
-    /// Watch a parent folder recursively for `.tasks/` projects.
+    /// Relink a tracked project to a new local folder on this PC and write `.koma`.
+    Relink { selector: String, path: PathBuf },
+    /// Watch a parent folder recursively for `.koma` project folders.
     Watch { path: PathBuf },
-    /// Unregister a project from SQLite (keeps on-disk `.tasks/` files intact).
+    /// Unregister a project from SQLite.
     Remove { selector: String },
 }
 
@@ -711,7 +690,7 @@ enum FileAction {
         #[arg(long)]
         comment: Option<String>,
     },
-    /// Create a new file in `.tasks/files/<ID>/` and link it (`.md` is added without an extension).
+    /// Create a new file in the task's managed files folder and link it (`.md` is added without an extension).
     New {
         /// Task ID or historical alias.
         id: String,
@@ -970,38 +949,6 @@ impl From<CliAuthorType> for AuthorType {
     }
 }
 
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum CliSyncDirection {
-    Push,
-    Pull,
-    Latest,
-}
-
-impl From<CliSyncDirection> for ProjectSyncDirection {
-    fn from(value: CliSyncDirection) -> Self {
-        match value {
-            CliSyncDirection::Push => Self::PushAppToRepo,
-            CliSyncDirection::Pull => Self::PullRepoToApp,
-            CliSyncDirection::Latest => Self::Latest,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum CliTaskKeep {
-    App,
-    Repo,
-}
-
-impl From<CliTaskKeep> for TaskSyncResolution {
-    fn from(value: CliTaskKeep) -> Self {
-        match value {
-            CliTaskKeep::App => Self::KeepApp,
-            CliTaskKeep::Repo => Self::KeepRepo,
-        }
-    }
-}
-
 #[derive(Serialize)]
 struct JsonSuccessEnvelope<T: Serialize> {
     ok: bool,
@@ -1219,16 +1166,21 @@ fn format_projects_human(projects: &[ProjectSummary]) -> String {
     }
     let mut lines = Vec::with_capacity(projects.len());
     for proj in projects {
+        let missing = if proj.path_exists {
+            ""
+        } else {
+            " [missing folder]"
+        };
         lines.push(format!(
-            "{}{} [{}] — {} open, {} review, {} triage, {} diverged ({})",
+            "{}{} [{}] — {} open, {} review, {} triage ({}{})",
             proj.name,
             if proj.is_archived { " (archived)" } else { "" },
             proj.prefix,
             proj.open_count,
             proj.review_count,
             proj.triage_count,
-            proj.divergence_count,
-            proj.path
+            proj.path,
+            missing
         ));
     }
     lines.join("\n")
@@ -1384,44 +1336,6 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     lines.join("\n")
 }
 
-fn format_sync_status_human(statuses: &[ProjectSyncStatus]) -> String {
-    if statuses.is_empty() {
-        return "No tracked projects to check.".to_string();
-    }
-    let mut lines = Vec::new();
-    for status in statuses {
-        let branch = status.current_branch.as_deref().unwrap_or("none");
-        let last = status.last_synced_branch.as_deref().unwrap_or("none");
-        lines.push(format!(
-            "{}: {} divergence(s), {} parse warning(s) (branch: {}, last synced: {})",
-            status.project_name,
-            status.divergences.len(),
-            status.parse_warnings.len(),
-            branch,
-            last
-        ));
-        for div in &status.divergences {
-            lines.push(format!("  - {}: {:?}", div.task_id, div.sync_state));
-        }
-        for warn in &status.parse_warnings {
-            lines.push(format!("  ! {warn}"));
-        }
-    }
-    lines.join("\n")
-}
-
-fn format_sync_resolution_human(summary: &SyncResolutionSummary) -> String {
-    format!(
-        "Synced project {}: {} pushed, {} pulled, {} files removed, {} DB rows removed ({} remaining divergences).",
-        summary.project_uid,
-        summary.pushed_count,
-        summary.pulled_count,
-        summary.deleted_files_count,
-        summary.removed_db_count,
-        summary.remaining_divergences
-    )
-}
-
 fn format_move_human(result: &MoveTaskResult) -> String {
     let mut msg = format!(
         "Moved {} -> {} ({})",
@@ -1526,7 +1440,21 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     };
                     let summary = engine.pin_project(&abs)?;
                     let human = format!(
-                        "Pinned project {} [{}] ({})",
+                        "Added project {} [{}] ({})",
+                        summary.name, summary.prefix, summary.path
+                    );
+                    RenderedOutput::from_data(summary, human)
+                }
+                ProjectsAction::Relink { selector, path } => {
+                    let proj = engine.resolve_project_for_cwd(&cwd, Some(&selector))?;
+                    let abs = if path.is_absolute() {
+                        path
+                    } else {
+                        cwd.join(path)
+                    };
+                    let summary = engine.relink_project_path(&proj.uid, &abs)?;
+                    let human = format!(
+                        "Relinked {} [{}] -> {}",
                         summary.name, summary.prefix, summary.path
                     );
                     RenderedOutput::from_data(summary, human)
@@ -2248,47 +2176,6 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 human,
             )
         }
-        Command::SyncStatus { all } => {
-            let (engine, cwd) = open_engine()?;
-            if all {
-                let statuses = engine.sync_status_all()?;
-                let human = format_sync_status_human(&statuses);
-                RenderedOutput::from_data(statuses, human)
-            } else {
-                let proj = engine.resolve_project_for_cwd(&cwd, project_flag)?;
-                let status = engine.scan_project_sync(&proj.uid)?;
-                let human = format_sync_status_human(std::slice::from_ref(&status));
-                RenderedOutput::from_data(status, human)
-            }
-        }
-        Command::Sync {
-            direction,
-            task,
-            keep,
-        } => {
-            let (engine, cwd) = open_engine()?;
-            let proj = engine.resolve_project_for_cwd(&cwd, project_flag)?;
-            if let Some(task_id) = task {
-                let resolution = keep.ok_or_else(|| {
-                    KomaError::Validation(
-                        "--keep <app|repo> is required when resolving a single --task".to_string(),
-                    )
-                })?;
-                let status = engine.resolve_task_sync(&proj.uid, &task_id, resolution.into())?;
-                let human = format_sync_status_human(std::slice::from_ref(&status));
-                RenderedOutput::from_data(status, human)
-            } else {
-                let dir = direction.ok_or_else(|| {
-                    KomaError::Validation(
-                        "Specify --direction <push|pull|latest> or --task <ID> --keep <app|repo>"
-                            .to_string(),
-                    )
-                })?;
-                let summary = engine.resolve_project_sync(&proj.uid, dir.into())?;
-                let human = format_sync_resolution_human(&summary);
-                RenderedOutput::from_data(summary, human)
-            }
-        }
         Command::Templates { action } => {
             let (engine, cwd) = open_engine()?;
             let active = resolve_optional_project(&engine, &cwd, project_flag)?;
@@ -2790,6 +2677,7 @@ fn is_mutating_cli_command(cmd: &Command) -> bool {
                     ProjectsAction::Archive { .. }
                         | ProjectsAction::Restore { .. }
                         | ProjectsAction::Add { .. }
+                        | ProjectsAction::Relink { .. }
                         | ProjectsAction::Watch { .. }
                         | ProjectsAction::Remove { .. }
                 )
@@ -2803,7 +2691,6 @@ fn is_mutating_cli_command(cmd: &Command) -> bool {
             | Command::Changelog { write: true, .. }
             | Command::Release { .. }
             | Command::File { .. }
-            | Command::Sync { .. }
             | Command::Templates { action: Some(_) }
             | Command::Subproject { .. }
     )

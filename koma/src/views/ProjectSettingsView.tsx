@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft } from "lucide-react"
-import { formatApiError } from "../api"
+import { AlertTriangle, ArrowLeft, Link2 } from "lucide-react"
+import { formatApiError, pickDirectory } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
@@ -11,7 +11,7 @@ import { CustomLayoutEditor } from "../components/CustomLayoutEditor"
 import { ProjectConfigEditor } from "../components/ProjectConfigEditor"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { SegmentedControl } from "../components/SegmentedControl"
-import { usePatchSettings, useRemoveProject, useSettings } from "../queries"
+import { usePatchSettings, useRelinkProjectPath, useRemoveProject, useSettings } from "../queries"
 import { strings } from "../strings"
 import { SUBPROJECTS_SECTION_ID } from "../subprojects"
 import { useToast } from "../toast"
@@ -43,6 +43,7 @@ export function ProjectSettingsView({
 }: ProjectSettingsViewProps) {
   const { data: settings } = useSettings()
   const removeProject = useRemoveProject()
+  const relinkProjectPath = useRelinkProjectPath()
   const patchSettings = usePatchSettings()
   const { pushToast } = useToast()
   const [confirmingUnregister, setConfirmingUnregister] = useState(false)
@@ -139,6 +140,27 @@ export function ProjectSettingsView({
           }),
       },
     )
+
+  const handleRelinkFolder = async () => {
+    const picked = await pickDirectory(strings.projectsPage.relinkDialogTitle)
+    if (!picked) {
+      return
+    }
+    try {
+      await relinkProjectPath.mutateAsync({ projectUid: project.uid, newPath: picked })
+      pushToast({
+        tone: "success",
+        title: strings.projectsPage.relinkSuccessTitle,
+        message: `${project.name} → ${picked}`,
+      })
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.projectsPage.relinkFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
 
   const handleUnregister = async () => {
     if (!confirmingUnregister) {
@@ -259,9 +281,31 @@ export function ProjectSettingsView({
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
-          <p className="mt-1 font-mono text-xs text-fg-secondary">{project.path}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
+              {!project.path_exists ? (
+                <span className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                  <AlertTriangle className="size-3" aria-hidden="true" />
+                  <span>{strings.projectsPage.missingFolderBadge}</span>
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-1 truncate font-mono text-xs text-fg-secondary">{project.path}</p>
+            {!project.path_exists ? (
+              <p className="mt-1 text-xs text-warning">{strings.projectsPage.missingFolderHint}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={relinkProjectPath.isPending}
+            onClick={() => void handleRelinkFolder()}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+          >
+            <Link2 className="size-3.5" aria-hidden="true" />
+            <span>{strings.projectsPage.relinkFolder}</span>
+          </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
           <p className="text-xs text-fg-muted">{strings.settings.unregisterNote}</p>

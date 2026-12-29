@@ -16,17 +16,16 @@ import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
 import type { MoveTaskInput } from "./bindings/MoveTaskInput"
 import type { ProjectConfig } from "./bindings/ProjectConfig"
-import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
-import type { TaskSyncResolution } from "./bindings/TaskSyncResolution"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
 import type { BackupConflictResolution } from "./bindings/BackupConflictResolution"
 import type { RestoreBackupInput } from "./bindings/RestoreBackupInput"
 import type { UpdateBackupSettingsInput } from "./bindings/UpdateBackupSettingsInput"
+import type { ApplySmartRelinkItem } from "./bindings/ApplySmartRelinkItem"
 import {
   addComment,
   changelogPreview,
@@ -84,13 +83,9 @@ import {
   applyInheritanceReview,
   writeAgentsMd,
   reorderTask,
-  resolveProjectSync,
-  resolveTaskSync,
   saveSettings,
-  scanProjectSync,
   scanWatchedRoots,
   subscribeKomaEvents,
-  syncStatusAll,
   updateProjectConfig,
   updateTask,
   upsertGlobalTemplate,
@@ -101,6 +96,11 @@ import {
   inspectRestorePoints,
   restoreBackup,
   resolveBackupConflict,
+  relinkProjectPath,
+  previewSmartRelink,
+  applySmartRelink,
+  inspectLegacyTasksFolders,
+  removeLegacyTasksFolders,
 } from "./api"
 import { announceTaskParked } from "./deferral"
 import { askDoneGate } from "./doneGate"
@@ -121,11 +121,12 @@ export const queryKeys = {
     ["projectFileIcon", projectUid, icon] as const,
   discoveredProjectIcons: (projectUid: string, subprojectFolder: string | null = null) =>
     ["discoveredProjectIcons", projectUid, subprojectFolder ?? ""] as const,
-  syncStatusAll: ["syncStatusAll"] as const,
-  projectSyncStatus: (projectUid: string) => ["projectSyncStatus", projectUid] as const,
   backupStatus: ["backupStatus"] as const,
   restorePoints: (sourceFolder: string | null = null) =>
     ["restorePoints", sourceFolder ?? ""] as const,
+  legacyTasks: ["legacyTasks"] as const,
+  smartRelink: (scanRoot: string | null = null, onlyMissing = true) =>
+    ["smartRelink", scanRoot ?? "", onlyMissing] as const,
 }
 
 export function useAppMeta() {
@@ -341,21 +342,6 @@ export function useTemplates(projectUid: string | null = null) {
   return useQuery({
     queryKey: queryKeys.templates(projectUid),
     queryFn: () => listTemplates(projectUid),
-  })
-}
-
-export function useSyncStatusAll() {
-  return useQuery({
-    queryKey: queryKeys.syncStatusAll,
-    queryFn: syncStatusAll,
-  })
-}
-
-export function useProjectSyncStatus(projectUid: string | null) {
-  return useQuery({
-    queryKey: queryKeys.projectSyncStatus(projectUid ?? ""),
-    queryFn: () => scanProjectSync(projectUid ?? ""),
-    enabled: Boolean(projectUid),
   })
 }
 
@@ -593,7 +579,7 @@ export function useScanWatchedRoots() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.legacyTasks })
     },
   })
 }
@@ -944,26 +930,6 @@ export function useReorderProjects() {
   })
 }
 
-export function useResolveTaskSync() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (args: {
-      projectUid: string
-      taskId: string
-      resolution: TaskSyncResolution
-    }) => resolveTaskSync(args.projectUid, args.taskId, args.resolution),
-    onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
-      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
-      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
-      })
-    },
-  })
-}
-
 export function useSubprojectDeletePreview(
   projectUid: string,
   subprojectId: string,
@@ -981,34 +947,73 @@ export function useDeleteSubproject() {
   return useMutation({
     mutationFn: (args: { projectUid: string; input: DeleteSubprojectInput }) =>
       deleteSubproject(args.projectUid, args.input),
-    onSuccess: (_data, vars) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: ["readyTasks"] })
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
-      })
     },
   })
 }
 
-export function useResolveProjectSync() {
+export function useRelinkProjectPath() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: { projectUid: string; direction: ProjectSyncDirection }) =>
-      resolveProjectSync(args.projectUid, args.direction),
-    onSuccess: (_data, vars) => {
+    mutationFn: (args: { projectUid: string; newPath: string }) =>
+      relinkProjectPath(args.projectUid, args.newPath),
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
-      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
-      void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.projectSyncStatus(vars.projectUid),
-      })
+      void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.legacyTasks })
+      void queryClient.invalidateQueries({ queryKey: ["smartRelink"] })
+    },
+  })
+}
+
+export function usePreviewSmartRelink(
+  scanRoot: string | null,
+  onlyMissing: boolean,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys.smartRelink(scanRoot, onlyMissing),
+    queryFn: () => previewSmartRelink(scanRoot, onlyMissing),
+    enabled,
+  })
+}
+
+export function useApplySmartRelink() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (items: ApplySmartRelinkItem[]) => applySmartRelink(items),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })
+      void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.legacyTasks })
+      void queryClient.invalidateQueries({ queryKey: ["smartRelink"] })
+    },
+  })
+}
+
+export function useInspectLegacyTasksFolders(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.legacyTasks,
+    queryFn: inspectLegacyTasksFolders,
+    enabled,
+  })
+}
+
+export function useRemoveLegacyTasksFolders() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => removeLegacyTasksFolders(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.legacyTasks })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
 }
@@ -1136,18 +1141,11 @@ export function useKomaEventSync(
       void queryClient.invalidateQueries({ queryKey: ["taskDetail"] })
       void queryClient.invalidateQueries({ queryKey: ["releaseWorkspace"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatusAll })
-      if (event.project_uid) {
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.projectSyncStatus(event.project_uid),
-        })
-      }
       onWatchEvent?.(event)
     }
 
     void subscribeKomaEvents({
       onTasksChanged: invalidateAllWork,
-      onDivergenceChanged: invalidateAllWork,
       onProjectsChanged: (event) => {
         void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
         void queryClient.invalidateQueries({ queryKey: ["projectFileIcon"] })

@@ -11,6 +11,7 @@ const PROJECT: ProjectSummary = {
   next_id: 2,
   is_pinned: false,
   is_archived: false,
+  path_exists: true,
   subproject_counts: [],
   last_activity: null,
   open_last_activity: null,
@@ -27,7 +28,6 @@ const PROJECT: ProjectSummary = {
   active_count: 0,
   agent_ready_count: 0,
   agent_unready_count: 0,
-  divergence_count: 0,
   config: {
     schema_version: 1,
     name: "Tsundoku",
@@ -47,7 +47,6 @@ const MOVED_TASK: TaskRecord = {
   project_name: "Tsundoku",
   project_prefix: "TSUN",
   status_group: "triage",
-  sync_state: "synced",
   task: {
     schema_version: 1,
     id: "TSUN-001",

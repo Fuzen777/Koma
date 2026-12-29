@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Ban,
@@ -499,11 +498,6 @@ export function ProjectListView({
                     <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-medium text-fg-secondary">
                       <span className="inline-flex items-center gap-1.5">
                         <TaskId id={rec.task.id} />
-                        {rec.sync_state !== "synced" ? (
-                          <span title={strings.task.divergenceTitle} className="text-warning">
-                            <AlertTriangle className="size-3" aria-hidden="true" />
-                          </span>
-                        ) : null}
                       </span>
                     </td>
 

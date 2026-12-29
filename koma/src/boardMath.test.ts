@@ -56,7 +56,6 @@ function task(id: string, status: string, group: StatusGroup, order: number): Ta
     project_name: "Kotodama",
     project_prefix: "KOTO",
     status_group: group,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

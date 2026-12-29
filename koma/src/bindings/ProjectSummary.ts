@@ -4,9 +4,13 @@ import type { ProjectConfig } from "./ProjectConfig";
 import type { SubprojectCounts } from "./SubprojectCounts";
 
 /**
- * Registered project overview with live task and divergence counts for navigation and CLI/MCP.
+ * Registered project overview with live task counts and local folder status for navigation and CLI/MCP.
  */
-export type ProjectSummary = { uid: string, path: string, name: string, prefix: string, next_id: number, is_pinned: boolean, 
+export type ProjectSummary = { uid: string, path: string, 
+/**
+ * Whether `path` currently exists as a directory on this PC.
+ */
+path_exists: boolean, name: string, prefix: string, next_id: number, is_pinned: boolean, 
 /**
  * Hidden from navigation and "all projects" listings; still readable when named explicitly.
  */
@@ -18,7 +22,7 @@ agent_ready_count: number,
 /**
  * Unblocked Triage/Pending non-concern tasks without `agent-ready`.
  */
-agent_unready_count: number, divergence_count: number, 
+agent_unready_count: number, 
 /**
  * Open-task counts for each of the project's subprojects, in the project's order.
  */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronRight } from "lucide-react"
+import { AlertTriangle, ChevronRight, Link2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import {
   parseChangelog,
@@ -14,6 +14,7 @@ import changelogIcons from "virtual:fuzen-changelog-icons"
 import {
   formatApiError,
   openExternalUrl,
+  pickDirectory,
   saveUpdateMode,
   showMainWindow,
   subscribeKomaEvents,
@@ -25,11 +26,9 @@ import type { MoveTaskResult } from "./bindings/MoveTaskResult"
 import type { ProjectSort } from "./bindings/ProjectSort"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { SidebarActivityScope } from "./bindings/SidebarActivityScope"
-import type { ProjectSyncDirection } from "./bindings/ProjectSyncDirection"
 import type { SubprojectDef } from "./bindings/SubprojectDef"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { ThemeMode } from "./bindings/ThemeMode"
-import type { WatchEvent } from "./bindings/WatchEvent"
 import { setThemeMode, switchThemeMode } from "./colorScheme"
 import {
   CardQuickActionHost,
@@ -39,7 +38,6 @@ import { CommandPalette } from "./components/CommandPalette"
 import { DeferralPrompt } from "./components/DeferralPrompt"
 import { DeleteSubprojectDialog } from "./components/DeleteSubprojectDialog"
 import { BackupConflictBanner } from "./components/BackupConflictBanner"
-import { DivergenceBanner } from "./components/DivergenceBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { OnboardingWizard } from "./components/OnboardingWizard"
 import { Sidebar } from "./components/Sidebar"
@@ -76,8 +74,8 @@ import {
   useIsDevBuild,
   useKomaEventSync,
   useOutstandingChecks,
-  useProjectSyncStatus,
   useProjects,
+  useRelinkProjectPath,
   useReorderProjects,
   useSetProjectArchived,
   useScanWatchedRoots,
@@ -128,7 +126,6 @@ import { computeProjectTabCounts, findStatusIdByGroup } from "./taskUtils"
 import { TabCountBadge } from "./components/TabCountBadge"
 import { useToast } from "./toast"
 import {
-  divergenceNotificationTarget,
   parseNotificationTarget,
   projectNotificationTarget,
   whatsNewNotificationTarget,
@@ -139,7 +136,6 @@ import {
 } from "./workCycleNotifications"
 import { ArchiveView } from "./views/ArchiveView"
 import { CommandCenterView } from "./views/CommandCenterView"
-import { DivergenceModal } from "./views/DivergenceModal"
 import { ParkedView } from "./views/ParkedView"
 import { ProjectBoardView } from "./views/ProjectBoardView"
 import { ProjectListView } from "./views/ProjectListView"
@@ -183,7 +179,6 @@ function ProjectWorkspace({
   doneBoardLimit,
   searchFocusTrigger,
   focusCheckTarget = null,
-  openDivergenceNonce = 0,
   onReturnToParent,
   onSelectTab,
   onSelectTask,
@@ -201,13 +196,14 @@ function ProjectWorkspace({
   doneBoardLimit: number
   searchFocusTrigger: number
   focusCheckTarget?: { checkId: string; nonce: number } | null
-  openDivergenceNonce?: number
   onReturnToParent: () => void
   onSelectTab: (tab: ProjectViewTab) => void
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
   onOpenProjectSettings: (projectUid: string) => void
 }) {
+  const { pushToast } = useToast()
+  const relinkProjectPath = useRelinkProjectPath()
   const { data: tasks = [] } = useTasks({
     project_uid: project.uid,
     include_archived: true,
@@ -219,21 +215,6 @@ function ProjectWorkspace({
         : tasks,
     [tasks, activeSubproject],
   )
-  const { data: syncStatus } = useProjectSyncStatus(project.uid)
-  const [syncModalState, setSyncModalState] = useState<{
-    open: boolean
-    confirmDirection: ProjectSyncDirection | null
-    session: number
-  }>({ open: false, confirmDirection: null, session: 0 })
-  const [dismissedDivergenceNonce, setDismissedDivergenceNonce] = useState(0)
-  const autoOpenDivergence =
-    openDivergenceNonce > 0 &&
-    openDivergenceNonce !== dismissedDivergenceNonce &&
-    (project.divergence_count > 0 || (syncStatus?.divergences.length ?? 0) > 0)
-  const effectiveSyncOpen = syncModalState.open || autoOpenDivergence
-  const effectiveSyncSession = autoOpenDivergence
-    ? `divergence-${openDivergenceNonce}`
-    : String(syncModalState.session)
   /** Tasks the Custom board leaves out, shown alone in the List until cleared. */
   const [listOnly, setListOnly] = useState<{
     projectUid: string
@@ -307,26 +288,49 @@ function ProjectWorkspace({
             </p>
           </div>
 
+          {!project.path_exists ? (
+            <div className="flex items-center gap-2">
+              <span
+                title={strings.projectsPage.missingFolderHint}
+                className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-2 py-1 text-xs font-medium text-warning"
+              >
+                <AlertTriangle className="size-3.5" aria-hidden="true" />
+                <span>{strings.projectsPage.missingFolderBadge}</span>
+              </span>
+              <button
+                type="button"
+                disabled={relinkProjectPath.isPending}
+                onClick={() => {
+                  void pickDirectory(strings.projectsPage.relinkDialogTitle).then((picked) => {
+                    if (!picked) {
+                      return
+                    }
+                    void relinkProjectPath
+                      .mutateAsync({ projectUid: project.uid, newPath: picked })
+                      .then(() => {
+                        pushToast({
+                          tone: "success",
+                          title: strings.projectsPage.relinkSuccessTitle,
+                          message: `${project.name} → ${picked}`,
+                        })
+                      })
+                      .catch((error: unknown) => {
+                        pushToast({
+                          tone: "error",
+                          title: strings.projectsPage.relinkFailedTitle,
+                          message: formatApiError(error),
+                        })
+                      })
+                  })
+                }}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+              >
+                <Link2 className="size-3.5" aria-hidden="true" />
+                <span>{strings.projectsPage.relinkFolder}</span>
+              </button>
+            </div>
+          ) : null}
         </div>
-
-        <DivergenceBanner
-          project={project}
-          syncStatus={syncStatus}
-          onReview={() =>
-            setSyncModalState((prev) => ({
-              open: true,
-              confirmDirection: null,
-              session: prev.session + 1,
-            }))
-          }
-          onRequestBulkSync={(direction) =>
-            setSyncModalState((prev) => ({
-              open: true,
-              confirmDirection: direction,
-              session: prev.session + 1,
-            }))
-          }
-        />
       </div>
 
       <motion.div
@@ -408,24 +412,6 @@ function ProjectWorkspace({
           />
         )}
       </motion.div>
-
-      <AnimatePresence>
-        {effectiveSyncOpen ? (
-          <DivergenceModal
-            key={`${project.uid}:${effectiveSyncSession}`}
-            project={project}
-            initialConfirmDirection={syncModalState.confirmDirection}
-            onClose={() => {
-              setDismissedDivergenceNonce(openDivergenceNonce)
-              setSyncModalState((prev) => ({
-                ...prev,
-                open: false,
-                confirmDirection: null,
-              }))
-            }}
-          />
-        ) : null}
-      </AnimatePresence>
     </div>
   )
 }
@@ -974,38 +960,6 @@ function KomaShell({
   useEffect(() => {
     allTasksRef.current = allTasks
   }, [allTasks])
-  const [divergenceRequest, setDivergenceRequest] = useState<{
-    projectUid: string
-    nonce: number
-  } | null>(null)
-  const notifiedDivergenceProjectsRef = useRef<Set<string>>(new Set())
-  useEffect(() => {
-    const activeSet = notifiedDivergenceProjectsRef.current
-    if (activeSet.size === 0) {
-      return
-    }
-    const byUid = new Map(unorderedProjects.map((project) => [project.uid, project]))
-    for (const uid of [...activeSet]) {
-      const proj = byUid.get(uid)
-      if (!proj || proj.divergence_count === 0) {
-        activeSet.delete(uid)
-      }
-    }
-  }, [unorderedProjects])
-
-  const openProjectDivergence = useCallback(
-    (projectUid: string) => {
-      const targetProject = projectsRef.current.find((proj) => proj.uid === projectUid)
-      if (!targetProject) {
-        return
-      }
-      setNav((prev) => selectProjectRoute(prev, projectUid))
-      if (targetProject.divergence_count > 0) {
-        setDivergenceRequest((prev) => ({ projectUid, nonce: (prev?.nonce ?? 0) + 1 }))
-      }
-    },
-    [setNav],
-  )
 
   const scanRoots = useScanWatchedRoots()
 
@@ -1015,37 +969,10 @@ function KomaShell({
     [resolvedKeybinds],
   )
 
-  const handleWatchEvent = useCallback(
-    (event: WatchEvent) => {
-      if (!event.has_divergence) {
-        return
-      }
-      if (notifiedDivergenceProjectsRef.current.has(event.project_uid)) {
-        return
-      }
-      notifiedDivergenceProjectsRef.current.add(event.project_uid)
-      const projectName =
-        projectsRef.current.find((proj) => proj.uid === event.project_uid)?.name ??
-        strings.notices.unknownProjectLabel
-      pushToast({
-        tone: "warning",
-        title: strings.notices.divergenceDetectedTitle,
-        message: `${projectName}: ${strings.notices.divergenceDetectedBody}`,
-        coalesceKey: `divergence:${event.project_uid}`,
-        target: divergenceNotificationTarget(event.project_uid, projectName),
-        action: {
-          label: strings.divergence.reviewAction,
-          onClick: () => openProjectDivergence(event.project_uid),
-        },
-      })
-    },
-    [openProjectDivergence, pushToast],
-  )
-
   const openNewTaskRef = useRef<() => void>(() => {})
   const handleTrayNewTask = useCallback(() => openNewTaskRef.current(), [])
 
-  useKomaEventSync(handleWatchEvent, handleTrayNewTask)
+  useKomaEventSync(undefined, handleTrayNewTask)
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
@@ -1628,10 +1555,6 @@ function KomaShell({
       if (!parsed) {
         return
       }
-      if (parsed.kind === "divergence") {
-        openProjectDivergence(parsed.projectUid)
-        return
-      }
       if (parsed.kind === "project") {
         if (!projectsRef.current.some((proj) => proj.uid === parsed.projectUid)) {
           return
@@ -1667,7 +1590,7 @@ function KomaShell({
         setNav((prev) => selectSettingsRoute(prev, parsed.tab))
       }
     },
-    [handleOpenTaskById, openProjectDivergence, openWhatsNewHistory, setNav],
+    [handleOpenTaskById, openWhatsNewHistory, setNav],
   )
 
   useEffect(() => {
@@ -1885,11 +1808,6 @@ function KomaShell({
                     focusCheckTarget?.projectUid === selectedProject.uid
                       ? { checkId: focusCheckTarget.checkId, nonce: focusCheckTarget.nonce }
                       : null
-                  }
-                  openDivergenceNonce={
-                    divergenceRequest?.projectUid === selectedProject.uid
-                      ? divergenceRequest.nonce
-                      : 0
                   }
                   onReturnToParent={() =>
                     setNav((prev) => selectProjectRoute(prev, selectedProject.uid))

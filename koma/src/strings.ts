@@ -41,7 +41,7 @@ export const strings = {
       active: "Active",
       review: "in Review",
     },
-    divergenceBadgeTitle: "Sync Divergences Detected",
+    missingFolderBadgeTitle: "Project Folder Not Found on This PC",
     agentReadyAllGreenTitle: (ready: number) => `All Green: ${ready} Agent Ready`,
     agentReadySplitTitle: (ready: number, unready: number) =>
       `${ready} Agent Ready · ${unready} Need Grilling`,
@@ -139,7 +139,7 @@ export const strings = {
     includeDoneLabel: (count: number) =>
       `Also delete ${count} Done ${count === 1 ? "task" : "tasks"}`,
     deleteFilesLabel: (count: number) =>
-      `Also delete files in .tasks/files/ for ${count} ${count === 1 ? "task" : "tasks"}`,
+      `Also delete Koma-managed files for ${count} ${count === 1 ? "task" : "tasks"}`,
     folderSafeNote: (folder: string) => `The folder ${folder} on disk will not be deleted.`,
     confirmDelete: "Delete Subproject",
     confirmDeleteWithTasks: "Delete Subproject & Tasks",
@@ -199,7 +199,6 @@ export const strings = {
     quickWin: "Quick Win",
     priorityTooltipSuffix: "of 10",
     noDescription: "No description added yet.",
-    divergenceTitle: "Unsynced Changes",
     detailDrawerPending: "Detail Drawer editing arrives in Phase 7.",
     updateFailed: "Failed to update task.",
   },
@@ -461,11 +460,11 @@ export const strings = {
     emptyTitle: "Nothing to Publish",
     emptyBody: "No completed task in this range has an included changelog entry.",
     emptyLedgerTitle: "No Completed Tasks",
-    emptyLedgerBody: "Tasks moved to Done will appear here automatically and mirror .tasks/ledger.md.",
+    emptyLedgerBody: "Tasks moved to Done will appear here automatically.",
     inactiveTitle: "Version File Not Set",
     inactiveBody: "Set a version file in Project Settings to automatically stamp versions on tasks.",
     openProjectSettings: "Open Project Settings",
-    ledgerBanner: "Read-only chronological view of every Done task, including internal items and task IDs. Mirrored live to .tasks/ledger.md.",
+    ledgerBanner: "Read-only chronological view of every Done task, including internal items and task IDs.",
     clustersHeading: "Suggested Merge Clusters",
     draftHeading: "Release Rollup Draft",
     targetVersionLabel: "Target Version",
@@ -491,7 +490,7 @@ export const strings = {
     publishedSilentBody: "Recorded as an internal release. The changelog file was left unchanged.",
     collapseWarningTitle: "Intermediate Patch Sections Will Collapse",
     collapseWarningBody: (sections: ReadonlyArray<string>, path: string) =>
-      `Publishing will replace ${sections.join(", ")} in ${path} with this consolidated section. The live .tasks/ledger.md stays uncollapsed.`,
+      `Publishing will replace ${sections.join(", ")} in ${path} with this consolidated section. The Dev Ledger stays uncollapsed.`,
     internalPatchHint: "Empty Patch release notes keep CHANGELOG.md and What's New silent while recording the release in Koma.",
     publishedHeading: "Published Releases",
     noPublishedYet: "No persistent release records published yet.",
@@ -1165,50 +1164,59 @@ export const strings = {
     footerHint: "Up/Down Navigate · Enter Open · Esc Close",
   },
 
-  divergence: {
-    bannerTitle: "Workspace Divergence Detected",
-    bannerSingleItem: "task differs from .tasks/",
-    bannerPluralItems: "tasks differ from .tasks/",
-    parseWarningsLabel: "Parse Warnings",
-    reviewButton: "Review Divergences…",
-    reviewAction: "Review Sync",
-    pushAppToRepo: "Push App to Repo",
-    pullRepoToApp: "Pull Repo to App",
-    syncLatest: "Sync Latest",
-    syncLatestHint: "Each task keeps the side changed most recently. Deletions and tasks missing on disk stay for review.",
-    pushedCount: "pushed",
-    pulledCount: "pulled",
-    leftForReview: "left for review.",
-    keepApp: "Keep App",
-    keepRepo: "Keep Repo",
-    modalTitle: "Workspace Sync Divergences",
-    currentBranch: "Current Branch",
-    lastSyncedBranch: "Last Synced Branch",
-    noGitBranch: "None",
-    parseWarningsHeading: "Malformed External JSON Files",
-    allSyncedTitle: "Workspace Synced",
-    allSyncedBody: "All tasks in this project match the .tasks/ files on disk.",
-    resolvedTaskToastTitle: "Task Divergence Resolved",
-    resolvedProjectToastTitle: "Project Sync Complete",
-    syncFailedTitle: "Sync Failed",
-    confirmPushTitle: "Confirm Push App to Repo",
-    confirmPullTitle: "Confirm Pull Repo to App",
-    stateSynced: "Synced",
-    stateUntracked: "Untracked on Disk",
-    stateMissing: "Missing on Disk",
-    stateAppNewer: "App Newer",
-    stateRepoNewer: "Repo Newer",
-    stateConflict: "Both Changed",
-    stateDeletedInApp: "Deleted in App",
+  smartRelink: {
+    modalTitle: "Smart Relink Projects",
+    modalSubtitle:
+      "Scan a folder or your watched folders to reconnect projects on this PC. Matches .koma UUID trackers first, then folder names, project names, and prefixes.",
+    scanFolderLabel: "Scan Folder",
+    usingWatchedFolders: "Watched Folders",
+    chooseScanFolder: "Choose Folder…",
+    useWatchedFolders: "Use Watched Folders",
+    chooseScanDialogTitle: "Choose Root Folder to Scan",
+    onlyMissingLabel: "Only Missing Folders",
+    scanning: "Scanning folders…",
+    noCandidatesTitle: "All Project Folders Found",
+    noCandidatesBody: "Every tracked project already points to an existing folder on this PC.",
+    noMatchYet: "No match found — pick a folder manually or choose a different scan root.",
+    previousPathLabel: "Previous",
+    matchedPathLabel: "Matched",
+    browseFolder: "Browse…",
+    clearMatch: "Clear",
+    applyButton: (count: number) => (count === 1 ? "Relink 1 Project" : `Relink ${count} Projects`),
+    applying: "Relinking…",
+    successTitle: "Projects Relinked",
+    successBody: (count: number) =>
+      count === 1 ? "Relinked 1 project folder." : `Relinked ${count} project folders.`,
+    failedTitle: "Could Not Relink Projects",
+    matchKindLabels: {
+      tracker_uuid: "UUID Tracker",
+      folder_name: "Folder Name",
+      project_name: "Project Name",
+      prefix: "Prefix",
+      manual: "Manual",
+    },
   },
 
   projectsPage: {
     title: "Projects",
     subtitle: "Every tracked project, where Koma finds them, and how each one is configured.",
     watchedFoldersHeading: "Watched Folders",
-    watchedFoldersHint: "Koma finds every project with a .tasks/ folder inside these folders.",
+    watchedFoldersHint: "Koma finds every project with a .koma tracker inside these folders.",
     emptyTitle: "No Projects Yet",
-    emptyBody: "Add a watched folder, pin a project folder, or initialize a new .tasks/ folder.",
+    emptyBody: "Add a watched folder or add a project folder to begin.",
+    missingFolderBadge: "Missing Folder",
+    missingFolderHint: "This project's folder does not exist at this path on this PC.",
+    relinkFolder: "Relink Folder…",
+    relinkDialogTitle: "Choose Project Folder",
+    relinkSuccessTitle: "Project Folder Relinked",
+    relinkFailedTitle: "Could Not Relink Folder",
+    missingBannerTitle: (count: number) =>
+      count === 1
+        ? "1 Project Folder Is Missing on This PC"
+        : `${count} Project Folders Are Missing on This PC`,
+    missingBannerBody:
+      "Relink projects individually or run Smart Relink to scan for .koma trackers and matching folder names.",
+    smartRelink: "Smart Relink…",
     openBoard: "Open Board",
     newTask: "New Task",
     configure: "Configure",
@@ -1300,7 +1308,7 @@ export const strings = {
     runAgain: "Run Setup Again…",
     stepLabel: "Step",
     steps: { projects: "Add Projects", agents: "Agent Setup", personalize: "Personalize" },
-    projectsBody: "Watch a folder that holds your projects, pin a single project, or start a new .tasks/ folder.",
+    projectsBody: "Watch a folder that holds your projects or add a project folder directly.",
     trackedCount: "Tracked Projects",
     noProjectsYet: "No projects yet.",
     agentsBody: "Koma can add its section to each project's AGENTS.md so agents know how to use it. Check what it will write first.",
@@ -1398,7 +1406,7 @@ export const strings = {
   },
   inheritance: {
     legacyTitle: "Follow the Global Configuration",
-    legacyBody: "This project keeps its own statuses, types and labels. Review how they differ from the global ones to follow them; your project.json changes only when you apply.",
+    legacyBody: "This project keeps its own statuses, types and labels. Review how they differ from the global ones to follow them; your project settings change only when you apply.",
     needsReviewTitle: "Review the Global Configuration",
     needsReviewBody: "This project was last updated from a global configuration this PC does not know (another PC, perhaps). Review the differences before Koma updates it.",
     startReview: "Review Differences…",
@@ -1494,7 +1502,6 @@ export const strings = {
     keepHistoryLabel: "Keep Missed Alerts History",
     keepHistoryHint: "Shows the Notifications bell in the title bar and logs alerts suppressed during fullscreen or Do Not Disturb.",
     eventsHeading: "Notify When",
-    syncDivergenceLabel: "Sync Divergence Detected While Away",
     reviewReadyLabel: "Task Enters Review While Away",
     workCompleteLabel: "Work Cycle Completed",
     workCompleteSoundLabel: "Play Completion Chime",
@@ -1582,20 +1589,20 @@ export const strings = {
     removeFolder: "Remove",
     rescanAll: "Rescan Projects",
     trackedProjectsHeading: "Tracked Projects",
-    addProjectFolder: "Pin Project Folder…",
-    initializeNewProject: "Initialize New .tasks/…",
+    addProjectFolder: "Add Project…",
+    initializeNewProject: "Add Project…",
     folderPathLabel: "Folder Path",
     chooseFolder: "Choose Folder…",
     initProjectNameLabel: "Project Name",
     initProjectPrefixLabel: "ID Prefix",
-    initSubmit: "Initialize Project",
-    initSuccessTitle: "Project Initialized",
-    initFailedTitle: "Could Not Initialize Project",
-    pinSuccessTitle: "Project Pinned",
-    pinFailedTitle: "Could Not Pin Project",
+    initSubmit: "Add Project",
+    initSuccessTitle: "Project Added",
+    initFailedTitle: "Could Not Add Project",
+    pinSuccessTitle: "Project Added",
+    pinFailedTitle: "Could Not Add Project",
     unregisterProject: "Unregister",
     confirmUnregister: "Confirm Unregister",
-    unregisterNote: "Unregistering removes a project from Koma's SQLite index while keeping .tasks/ files on disk.",
+    unregisterNote: "Unregistering removes a project from Koma's SQLite database. Your repository folder and code stay untouched.",
     unregisteredToastTitle: "Project Unregistered",
 
     projectConfigHeading: "Project Configuration",
@@ -1703,7 +1710,7 @@ export const strings = {
     resetLearnedIconsToastTitle: "Learned Icons Reset",
 
     agentSetupHeading: "Agent and MCP Setup",
-    agentSetupSubtitle: "Use the same SQLite mirror and .tasks/ files safely from Claude Code, Codex, or scripts.",
+    agentSetupSubtitle: "Use the same local SQLite database safely from Claude Code, Codex, or scripts.",
     mcpConfigHeading: "MCP Client Config (koma mcp)",
     copySnippet: "Copy",
     copiedSnippet: "Copied",
@@ -1745,7 +1752,7 @@ export const strings = {
       permissionsShow: "Show Tips",
       permissionsHide: "Hide",
       permissionsSummary:
-        "Read-only Koma tools are already marked safe. Configure auto-approval for routine writes too without hand-typing 19 tool names.",
+        "Read-only Koma tools are already marked safe. Configure auto-approval for routine writes too without hand-typing 23 tool names.",
       permissionSnippetHeadings: {
         claude_code: "Claude Code Allowlist (settings.json)",
         antigravity: "Antigravity and Gemini Safe Config (mcp_config.json)",
@@ -1757,15 +1764,15 @@ export const strings = {
         claude_code:
           "Claude Code supports wildcards in settings.json so non-destructive Koma tools run automatically while delete and move still ask.",
         antigravity:
-          "For Antigravity and Gemini, enable Safe Mode above (--no-destructive) for safe server-wide approval, paste Copy Permission Prompt into chat, or copy the 19 safe tool names below.",
+          "For Antigravity and Gemini, enable Safe Mode above (--no-destructive) for safe server-wide approval, paste Copy Permission Prompt into chat, or copy the 23 safe tool names below.",
         codex:
-          "Use --no-destructive in ~/.codex/config.toml so destructive tools are omitted before trusting the server, or allowlist the 19 non-destructive tools below.",
+          "Use --no-destructive in ~/.codex/config.toml so destructive tools are omitted before trusting the server, or allowlist the 23 non-destructive tools below.",
         cursor:
-          "Turn on Safe Mode above before trusting the koma server in Cursor Settings → MCP, or copy the 19 non-destructive tools below into your allowlist.",
+          "Turn on Safe Mode above before trusting the koma server in Cursor Settings → MCP, or copy the 23 non-destructive tools below into your allowlist.",
         other:
-          "If your client only supports server-wide trust, enable Safe Mode above (--no-destructive). Otherwise copy the 19 non-destructive tool names below into its allowlist.",
+          "If your client only supports server-wide trust, enable Safe Mode above (--no-destructive). Otherwise copy the 23 non-destructive tool names below into its allowlist.",
       },
-      safeToolsHeading: "Non-Destructive Tools (19)",
+      safeToolsHeading: "Non-Destructive Tools (23)",
       safeToolsHint: "Excludes koma_delete_task and koma_move_task so delete and move stay gated.",
     },
 
@@ -1849,6 +1856,27 @@ export const strings = {
     restoreFailedTitle: "Restore Failed",
   },
 
+  legacyCleanup: {
+    heading: "Legacy .tasks Folders",
+    description: (count: number) =>
+      count === 1
+        ? "1 tracked project still has an older .tasks folder on disk. Its tasks, checks, releases, and files are already imported into Koma's SQLite database."
+        : `${count} tracked projects still have older .tasks folders on disk. Their tasks, checks, releases, and files are already imported into Koma's SQLite database.`,
+    removeButton: "Remove Legacy .tasks Folders…",
+    confirmPrompt: (count: number) =>
+      count === 1
+        ? "Permanently delete the legacy .tasks folder from this project? Your data in Koma's SQLite database and data folder stays intact."
+        : `Permanently delete ${count} legacy .tasks folders from disk? Your data in Koma's SQLite database and data folder stays intact.`,
+    confirmAction: "Delete Legacy .tasks Folders",
+    removing: "Removing…",
+    removedTitle: "Legacy .tasks Folders Removed",
+    removedBody: (count: number) =>
+      count === 1
+        ? "Deleted 1 legacy .tasks folder."
+        : `Deleted ${count} legacy .tasks folders.`,
+    failedTitle: "Could Not Remove Legacy .tasks Folders",
+  },
+
   shortcuts: {
     heading: "Keyboard Shortcuts",
     hint: "Click any shortcut, then press the keys to rebind it. Ctrl+letter chords follow your physical key positions so split layouts like BÉPO work reliably; New Task modal keys stay fixed.",
@@ -1898,14 +1926,12 @@ export const strings = {
   },
 
   notices: {
-    divergenceDetectedTitle: "Workspace Divergence Detected",
-    divergenceDetectedBody: "Files in .tasks/ changed externally. Review before pushing or pulling.",
     unknownProjectLabel: "Project",
     externalTasksUpdatedTitle: "Tasks Updated Externally",
-    externalTasksUpdatedBody: "Background changes in .tasks/ were synced into Koma.",
+    externalTasksUpdatedBody: "Background changes from CLI or agents were synced into Koma.",
     projectsRefreshedTitle: "Projects Refreshed",
     projectsRefreshedBody: "Workspace project discovery finished.",
     externalUpdateNotice:
-      "This task changed externally while you were editing. Keep your draft or load the latest file copy.",
+      "This task changed externally while you were editing. Keep your draft or load the latest copy.",
   },
 } as const

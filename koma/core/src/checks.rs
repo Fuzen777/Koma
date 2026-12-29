@@ -293,10 +293,6 @@ fn checks_dir(project_root: &Path) -> PathBuf {
     project_root.join(TASKS_DIR_NAME).join(CHECKS_DIR_NAME)
 }
 
-fn check_path(project_root: &Path, id: &str) -> PathBuf {
-    checks_dir(project_root).join(format!("{id}.json"))
-}
-
 fn slugify(title: &str) -> String {
     let mut out = String::new();
     for ch in title.trim().chars() {
@@ -567,8 +563,8 @@ fn build_run_item_snapshots(
     Vec::new()
 }
 
-/// Reads every check in a project, sorted by title. Unreadable files are skipped.
-pub fn read_checks(project_root: &Path) -> Vec<Check> {
+/// Reads legacy check JSON files from `<project>/.tasks/checks/` during one-time upgrade import.
+pub fn read_legacy_checks_from_disk(project_root: &Path) -> Vec<Check> {
     let Ok(entries) = fs::read_dir(checks_dir(project_root)) else {
         return Vec::new();
     };
@@ -580,14 +576,6 @@ pub fn read_checks(project_root: &Path) -> Vec<Check> {
         .collect();
     checks.sort_by_key(|c| c.title.to_lowercase());
     checks
-}
-
-fn write_check(project_root: &Path, check: &Check) -> KomaResult<()> {
-    fs::create_dir_all(checks_dir(project_root))?;
-    let mut text = serde_json::to_string_pretty(check)?;
-    text.push('\n');
-    fs::write(check_path(project_root, &check.id), text)?;
-    Ok(())
 }
 
 /// Whether the check is linked to the task, under its current ID or a previous one.
@@ -620,13 +608,11 @@ impl Engine {
         Ok(PathBuf::from(self.require_project(project_uid)?.path))
     }
 
-    fn load_check(&self, project_uid: &str, check_id: &str) -> KomaResult<(PathBuf, Check)> {
-        let root = self.project_root(project_uid)?;
-        let check = read_checks(&root)
-            .into_iter()
-            .find(|c| c.id.eq_ignore_ascii_case(check_id.trim()))
-            .ok_or_else(|| KomaError::NotFound(format!("Check '{check_id}' not found")))?;
-        Ok((root, check))
+    fn load_check(&self, project_uid: &str, check_id: &str) -> KomaResult<Check> {
+        let _ = self.require_project(project_uid)?;
+        self.db()
+            .get_project_check(project_uid, check_id)?
+            .ok_or_else(|| KomaError::NotFound(format!("Check '{check_id}' not found")))
     }
 
     /// Open tasks of the project by lookup key, with their status group and Review entry time.
@@ -670,9 +656,11 @@ impl Engine {
 
     /// The project's checks with their last run and the tasks still waiting on them.
     pub fn list_checks(&self, project_uid: &str) -> KomaResult<Vec<CheckSummary>> {
-        let root = self.project_root(project_uid)?;
+        let _ = self.require_project(project_uid)?;
         let states = self.open_task_states(project_uid)?;
-        Ok(read_checks(&root)
+        Ok(self
+            .db()
+            .list_project_checks(project_uid)?
             .into_iter()
             .map(|check| CheckSummary {
                 last_run: check.runs.last().cloned(),
@@ -692,7 +680,7 @@ impl Engine {
     ) -> KomaResult<Vec<CheckSummary>> {
         let mut found = self.list_checks(project_uid)?;
         if let Some(check_id) = &filter.check {
-            let (_, check) = self.load_check(project_uid, check_id)?;
+            let check = self.load_check(project_uid, check_id)?;
             found.retain(|summary| summary.check.id == check.id);
         }
         if let Some(task_id) = &filter.task {
@@ -733,8 +721,9 @@ impl Engine {
 
     /// The checks linked to one task, with whether each is still outstanding for it.
     pub fn task_checks(&self, record: &TaskRecord) -> KomaResult<Vec<TaskCheckStatus>> {
-        let root = self.project_root(&record.project_uid)?;
-        Ok(read_checks(&root)
+        Ok(self
+            .db()
+            .list_project_checks(&record.project_uid)?
             .into_iter()
             .filter(|check| is_linked_to(check, record))
             .map(|check| TaskCheckStatus {
@@ -748,14 +737,19 @@ impl Engine {
 
     /// Creates a check (ID from its title, made unique) and links any given tasks.
     pub fn create_check(&self, project_uid: &str, input: CreateCheckInput) -> KomaResult<Check> {
-        let root = self.project_root(project_uid)?;
+        let _ = self.require_project(project_uid)?;
         let title = input.title.trim().to_string();
         if title.is_empty() {
             return Err(KomaError::Validation(
                 "Check title cannot be empty".to_string(),
             ));
         }
-        let taken: HashSet<String> = read_checks(&root).into_iter().map(|c| c.id).collect();
+        let taken: HashSet<String> = self
+            .db()
+            .list_project_checks(project_uid)?
+            .into_iter()
+            .map(|c| c.id)
+            .collect();
         let base = slugify(&title);
         let mut id = base.clone();
         let mut n = 2;
@@ -784,7 +778,7 @@ impl Engine {
             created_at: now.clone(),
             updated_at: now,
         };
-        write_check(&root, &check)?;
+        self.db().upsert_project_check(project_uid, &check)?;
         Ok(check)
     }
 
@@ -794,7 +788,7 @@ impl Engine {
         check_id: &str,
         input: UpdateCheckInput,
     ) -> KomaResult<Check> {
-        let (root, mut check) = self.load_check(project_uid, check_id)?;
+        let mut check = self.load_check(project_uid, check_id)?;
         if let Some(title) = input
             .title
             .map(|t| t.trim().to_string())
@@ -812,13 +806,13 @@ impl Engine {
             check.expected = expected;
         }
         check.updated_at = now_rfc3339();
-        write_check(&root, &check)?;
+        self.db().upsert_project_check(project_uid, &check)?;
         Ok(check)
     }
 
     pub fn delete_check(&self, project_uid: &str, check_id: &str) -> KomaResult<()> {
-        let (root, check) = self.load_check(project_uid, check_id)?;
-        fs::remove_file(check_path(&root, &check.id))?;
+        let check = self.load_check(project_uid, check_id)?;
+        self.db().delete_project_check(project_uid, &check.id)?;
         Ok(())
     }
 
@@ -830,14 +824,14 @@ impl Engine {
         task_id: &str,
         linked: bool,
     ) -> KomaResult<Check> {
-        let (root, mut check) = self.load_check(project_uid, check_id)?;
+        let mut check = self.load_check(project_uid, check_id)?;
         let record = self.get_task(task_id, Some(project_uid))?;
         check.tasks.retain(|t| !same_id(t, &record.task.id));
         if linked {
             check.tasks.push(record.task.id);
         }
         check.updated_at = now_rfc3339();
-        write_check(&root, &check)?;
+        self.db().upsert_project_check(project_uid, &check)?;
         Ok(check)
     }
 
@@ -850,7 +844,7 @@ impl Engine {
         check_id: &str,
         input: RecordRunInput,
     ) -> KomaResult<Check> {
-        let (root, mut check) = self.load_check(project_uid, check_id)?;
+        let mut check = self.load_check(project_uid, check_id)?;
         let author = input.author.trim();
         let resolved_author = if author.is_empty() {
             match input.author_type {
@@ -876,7 +870,7 @@ impl Engine {
         };
         check.runs.push(recorded_run.clone());
         check.updated_at = now;
-        write_check(&root, &check)?;
+        self.db().upsert_project_check(project_uid, &check)?;
         if let Some(task_ids) = input.send_back_tasks.as_deref()
             && !task_ids.is_empty()
         {
@@ -1044,7 +1038,9 @@ impl Engine {
             .map_err(|_| KomaError::NotFound("No TESTING.md in this project".to_string()))?;
         let changelog = fs::read_to_string(root.join("CHANGELOG.md")).unwrap_or_default();
         let prefix = self.require_project(project_uid)?.prefix;
-        let existing: HashSet<String> = read_checks(&root)
+        let existing: HashSet<String> = self
+            .db()
+            .list_project_checks(project_uid)?
             .into_iter()
             .map(|c| c.title.to_lowercase())
             .collect();
@@ -1170,8 +1166,11 @@ mod tests {
             .unwrap();
         assert_eq!(check.id, "drag-a-link-from-firefox");
         assert!(
-            root.join(".tasks/checks/drag-a-link-from-firefox.json")
-                .is_file()
+            engine
+                .db()
+                .get_project_check(&tsun.uid, "drag-a-link-from-firefox")
+                .unwrap()
+                .is_some()
         );
 
         // Not outstanding while the task is still pending.
@@ -1485,11 +1484,6 @@ mod tests {
                 fetched.task.comments.last().unwrap().body,
                 "**Sent Back by Check:** Tray Restore Check (Partial)\n\nNeeds another design pass"
             );
-            let (on_disk, _) =
-                crate::files::read_task_file(&root.join(".tasks").join(format!("{id}.json")))
-                    .unwrap();
-            assert_eq!(on_disk.status, "pending");
-            assert_eq!(on_disk.labels, vec!["quick-win".to_string()]);
         }
     }
 
@@ -1720,10 +1714,7 @@ mod tests {
         let engine = Engine::open_in_memory().unwrap();
         let koma = engine.init_project(&root, "Koma", "KOMA").unwrap();
 
-        let checks_folder = root.join(".tasks/checks");
-        fs::create_dir_all(&checks_folder).unwrap();
-        fs::write(
-            checks_folder.join("legacy-check.json"),
+        let legacy: Check = serde_json::from_str(
             r#"{
               "schema_version": 1,
               "id": "legacy-check",
@@ -1746,6 +1737,10 @@ mod tests {
             }"#,
         )
         .unwrap();
+        engine
+            .db()
+            .upsert_project_check(&koma.uid, &legacy)
+            .unwrap();
 
         let list = engine.list_checks(&koma.uid).unwrap();
         assert_eq!(list.len(), 1);

@@ -1,7 +1,6 @@
 //! Changelog Helper: reads the project's version from its version file, stamps it on tasks when
 //! they are created and done, renders user-facing `@fuzen/ui`-compatible `CHANGELOG.md` sections,
-//! handles SemVer patch-section replacement, and maintains the live read-only `.tasks/ledger.md`
-//! dev ledger.
+//! handles SemVer patch-section replacement, and renders the read-only dev ledger from SQLite.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -12,10 +11,10 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::db::{StoredProject, StoredTask};
+use crate::db::StoredTask;
 use crate::engine::{Engine, now_rfc3339};
 use crate::error::{KomaError, KomaResult};
-use crate::files::{TASKS_DIR_NAME, atomic_write_string};
+use crate::files::atomic_write_string;
 use crate::model::{
     ChangelogPublish, LABEL_BREAKING_CHANGE, ProjectConfig, SUBPROJECT_NONE, StatusGroup,
     VersionSource, default_true,
@@ -23,8 +22,6 @@ use crate::model::{
 
 /// Default relative path of the user-facing changelog file at the project root.
 pub const CHANGELOG_FILE_NAME: &str = "CHANGELOG.md";
-/// Live read-only dev ledger file maintained automatically inside `.tasks/`.
-pub const LEDGER_FILE_NAME: &str = "ledger.md";
 /// Version files tried, in order, when detecting (breadth-first from the root up to two folders down).
 const DETECTED_FILES: [&str; 4] = [
     "package.json",
@@ -781,32 +778,6 @@ impl Engine {
         Ok(detect_version_source(Path::new(&project.path)))
     }
 
-    /// Regenerates `<project>/.tasks/ledger.md` atomically when content changed.
-    /// Skips creating the file on projects with zero Done tasks.
-    pub fn sync_dev_ledger(&self, project_uid: &str) -> KomaResult<()> {
-        let project = self.require_project(project_uid)?;
-        self.sync_dev_ledger_for_project(&project)
-    }
-
-    /// Internal helper to regenerate `<project>/.tasks/ledger.md` using an already-loaded project.
-    pub(crate) fn sync_dev_ledger_for_project(&self, project: &StoredProject) -> KomaResult<()> {
-        let tasks_dir = Path::new(&project.path).join(TASKS_DIR_NAME);
-        if !tasks_dir.is_dir() {
-            return Ok(());
-        }
-        let ledger_path = tasks_dir.join(LEDGER_FILE_NAME);
-        let rows = self.db().list_project_tasks(&project.uid)?;
-        let has_done = rows.iter().any(|row| row.status_group == StatusGroup::Done);
-        if !has_done && !ledger_path.exists() {
-            return Ok(());
-        }
-        let content = render_dev_ledger(&project.config, &rows);
-        if fs::read_to_string(&ledger_path).ok().as_deref() == Some(content.as_str()) {
-            return Ok(());
-        }
-        atomic_write_string(&ledger_path, &content)
-    }
-
     /// The changelog or dev ledger preview for tasks in `range`.
     pub fn changelog_preview(
         &self,
@@ -946,7 +917,6 @@ impl Engine {
             published_at: now_rfc3339(),
         });
         self.update_project_config(&project.uid, config)?;
-        self.sync_dev_ledger(&project.uid)?;
         Ok(preview)
     }
 }
@@ -1053,9 +1023,6 @@ Notes.
         config.version_source = Some(detected.source);
         engine.update_project_config(&koto.uid, config).unwrap();
 
-        let ledger_path = root.join(TASKS_DIR_NAME).join(LEDGER_FILE_NAME);
-        assert!(!ledger_path.exists());
-
         let make = |title: &str,
                     task_type: &str,
                     entry: Option<&str>,
@@ -1109,17 +1076,22 @@ Notes.
         );
         make("Chore without entry", "chore", None, true, vec![]);
 
-        // Live ledger created automatically with every Done task and task IDs.
-        let ledger = fs::read_to_string(&ledger_path).unwrap();
+        // Live ledger preview renders every Done task and task IDs dynamically from SQLite.
+        let ledger = engine
+            .changelog_preview(
+                &koto.uid,
+                ChangelogRange {
+                    view: Some(ChangelogViewKind::Ledger),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .markdown;
         assert!(ledger.contains("KOTO-001"));
         assert!(ledger.contains("Internal refactor") || ledger.contains("Cleaned up helper."));
         assert!(ledger.contains("Chore without entry"));
         assert!(ledger.contains("*(internal)*"));
-
-        // Watcher/sync scan ignores ledger.md completely.
-        let sync = engine.scan_project_sync(&koto.uid).unwrap();
-        assert!(sync.divergences.is_empty());
-        assert!(sync.parse_warnings.is_empty());
+        assert!(!root.join(".tasks/ledger.md").exists());
 
         let preview = engine
             .changelog_preview(&koto.uid, ChangelogRange::default())
@@ -1157,7 +1129,7 @@ Notes.
             .unwrap();
         assert_eq!(ledger_preview.items.len(), 5);
 
-        // Reopening removes the task from ledger.md and clears done_version.
+        // Reopening removes the task from the ledger view and clears done_version.
         let reopened = engine
             .update_task(
                 &feature.task.id,
@@ -1169,7 +1141,16 @@ Notes.
             )
             .unwrap();
         assert_eq!(reopened.task.done_version, None);
-        let ledger_after = fs::read_to_string(&ledger_path).unwrap();
+        let ledger_after = engine
+            .changelog_preview(
+                &koto.uid,
+                ChangelogRange {
+                    view: Some(ChangelogViewKind::Ledger),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .markdown;
         assert!(!ledger_after.contains(&feature.task.id));
     }
 
@@ -1337,7 +1318,16 @@ Notes.
         );
         assert!(!preview.markdown.contains("eye-off"));
 
-        let ledger = fs::read_to_string(root.join(".tasks/ledger.md")).unwrap();
+        let ledger = engine
+            .changelog_preview(
+                &project.uid,
+                ChangelogRange {
+                    view: Some(ChangelogViewKind::Ledger),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .markdown;
         assert!(!ledger.contains("<!-- icon: app-window -->"));
         assert!(!ledger.contains("eye-off"));
     }

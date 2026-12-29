@@ -60,6 +60,7 @@ const SAMPLE_PROJECT: ProjectSummary = {
   next_id: 2,
   is_pinned: false,
   is_archived: false,
+  path_exists: true,
   subproject_counts: [],
   last_activity: null,
   open_last_activity: null,
@@ -76,7 +77,6 @@ const SAMPLE_PROJECT: ProjectSummary = {
   active_count: 0,
   agent_ready_count: 0,
   agent_unready_count: 0,
-  divergence_count: 0,
   config: {
     schema_version: 1,
     name: "Kotodama",

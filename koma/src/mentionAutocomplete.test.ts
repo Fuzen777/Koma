@@ -21,7 +21,6 @@ function makeCandidate(
     project_name: projectName,
     project_prefix: id.split("-")[0],
     status_group: "pending",
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id,

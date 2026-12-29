@@ -40,7 +40,6 @@ function makeTask(overrides: Partial<TaskRecord["task"]> & { status_group?: Task
     project_name: "Koma",
     project_prefix: "KOMA",
     status_group,
-    sync_state: "synced",
     task: {
       schema_version: 1,
       id: "KOMA-001",

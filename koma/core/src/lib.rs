@@ -25,9 +25,9 @@ pub mod releases;
 pub mod signals;
 pub mod similar;
 pub mod skills;
-pub mod sync;
 pub mod task_files;
 pub mod template_structure;
+pub mod tracker;
 pub mod watcher;
 
 use serde::{Deserialize, Serialize};

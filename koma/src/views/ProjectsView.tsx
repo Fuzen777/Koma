@@ -1,25 +1,30 @@
 import { useState, type CSSProperties, type ReactNode } from "react"
+import { AnimatePresence } from "motion/react"
 import {
+  AlertTriangle,
   Archive,
   ArchiveRestore,
   CheckCircle2,
   FolderOpen,
+  FolderSearch,
   Globe,
   GripVertical,
   Kanban,
+  Link2,
   Pin,
   PinOff,
   Plus,
   RefreshCw,
   Settings2,
 } from "lucide-react"
-import { formatApiError } from "../api"
+import { formatApiError, pickDirectory } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { ProjectIcon } from "../components/ProjectIcon"
 import { ProjectSourceActions } from "../components/ProjectSourceActions"
 import { SegmentedControl } from "../components/SegmentedControl"
+import { SmartRelinkModal } from "../components/SmartRelinkModal"
 import { SortableList } from "../components/SortableList"
 import { getProjectColor } from "../projectColor"
 import { canDragReorderProject } from "../projectOrder"
@@ -30,6 +35,7 @@ import {
   type ProjectGroupKey,
 } from "../projectStats"
 import {
+  useRelinkProjectPath,
   useRemoveProject,
   useSaveSettings,
   useScanWatchedRoots,
@@ -172,6 +178,15 @@ function ProjectTileCard({
           <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
             {project.prefix}
           </span>
+          {!project.path_exists ? (
+            <span
+              title={strings.projectsPage.missingFolderHint}
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning"
+            >
+              <AlertTriangle className="size-2.5" aria-hidden="true" />
+              <span>{strings.projectsPage.missingFolderBadge}</span>
+            </span>
+          ) : null}
         </span>
         <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
           {project.path}
@@ -245,6 +260,7 @@ function ActiveProjectTile({
   onOpenBoard,
   onNewTask,
   onConfigure,
+  onRelink,
   onArchive,
   pinned,
   onTogglePinned,
@@ -256,6 +272,7 @@ function ActiveProjectTile({
   onOpenBoard: () => void
   onNewTask: () => void
   onConfigure: () => void
+  onRelink: () => void
   onArchive: () => void
   pinned: boolean
   onTogglePinned: () => void
@@ -298,6 +315,16 @@ function ActiveProjectTile({
           ) : undefined
         }
         actions={[
+          ...(!project.path_exists
+            ? [
+                {
+                  id: "relink",
+                  label: strings.projectsPage.relinkFolder,
+                  icon: <Link2 className="size-4 text-warning" aria-hidden="true" />,
+                  onClick: onRelink,
+                },
+              ]
+            : []),
           {
             id: "pin",
             label: pinned ? strings.projectMenu.unpin : strings.projectMenu.pinToTop,
@@ -418,16 +445,36 @@ export function ProjectsView({
   onSetExcludePinnedFromSort,
 }: ProjectsViewProps) {
   const [tab, setTab] = useState<ProjectsTab>("active")
+  const [relinkModalOpen, setRelinkModalOpen] = useState(false)
   const activeProjects = projects.filter((proj) => !proj.is_archived)
   const archivedProjects = projects.filter((proj) => proj.is_archived)
+  const missingActiveProjects = activeProjects.filter((proj) => !proj.path_exists)
   const { data: settings } = useSettings()
   const { addWatchedFolder } = useProjectSources()
   const saveSettings = useSaveSettings()
   const scanRoots = useScanWatchedRoots()
+  const relinkProjectPath = useRelinkProjectPath()
   const { pushToast } = useToast()
 
   const reportError = (title: string, error: unknown) =>
     pushToast({ tone: "error", title, message: formatApiError(error) })
+
+  const handleRelinkSingle = async (project: ProjectSummary) => {
+    const picked = await pickDirectory(strings.projectsPage.relinkDialogTitle)
+    if (!picked) {
+      return
+    }
+    try {
+      await relinkProjectPath.mutateAsync({ projectUid: project.uid, newPath: picked })
+      pushToast({
+        tone: "success",
+        title: strings.projectsPage.relinkSuccessTitle,
+        message: `${project.name} → ${picked}`,
+      })
+    } catch (error) {
+      reportError(strings.projectsPage.relinkFailedTitle, error)
+    }
+  }
 
   const handleRemoveWatchedRoot = async (rootToRemove: string) => {
     if (!settings) {
@@ -453,6 +500,7 @@ export function ProjectsView({
       </div>
       <ProjectSourceActions
           showWatchedFolder={false}
+          onOpenSmartRelink={() => setRelinkModalOpen(true)}
           leading={
             <>
               <button
@@ -479,6 +527,28 @@ export function ProjectsView({
             </>
           }
         />
+
+      {missingActiveProjects.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-semibold text-fg">
+                {strings.projectsPage.missingBannerTitle(missingActiveProjects.length)}
+              </span>
+              <span className="text-fg-secondary">{strings.projectsPage.missingBannerBody}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRelinkModalOpen(true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+          >
+            <FolderSearch className="size-3.5" aria-hidden="true" />
+            <span>{strings.projectsPage.smartRelink}</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
@@ -563,6 +633,7 @@ export function ProjectsView({
                       onOpenBoard={() => onOpenBoard(proj.uid)}
                       onNewTask={() => onNewTask(proj.uid)}
                       onConfigure={() => onConfigure(proj.uid)}
+                      onRelink={() => void handleRelinkSingle(proj)}
                       onArchive={() => onSetArchived(proj, true)}
                       pinned={pinnedSet.has(proj.uid)}
                       onTogglePinned={() => onTogglePinned(proj.uid)}
@@ -675,6 +746,15 @@ export function ProjectsView({
           )}
         </ul>
       </section>
+
+      <AnimatePresence>
+        {relinkModalOpen ? (
+          <SmartRelinkModal
+            initialOnlyMissing={missingActiveProjects.length > 0}
+            onClose={() => setRelinkModalOpen(false)}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

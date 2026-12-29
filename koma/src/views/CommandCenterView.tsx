@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
-  AlertTriangle,
   Ban,
   ChevronDown,
   ChevronUp,
@@ -510,11 +509,6 @@ export function CommandCenterView({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      {item.sync_state !== "synced" ? (
-                        <span title={strings.task.divergenceTitle} className="text-warning">
-                          <AlertTriangle className="size-3.5" aria-hidden="true" />
-                        </span>
-                      ) : null}
                       <PriorityBadge priority={item.task.priority} />
                     </div>
                   </div>

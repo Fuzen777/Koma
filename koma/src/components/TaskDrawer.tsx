@@ -462,9 +462,14 @@ function DrawerBody({
   }
 
   // Created files live in the task's own folder; deleting the task asks before removing them.
-  const hasOwnFiles = (task.files ?? []).some((file) =>
-    file.path.toLowerCase().startsWith(`.tasks/files/${task.id.toLowerCase()}/`),
-  )
+  const lowerTaskId = task.id.toLowerCase()
+  const hasOwnFiles = (task.files ?? []).some((file) => {
+    const lowerPath = file.path.toLowerCase()
+    return (
+      lowerPath.startsWith(`.koma-data/files/${lowerTaskId}/`) ||
+      lowerPath.startsWith(`.tasks/files/${lowerTaskId}/`)
+    )
+  })
   const confirmDeleteLabel = hasOwnFiles
     ? strings.taskDrawer.confirmDeleteWithFiles
     : strings.taskDrawer.confirmDelete

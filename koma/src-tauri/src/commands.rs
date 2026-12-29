@@ -24,9 +24,8 @@ use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice
 use koma_core::model::{
     AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
     DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectResult, MoveTaskInput,
-    MoveTaskResult, ProjectConfig, ProjectSummary, ProjectSyncDirection, ProjectSyncStatus,
-    ReorderTaskInput, SubprojectDeletePreview, SyncResolutionSummary, TaskDetail, TaskFilter,
-    TaskRecord, TaskSyncResolution, Template, ThemeMode, UpdateTaskInput,
+    MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, SubprojectDeletePreview,
+    TaskDetail, TaskFilter, TaskRecord, Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::project_icons::{
     DiscoveredIconCandidate, ImportProjectIconResult, ResolvedFileIcon,
@@ -39,6 +38,10 @@ use koma_core::signals::NotifySignal;
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillId, BundledSkillOverview, SkillTargetId, SkillTargetStatus};
 use koma_core::task_files::TaskFilePreview;
+use koma_core::tracker::{
+    ApplySmartRelinkItem, ApplySmartRelinkResult, LegacyTasksSummary, RemoveLegacyTasksResult,
+    SmartRelinkCandidate,
+};
 use koma_core::watcher::WorkspaceWatcher;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -1273,48 +1276,66 @@ pub async fn delete_project_template(
 }
 
 #[tauri::command]
-pub async fn scan_project_sync(
+pub async fn relink_project_path(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_uid: String,
-) -> Result<ProjectSyncStatus, CommandError> {
+    new_path: String,
+) -> Result<ProjectSummary, CommandError> {
+    let summary = state
+        .engine
+        .relink_project_path(&project_uid, &PathBuf::from(new_path))?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn preview_smart_relink(
+    state: State<'_, AppState>,
+    scan_root: Option<String>,
+    only_missing: Option<bool>,
+) -> Result<Vec<SmartRelinkCandidate>, CommandError> {
+    let root_buf = scan_root
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
     state
         .engine
-        .scan_project_sync(&project_uid)
+        .preview_smart_relink(root_buf.as_deref(), only_missing.unwrap_or(true))
         .map_err(Into::into)
 }
 
 #[tauri::command]
-pub async fn sync_status_all(
+pub async fn apply_smart_relink(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
-) -> Result<Vec<ProjectSyncStatus>, CommandError> {
-    state.engine.sync_status_all().map_err(Into::into)
+    items: Vec<ApplySmartRelinkItem>,
+) -> Result<ApplySmartRelinkResult, CommandError> {
+    let result = state.engine.apply_smart_relink(items)?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(result)
 }
 
 #[tauri::command]
-pub async fn resolve_task_sync(
-    app: tauri::AppHandle,
+pub async fn inspect_legacy_tasks_folders(
     state: State<'_, AppState>,
-    project_uid: String,
-    task_id: String,
-    resolution: TaskSyncResolution,
-) -> Result<ProjectSyncStatus, CommandError> {
-    let status = state
+) -> Result<LegacyTasksSummary, CommandError> {
+    state
         .engine
-        .resolve_task_sync(&project_uid, &task_id, resolution)?;
-    crate::tray::refresh_tray_status(&app);
-    Ok(status)
+        .inspect_legacy_tasks_folders()
+        .map_err(Into::into)
 }
 
 #[tauri::command]
-pub async fn resolve_project_sync(
+pub async fn remove_legacy_tasks_folders(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-    project_uid: String,
-    direction: ProjectSyncDirection,
-) -> Result<SyncResolutionSummary, CommandError> {
-    let summary = state.engine.resolve_project_sync(&project_uid, direction)?;
-    crate::tray::refresh_tray_status(&app);
-    Ok(summary)
+) -> Result<RemoveLegacyTasksResult, CommandError> {
+    let _busy = BusyGuard::enter(&state.busy_ops);
+    let result = state.engine.remove_legacy_tasks_folders()?;
+    emit_full_workspace_refresh(&app, &state);
+    Ok(result)
 }
 
 fn emit_full_workspace_refresh(app: &tauri::AppHandle, state: &AppState) {
@@ -1323,7 +1344,6 @@ fn emit_full_workspace_refresh(app: &tauri::AppHandle, state: &AppState) {
     let payload = koma_core::model::WatchEvent {
         project_uid: String::new(),
         task_ids: Vec::new(),
-        has_divergence: false,
         projects_changed: true,
     };
     let _ = app.emit(crate::events::EVENT_PROJECTS_CHANGED, &payload);

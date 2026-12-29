@@ -1271,7 +1271,7 @@ pub struct TaskPreview {
     pub description_excerpt: String,
 }
 
-/// Three-way sync status comparing SQLite mirror, repo disk file, baseline hash, and tombstones.
+/// Legacy sync status column value retained in SQLite `tasks` rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -1283,20 +1283,6 @@ pub enum SyncState {
     DivergedRepoNewer,
     DivergedConflict,
     DivergedDeletedInApp,
-}
-
-/// Detailed divergence record surfaced to the Sync UI and CLI/MCP sync checks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct DivergenceInfo {
-    pub project_uid: String,
-    pub task_id: String,
-    pub sync_state: SyncState,
-    pub db_hash: Option<String>,
-    pub disk_hash: Option<String>,
-    pub last_synced_hash: Option<String>,
-    pub last_synced_branch: Option<String>,
-    pub current_branch: Option<String>,
 }
 
 /// Query filter used across List view, Command Center, CLI, and MCP.
@@ -1902,9 +1888,6 @@ pub struct AppSettings {
     /// Show the title-bar Notifications bell and keep missed/in-app alert history.
     #[serde(default = "default_true")]
     pub notification_keep_history: bool,
-    /// Notify when a sync divergence is detected while Koma is unfocused.
-    #[serde(default = "default_true")]
-    pub notify_sync_divergence: bool,
     /// Notify when a task enters Review while Koma is unfocused.
     #[serde(default = "default_true")]
     pub notify_review_ready: bool,
@@ -2043,7 +2026,6 @@ impl Default for AppSettings {
             notification_show_countdown: true,
             notification_sound: false,
             notification_keep_history: true,
-            notify_sync_divergence: true,
             notify_review_ready: true,
             notify_work_complete: true,
             notify_work_complete_sound: true,
@@ -2090,12 +2072,15 @@ pub struct DiscoveredProject {
     pub config: ProjectConfig,
 }
 
-/// Registered project overview with live task and divergence counts for navigation and CLI/MCP.
+/// Registered project overview with live task counts and local folder status for navigation and CLI/MCP.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ProjectSummary {
     pub uid: String,
     pub path: String,
+    /// Whether `path` currently exists as a directory on this PC.
+    #[serde(default = "default_true")]
+    pub path_exists: bool,
     pub name: String,
     pub prefix: String,
     pub next_id: u32,
@@ -2116,7 +2101,6 @@ pub struct ProjectSummary {
     /// Unblocked Triage/Pending non-concern tasks without `agent-ready`.
     #[serde(default)]
     pub agent_unready_count: u32,
-    pub divergence_count: u32,
     /// Open-task counts for each of the project's subprojects, in the project's order.
     pub subproject_counts: Vec<SubprojectCounts>,
     /// Latest `updated_at` among the project's tasks, if it has any.
@@ -2159,7 +2143,7 @@ pub struct SubprojectCounts {
     pub last_activity: Option<String>,
 }
 
-/// Full task record paired with mirror/project metadata.
+/// Full task record paired with project metadata.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct TaskRecord {
@@ -2168,7 +2152,6 @@ pub struct TaskRecord {
     pub project_name: String,
     pub project_prefix: String,
     pub status_group: StatusGroup,
-    pub sync_state: SyncState,
     pub task: Task,
 }
 
@@ -2191,51 +2174,6 @@ pub struct TaskDetail {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<ResolvedTaskFile>>", optional)]
     pub files: Vec<ResolvedTaskFile>,
-}
-
-/// Project-wide divergence report combining branch info, task states, and external JSON parse errors.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct ProjectSyncStatus {
-    pub project_uid: String,
-    pub project_name: String,
-    pub current_branch: Option<String>,
-    pub last_synced_branch: Option<String>,
-    pub divergences: Vec<DivergenceInfo>,
-    pub parse_warnings: Vec<String>,
-}
-
-/// Whole-project sync direction for resolving divergence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum ProjectSyncDirection {
-    PushAppToRepo,
-    PullRepoToApp,
-    /// Each task keeps whichever side changed most recently (its `updated_at` breaks conflicts).
-    /// Deletions and tasks missing on disk are left for review.
-    Latest,
-}
-
-/// Per-task conflict resolution choice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum TaskSyncResolution {
-    KeepApp,
-    KeepRepo,
-}
-
-/// Summary returned after resolving project-wide sync divergence.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct SyncResolutionSummary {
-    pub project_uid: String,
-    pub pushed_count: u32,
-    pub pulled_count: u32,
-    pub deleted_files_count: u32,
-    pub removed_db_count: u32,
-    pub remaining_divergences: u32,
 }
 
 /// Input payload for moving or reordering a task card within or across Kanban columns.
@@ -2279,13 +2217,12 @@ pub struct DeferralNoteInput {
     pub reasoning_effort: Option<String>,
 }
 
-/// Event emitted by the workspace filesystem watcher when external changes occur.
+/// Event emitted by the local `data_dir` watcher when another process commits to `koma.db`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct WatchEvent {
     pub project_uid: String,
     pub task_ids: Vec<String>,
-    pub has_divergence: bool,
     pub projects_changed: bool,
 }
 
