@@ -2,6 +2,24 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.3.0 - 2026-12-29
+
+### Features
+
+- **Pure-SQLite Storage & Smart Relink** - Koma now keeps all tasks, manual checks, release notes, attachments, and imported project icons in its local database instead of per-repo `.tasks` JSON files and sync-divergence prompts. Each tracked project uses a small `.koma` tracker ignored cleanly inside Git without touching `.gitignore`, missing folders offer **Relink Folder…** and **Smart Relink…** on the **Projects** page, and existing `.tasks` folders import automatically on launch until you choose **Remove Legacy .tasks Folders…** in **Settings → About**. <!-- icon: database -->
+- **Automatic Backups & Multi-Machine Sync** - Mirror Koma's database and companion files to any folder you choose on a schedule, on close, and after agent work, with rolling snapshots, cloud-drive detection, and live restore with a local safety copy. Turn on **Load Newer Backup on Open** in **Settings → About** to pull newer changes across PCs automatically, or pick which copy to keep when both machines edited independently. <!-- icon: database-backup -->
+
+### Improved
+
+- **New Default F-Key Order** - `F1` now opens **Command Palette**, `F2` opens **Command Center**, `F3` opens **All Projects**, and `F4`–`F12` open **Board**, **List**, **Concerns**, **Checks**, **Changelog**, **Parked**, **Archive**, **Templates**, and **Settings**. Any shortcuts you already rebound stay as they are. <!-- icon: keyboard -->
+- **Recent Tasks First in Pickers** - **Parent Task**, **Blocked By**, and **Related** pickers now show the most recently updated tasks before you type, with the current project's tasks at the top. <!-- icon: history -->
+- **Clearer Agent Setup Order** - **Settings → Setup** and the setup wizard now walk through **Command Line**, **AGENTS.md**, **Bundled Agent Skills**, and **MCP Client Config** in order. <!-- icon: list-ordered -->
+- **Lighter, Lower-Token Agent Sessions** - Agents now load shorter tool descriptions, active-project-only startup details, summarized filterable check lists, and compact write confirmations instead of full records, while unscoped task queries ask which project you mean and duplicate scans return the top 20 matches with the total. <!-- icon: zap -->
+
+### Fixed
+
+- **Theme Reveal When Returning to Auto** - Right-clicking the title-bar theme button to return to **Auto** now checks Windows' current theme reliably and plays the transition smoothly.
+
 ## 0.2.0 - 2026-12-27
 
 ### Features
