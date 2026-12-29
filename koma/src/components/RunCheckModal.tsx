@@ -165,6 +165,7 @@ export function RunCheckModal({
             summary={summary}
             gatedTaskIds={gatedTaskIds}
             otherOutstanding={otherOutstanding}
+            reviewSince={gatedTasks.map((task) => task.reviewSince)}
             onBusyChange={setBusy}
             onCancel={onClose}
             onDone={onClose}

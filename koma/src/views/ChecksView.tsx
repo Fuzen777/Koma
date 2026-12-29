@@ -14,10 +14,15 @@ import {
   X,
 } from "lucide-react"
 import { deleteCheck, formatApiError, importTestingMd } from "../api"
-import type { CheckItemStatus } from "../bindings/CheckItemStatus"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import {
+  checkDraftKey,
+  clearCheckDraft,
+  isCheckStarted,
+  useCheckDrafts,
+} from "../checkDrafts"
 import {
   buildTaskIndex,
   filterAndGroupChecks,
@@ -52,6 +57,7 @@ import {
   AgentResultIconPill,
   HumanResultIconPill,
   SplitCoveragePill,
+  StartedCheckPill,
   UntestedCountPill,
 } from "../components/CheckBadges"
 import { CheckEditorPane } from "../components/CheckEditorPane"
@@ -161,9 +167,7 @@ export function ChecksView({
     setTab("run")
   }
   const [deleteTarget, setDeleteTarget] = useState<CheckSummary | null>(null)
-  const [liveStatesByCheck, setLiveStatesByCheck] = useState<
-    Record<string, Record<string, CheckItemStatus>>
-  >({})
+  const drafts = useCheckDrafts()
   const [containerWidth, setContainerWidth] = useState<number | undefined>(undefined)
   const [previewRailWidth, setPreviewRailWidth] = useState<number | null>(null)
   const [isResizingRail, setIsResizingRail] = useState(false)
@@ -288,11 +292,6 @@ export function ChecksView({
   }
 
   const handleRecorded = (checkId: string, move: "none" | "done" | "back") => {
-    setLiveStatesByCheck((prev) => {
-      const next = { ...prev }
-      delete next[checkId]
-      return next
-    })
     if (move === "done") {
       const nextWaiting = checks.find(
         (s) => s.check.id !== checkId && s.outstanding_for.length > 0,
@@ -308,7 +307,8 @@ export function ChecksView({
     const isWaiting = summary.outstanding_for.length > 0
     const isSelected = !composing && activeSummary?.check.id === check.id
     const effective = getEffectiveSections(check)
-    const liveTicks = liveStatesByCheck[check.id]
+    const draft = drafts[checkDraftKey(project.uid, check.id)]
+    const liveTicks = draft?.states
     const hasLiveTicks =
       liveTicks && Object.values(liveTicks).some((status) => status !== "untested")
     const lastHumanItems = latestHumanRunWithItems(check)
@@ -367,6 +367,7 @@ export function ChecksView({
               />
             ) : null}
             <span className="ml-auto inline-flex items-center gap-1">
+              {isCheckStarted(draft, effective.sections) ? <StartedCheckPill /> : null}
               {untestedLast > 0 ? <UntestedCountPill count={untestedLast} /> : null}
               {isWaiting && lastAgent ? (
                 <AgentResultIconPill
@@ -819,12 +820,9 @@ export function ChecksView({
                   checks,
                   (id) => taskRecord(id)?.task.id ?? id,
                 )}
-                onLiveStatesChange={(states) =>
-                  setLiveStatesByCheck((prev) => ({
-                    ...prev,
-                    [activeSummary.check.id]: states,
-                  }))
-                }
+                reviewSince={activeSummary.outstanding_for.map(
+                  (id) => taskRecord(id)?.task.review_since,
+                )}
                 onRecorded={(move) => handleRecorded(activeSummary.check.id, move)}
               />
             ) : tab === "history" ? (
@@ -855,6 +853,7 @@ export function ChecksView({
             void mutation
               .mutateAsync({ run: () => deleteCheck(project.uid, target.check.id) })
               .then(() => {
+                clearCheckDraft(checkDraftKey(project.uid, target.check.id))
                 if (selectedCheckId === target.check.id) {
                   setSelectedCheckId(null)
                 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -12,6 +13,15 @@ import type { CheckItemStatus } from "../bindings/CheckItemStatus"
 import type { CheckResult } from "../bindings/CheckResult"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { CheckTier } from "../bindings/CheckTier"
+import {
+  EMPTY_CHECK_DRAFT,
+  changeCheckDraft,
+  checkDraftKey,
+  clearCheckDraft,
+  isCheckStarted,
+  isDraftOutdated,
+  useCheckDrafts,
+} from "../checkDrafts"
 import type { CheckRunMove, OtherOutstandingChecks } from "../checkRunActions"
 import {
   buildLastHumanItemHints,
@@ -40,7 +50,7 @@ export function CheckRunnerPane({
   summary,
   gatedTaskIds,
   otherOutstanding,
-  onLiveStatesChange,
+  reviewSince = [],
   onBusyChange,
   onCancel,
   onDone,
@@ -50,7 +60,8 @@ export function CheckRunnerPane({
   summary: CheckSummary
   gatedTaskIds: ReadonlyArray<string>
   otherOutstanding?: OtherOutstandingChecks
-  onLiveStatesChange?: (states: Record<string, CheckItemStatus>) => void
+  /** When each gated task last entered Review, to tell ticks made before the latest work. */
+  reviewSince?: ReadonlyArray<string | null | undefined>
   onBusyChange?: (busy: boolean) => void
   onCancel?: () => void
   onDone?: () => void
@@ -63,9 +74,10 @@ export function CheckRunnerPane({
   const mutation = useCheckMutation()
   const { pushToast } = useToast()
 
-  const [itemStates, setItemStates] = useState<Record<string, CheckItemStatus>>({})
-  const [itemNotes, setItemNotes] = useState<Record<string, string>>({})
-  const [resultOverride, setResultOverride] = useState<CheckResult | null>(null)
+  const draftKey = checkDraftKey(projectUid, check.id)
+  const draft = useCheckDrafts()[draftKey] ?? EMPTY_CHECK_DRAFT
+  const { states: itemStates, notes: itemNotes, resultOverride } = draft
+  const outdated = isCheckStarted(draft, sections) && isDraftOutdated(draft, reviewSince)
   const [subExpanded, setSubExpanded] = useState(false)
   const [converting, setConverting] = useState(false)
   const focusNoteIdRef = useRef<string | null>(null)
@@ -79,10 +91,6 @@ export function CheckRunnerPane({
     focusNoteIdRef.current = null
     noteInputRefs.current.get(id)?.focus()
   }, [itemStates])
-
-  useEffect(() => {
-    onLiveStatesChange?.(itemStates)
-  }, [itemStates, onLiveStatesChange])
 
   const coverage = useMemo(
     () => computeCheckCoverage(sections, itemStates),
@@ -98,8 +106,11 @@ export function CheckRunnerPane({
     if (next === "failed") {
       focusNoteIdRef.current = itemId
     }
-    setItemStates((prev) => ({ ...prev, [itemId]: next }))
-    setResultOverride(null)
+    changeCheckDraft(draftKey, (prev) => ({
+      ...prev,
+      states: { ...prev.states, [itemId]: next },
+      resultOverride: null,
+    }))
   }
 
   const togglePass = (itemId: string) => {
@@ -113,8 +124,8 @@ export function CheckRunnerPane({
   }
 
   const passAllInTier = (tier: CheckTier) => {
-    setItemStates((prev) => {
-      const next = { ...prev }
+    changeCheckDraft(draftKey, (prev) => {
+      const next = { ...prev.states }
       for (const group of sections[tier]) {
         for (const item of group.items) {
           if ((next[item.id] ?? "untested") === "untested") {
@@ -122,16 +133,11 @@ export function CheckRunnerPane({
           }
         }
       }
-      return next
+      return { ...prev, states: next, resultOverride: null }
     })
-    setResultOverride(null)
   }
 
-  const resetTicks = () => {
-    setItemStates({})
-    setItemNotes({})
-    setResultOverride(null)
-  }
+  const resetTicks = () => clearCheckDraft(draftKey)
 
   const handleConvertLegacy = async () => {
     setConverting(true)
@@ -386,7 +392,10 @@ export function CheckRunnerPane({
                               value={itemNotes[item.id] ?? ""}
                               onChange={(event) => {
                                 const value = event.target.value
-                                setItemNotes((prev) => ({ ...prev, [item.id]: value }))
+                                changeCheckDraft(draftKey, (prev) => ({
+                                  ...prev,
+                                  notes: { ...prev.notes, [item.id]: value },
+                                }))
                               }}
                               placeholder={strings.checks.failNotePlaceholder}
                               aria-label={strings.checks.failNotePlaceholder}
@@ -507,6 +516,25 @@ export function CheckRunnerPane({
           </div>
         ) : null}
 
+        {outdated ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-fg"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+              <span>{strings.checks.outdatedTicks}</span>
+            </span>
+            <button
+              type="button"
+              onClick={resetTicks}
+              className="koma-pressable h-6 rounded-md border border-warning-border px-2.5 text-[11px] font-medium text-warning transition-colors hover:text-fg"
+            >
+              {strings.checks.resetTicks}
+            </button>
+          </div>
+        ) : null}
+
         {renderTier("main")}
         {renderTier("sub")}
 
@@ -550,7 +578,13 @@ export function CheckRunnerPane({
           gatedTaskIds={gatedTaskIds}
           otherOutstanding={otherOutstanding}
           controlledResult={effectiveResult}
-          onResultChange={(next) => setResultOverride(next)}
+          onResultChange={(next: CheckResult) =>
+            changeCheckDraft(draftKey, (prev) => ({ ...prev, resultOverride: next }))
+          }
+          evidence={draft.evidence}
+          onEvidenceChange={(next) =>
+            changeCheckDraft(draftKey, (prev) => ({ ...prev, evidence: next }))
+          }
           isResultOverride={resultOverride !== null}
           untestedCount={coverage.untested}
           itemResults={itemResults}

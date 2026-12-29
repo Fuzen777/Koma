@@ -39,6 +39,8 @@ export function CheckRunForm({
   controlledResult,
   onResultChange,
   isResultOverride = false,
+  evidence: controlledEvidence,
+  onEvidenceChange,
   untestedCount = 0,
   itemResults,
   onResetTicks,
@@ -61,6 +63,9 @@ export function CheckRunForm({
   onResultChange?: (next: CheckResult) => void
   /** Whether the controlled result was manually overridden. */
   isResultOverride?: boolean
+  /** Optional controlled summary, kept by the structured runner with its ticks. */
+  evidence?: string
+  onEvidenceChange?: (next: string) => void
   /** Count of untested items in the current structured run. */
   untestedCount?: number
   /** Per-item snapshot results sent to `record_check_run`. */
@@ -76,7 +81,9 @@ export function CheckRunForm({
   onRecorded?: (move: CheckRunMove) => void
 }) {
   const [internalResult, setInternalResult] = useState<CheckResult>("passed")
-  const [evidence, setEvidence] = useState("")
+  const [internalEvidence, setInternalEvidence] = useState("")
+  const evidence = controlledEvidence ?? internalEvidence
+  const setEvidence = onEvidenceChange ?? setInternalEvidence
   const [inFlight, setInFlight] = useState<CheckRunMove | null>(null)
   const mutation = useCheckMutation()
   const updateTask = useUpdateTask()
@@ -251,9 +258,9 @@ export function CheckRunForm({
               type="button"
               disabled={inFlight !== null}
               onClick={() =>
-                setEvidence((prev) =>
+                setEvidence(
                   appendUncheckedToEvidence(
-                    prev,
+                    evidence,
                     uncheckedSteps!,
                     strings.checks.uncheckedStepsHeading,
                   ),

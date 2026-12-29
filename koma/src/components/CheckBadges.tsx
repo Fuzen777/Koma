@@ -5,6 +5,7 @@ import {
   CircleDashed,
   FileText,
   GitBranch,
+  ListTodo,
   Target,
   X,
 } from "lucide-react"
@@ -196,6 +197,19 @@ export function SplitCoveragePill({
           {coverage.sub.passed}/{coverage.sub.total}
         </span>
       </span>
+    </span>
+  )
+}
+
+/** Marks a check with an unrecorded run saved on this PC. */
+export function StartedCheckPill() {
+  return (
+    <span
+      data-tooltip={strings.checks.startedTooltip}
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-accent-border bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent"
+    >
+      <ListTodo className="size-3 shrink-0" aria-hidden="true" />
+      <span>{strings.checks.started}</span>
     </span>
   )
 }

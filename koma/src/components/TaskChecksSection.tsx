@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, FlaskConical, Play, X } from "lucide-react"
 import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { checkDraftKey, isCheckStarted, useCheckDrafts } from "../checkDrafts"
 import { otherOutstandingChecksFromTaskChecks } from "../checkRunActions"
 import {
   computeCheckCoverage,
@@ -20,6 +21,7 @@ import {
   AgentResultIconPill,
   HumanResultIconPill,
   SplitCoveragePill,
+  StartedCheckPill,
   UntestedCountPill,
 } from "./CheckBadges"
 import { CheckDetailsBody } from "./CheckDetailsBody"
@@ -37,6 +39,7 @@ export function TaskChecksSection({
 }) {
   const { data: library = [] } = useChecks(record.project_uid)
   const mutation = useCheckMutation()
+  const drafts = useCheckDrafts()
   const { pushToast } = useToast()
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
   const [runningCheckId, setRunningCheckId] = useState<string | null>(null)
@@ -138,6 +141,15 @@ export function TaskChecksSection({
                     />
                     <span className="min-w-0 flex-1 truncate text-xs text-fg">{check.title}</span>
                   </button>
+
+                  {model &&
+                  effective &&
+                  isCheckStarted(
+                    drafts[checkDraftKey(record.project_uid, model.id)],
+                    effective.sections,
+                  ) ? (
+                    <StartedCheckPill />
+                  ) : null}
 
                   {coverage ? (
                     <SplitCoveragePill
