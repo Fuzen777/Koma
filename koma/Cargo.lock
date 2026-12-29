@@ -2314,18 +2314,19 @@ dependencies = [
 
 [[package]]
 name = "koma-cli"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "clap",
  "koma-core",
  "serde",
  "serde_json",
+ "tauri-winres",
  "tempfile",
 ]
 
 [[package]]
 name = "koma-core"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2346,7 +2347,7 @@ dependencies = [
 
 [[package]]
 name = "koma-desktop"
-version = "0.3.9"
+version = "0.3.10"
 dependencies = [
  "fuzen-launch",
  "koma-core",
