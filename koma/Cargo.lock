@@ -1345,9 +1345,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuzen-folder-icon"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
+dependencies = [
+ "png",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "fuzen-launch"
-version = "0.11.0"
-source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.0#c9fd1d6657218efd8a9e1f1f89956e0bc4b85f8f"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
 dependencies = [
  "serde",
  "serde_json",
@@ -2304,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "koma-cli"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "clap",
  "koma-core",
@@ -2315,11 +2325,12 @@ dependencies = [
 
 [[package]]
 name = "koma-core"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "base64 0.23.1",
  "chrono",
  "dirs",
+ "fuzen-folder-icon",
  "fuzen-launch",
  "notify",
  "regex",
@@ -2335,7 +2346,7 @@ dependencies = [
 
 [[package]]
 name = "koma-desktop"
-version = "0.3.8"
+version = "0.3.9"
 dependencies = [
  "fuzen-launch",
  "koma-core",
@@ -4527,16 +4538,16 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-fuzen-dev"
-version = "0.11.0"
-source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.0#c9fd1d6657218efd8a9e1f1f89956e0bc4b85f8f"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
 dependencies = [
  "tauri",
 ]
 
 [[package]]
 name = "tauri-plugin-fuzen-notifications"
-version = "0.11.0"
-source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.0#c9fd1d6657218efd8a9e1f1f89956e0bc4b85f8f"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
 dependencies = [
  "serde",
  "tauri",
@@ -4546,8 +4557,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-fuzen-title-bar"
-version = "0.11.0"
-source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.0#c9fd1d6657218efd8a9e1f1f89956e0bc4b85f8f"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
 dependencies = [
  "serde",
  "tauri",
@@ -4557,8 +4568,8 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-fuzen-updater"
-version = "0.11.0"
-source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.0#c9fd1d6657218efd8a9e1f1f89956e0bc4b85f8f"
+version = "0.11.21"
+source = "git+https://github.com/Fuzen777/Fuzen-Kit?tag=v0.11.21#f5a355a4bed7179a9ddfbee200a9c33bfe5dafbb"
 dependencies = [
  "fuzen-launch",
  "serde",

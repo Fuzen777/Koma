@@ -3092,6 +3092,16 @@ const STAND_IN_SAMPLE_ICON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#155dfc"/><path d="M9 21L16 9l7 12H9z" fill="#fff"/></svg>',
   )
 
+/** The first sample project's folder has an icon; the others show the default one. */
+export function standInProjectFolderIcon(projectUid: string): string | null {
+  if (projectUid !== store.projects[0]?.uid) {
+    return null
+  }
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#236e98" d="M2 5h7l2 3h11v12H2z"/><path fill="#79b4da" d="M7 11h10v6H7z"/></svg>'
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
 export function standInResolveProjectFileIcon(
   _projectUid: string,
   icon: string,

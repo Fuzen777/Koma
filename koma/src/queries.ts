@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useCallback, useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
@@ -55,6 +55,7 @@ import {
   getAppChangelog,
   getAppMeta,
   getGitRepositories,
+  getProjectFolderIcon,
   getSettings,
   isDevBuild,
   getTaskDetail,
@@ -121,6 +122,7 @@ export const queryKeys = {
   taskDetail: (idOrAlias: string, projectUid: string | null = null) =>
     ["taskDetail", idOrAlias, projectUid] as const,
   templates: (projectUid: string | null = null) => ["templates", projectUid] as const,
+  projectFolderIcon: (projectUid: string) => ["projectFolderIcon", projectUid] as const,
   projectFileIcon: (projectUid: string, icon: string) =>
     ["projectFileIcon", projectUid, icon] as const,
   discoveredProjectIcons: (projectUid: string, subprojectFolder: string | null = null) =>
@@ -613,6 +615,7 @@ export function useScanWatchedRoots() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
       void queryClient.invalidateQueries({ queryKey: ["tasks"] })
       void queryClient.invalidateQueries({ queryKey: queryKeys.legacyTasks })
+      void queryClient.invalidateQueries({ queryKey: ["projectFolderIcon"] })
     },
   })
 }
@@ -1059,6 +1062,28 @@ export function useRemoveLegacyTasksFolders() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
     },
   })
+}
+
+/** The Windows icon of a project's folder, read again now and then so it follows a change. */
+export function useProjectFolderIcon(projectUid: string | null | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.projectFolderIcon(projectUid ?? ""),
+    queryFn: () => getProjectFolderIcon(projectUid as string),
+    enabled: Boolean(projectUid && enabled),
+    staleTime: 60_000,
+  })
+}
+
+/** Reads folder icons again: one project's, or everyone's. */
+export function useRescanFolderIcons() {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (projectUid?: string) =>
+      queryClient.invalidateQueries({
+        queryKey: projectUid ? queryKeys.projectFolderIcon(projectUid) : ["projectFolderIcon"],
+      }),
+    [queryClient],
+  )
 }
 
 export function useProjectFileIcon(

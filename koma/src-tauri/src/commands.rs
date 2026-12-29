@@ -607,6 +607,23 @@ pub async fn delete_subproject(
         .map_err(Into::into)
 }
 
+/// The icon Windows shows for a project's folder, read off the UI thread.
+#[tauri::command]
+pub async fn project_folder_icon(
+    state: State<'_, AppState>,
+    project_uid: String,
+) -> Result<Option<String>, CommandError> {
+    let engine = Arc::clone(&state.engine);
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.project_folder_icon(&project_uid).map_err(Into::into)
+    })
+    .await
+    .map_err(|error| CommandError {
+        code: "FOLDER_ICON_FAILED".to_string(),
+        message: error.to_string(),
+    })?
+}
+
 #[tauri::command]
 pub async fn resolve_project_file_icon(
     state: State<'_, AppState>,

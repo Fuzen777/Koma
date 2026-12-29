@@ -3,11 +3,12 @@ import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { getProjectColor } from "../projectColor"
 import { LUCIDE_ICONS, isFileIcon } from "../projectIcons"
-import { useProjectFileIcon, useSettings } from "../queries"
+import { useProjectFileIcon, useProjectFolderIcon, useSettings } from "../queries"
 import { iconFromSubprojectName } from "../subprojectIcons"
 
 /**
- * The project's chosen icon (Lucide name or `file:<relpath>`, FolderGit2 by default).
+ * The project's chosen icon (Lucide name or `file:<relpath>`), else the one Windows shows for its
+ * folder, else FolderGit2.
  * Lucide icons tint with the project color; file icons keep their native colors.
  */
 export function ProjectIcon({
@@ -34,12 +35,15 @@ export function ProjectIcon({
   const icon = config?.icon
   const fileIcon = isFileIcon(icon)
   const { data: resolved } = useProjectFileIcon(projectUid, fileIcon ? icon : null)
+  const { data: folderIcon } = useProjectFolderIcon(projectUid, !icon)
+  const chosenImage = fileIcon && resolved?.exists ? resolved.data_url : null
+  const image = icon ? chosenImage : folderIcon
   const radiusClass = roundedFileIcon ? "rounded-[4px]" : ""
 
-  if (fileIcon && resolved?.exists && resolved.data_url) {
+  if (image) {
     const img = (
       <img
-        src={resolved.data_url}
+        src={image}
         alt=""
         aria-hidden="true"
         draggable={false}

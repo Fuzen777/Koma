@@ -1089,6 +1089,23 @@ impl Engine {
         self.cached_icon_asset(abs_path).map(|(url, _, _)| url)
     }
 
+    /// The icon Windows shows for the project's folder, as an image data URL. `None` without one, or
+    /// when it can't be read. It is read again each time (Koma keeps no copy), so it follows the
+    /// folder, and its file may be anywhere on this PC.
+    pub fn project_folder_icon(&self, project_uid: &str) -> KomaResult<Option<String>> {
+        let project = self.require_project(project_uid)?;
+        let Some(icon) = fuzen_folder_icon::folder_icon(Path::new(&project.path)) else {
+            return Ok(None);
+        };
+        if icon.index == 0 && is_supported_icon_path(&icon.path) {
+            return Ok(self.cached_icon_data_url(&icon.path).ok());
+        }
+        // Another icon of a file, or a library such as shell32.dll: Windows picks it out.
+        Ok(fuzen_folder_icon::extract_icon_png(&icon.path, icon.index)
+            .ok()
+            .map(|png| format_data_url("image/png", &png)))
+    }
+
     /// Resolves a stored `file:<relpath>` icon into a cached image data URL or a clean missing-file fallback.
     pub fn resolve_project_file_icon(
         &self,
@@ -1876,5 +1893,39 @@ mod tests {
         assert_eq!((found[2].width, found[2].height), (Some(128), Some(128)));
         assert_eq!((found[3].width, found[3].height), (Some(32), Some(32)));
         assert_eq!((found[4].width, found[4].height), (Some(16), Some(16)));
+    }
+
+    #[test]
+    fn a_project_folder_icon_follows_the_folder_and_may_be_outside_it() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("App");
+        let engine = Engine::open_in_memory().unwrap();
+        let project = engine.init_project(&root, "App", "APP").unwrap();
+        let icon = || engine.project_folder_icon(&project.uid).unwrap();
+        assert_eq!(icon(), None);
+
+        let png = |color: u8| encode_rgba_png(2, 2, &[color, 0, 0, 255].repeat(4)).unwrap();
+        fs::write(root.join("mine.png"), png(10)).unwrap();
+        fs::write(temp.path().join("shared.png"), png(20)).unwrap();
+        let set_icon = |target: &str| {
+            let ini = format!("[.ShellClassInfo]\r\nIconResource={target},0\r\n");
+            fs::write(root.join("desktop.ini"), ini).unwrap();
+        };
+        set_icon("mine.png");
+        assert_eq!(icon(), Some(format_data_url("image/png", &png(10))));
+
+        set_icon(&temp.path().join("shared.png").to_string_lossy());
+        assert_eq!(icon(), Some(format_data_url("image/png", &png(20))));
+
+        // An icon file that is gone or unreadable leaves the default one.
+        set_icon("gone.ico");
+        assert_eq!(icon(), None);
+        fs::write(root.join("broken.ico"), "not an icon").unwrap();
+        set_icon("broken.ico");
+        assert_eq!(icon(), None);
+        assert_eq!(
+            engine.require_project(&project.uid).unwrap().config.icon,
+            None
+        );
     }
 }

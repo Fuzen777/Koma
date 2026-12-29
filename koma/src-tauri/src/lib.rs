@@ -434,6 +434,7 @@ pub fn run() {
             commands::preview_delete_subproject,
             commands::delete_subproject,
             commands::resolve_project_file_icon,
+            commands::project_folder_icon,
             commands::discover_project_icons,
             commands::import_project_icon,
             commands::cleanup_unused_project_icons,

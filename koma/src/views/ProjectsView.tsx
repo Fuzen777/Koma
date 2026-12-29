@@ -552,6 +552,7 @@ export function ProjectsView({
                 type="button"
                 disabled={scanRoots.isPending}
                 onClick={() => void scanRoots.mutateAsync()}
+                data-tooltip={strings.settings.rescanAllHint}
                 className={secondaryButtonClass}
               >
                 <RefreshCw

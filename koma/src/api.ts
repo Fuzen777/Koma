@@ -82,6 +82,7 @@ import {
   standInCleanupUnusedProjectIcons,
   standInDiscoverProjectIcons,
   standInImportProjectIcon,
+  standInProjectFolderIcon,
   standInResolveProjectFileIcon,
   standInAddDeferralNote,
   standInAddTaskFile,
@@ -1032,6 +1033,14 @@ export async function pickIconFile(
     filters: [{ name: filterName, extensions: ["ico", "exe", "png", "svg"] }],
   })
   return typeof selected === "string" ? selected : null
+}
+
+/** The icon Windows shows for a project's folder, as a data URL, or null without one. */
+export async function getProjectFolderIcon(projectUid: string): Promise<string | null> {
+  if (!isTauri()) {
+    return standInProjectFolderIcon(projectUid)
+  }
+  return invoke<string | null>("project_folder_icon", { projectUid })
 }
 
 export async function resolveProjectFileIcon(

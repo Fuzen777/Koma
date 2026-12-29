@@ -16,6 +16,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Copy,
+  ImageUp,
   FileText,
   FolderOpen,
   Globe,
@@ -52,7 +53,12 @@ import {
   sidebarProjectRowPaddingClass,
 } from "../sidebarProjectAlignment"
 import { formatSkillProjectCommand, formatSkillSubprojectCommand } from "../taskUtils"
-import { useOutstandingChecks, useSettings, useUpdateProjectConfig } from "../queries"
+import {
+  useOutstandingChecks,
+  useRescanFolderIcons,
+  useSettings,
+  useUpdateProjectConfig,
+} from "../queries"
 import { waitingCountsByProject } from "../checkRunActions"
 import { AgentReadyBadge } from "./AgentReadyBadge"
 import { AnimatedCount } from "./AnimatedCount"
@@ -548,6 +554,7 @@ export function Sidebar({
     null,
   )
   const updateProjectConfig = useUpdateProjectConfig()
+  const rescanFolderIcons = useRescanFolderIcons()
   const { pushToast } = useToast()
 
   const setProjectColor = (project: ProjectSummary, nextColor: string | null) => {
@@ -684,6 +691,16 @@ export function Sidebar({
     {
       id: "copy",
       items: [
+        ...(project.config.icon
+          ? []
+          : [
+              {
+                id: "rescan-folder-icon",
+                label: strings.projectMenu.rescanFolderIcon,
+                icon: <ImageUp className="size-3.5" aria-hidden="true" />,
+                onSelect: () => void rescanFolderIcons(project.uid),
+              },
+            ]),
         {
           id: "copy-path",
           label: strings.projectMenu.copyPath,
