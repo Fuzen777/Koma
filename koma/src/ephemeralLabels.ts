@@ -19,6 +19,14 @@ export function isEphemeralLabelActive(
   )
 }
 
+/** Built-in label Koma sets when a task is sent back (`LABEL_SENT_BACK` in the core). */
+export const SENT_BACK_LABEL = "sent-back"
+
+/** Labels to offer on a task or template: Sent Back only shows where it is already set. */
+export function isOfferedLabel(labelId: string, selectedIds: ReadonlyArray<string>): boolean {
+  return !sameId(labelId, SENT_BACK_LABEL) || selectedIds.some((id) => sameId(id, SENT_BACK_LABEL))
+}
+
 /**
  * Filters a project's labels for pickers and open-work filters: permanent labels stay visible,
  * active ephemeral labels stay visible, and any labels in `alwaysIncludeIds` (e.g. currently
@@ -34,7 +42,7 @@ export function visibleProjectLabels(
   }
   return config.labels.filter(
     (label) =>
-      !label.ephemeral ||
+      (!label.ephemeral && !sameId(label.id, SENT_BACK_LABEL)) ||
       isEphemeralLabelActive(label.id, projectTasks) ||
       alwaysIncludeIds.some((id) => sameId(id, label.id)),
   )

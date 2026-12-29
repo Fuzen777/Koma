@@ -16,8 +16,8 @@ use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
 use crate::id::normalize_lookup_key;
 use crate::model::{
-    AuthorType, CheckReturnComment, CheckReturnItem, Comment, LABEL_AGENT_READY, StatusGroup,
-    TaskRecord, new_task_defaults,
+    AuthorType, CheckReturnComment, CheckReturnItem, Comment, LABEL_AGENT_READY, LABEL_SENT_BACK,
+    StatusGroup, TaskRecord, new_task_defaults,
 };
 
 /// Folder under `.tasks/` holding one JSON file per check.
@@ -837,7 +837,7 @@ impl Engine {
 
     /// Records a run. Agent runs are kept as evidence; only human Passed runs clear a check.
     /// When `send_back_tasks` is set, atomically sends each listed task back to the project's New
-    /// Task Status, strips `agent-ready`, and logs a **Sent Back by Check:** comment.
+    /// Task Status, swaps `agent-ready` for `sent-back`, and logs a **Sent Back by Check:** comment.
     pub fn record_check_run(
         &self,
         project_uid: &str,
@@ -1009,8 +1009,11 @@ impl Engine {
                 }
                 _ => {}
             }
-            task.labels
-                .retain(|label| !label.eq_ignore_ascii_case(LABEL_AGENT_READY));
+            task.labels.retain(|label| {
+                !label.eq_ignore_ascii_case(LABEL_AGENT_READY)
+                    && !label.eq_ignore_ascii_case(LABEL_SENT_BACK)
+            });
+            task.labels.push(LABEL_SENT_BACK.to_string());
             task.comments.push(Comment {
                 id: Uuid::new_v4().to_string(),
                 author: comment_author.clone(),
@@ -1479,11 +1482,29 @@ mod tests {
         for id in [&with_label.task.id, &without_label.task.id] {
             let fetched = engine.get_task(id, Some(&koma.uid)).unwrap();
             assert_eq!(fetched.task.status, "pending");
-            assert_eq!(fetched.task.labels, vec!["quick-win".to_string()]);
+            assert_eq!(fetched.task.labels, ["quick-win", "sent-back"]);
             assert_eq!(
                 fetched.task.comments.last().unwrap().body,
                 "**Sent Back by Check:** Tray Restore Check (Partial)\n\nNeeds another design pass"
             );
+        }
+
+        // Returning to Review, or closing the task, drops the Sent Back label.
+        for (id, status) in [
+            (&with_label.task.id, "review"),
+            (&without_label.task.id, "done"),
+        ] {
+            let returned = engine
+                .update_task(
+                    id,
+                    Some(&koma.uid),
+                    UpdateTaskInput {
+                        status: Some(status.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(returned.task.labels, ["quick-win"]);
         }
     }
 

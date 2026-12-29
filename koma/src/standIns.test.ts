@@ -134,7 +134,7 @@ describe("stand-in workspace fixtures", () => {
     expect(afterAndroidPending).toBe(beforeAndroidPending + 2)
   })
 
-  it("strips agent-ready atomically when recordCheckRun sends a task back", async () => {
+  it("swaps agent-ready for sent-back atomically when recordCheckRun sends a task back", async () => {
     const projects = await listProjectsSummary()
     const koto = projects.find((p) => p.prefix === "KOTO")!
     const task = await createTask({
@@ -158,7 +158,7 @@ describe("stand-in workspace fixtures", () => {
 
     const updated = await getTask(task.task.id, koto.uid)
     expect(updated.task.status).toBe("pending")
-    expect(updated.task.labels).toEqual(["quick-win"])
+    expect(updated.task.labels).toEqual(["quick-win", "sent-back"])
     const lastComment = updated.task.comments.at(-1)
     expect(lastComment?.body).toBe(
       "**Sent Back by Check:** Audio Playback (Failed)\n\nDistorted output",

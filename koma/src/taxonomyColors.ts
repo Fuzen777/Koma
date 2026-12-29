@@ -24,6 +24,7 @@ const BUILTIN_LABEL_COLORS: Record<string, string | null> = {
   epic: "var(--color-hue-indigo)",
   milestone: "var(--color-hue-amber)",
   ongoing: "var(--color-hue-teal)",
+  "sent-back": "var(--color-hue-orange)",
   conditional: null,
   maybe: null,
   later: null,

@@ -7,7 +7,7 @@ import type { LabelDef } from "../bindings/LabelDef"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { visibleProjectLabels } from "../ephemeralLabels"
+import { isOfferedLabel, visibleProjectLabels } from "../ephemeralLabels"
 import {
   applyGlobalLabelChange,
   applyProjectLabelChange,
@@ -269,7 +269,7 @@ export function TaskLabelsRow({
 
   const isQuickWin = hasActiveQuickWin([...selectedLabels])
   const extraLabels = visibleProjectLabels(project?.config, projectTasks, selectedLabels).filter(
-    (label) => !sameId(label.id, QUICK_WIN_LABEL),
+    (label) => !sameId(label.id, QUICK_WIN_LABEL) && isOfferedLabel(label.id, selectedLabels),
   )
 
   const saveProjectConfig = async (

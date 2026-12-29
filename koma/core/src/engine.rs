@@ -3146,9 +3146,14 @@ pub fn deferral_comment_body(why_deferred: Option<&str>, trigger: Option<&str>) 
 }
 
 /// Records when a task enters the Review group, so manual checks know which runs are recent enough.
+/// Records when a task enters Review, and drops Sent Back once it is back in Review or Done.
 pub(crate) fn stamp_review_entry(task: &mut Task, from: StatusGroup, to: StatusGroup, now: &str) {
     if to == StatusGroup::Review && from != StatusGroup::Review {
         task.review_since = Some(now.to_string());
+    }
+    if matches!(to, StatusGroup::Review | StatusGroup::Done) {
+        task.labels
+            .retain(|label| !label.eq_ignore_ascii_case(crate::model::LABEL_SENT_BACK));
     }
 }
 

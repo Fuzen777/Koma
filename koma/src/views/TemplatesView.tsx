@@ -16,6 +16,7 @@ import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
 import { clampPriority } from "../draftState"
+import { isOfferedLabel } from "../ephemeralLabels"
 import {
   useDeleteGlobalTemplate,
   useDeleteProjectTemplate,
@@ -268,6 +269,7 @@ function TemplateEditorCard({
   const extraLabels = (project?.config.labels ?? global?.labels ?? []).filter(
     (l) =>
       l.id.toLowerCase() !== QUICK_WIN_LABEL &&
+      isOfferedLabel(l.id, draft.default_labels) &&
       (!l.ephemeral ||
         draft.default_labels.some((existing) => existing.toLowerCase() === l.id.toLowerCase())),
   )

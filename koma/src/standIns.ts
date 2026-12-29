@@ -1,3 +1,4 @@
+import { SENT_BACK_LABEL } from "./ephemeralLabels"
 import { isOngoing } from "./ongoing"
 import type { Check } from "./bindings/Check"
 import type { CheckReturnComment } from "./bindings/CheckReturnComment"
@@ -148,6 +149,7 @@ function defaultLabels(): LabelDef[] {
     { id: "epic", label: "Epic" },
     { id: "milestone", label: "Milestone" },
     { id: "ongoing", label: "Ongoing" },
+    { id: SENT_BACK_LABEL, label: "Sent Back" },
   ]
 }
 
@@ -1859,6 +1861,9 @@ export function standInUpdateTask(
     if (nextGroup === "review" && row.status_group !== "review") {
       row.task.review_since = now
     }
+    if (nextGroup === "review" || nextGroup === "done") {
+      row.task.labels = row.task.labels.filter((label) => label.toLowerCase() !== SENT_BACK_LABEL)
+    }
     row.status_group = nextGroup
     row.task.closed_at = nextGroup === "done" ? now : null
   }
@@ -3002,7 +3007,12 @@ export function standInRecordCheckRun(
       row.task.status = targetStatus
       row.status_group = nextGroup
       row.task.closed_at = nextGroup === "done" ? now : null
-      row.task.labels = row.task.labels.filter((label) => label.toLowerCase() !== "agent-ready")
+      row.task.labels = [
+        ...row.task.labels.filter(
+          (label) => !["agent-ready", SENT_BACK_LABEL].includes(label.toLowerCase()),
+        ),
+        SENT_BACK_LABEL,
+      ]
       row.task.comments.push({
         id: `c-${crypto.randomUUID()}`,
         author,

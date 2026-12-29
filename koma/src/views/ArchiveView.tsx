@@ -9,6 +9,7 @@ import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadge } from "../components/TypeBadge"
+import { isOfferedLabel } from "../ephemeralLabels"
 import { useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -156,11 +157,13 @@ export function ArchiveView({
             className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
           >
             <option value="">{strings.list.allLabels}</option>
-            {project.config.labels.map((label) => (
-              <option key={label.id} value={label.id}>
-                {label.label}
-              </option>
-            ))}
+            {project.config.labels
+              .filter((label) => isOfferedLabel(label.id, []))
+              .map((label) => (
+                <option key={label.id} value={label.id}>
+                  {label.label}
+                </option>
+              ))}
           </select>
 
           <select

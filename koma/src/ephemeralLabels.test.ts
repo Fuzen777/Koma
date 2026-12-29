@@ -5,6 +5,7 @@ import type { TaskRecord } from "./bindings/TaskRecord"
 import {
   addQuickProjectLabel,
   isEphemeralLabelActive,
+  isOfferedLabel,
   visibleProjectLabels,
 } from "./ephemeralLabels"
 
@@ -106,5 +107,22 @@ describe("ephemeralLabels", () => {
     // Following projects never mutate config.labels directly.
     expect(createdFollowing?.config.labels.map((l) => l.id)).toEqual(["quick-win"])
     expect(addQuickProjectLabel(following, globalTax, "Quick Win", true)).toBeNull()
+  })
+})
+
+describe("Sent Back label", () => {
+  it("is offered only on a task that has it, and filters only while an open task carries it", () => {
+    expect(isOfferedLabel("sent-back", [])).toBe(false)
+    expect(isOfferedLabel("sent-back", ["Sent-Back"])).toBe(true)
+    expect(isOfferedLabel("design", [])).toBe(true)
+
+    const base = legacyConfig()
+    const config = { ...base, labels: [...base.labels, { id: "sent-back", label: "Sent Back" }] }
+    const ids = (tasks: TaskRecord[]) => visibleProjectLabels(config, tasks).map((l) => l.id)
+    expect(ids([])).toEqual(["quick-win"])
+    expect(ids([makeTask("KOMA-001", "pending", ["sent-back"])])).toEqual([
+      "quick-win",
+      "sent-back",
+    ])
   })
 })

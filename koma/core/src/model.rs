@@ -54,6 +54,9 @@ pub const LABEL_MILESTONE: &str = "milestone";
 /// The task's goal keeps moving, so it is worked on in passes and never finished. Kept out of the
 /// ready queue; a pass is a comment starting with `**Pass**` (`koma/src/ongoing.ts`).
 pub const LABEL_ONGOING: &str = "ongoing";
+/// Set by Send Back and dropped when the task returns to Review or is Done. Never offered in label
+/// lists: it only shows on a task that has it.
+pub const LABEL_SENT_BACK: &str = "sent-back";
 /// The one built-in parked status: "not now"; a label says why.
 pub const PARKED_STATUS_ID: &str = "parked";
 
@@ -935,6 +938,7 @@ pub fn default_labels() -> Vec<LabelDef> {
         (LABEL_EPIC, "Epic"),
         (LABEL_MILESTONE, "Milestone"),
         (LABEL_ONGOING, "Ongoing"),
+        (LABEL_SENT_BACK, "Sent Back"),
     ]
     .into_iter()
     .map(|(id, label)| LabelDef {

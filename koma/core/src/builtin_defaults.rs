@@ -25,7 +25,8 @@ use crate::model::{
 /// 8: KOMA-181 (Bug template starts with Context and leaves out empty sections).
 /// 9: KOMA-182 (Ongoing built-in label).
 /// 10: KOMA-187 (Improvement template starts with Goal and leaves out empty sections).
-pub const BUILTIN_DEFAULTS_VERSION: u32 = 10;
+/// 11: KOMA-209 (Sent Back built-in label).
+pub const BUILTIN_DEFAULTS_VERSION: u32 = 11;
 
 /// The built-in Bug template's body before KOMA-181.
 const BUG_BODY_BEFORE_CONTEXT: &str = "## Steps to Reproduce\n\n## Expected\n\n## Actual\n";
@@ -566,6 +567,7 @@ mod tests {
                 ("epic", "Epic"),
                 ("milestone", "Milestone"),
                 ("ongoing", "Ongoing"),
+                ("sent-back", "Sent Back"),
             ]
         );
         assert_eq!(global.types.len(), default_types().len());
@@ -823,7 +825,8 @@ mod tests {
                 "breaking-change",
                 "epic",
                 "milestone",
-                "ongoing"
+                "ongoing",
+                "sent-back"
             ]
         );
         let statuses: Vec<&str> = config.statuses.iter().map(|s| s.id.as_str()).collect();

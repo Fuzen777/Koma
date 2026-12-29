@@ -42,6 +42,7 @@ import { SortableList } from "../components/SortableList"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadge } from "../components/TypeBadge"
 import { AnimatedCount } from "../components/AnimatedCount"
+import { SENT_BACK_LABEL } from "../ephemeralLabels"
 import { usePatchSettings, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import {
@@ -266,7 +267,12 @@ export function CommandCenterView({
     saveSections([...sections, created])
   }
 
-  const moveToGroup = (record: TaskRecord, targetGroup: StatusGroup, fallbackGroup?: StatusGroup) => {
+  const moveToGroup = (
+    record: TaskRecord,
+    targetGroup: StatusGroup,
+    fallbackGroup?: StatusGroup,
+    addLabels?: string[],
+  ) => {
     const config = projectConfigMap.get(record.project_uid)
     if (!config) {
       return
@@ -281,7 +287,7 @@ export function CommandCenterView({
       .mutateAsync({
         idOrAlias: record.task.id,
         projectUid: record.project_uid,
-        input: { status: targetStatus },
+        input: { status: targetStatus, add_labels: addLabels },
       })
       .catch((error) => {
         pushToast({
@@ -304,7 +310,7 @@ export function CommandCenterView({
               tone="card"
               onClick={(event) => {
                 event.stopPropagation()
-                moveToGroup(item, "pending", "triage")
+                moveToGroup(item, "pending", "triage", [SENT_BACK_LABEL])
               }}
             />
             <ExpandingIconButton
