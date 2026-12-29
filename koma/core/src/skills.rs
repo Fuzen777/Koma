@@ -2,6 +2,7 @@
 //! installs, updates, backs up, and restores Koma's bundled `SKILL.md` files across standard
 //! user skill directories without symlinks.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -73,13 +74,41 @@ impl BundledSkillId {
     }
 }
 
-/// Metadata and embedded Markdown for one bundled skill.
+/// The user's own instructions for each skill (`AppSettings.skill_addenda`), by skill ID.
+pub type SkillAddenda = BTreeMap<String, String>;
+
+const ADDENDUM_INTRO: &str = "## Personal Addendum\n\nThe user wrote these instructions in Koma's settings. Where they differ from the rest of this skill, follow these.";
+
+/// What a skill's installed `SKILL.md` should hold: the bundled text, then the user's addendum.
+pub fn skill_content(skill_id: BundledSkillId, addenda: &SkillAddenda) -> String {
+    let bundled = skill_id.bundled_content();
+    match addenda.get(skill_id.id()).map(|text| text.trim()) {
+        Some(addendum) if !addendum.is_empty() => {
+            format!("{}\n\n{ADDENDUM_INTRO}\n\n{addendum}\n", bundled.trim_end())
+        }
+        _ => bundled.to_string(),
+    }
+}
+
+/// Trims the addenda and drops empty ones and those of unknown skills.
+pub fn normalize_addenda(addenda: &SkillAddenda) -> SkillAddenda {
+    BundledSkillId::ALL
+        .into_iter()
+        .filter_map(|skill_id| {
+            let text = addenda.get(skill_id.id())?.trim();
+            (!text.is_empty()).then(|| (skill_id.id().to_string(), text.to_string()))
+        })
+        .collect()
+}
+
+/// Metadata and full Markdown for one bundled skill.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct BundledSkillInfo {
     pub id: BundledSkillId,
     pub label: String,
     pub summary: String,
+    /// The text Koma installs, the user's addendum included.
     pub bundled_content: String,
 }
 
@@ -206,12 +235,12 @@ fn selected_skills(skill_filter: Option<BundledSkillId>) -> Vec<BundledSkillId> 
     }
 }
 
-fn skill_info(skill_id: BundledSkillId) -> BundledSkillInfo {
+fn skill_info(skill_id: BundledSkillId, addenda: &SkillAddenda) -> BundledSkillInfo {
     BundledSkillInfo {
         id: skill_id,
         label: skill_id.label().to_string(),
         summary: skill_id.summary().to_string(),
-        bundled_content: skill_id.bundled_content().to_string(),
+        bundled_content: skill_content(skill_id, addenda),
     }
 }
 
@@ -246,6 +275,7 @@ fn existing_backup_path(
 fn inspect_skill_entry(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     target: SkillTargetId,
     skill_id: BundledSkillId,
 ) -> SkillInstallEntry {
@@ -268,7 +298,7 @@ fn inspect_skill_entry(
 
     match fs::read_to_string(&path) {
         Ok(existing) => {
-            if normalize_lf(&existing) == normalize_lf(skill_id.bundled_content()) {
+            if normalize_lf(&existing) == normalize_lf(&skill_content(skill_id, addenda)) {
                 entry.state = SkillInstallState::UpToDate;
             } else {
                 entry.state = SkillInstallState::Outdated;
@@ -318,12 +348,13 @@ fn build_target_status(
 fn inspect_target(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     target: SkillTargetId,
     skill_ids: &[BundledSkillId],
 ) -> SkillTargetStatus {
     let entries = skill_ids
         .iter()
-        .map(|&skill_id| inspect_skill_entry(home_dir, backup_root, target, skill_id))
+        .map(|&skill_id| inspect_skill_entry(home_dir, backup_root, addenda, target, skill_id))
         .collect();
     build_target_status(home_dir, target, entries)
 }
@@ -332,14 +363,18 @@ fn inspect_target(
 pub fn inspect_bundled_skills(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     skill_filter: Option<BundledSkillId>,
 ) -> BundledSkillOverview {
     let skill_ids = selected_skills(skill_filter);
     BundledSkillOverview {
-        skills: skill_ids.iter().map(|&id| skill_info(id)).collect(),
+        skills: skill_ids
+            .iter()
+            .map(|&id| skill_info(id, addenda))
+            .collect(),
         targets: SkillTargetId::ALL
             .into_iter()
-            .map(|target| inspect_target(home_dir, backup_root, target, &skill_ids))
+            .map(|target| inspect_target(home_dir, backup_root, addenda, target, &skill_ids))
             .collect(),
     }
 }
@@ -370,6 +405,7 @@ fn write_file_atomically(path: &Path, content: &str) -> KomaResult<()> {
 fn install_single_skill(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     target: SkillTargetId,
     skill_id: BundledSkillId,
 ) -> KomaResult<()> {
@@ -380,9 +416,9 @@ fn install_single_skill(
         None
     };
 
-    let bundled = skill_id.bundled_content();
+    let bundled = skill_content(skill_id, addenda);
     if let Some(current) = existing.as_deref() {
-        if normalize_lf(current) == normalize_lf(bundled) {
+        if normalize_lf(current) == normalize_lf(&bundled) {
             return Ok(());
         }
         if let Some(root) = backup_root {
@@ -392,7 +428,7 @@ fn install_single_skill(
     }
 
     let line_ending = existing.as_deref().map(detect_line_ending).unwrap_or("\n");
-    let to_write = apply_line_ending(bundled, line_ending);
+    let to_write = apply_line_ending(&bundled, line_ending);
     write_file_atomically(&path, &to_write)?;
     Ok(())
 }
@@ -403,15 +439,17 @@ fn install_single_skill(
 pub fn install_bundled_skill(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     target: SkillTargetId,
     skill_id: Option<BundledSkillId>,
 ) -> KomaResult<SkillTargetStatus> {
     for id in selected_skills(skill_id) {
-        install_single_skill(home_dir, backup_root, target, id)?;
+        install_single_skill(home_dir, backup_root, addenda, target, id)?;
     }
     Ok(inspect_target(
         home_dir,
         backup_root,
+        addenda,
         target,
         &BundledSkillId::ALL,
     ))
@@ -422,10 +460,11 @@ pub fn install_bundled_skill(
 pub fn update_outdated_skills(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     skill_filter: Option<BundledSkillId>,
 ) -> BundledSkillOverview {
     let skill_ids = selected_skills(skill_filter);
-    let current = inspect_bundled_skills(home_dir, backup_root, skill_filter);
+    let current = inspect_bundled_skills(home_dir, backup_root, addenda, skill_filter);
     let mut updated_targets = Vec::with_capacity(current.targets.len());
 
     for target_status in current.targets {
@@ -435,6 +474,7 @@ pub fn update_outdated_skills(
                 match install_single_skill(
                     home_dir,
                     backup_root,
+                    addenda,
                     target_status.target,
                     entry.skill_id,
                 ) {
@@ -442,6 +482,7 @@ pub fn update_outdated_skills(
                         entry = inspect_skill_entry(
                             home_dir,
                             backup_root,
+                            addenda,
                             target_status.target,
                             entry.skill_id,
                         );
@@ -459,7 +500,10 @@ pub fn update_outdated_skills(
     }
 
     BundledSkillOverview {
-        skills: skill_ids.iter().map(|&id| skill_info(id)).collect(),
+        skills: skill_ids
+            .iter()
+            .map(|&id| skill_info(id, addenda))
+            .collect(),
         targets: updated_targets,
     }
 }
@@ -483,6 +527,7 @@ pub fn skill_backup_file(
 pub fn restore_skill_backup(
     home_dir: &Path,
     backup_root: Option<&Path>,
+    addenda: &SkillAddenda,
     target: SkillTargetId,
     skill_id: BundledSkillId,
 ) -> KomaResult<SkillTargetStatus> {
@@ -493,6 +538,7 @@ pub fn restore_skill_backup(
     Ok(inspect_target(
         home_dir,
         backup_root,
+        addenda,
         target,
         &BundledSkillId::ALL,
     ))
@@ -517,7 +563,12 @@ mod tests {
         let backups = TempDir::new().expect("temp backups");
         fs::create_dir_all(home.path().join(".claude")).expect("claude dir");
 
-        let initial = inspect_bundled_skills(home.path(), Some(backups.path()), None);
+        let initial = inspect_bundled_skills(
+            home.path(),
+            Some(backups.path()),
+            &SkillAddenda::new(),
+            None,
+        );
         assert_eq!(initial.skills.len(), 3);
         assert_eq!(
             initial.skills.iter().map(|s| s.id).collect::<Vec<_>>(),
@@ -545,7 +596,12 @@ mod tests {
         assert!(!crlf_content.contains("\r\r\n"));
         fs::write(&work_path, &crlf_content).expect("write crlf skill");
 
-        let after_crlf = inspect_bundled_skills(home.path(), Some(backups.path()), None);
+        let after_crlf = inspect_bundled_skills(
+            home.path(),
+            Some(backups.path()),
+            &SkillAddenda::new(),
+            None,
+        );
         let agents_after = &after_crlf.targets[0];
         assert_eq!(agents_after.installed_count, 1);
         assert_eq!(agents_after.up_to_date_count, 1);
@@ -563,6 +619,7 @@ mod tests {
         let filtered = inspect_bundled_skills(
             home.path(),
             Some(backups.path()),
+            &SkillAddenda::new(),
             Some(BundledSkillId::KomaCycle),
         );
         assert_eq!(filtered.skills.len(), 1);
@@ -578,6 +635,7 @@ mod tests {
         let single = install_bundled_skill(
             home.path(),
             Some(backups.path()),
+            &SkillAddenda::new(),
             SkillTargetId::Claude,
             Some(BundledSkillId::KomaCycle),
         )
@@ -599,6 +657,7 @@ mod tests {
         let suite = install_bundled_skill(
             home.path(),
             Some(backups.path()),
+            &SkillAddenda::new(),
             SkillTargetId::Claude,
             None,
         )
@@ -631,6 +690,7 @@ mod tests {
         let grill_only = update_outdated_skills(
             home.path(),
             Some(backups.path()),
+            &SkillAddenda::new(),
             Some(BundledSkillId::KomaGrill),
         );
         let agents_grill_only = &grill_only.targets[0];
@@ -654,7 +714,12 @@ mod tests {
         assert_eq!(fs::read_to_string(&work_path).unwrap(), old_work_lf);
 
         // Full update refreshes remaining outdated koma-work while never installing missing skills/targets.
-        let updated = update_outdated_skills(home.path(), Some(backups.path()), None);
+        let updated = update_outdated_skills(
+            home.path(),
+            Some(backups.path()),
+            &SkillAddenda::new(),
+            None,
+        );
         let agents = &updated.targets[0];
         assert_eq!(
             entry_for(agents, BundledSkillId::KomaWork).state,
@@ -671,6 +736,7 @@ mod tests {
         let restored = restore_skill_backup(
             home.path(),
             Some(backups.path()),
+            &SkillAddenda::new(),
             SkillTargetId::Agents,
             BundledSkillId::KomaGrill,
         )
@@ -684,5 +750,55 @@ mod tests {
             SkillInstallState::UpToDate
         );
         assert_eq!(fs::read_to_string(&grill_path).unwrap(), old_grill_crlf);
+    }
+
+    #[test]
+    fn an_addendum_goes_last_makes_copies_outdated_and_survives_updates() {
+        let home = TempDir::new().unwrap();
+        let skill = BundledSkillId::KomaWork;
+        let none = SkillAddenda::new();
+        let install = |addenda: &SkillAddenda| {
+            install_bundled_skill(
+                home.path(),
+                None,
+                addenda,
+                SkillTargetId::Claude,
+                Some(skill),
+            )
+            .unwrap()
+        };
+        let state = |addenda: &SkillAddenda| {
+            let overview = inspect_bundled_skills(home.path(), None, addenda, Some(skill));
+            let claude = overview
+                .targets
+                .iter()
+                .find(|status| status.target == SkillTargetId::Claude)
+                .unwrap();
+            entry_for(claude, skill).state
+        };
+        install(&none);
+        assert_eq!(state(&none), SkillInstallState::UpToDate);
+
+        let addenda = normalize_addenda(&SkillAddenda::from([
+            (
+                KOMA_WORK_SKILL_ID.to_string(),
+                "  Always say hello.\n".to_string(),
+            ),
+            (KOMA_GRILL_SKILL_ID.to_string(), "   ".to_string()),
+            ("unknown".to_string(), "Ignored".to_string()),
+        ]));
+        assert_eq!(addenda.len(), 1);
+        assert_eq!(state(&addenda), SkillInstallState::Outdated);
+
+        update_outdated_skills(home.path(), None, &addenda, None);
+        assert_eq!(state(&addenda), SkillInstallState::UpToDate);
+        let path = target_skill_path(home.path(), SkillTargetId::Claude, skill);
+        let written = fs::read_to_string(&path).unwrap();
+        assert!(written.starts_with(&normalize_lf(skill.bundled_content().trim_end())));
+        assert!(written.ends_with("## Personal Addendum\n\nThe user wrote these instructions in Koma's settings. Where they differ from the rest of this skill, follow these.\n\nAlways say hello.\n"));
+
+        // Clearing it brings the plain skill back.
+        install(&none);
+        assert_eq!(fs::read_to_string(&path).unwrap(), skill.bundled_content());
     }
 }

@@ -1,6 +1,8 @@
 import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
 import { formatApiError, openSkillBackup } from "../api"
+import type { BundledSkillId } from "../bindings/BundledSkillId"
 import type { BundledSkillInfo } from "../bindings/BundledSkillInfo"
 import type { SkillInstallEntry } from "../bindings/SkillInstallEntry"
 import type { SkillTargetId } from "../bindings/SkillTargetId"
@@ -15,7 +17,9 @@ import {
 } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { AgentNotesEditor } from "./AgentNotesEditor"
 import { LineDiffView } from "./LineDiffView"
+import { SegmentedControl } from "./SegmentedControl"
 
 const secondaryButtonClass =
   "inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
@@ -328,12 +332,34 @@ export function BundledSkillCard({ compact = false }: { compact?: boolean }) {
   const updateAll = useUpdateOutdatedSkills()
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
+  const queryClient = useQueryClient()
+  const [addendumSkill, setAddendumSkill] = useState<BundledSkillId>("koma-grill")
   const { pushToast } = useToast()
 
   const targets = overview?.targets ?? []
   const skillsById = new Map((overview?.skills ?? []).map((info) => [info.id, info]))
   const outdatedCount = targets.reduce((sum, t) => sum + t.outdated_count, 0)
   const installedCount = targets.reduce((sum, t) => sum + t.installed_count, 0)
+
+  // Installed copies then follow the same way as for a new version of Koma.
+  const handleSaveAddendum = async (skillId: BundledSkillId, text: string) => {
+    try {
+      const saved = await patchSettings.mutateAsync({
+        skill_addenda: { ...settings?.skill_addenda, [skillId]: text },
+      })
+      if (saved.auto_refresh_skills && installedCount > 0) {
+        await handleUpdateAll()
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ["bundledSkill"] })
+      }
+    } catch (error) {
+      pushToast({
+        tone: "error",
+        title: strings.settings.preferencesSaveFailedTitle,
+        message: formatApiError(error),
+      })
+    }
+  }
 
   const handleUpdateAll = async () => {
     try {
@@ -404,6 +430,27 @@ export function BundledSkillCard({ compact = false }: { compact?: boolean }) {
             <span>{strings.skills.allUpToDate}</span>
           </p>
         ) : null
+      ) : null}
+
+      {!compact && settings && overview ? (
+        <div className="flex flex-col gap-2 border-y border-line py-3">
+          <SegmentedControl
+            label={strings.skills.addendumSkillLabel}
+            hideLabel
+            options={overview.skills.map((info) => ({ value: info.id, label: info.label }))}
+            value={addendumSkill}
+            onChange={setAddendumSkill}
+          />
+          <AgentNotesEditor
+            key={addendumSkill}
+            value={settings.skill_addenda?.[addendumSkill] ?? ""}
+            heading={strings.skills.addendumHeading}
+            hint={strings.skills.addendumHint}
+            placeholder={strings.skills.addendumPlaceholder}
+            rows={3}
+            onSave={(text) => void handleSaveAddendum(addendumSkill, text)}
+          />
+        </div>
       ) : null}
 
       {!compact && settings ? (

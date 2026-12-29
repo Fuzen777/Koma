@@ -283,6 +283,7 @@ impl Engine {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_string);
+        next.skill_addenda = crate::skills::normalize_addenda(&next.skill_addenda);
         let active_global_lines: HashSet<&str> = next
             .global_agent_notes
             .as_deref()
@@ -816,9 +817,11 @@ impl Engine {
     ) -> KomaResult<crate::skills::BundledSkillOverview> {
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
+        let addenda = self.db.load_settings()?.skill_addenda;
         Ok(crate::skills::inspect_bundled_skills(
             &home,
             backups.as_deref(),
+            &addenda,
             skill_filter,
         ))
     }
@@ -832,7 +835,8 @@ impl Engine {
         self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
-        crate::skills::install_bundled_skill(&home, backups.as_deref(), target, skill_id)
+        let addenda = self.db.load_settings()?.skill_addenda;
+        crate::skills::install_bundled_skill(&home, backups.as_deref(), &addenda, target, skill_id)
     }
 
     /// Updates all already-installed outdated skill copies (never auto-installs missing ones).
@@ -843,9 +847,11 @@ impl Engine {
         self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
+        let addenda = self.db.load_settings()?.skill_addenda;
         Ok(crate::skills::update_outdated_skills(
             &home,
             backups.as_deref(),
+            &addenda,
             skill_filter,
         ))
     }
@@ -859,7 +865,8 @@ impl Engine {
         self.refuse_skills_in_dev()?;
         let home = self.skill_home_dir()?;
         let backups = self.skill_backup_root();
-        crate::skills::restore_skill_backup(&home, backups.as_deref(), target, skill_id)
+        let addenda = self.db.load_settings()?.skill_addenda;
+        crate::skills::restore_skill_backup(&home, backups.as_deref(), &addenda, target, skill_id)
     }
 
     /// Returns the saved backup file path for one `(skill, target)`, for opening it.

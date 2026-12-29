@@ -1954,6 +1954,10 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub retired_global_agent_notes: Vec<String>,
+    /// The user's own instructions added to the end of each bundled skill, by skill ID (global only).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, String>>")]
+    pub skill_addenda: BTreeMap<String, String>,
     /// Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
@@ -2049,6 +2053,7 @@ impl Default for AppSettings {
             default_board_view: None,
             global_agent_notes: None,
             retired_global_agent_notes: Vec::new(),
+            skill_addenda: BTreeMap::new(),
             learned_icon_actions: Vec::new(),
             always_show_button_labels: false,
             command_center_sections: None,

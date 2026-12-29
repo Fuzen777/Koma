@@ -1087,6 +1087,19 @@ const STAND_IN_SKILLS: ReadonlyArray<BundledSkillInfo> = [
   },
 ]
 
+/** The bundled skills with the addenda from settings, as the core builds them. */
+function standInSkills(): BundledSkillInfo[] {
+  return STAND_IN_SKILLS.map((skill) => {
+    const addendum = store.settings.skill_addenda?.[skill.id]?.trim()
+    return addendum
+      ? {
+          ...skill,
+          bundled_content: `${skill.bundled_content.trimEnd()}\n\n## Personal Addendum\n\n${addendum}\n`,
+        }
+      : skill
+  })
+}
+
 const standInSkillKey = (target: SkillTargetId, skillId: BundledSkillId) =>
   `${target}::${skillId}`
 
@@ -1159,7 +1172,7 @@ function buildStandInSkillEntry(
 
 function buildStandInSkillTargetStatus(
   target: SkillTargetId,
-  skills: ReadonlyArray<BundledSkillInfo> = STAND_IN_SKILLS,
+  skills: ReadonlyArray<BundledSkillInfo> = standInSkills(),
 ): SkillTargetStatus {
   const meta = STAND_IN_SKILL_TARGETS.find((entry) => entry.target === target)!
   const entries = skills.map((skill) => buildStandInSkillEntry(target, skill))
@@ -1179,8 +1192,8 @@ export function standInBundledSkillStatus(
   skillFilter: BundledSkillId | null = null,
 ): BundledSkillOverview {
   const skills = skillFilter
-    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillFilter)
-    : [...STAND_IN_SKILLS]
+    ? standInSkills().filter((skill) => skill.id === skillFilter)
+    : standInSkills()
   return {
     skills,
     targets: STAND_IN_SKILL_TARGETS.map((entry) =>
@@ -1194,8 +1207,8 @@ export function standInInstallBundledSkill(
   skillId: BundledSkillId | null = null,
 ): SkillTargetStatus {
   const toInstall = skillId
-    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillId)
-    : STAND_IN_SKILLS
+    ? standInSkills().filter((skill) => skill.id === skillId)
+    : standInSkills()
   for (const skill of toInstall) {
     const key = standInSkillKey(target, skill.id)
     const existing = standInSkillContent.get(key)
@@ -1211,8 +1224,8 @@ export function standInUpdateOutdatedSkills(
   skillFilter: BundledSkillId | null = null,
 ): BundledSkillOverview {
   const skills = skillFilter
-    ? STAND_IN_SKILLS.filter((skill) => skill.id === skillFilter)
-    : STAND_IN_SKILLS
+    ? standInSkills().filter((skill) => skill.id === skillFilter)
+    : standInSkills()
   for (const entry of STAND_IN_SKILL_TARGETS) {
     for (const skill of skills) {
       if (buildStandInSkillEntry(entry.target, skill).state === "outdated") {

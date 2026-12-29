@@ -248,6 +248,10 @@ global_agent_notes?: string,
  */
 retired_global_agent_notes?: Array<string>, 
 /**
+ * The user's own instructions added to the end of each bundled skill, by skill ID (global only).
+ */
+skill_addenda?: { [key in string]: string }, 
+/**
  * Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
  */
 learned_icon_actions?: Array<string>, 

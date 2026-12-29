@@ -2,6 +2,10 @@
 import type { BundledSkillId } from "./BundledSkillId";
 
 /**
- * Metadata and embedded Markdown for one bundled skill.
+ * Metadata and full Markdown for one bundled skill.
  */
-export type BundledSkillInfo = { id: BundledSkillId, label: string, summary: string, bundled_content: string, };
+export type BundledSkillInfo = { id: BundledSkillId, label: string, summary: string, 
+/**
+ * The text Koma installs, the user's addendum included.
+ */
+bundled_content: string, };
