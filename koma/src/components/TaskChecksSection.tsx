@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ChevronDown, ChevronRight, FlaskConical, Play, X } from "lucide-react"
-import { Button, Select } from "@fuzen/ui/react"
+import { Button, Select, SectionHeading } from "@fuzen/ui/react"
 import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -16,6 +16,7 @@ import {
 } from "../checkStructure"
 import { useCheckMutation, useChecks } from "../queries"
 import { strings } from "../strings"
+import { TASK_SECTION_IDS } from "../taskSections"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
 import {
@@ -83,11 +84,9 @@ export function TaskChecksSection({
     : undefined
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id={TASK_SECTION_IDS.checks} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-fg-secondary">
-          {strings.checks.heading}
-        </h2>
+        <SectionHeading level={2} title={strings.checks.heading} count={checks.length || undefined} className="min-w-0 flex-1" />
         {linkable.length > 0 ? (
           <Select
             ariaLabel={strings.checks.linkCheck}

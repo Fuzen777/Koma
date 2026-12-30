@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react"
-import { Button, Select } from "@fuzen/ui/react"
+import { Button, PopoverPanel, Select } from "@fuzen/ui/react"
 import type { SortKey } from "../bindings/SortKey"
 import type { SortPrefs } from "../bindings/SortPrefs"
 import type { SortRule } from "../bindings/SortRule"
@@ -113,28 +113,6 @@ function CustomRulesPopover({
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false)
-      }
-    }
-    document.addEventListener("pointerdown", onPointerDown, true)
-    document.addEventListener("keydown", onKeyDown)
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true)
-      document.removeEventListener("keydown", onKeyDown)
-    }
-  }, [open])
-
   const usedKeys = new Set(rules.map((rule) => rule.key))
   const nextKey = RULE_KEYS.find((key) => !usedKeys.has(key))
   const handleReorder = (activeId: string, overId: string) => {
@@ -143,7 +121,7 @@ function CustomRulesPopover({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef}>
       <ExpandingIconButton
         actionId="editCustomRules"
         label={strings.sort.editRules}
@@ -151,8 +129,14 @@ function CustomRulesPopover({
         ariaExpanded={open}
         onClick={() => setOpen((prev) => !prev)}
       />
-      {open ? (
-        <div className="fui-floating absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-1.5 rounded-xl border border-line bg-popup p-2 shadow-float">
+      <PopoverPanel
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={containerRef}
+        label={strings.sort.editRules}
+        width={300}
+      >
+        <div className="flex flex-col gap-1.5">
           {rules.length === 0 ? (
             <p className="px-1 py-1.5 text-xs text-fg-muted">{strings.sort.noRules}</p>
           ) : (
@@ -187,7 +171,7 @@ function CustomRulesPopover({
             </Button>
           ) : null}
         </div>
-      ) : null}
+      </PopoverPanel>
     </div>
   )
 }
@@ -247,7 +231,7 @@ export function SortControl({
         <>
           <span
             data-tooltip={strings.sort.projectOnlyHint}
-            className="inline-flex h-5 items-center rounded border border-line px-1.5 text-[11px] font-medium text-fg-secondary"
+            data-tone="neutral" className="fui-badge"
           >
             {strings.sort.projectOnly}
           </span>

@@ -145,7 +145,7 @@ export function TaskCard({
             {isBlocked ? (
               <span
                 data-tooltip={strings.task.blocked}
-                className="inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger"
+                data-tone="error" className="fui-badge"
               >
                 <Ban className="size-2.5 shrink-0" aria-hidden="true" />
                 <span>{strings.task.blocked}</span>

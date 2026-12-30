@@ -17,7 +17,7 @@ export function EffortBadge({ effort }: { effort: Effort | null | undefined }) {
   return (
     <span
       data-tooltip={`${strings.effort.label} ${formatEffort(effort)}`}
-      className="inline-flex h-5 items-center rounded border border-line bg-input px-1.5 font-mono text-[11px] font-medium text-fg-secondary"
+      data-tone="neutral" className="fui-badge font-mono!"
     >
       {formatEffort(effort)}
     </span>

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { Shapes } from "lucide-react"
-import { Button } from "@fuzen/ui/react"
+import { Button, SectionHeading } from "@fuzen/ui/react"
 import type { Task } from "../bindings/Task"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
@@ -59,9 +59,7 @@ export function ChangelogEntryField({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-fg-secondary">
-          {strings.changelog.entryLabel}
-        </h2>
+        <SectionHeading level={2} title={strings.changelog.entryLabel} className="min-w-0 flex-1" />
         <div className="flex items-center gap-3">
           {onSelectIcon ? (
             <>

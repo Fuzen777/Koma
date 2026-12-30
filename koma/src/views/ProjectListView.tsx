@@ -478,7 +478,7 @@ export function ProjectListView({
                           subprojectId={rec.task.subproject}
                         />
                         {blocked ? (
-                          <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
+                          <span data-tone="error" className="fui-badge shrink-0">
                             <Ban className="size-2.5" aria-hidden="true" />
                             <span>{strings.task.blocked}</span>
                           </span>
@@ -543,11 +543,8 @@ export function ProjectListView({
                           onClick={() =>
                             patchTask(rec, { labels: toggleQuickWinLabels(rec.task.labels) })
                           }
-                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium transition-colors ${
-                            isQuickWin
-                              ? "border-accent-border bg-accent-soft text-accent"
-                              : "border-line bg-input text-fg-muted hover:border-line-strong hover:text-fg"
-                          }`}
+                          data-tone={isQuickWin ? "signature" : "neutral"}
+                          className="fui-badge"
                         >
                           <Zap className="size-2.5" aria-hidden="true" />
                           <span>{strings.task.quickWin}</span>

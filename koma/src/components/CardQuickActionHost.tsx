@@ -89,7 +89,7 @@ function PriorityQuickPopover({
       role="dialog"
       aria-label={strings.shortcuts.priorityPickerHeading}
       style={{ left: position.left, top: position.top, width: PRIORITY_POPOVER_WIDTH }}
-      className="fui-floating fixed z-1050 flex flex-col gap-2 rounded-lg border border-line bg-popup p-2.5 shadow-float"
+      className="fui-popover flex flex-col gap-2 [animation:none]"
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-fg">{strings.shortcuts.priorityPickerHeading}</span>

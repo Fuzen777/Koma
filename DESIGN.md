@@ -30,8 +30,6 @@ Everything here differs from the shared DESIGN.md on purpose.
 - **Priority ramp**: ten steps from cold blue to hot red.
 - **Task hover card**: every task reference shows it, after 450 ms (see [Task References](#task-references)).
 - **Card drag animation**: a tilted card, a dimmed source and a dashed landing slot (see [Motion](#motion)).
-- **Task drawer position**: the drawer and its scrim start below the title bar.
-- **Buttons that shrink to icons**: toolbar and card actions show their label until they have been hovered once, then only their icon. They are Fuzen-Kit buttons otherwise. Settings can keep the labels or start over.
 
 ---
 
@@ -46,9 +44,12 @@ Everything here differs from the shared DESIGN.md on purpose.
 
 ## Controls
 
-- Buttons, fields, selects, switches, number steppers, segmented controls, tabs, shortcut fields, status messages and list rows are Fuzen-Kit's, used directly.
-- Thin adapters keep Koma's own props: `ContextMenu` (groups), `SegmentedControl` (visible label, success, warning and error tones), `Dialog` (mounted while open), `EmptyState`, `AnimatedCount`.
-- `DialogShell` gives the same scrim, card and animation to dialogs that lay themselves out: New Task, the command palette, Run Check and File Preview.
+- Buttons, fields, selects, switches, number steppers, segmented controls, tabs, shortcut fields, status messages, list rows, badges, popover panels, collapsible sections, the task drawer and rendered Markdown are Fuzen-Kit's, used directly.
+- Thin adapters keep Koma's own props: `ContextMenu` (groups), `SegmentedControl` (visible label, success, warning and error tones), `Dialog` (mounted while open), `EmptyState`, `AnimatedCount`, `CommandPalette` (Koma's own search), `HoverPreviewCard` (a task's details), `ExpandingIconButton` (the shared learned button, counting clicks per action in `AppSettings.icon_action_uses`).
+- Badges are squared. Those written with several parts are a plain `span` or `button` with the `fui-badge` class and a `data-tone`.
+- Board sub-groups and check groups use the collapsible section's bar, since many short rows follow. Settings use its line.
+- The parts of the task drawer have an `id` from `koma/src/taskSections.ts`, which its shortcuts scroll to.
+- `DialogShell` gives the same scrim, card and animation to dialogs that lay themselves out: New Task, Run Check and File Preview.
 - Hover texts are `data-tooltip` (or a Fuzen-Kit control's `tooltip`), never `title`.
 - Mark Done on review cards is the soft green `success` button; New Task stays the one `primary` of the window.
 - The title bar's search field moves to an icon at the right while the project tabs would reach it.
@@ -97,8 +98,8 @@ Everything here differs from the shared DESIGN.md on purpose.
 1. **Overlays**:
    - **Dialogs**: Fuzen-Kit's glide and frosted scrim, through `Dialog` and `DialogShell`.
    - **Setup Wizard Stepper** (`OnboardingWizard`): uses the shared multi-step wizard stepper (completed step circles and completed connector segments turn Semantic Green simultaneously via stroke-drawn checkmark and parallel connector sweep; active step uses a crisp Text Primary neutral border on Control surface with a micro-spring pop and directional `±18 px` step-body slide) at the **`400 ms` onboarding pace**.
-   - **Task Drawer** (`TaskDrawer`): scrim fade + full-width slide from the right (`340 ms` in, `240 ms` out). It and its backdrop start below the title bar (`top-11`, the bar's `--fui-title-bar-height`), never over it.
-   - **Menus**: Fuzen-Kit's. **Popovers and the hover card** (`CardQuickActionHost`, `HoverPreviewCard`): a slight spring from `0.93` and `-8px`, clamped inside the window.
+   - **Task Drawer** (`TaskDrawer`): Fuzen-Kit's focus drawer. It and its scrim start below the title bar (`2.75rem`), never over it. Opening another task from it swaps the content while the drawer stays put.
+   - **Menus**: Fuzen-Kit's. **Popovers, the palette and the hover card**: Fuzen-Kit's. The priority picker opens over its card with a slight spring (`CardQuickActionHost`).
    - **Notifications**: Fuzen-Kit's.
 2. **Board**:
    - The outer `@dnd-kit` sortable wrapper owns drag transforms exclusively; Motion lives strictly on an inner card wrapper.

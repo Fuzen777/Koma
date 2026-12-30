@@ -71,10 +71,10 @@ type ProjectsTab = "active" | "archive"
 
 /** Pill and bar colors per status group; full class names so Tailwind emits them. */
 const GROUP_PILL_CLASS: Record<ProjectGroupKey, string> = {
-  triage: "border-group-triage-border bg-group-triage-soft text-group-triage",
-  pending: "border-group-pending-border bg-group-pending-soft text-group-pending",
-  active: "border-group-active-border bg-group-active-soft text-group-active",
-  review: "border-group-review-border bg-group-review-soft text-group-review",
+  triage: "bg-group-triage-soft text-group-triage",
+  pending: "bg-group-pending-soft text-group-pending",
+  active: "bg-group-active-soft text-group-active",
+  review: "bg-group-review-soft text-group-review",
 }
 
 const GROUP_BAR_CLASS: Record<ProjectGroupKey, string> = {
@@ -109,7 +109,7 @@ function ProjectGroupSummary({ project, hasTasks }: { project: ProjectSummary; h
         {groups.map(({ key, count }) => (
           <span
             key={key}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 ${GROUP_PILL_CLASS[key]}`}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 ${GROUP_PILL_CLASS[key]}`}
           >
             <span className="tabular-nums text-sm font-semibold">{count}</span>
             <span className="text-xs">{strings.projectsPage.groupCounts[key]}</span>
@@ -182,7 +182,7 @@ function ProjectTileCard({
           {!project.path_exists ? (
             <span
               data-tooltip={strings.projectsPage.missingFolderHint}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning"
+              data-tone="warning" className="fui-badge shrink-0"
             >
               <AlertTriangle className="size-2.5" aria-hidden="true" />
               <span>{strings.projectsPage.missingFolderBadge}</span>

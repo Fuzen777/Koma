@@ -26,9 +26,6 @@ export function CheckReturnCommentCard({
   const bannerClasses = isPartial
     ? "border-warning-border bg-warning-soft/55"
     : "border-danger-border bg-danger-soft/55"
-  const badgeClasses = isPartial
-    ? "border-warning-border bg-warning-soft text-warning"
-    : "border-danger-border bg-danger-soft text-danger"
   const toneText = isPartial ? "text-warning" : "text-danger"
   const noteClasses = isPartial
     ? "border-warning bg-warning-soft/55"
@@ -51,12 +48,13 @@ export function CheckReturnCommentCard({
 
         <span className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex h-5 items-center rounded border px-1.5 text-[11px] leading-none font-medium ${badgeClasses}`}
+            data-tone={isPartial ? "warning" : "error"}
+            className="fui-badge"
           >
             {resultLabel}
           </span>
           {data.failedItems.length > 0 ? (
-            <span className="tabular-nums inline-flex h-5 items-center rounded border border-line bg-input px-1.5 text-[11px] leading-none font-medium text-fg-secondary">
+            <span data-tone="neutral" className="fui-badge tabular-nums">
               {strings.checks.failedCountBadge(data.failedItems.length)}
             </span>
           ) : null}
@@ -106,7 +104,7 @@ export function CheckReturnCommentCard({
                   </span>
                   <span className="min-w-0 flex-1 break-words">
                     {item.header ? (
-                      <span className="mr-1.5 inline-block rounded border border-line bg-input px-1 py-px text-[11px] leading-tight font-medium text-fg-muted align-baseline">
+                      <span data-tone="neutral" className="fui-badge mr-1.5">
                         {item.header}
                       </span>
                     ) : null}

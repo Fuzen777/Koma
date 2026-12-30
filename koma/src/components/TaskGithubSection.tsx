@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { CircleDot, ExternalLink } from "lucide-react"
-import { Button } from "@fuzen/ui/react"
+import { Button, SectionHeading } from "@fuzen/ui/react"
 import { formatApiError, githubPublish, openExternalUrl } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useTaskFileMutation } from "../queries"
 import { strings } from "../strings"
+import { TASK_SECTION_IDS } from "../taskSections"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
 import { ExpandingIconButton } from "./ExpandingIconButton"
@@ -40,11 +41,9 @@ export function TaskGithubSection({
       .finally(() => setConfirming(false))
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id={TASK_SECTION_IDS.github} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-fg-secondary">
-          {strings.github.commentsHeading}
-        </h2>
+        <SectionHeading level={2} title={strings.github.commentsHeading} className="min-w-0 flex-1" />
         {link ? (
           <Button
             onClick={() => void openExternalUrl(link.url)}

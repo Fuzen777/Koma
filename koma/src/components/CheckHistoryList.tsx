@@ -111,7 +111,7 @@ export function CheckHistoryList({
                   />
                 ) : null}
                 {run.quick_validated ? (
-                  <span className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning">
+                  <span data-tone="warning" className="fui-badge">
                     {strings.checks.quickValidatedBadge}
                   </span>
                 ) : null}

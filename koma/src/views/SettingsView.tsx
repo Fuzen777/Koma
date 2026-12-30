@@ -4,7 +4,6 @@ import { playCompletionChime, playNotificationChime } from "@fuzen/ui/core"
 import { useQueryClient } from "@tanstack/react-query"
 import { Button, DataLocationRow, WhatsNewAboutCard, Select, ToggleSwitch, NumberStepper } from "@fuzen/ui/react"
 import { formatApiError, moveDataLocation, openDataFolder, openExternalUrl, releasePageOf, sendTestNotification } from "../api"
-import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { DesktopNotificationMode } from "../bindings/DesktopNotificationMode"
 import type { NotificationCorner } from "../bindings/NotificationCorner"
@@ -241,11 +240,13 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
           />
 
           <Button
-            disabled={(settings.learned_icon_actions ?? []).length === 0}
+            disabled={
+              (settings.learned_icon_actions ?? []).length === 0 &&
+              Object.keys(settings.icon_action_uses ?? {}).length === 0
+            }
             tooltip={strings.settings.resetLearnedIconsHint}
             onClick={() => {
-              clearPendingLearnedActions()
-              void savePreference({ learned_icon_actions: [] }).then(() => {
+              void savePreference({ learned_icon_actions: [], icon_action_uses: {} }).then(() => {
                 pushToast({
                   tone: "info",
                   title: strings.settings.resetLearnedIconsToastTitle,

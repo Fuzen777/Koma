@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Plus } from "lucide-react"
-import { Button, Input } from "@fuzen/ui/react"
+import { Button, Input, PopoverPanel } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { addQuickProjectLabel } from "../ephemeralLabels"
@@ -25,35 +25,10 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
   const [ephemeral, setEphemeral] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const inputRef = useRef<HTMLInputElement | null>(null)
 
   const { data: settings } = useSettings()
   const updateProjectConfig = useUpdateProjectConfig()
   const { pushToast } = useToast()
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    inputRef.current?.focus()
-    const onPointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation()
-        setOpen(false)
-      }
-    }
-    window.addEventListener("pointerdown", onPointerDown, true)
-    window.addEventListener("keydown", onKeyDown, true)
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true)
-      window.removeEventListener("keydown", onKeyDown, true)
-    }
-  }, [open])
 
   if (!project) {
     return null
@@ -99,7 +74,7 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
       : "inline-flex size-7 items-center justify-center rounded-md border border-dashed border-line bg-input text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
 
   return (
-    <div ref={containerRef} className="relative inline-flex">
+    <div ref={containerRef} className="inline-flex">
       <button
         type="button"
         aria-expanded={open}
@@ -114,17 +89,18 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
         <Plus className="size-3.5" aria-hidden="true" />
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label={strings.quickLabel.popoverHeading}
-          className="fui-floating absolute top-full left-0 z-40 mt-1 flex w-64 flex-col gap-2.5 rounded-xl border border-line bg-popup p-3 shadow-float"
-        >
+      <PopoverPanel
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={containerRef}
+        label={strings.quickLabel.popoverHeading}
+        width={256}
+      >
+        <div className="flex flex-col gap-2.5">
           <span className="text-xs font-medium text-fg">{strings.quickLabel.popoverHeading}</span>
 
           <div className="flex flex-col gap-1">
             <Input
-              ref={inputRef}
               value={name}
               onChange={(event) => {
                 setName(event.target.value)
@@ -177,7 +153,7 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
             </Button>
           </div>
         </div>
-      ) : null}
+      </PopoverPanel>
     </div>
   )
 }

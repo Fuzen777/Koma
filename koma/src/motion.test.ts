@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  BACKDROP_MOTION,
   BOARD_CARD_MOTION,
   COLLAPSE_MOTION,
-  DRAWER_PANEL_MOTION,
   MOTION_DURATION,
   MOTION_EXIT_DURATION,
   POPOVER_MOTION,
@@ -39,8 +37,6 @@ describe("motion tokens and helpers", () => {
 
   it("defines enter/exit presets cleanly and keeps view navigation non-blocking", () => {
     for (const preset of [
-      BACKDROP_MOTION,
-      DRAWER_PANEL_MOTION,
       POPOVER_MOTION,
       BOARD_CARD_MOTION,
       COLLAPSE_MOTION,

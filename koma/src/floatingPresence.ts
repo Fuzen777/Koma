@@ -8,14 +8,14 @@ const FLOATING_EXIT_MS = 160
  * Whether a Fuzen-Kit surface rendered inside `AnimatePresence` should still be open. Once its
  * parent removes it, the element is kept just long enough for Fuzen-Kit's own exit animation.
  */
-export function useFloatingPresence(): boolean {
+export function useFloatingPresence(exitMs = FLOATING_EXIT_MS): boolean {
   const [isPresent, safeToRemove] = usePresence()
   useEffect(() => {
     if (isPresent) {
       return
     }
-    const timer = window.setTimeout(safeToRemove, FLOATING_EXIT_MS)
+    const timer = window.setTimeout(safeToRemove, exitMs)
     return () => window.clearTimeout(timer)
-  }, [isPresent, safeToRemove])
+  }, [exitMs, isPresent, safeToRemove])
   return isPresent
 }

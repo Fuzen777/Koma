@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { FilePlus, Link2 } from "lucide-react"
-import { Button, Input } from "@fuzen/ui/react"
+import { Button, Input, SectionHeading } from "@fuzen/ui/react"
 import {
   addTaskFile,
   formatApiError,
@@ -14,6 +14,7 @@ import type { ResolvedTaskFile } from "../bindings/ResolvedTaskFile"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useTaskFileMutation } from "../queries"
 import { strings } from "../strings"
+import { TASK_SECTION_IDS } from "../taskSections"
 import { useToast } from "../toast"
 import { isPreviewableFilePath } from "../filePreview"
 import { filesFromPaste, pendingFromFiles } from "../pastedFiles"
@@ -110,11 +111,9 @@ export function TaskFilesSection({
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <section id={TASK_SECTION_IDS.files} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold text-fg-secondary">
-          {strings.taskFiles.heading}
-        </h2>
+        <SectionHeading level={2} title={strings.taskFiles.heading} count={files.length || undefined} className="min-w-0 flex-1" />
         <div className="flex items-center gap-1.5">
           <PasteFileButton onFiles={(pasted) => void attachPasted(pasted)} />
           <Button

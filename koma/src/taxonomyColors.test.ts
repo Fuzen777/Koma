@@ -99,7 +99,7 @@ describe("taxonomyColors", () => {
 
     expect(tintedBadgeStyle(null)).toBeUndefined()
     expect(tintedBadgeStyle("var(--color-hue-red)")).toEqual({
-      "--badge-color": "var(--color-hue-red)",
+      "--fui-badge-color": "var(--color-hue-red)",
     })
   })
 

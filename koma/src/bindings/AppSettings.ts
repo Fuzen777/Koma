@@ -252,9 +252,13 @@ retired_global_agent_notes?: Array<string>,
  */
 skill_addenda?: { [key in string]: string }, 
 /**
- * Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
+ * Action IDs whose button was learned by a hover, before clicks were counted. They stay icon-only.
  */
 learned_icon_actions?: Array<string>, 
+/**
+ * Clicks counted per action ID, until its button is learned and collapses to its icon.
+ */
+icon_action_uses?: { [key in string]: number }, 
 /**
  * Keeps ExpandingIconButton labels permanently visible across the app.
  */

@@ -1,7 +1,8 @@
 import { syntaxTree } from "@codemirror/language"
 import { StateField, type EditorState, type Range } from "@codemirror/state"
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view"
-import { renderMarkdownToHtml } from "../markdown"
+import { renderCalloutHtml } from "@fuzen/ui/core"
+import { escapeHtml, renderMarkdownToHtml } from "../markdown"
 import {
   addTableColumn,
   addTableRow,
@@ -108,21 +109,13 @@ class CalloutWidget extends WidgetType {
 
   toDOM(view: EditorView) {
     const root = document.createElement("div")
-    root.className = "koma-callout cm-live-callout"
-    root.dataset.callout = this.callout.kind
-    root.title = strings.markdown.callout.editSource
-
-    const title = document.createElement("div")
-    title.className = "koma-callout-title"
-    title.textContent = this.callout.title
-    root.appendChild(title)
-
-    if (this.callout.body.trim()) {
-      const body = document.createElement("div")
-      body.className = "koma-callout-body koma-markdown"
-      body.innerHTML = renderMarkdownToHtml(this.callout.body)
-      root.appendChild(body)
-    }
+    root.className = "fui-markdown cm-live-callout"
+    root.dataset.tooltip = strings.markdown.callout.editSource
+    root.innerHTML = renderCalloutHtml({
+      kind: this.callout.kind,
+      titleHtml: escapeHtml(this.callout.title),
+      bodyHtml: renderMarkdownToHtml(this.callout.body),
+    })
 
     root.addEventListener("click", (event) => {
       const target = event.target as HTMLElement | null
@@ -660,7 +653,7 @@ function buildLivePreviewDecorations(state: EditorState): DecorationSet {
     }
     decorations.push(
       Decoration.mark({
-        class: "koma-mention-chip",
+        class: "fui-mention",
         attributes: { "data-task-mention": taskId },
       }).range(from, to),
     )

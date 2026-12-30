@@ -46,6 +46,7 @@ import { AnimatedCount } from "../components/AnimatedCount"
 import { SENT_BACK_LABEL } from "../ephemeralLabels"
 import { usePatchSettings, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
+import { tintedBadgeStyle } from "../taxonomyColors"
 import {
   findStatusIdByGroup,
   formatLabelName,
@@ -65,13 +66,13 @@ interface CommandCenterViewProps {
   onSelectTask: (record: TaskRecord) => void
 }
 
-const STATUS_BADGE_CLASS: Record<StatusGroup, string> = {
-  triage: "border-group-triage-border bg-group-triage-soft text-group-triage",
-  pending: "border-group-pending-border bg-group-pending-soft text-group-pending",
-  active: "border-group-active-border bg-group-active-soft text-group-active",
-  review: "border-group-review-border bg-group-review-soft text-group-review",
-  done: "border-success-border bg-success-soft text-success",
-  parked: "border-line bg-card text-fg-muted",
+const STATUS_GROUP_COLOR: Record<StatusGroup, string | null> = {
+  triage: "var(--color-group-triage)",
+  pending: "var(--color-group-pending)",
+  active: "var(--color-group-active)",
+  review: "var(--color-group-review)",
+  done: "var(--color-success)",
+  parked: null,
 }
 
 function SortableSectionCard({
@@ -494,13 +495,16 @@ export function CommandCenterView({
                           event.stopPropagation()
                           onSelectProject(item.project_uid)
                         }}
-                        className="truncate rounded border border-line bg-card px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                        data-tone="neutral"
+                        className="fui-badge truncate"
                       >
                         {item.project_name}
                       </button>
                       {showGroupBadge ? (
                         <span
-                          className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${STATUS_BADGE_CLASS[item.status_group]}`}
+                          style={tintedBadgeStyle(STATUS_GROUP_COLOR[item.status_group])}
+                          data-tone={STATUS_GROUP_COLOR[item.status_group] ? undefined : "neutral"}
+                          className="fui-badge"
                         >
                           {strings.statuses[item.status_group]}
                         </span>
@@ -520,7 +524,7 @@ export function CommandCenterView({
                     <div className="flex flex-wrap items-center gap-1">
                       <TypeBadge typeId={item.task.type} projectConfig={config} />
                       {blocked ? (
-                        <span className="inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
+                        <span data-tone="error" className="fui-badge">
                           <Ban className="size-2.5" aria-hidden="true" />
                           <span>{strings.task.blocked}</span>
                         </span>
@@ -582,31 +586,31 @@ export function CommandCenterView({
         ? "grid gap-4 xl:grid-cols-2"
         : "grid gap-4 xl:grid-cols-3"
 
-  const summaryItems: Array<{ label: string; count: number; badgeClass: string }> = [
+  const summaryItems: Array<{ label: string; count: number; color: string | null }> = [
     {
       label: strings.commandCenter.summaryTriage,
       count: summary.triage,
-      badgeClass: STATUS_BADGE_CLASS.triage,
+      color: STATUS_GROUP_COLOR.triage,
     },
     {
       label: strings.commandCenter.summaryPending,
       count: summary.pending,
-      badgeClass: STATUS_BADGE_CLASS.pending,
+      color: STATUS_GROUP_COLOR.pending,
     },
     {
       label: strings.commandCenter.summaryActive,
       count: summary.active,
-      badgeClass: STATUS_BADGE_CLASS.active,
+      color: STATUS_GROUP_COLOR.active,
     },
     {
       label: strings.commandCenter.summaryReview,
       count: summary.review,
-      badgeClass: STATUS_BADGE_CLASS.review,
+      color: STATUS_GROUP_COLOR.review,
     },
     {
       label: strings.commandCenter.summaryDoneThisWeek,
       count: summary.doneThisWeek,
-      badgeClass: STATUS_BADGE_CLASS.done,
+      color: STATUS_GROUP_COLOR.done,
     },
   ]
 
@@ -654,7 +658,8 @@ export function CommandCenterView({
             {summaryItems.map((entry) => (
               <div
                 key={entry.label}
-                className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs font-medium ${entry.badgeClass}`}
+                style={tintedBadgeStyle(entry.color)}
+                className="fui-badge h-7! gap-2! rounded-md! px-2.5! text-xs!"
               >
                 <span>{entry.label}</span>
                 <span className="tabular-nums font-semibold">

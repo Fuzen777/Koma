@@ -87,7 +87,7 @@ export function RunCheckModal({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="min-w-0 truncate text-sm font-semibold text-fg">{check.title}</h2>
               {isOutstanding ? (
-                <span className="inline-flex h-5 shrink-0 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning">
+                <span data-tone="warning" className="fui-badge shrink-0">
                   {strings.checks.needsTesting}
                 </span>
               ) : null}
@@ -107,7 +107,7 @@ export function RunCheckModal({
                           onClose()
                         }
                       }}
-                      className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-accent hover:underline"
+                      className="fui-mention shrink-0 whitespace-nowrap"
                     >
                       <TaskId id={task.id} />
                     </TaskReference>

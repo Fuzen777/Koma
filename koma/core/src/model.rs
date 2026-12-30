@@ -1958,10 +1958,14 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(optional, as = "Option<BTreeMap<String, String>>")]
     pub skill_addenda: BTreeMap<String, String>,
-    /// Action IDs whose ExpandingIconButton has been hovered once (now collapses to icon-only).
+    /// Action IDs whose button was learned by a hover, before clicks were counted. They stay icon-only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub learned_icon_actions: Vec<String>,
+    /// Clicks counted per action ID, until its button is learned and collapses to its icon.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, u32>>")]
+    pub icon_action_uses: BTreeMap<String, u32>,
     /// Keeps ExpandingIconButton labels permanently visible across the app.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub always_show_button_labels: bool,
@@ -2055,6 +2059,7 @@ impl Default for AppSettings {
             retired_global_agent_notes: Vec::new(),
             skill_addenda: BTreeMap::new(),
             learned_icon_actions: Vec::new(),
+            icon_action_uses: BTreeMap::new(),
             always_show_button_labels: false,
             command_center_sections: None,
             command_center_projects: Vec::new(),
@@ -2414,6 +2419,7 @@ mod tests {
         assert_eq!(settings.global_agent_notes, None);
         assert!(settings.retired_global_agent_notes.is_empty());
         assert!(settings.learned_icon_actions.is_empty());
+        assert!(settings.icon_action_uses.is_empty());
         assert!(!settings.always_show_button_labels);
         assert_eq!(settings.command_center_sections, None);
         assert!(settings.command_center_projects.is_empty());

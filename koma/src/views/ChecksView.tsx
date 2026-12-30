@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   Check,
-  ChevronDown,
-  ChevronRight,
   CircleDashed,
   FileText,
   FlaskConical,
@@ -12,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import { Button, Select, Input } from "@fuzen/ui/react"
+import { CollapsibleSection, Button, Select, Input } from "@fuzen/ui/react"
 import { deleteCheck, formatApiError, importTestingMd } from "../api"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -74,52 +72,28 @@ import { EmptyState } from "../components/EmptyState"
 
 type WorkspaceTab = "run" | "history" | "edit"
 
-const STATUS_GROUP_META: Record<CheckStatusBucket, { label: string; pillClass: string }> = {
-  failed: {
-    label: strings.checks.failed,
-    pillClass: "border-danger-border bg-danger-soft text-danger",
-  },
-  partial: {
-    label: strings.checks.partial,
-    pillClass: "border-warning-border bg-warning-soft text-warning",
-  },
-  none: {
-    label: strings.checks.neverRun,
-    pillClass: "border-line bg-input text-fg-muted",
-  },
-  passed: {
-    label: strings.checks.passed,
-    pillClass: "border-success-border bg-success-soft text-success",
-  },
+const STATUS_GROUP_LABELS: Record<CheckStatusBucket, string> = {
+  failed: strings.checks.failed,
+  partial: strings.checks.partial,
+  none: strings.checks.neverRun,
+  passed: strings.checks.passed,
 }
 
-const TASKS_GROUP_META: Record<CheckTasksBucket, { label: string; pillClass: string }> = {
-  needs_review: {
-    label: strings.checks.needsReviewTasks,
-    pillClass: "border-warning-border bg-warning-soft text-warning",
-  },
-  active: {
-    label: strings.checks.activeTasks,
-    pillClass: "border-group-active-border bg-group-active-soft text-group-active",
-  },
-  done: {
-    label: strings.checks.doneTasks,
-    pillClass: "border-success-border bg-success-soft text-success",
-  },
-  unlinked: {
-    label: strings.checks.unlinkedTasks,
-    pillClass: "border-line bg-input text-fg-muted",
-  },
+const TASKS_GROUP_LABELS: Record<CheckTasksBucket, string> = {
+  needs_review: strings.checks.needsReviewTasks,
+  active: strings.checks.activeTasks,
+  done: strings.checks.doneTasks,
+  unlinked: strings.checks.unlinkedTasks,
 }
 
-function groupPresentation(group: ChecksGroup): { label: string; pillClass: string } {
+function groupLabel(group: ChecksGroup): string {
   if (group.kind === "status") {
-    return STATUS_GROUP_META[group.key]
+    return STATUS_GROUP_LABELS[group.key]
   }
   if (group.kind === "tasks") {
-    return TASKS_GROUP_META[group.key]
+    return TASKS_GROUP_LABELS[group.key]
   }
-  return { label: strings.checks.allChecksHeading, pillClass: "" }
+  return strings.checks.allChecksHeading
 }
 
 /**
@@ -382,6 +356,20 @@ export function ChecksView({
     )
   }
 
+  // Many short rows under each heading, so the filled bar keeps the groups easy to spot.
+  const renderGroup = (groupKey: string, label: string, items: readonly CheckSummary[]) => (
+    <CollapsibleSection
+      key={groupKey}
+      look="bar"
+      title={label}
+      count={items.length}
+      open={!collapsedGroups.has(groupKey)}
+      onOpenChange={() => toggleGroupCollapsed(groupKey)}
+    >
+      <ul className="flex flex-col gap-1.5 py-1.5">{items.map(renderQueueRow)}</ul>
+    </CollapsibleSection>
+  )
+
   const activeIsOutstanding = Boolean(activeSummary && activeSummary.outstanding_for.length > 0)
   const activeIsLegacy = Boolean(
     activeSummary && getEffectiveSections(activeSummary.check).isLegacy,
@@ -514,82 +502,13 @@ export function ChecksView({
             />
           ) : groupBy === "none" ? (
             <>
-              {waitingFiltered.length > 0 ? (
-                <section className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    aria-expanded={!collapsedGroups.has("none:waiting")}
-                    onClick={() => toggleGroupCollapsed("none:waiting")}
-                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-warning transition-colors hover:bg-input"
-                  >
-                    {collapsedGroups.has("none:waiting") ? (
-                      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{strings.checks.waitingHeading}</span>
-                    <span className="tabular-nums ml-auto">{waitingFiltered.length}</span>
-                  </button>
-                  {!collapsedGroups.has("none:waiting") ? (
-                    <ul className="flex flex-col gap-1.5">{waitingFiltered.map(renderQueueRow)}</ul>
-                  ) : null}
-                </section>
-              ) : null}
-              {libraryFiltered.length > 0 ? (
-                <section className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    aria-expanded={!collapsedGroups.has("none:library")}
-                    onClick={() => toggleGroupCollapsed("none:library")}
-                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-fg-muted transition-colors hover:bg-input"
-                  >
-                    {collapsedGroups.has("none:library") ? (
-                      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{strings.checks.libraryHeading}</span>
-                    <span className="tabular-nums ml-auto">{libraryFiltered.length}</span>
-                  </button>
-                  {!collapsedGroups.has("none:library") ? (
-                    <ul className="flex flex-col gap-1.5">{libraryFiltered.map(renderQueueRow)}</ul>
-                  ) : null}
-                </section>
-              ) : null}
+              {waitingFiltered.length > 0 ? renderGroup("none:waiting", strings.checks.waitingHeading, waitingFiltered) : null}
+              {libraryFiltered.length > 0 ? renderGroup("none:library", strings.checks.libraryHeading, libraryFiltered) : null}
             </>
           ) : (
-            groups.map((group) => {
-              const groupKey = `${group.kind}:${group.key}`
-              const collapsed = collapsedGroups.has(groupKey)
-              const { label, pillClass } = groupPresentation(group)
-              return (
-                <section key={groupKey} className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    aria-expanded={!collapsed}
-                    onClick={() => toggleGroupCollapsed(groupKey)}
-                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors hover:bg-input"
-                  >
-                    {collapsed ? (
-                      <ChevronRight className="size-3.5 text-fg-muted" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="size-3.5 text-fg-muted" aria-hidden="true" />
-                    )}
-                    <span
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium ${pillClass}`}
-                    >
-                      {label}
-                    </span>
-                    <span className="tabular-nums ml-auto text-xs text-fg-muted">
-                      {group.items.length}
-                    </span>
-                  </button>
-                  {!collapsed ? (
-                    <ul className="flex flex-col gap-1.5">{group.items.map(renderQueueRow)}</ul>
-                  ) : null}
-                </section>
-              )
-            })
+            groups.map((group) =>
+              renderGroup(`${group.kind}:${group.key}`, groupLabel(group), group.items),
+            )
           )}
         </div>
         <div
@@ -717,17 +636,17 @@ export function ChecksView({
                     {activeSummary.check.title}
                   </h2>
                   {activeIsOutstanding ? (
-                    <span className="inline-flex h-5 shrink-0 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning">
+                    <span data-tone="warning" className="fui-badge shrink-0">
                       {strings.checks.needsTesting}
                     </span>
                   ) : (
-                    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-success-border bg-success-soft px-1.5 text-[11px] leading-none font-medium text-success">
+                    <span data-tone="success" className="fui-badge shrink-0">
                       <Check className="size-2.5 shrink-0" aria-hidden="true" />
                       <span>{strings.checks.verifiedBadge}</span>
                     </span>
                   )}
                   {activeIsLegacy ? (
-                    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] leading-none font-medium text-fg-secondary">
+                    <span data-tone="neutral" className="fui-badge shrink-0">
                       <FileText className="size-3 shrink-0" aria-hidden="true" />
                       <span>{strings.checks.legacyBadge}</span>
                     </span>
@@ -748,7 +667,7 @@ export function ChecksView({
                             projectUid={project.uid}
                             record={record}
                             onClick={() => record && onSelectTask(record)}
-                            className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap text-accent hover:underline"
+                            className="fui-mention shrink-0 whitespace-nowrap"
                           >
                             <TaskId id={id} />
                           </TaskReference>

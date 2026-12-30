@@ -33,32 +33,6 @@ export const MOTION_SPRING = {
   settle: { duration: 0.22, ease: MOTION_EASE.out } satisfies Transition,
 } as const
 
-export const BACKDROP_MOTION = {
-  initial: { opacity: 0 },
-  animate: {
-    opacity: 1,
-    transition: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.out },
-  },
-  exit: {
-    opacity: 0,
-    transition: { duration: MOTION_EXIT_DURATION.fast, ease: MOTION_EASE.in },
-  },
-} as const
-
-export const DRAWER_PANEL_MOTION = {
-  initial: { opacity: 0, x: "100%" },
-  animate: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: MOTION_DURATION.panel, ease: MOTION_EASE.out },
-  },
-  exit: {
-    opacity: 0,
-    x: "100%",
-    transition: { duration: MOTION_EXIT_DURATION.panel, ease: MOTION_EASE.in },
-  },
-} as const
-
 export const POPOVER_MOTION = {
   initial: { opacity: 0, scale: 0.93, y: -8 },
   animate: {

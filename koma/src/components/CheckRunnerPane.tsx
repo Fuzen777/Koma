@@ -211,14 +211,14 @@ export function CheckRunnerPane({
     }
     const isMain = tier === "main"
     const expanded = isMain ? true : subExpanded
-    const pillClass =
+    const pillTone =
       tierStats.failed > 0
-        ? "border-danger-border bg-danger-soft text-danger"
+        ? "error"
         : tierStats.passed === tierStats.total
-          ? "border-success-border bg-success-soft text-success"
+          ? "success"
           : isMain
-            ? "border-accent-border bg-accent-soft text-accent"
-            : "border-line bg-input text-fg-secondary"
+            ? "signature"
+            : "neutral"
 
     return (
       <section
@@ -262,12 +262,13 @@ export function CheckRunnerPane({
               </button>
             )}
             <span
-              className={`tabular-nums inline-flex h-5 items-center rounded border px-1.5 text-[11px] leading-none font-medium ${pillClass}`}
+              data-tone={pillTone}
+              className="fui-badge tabular-nums"
             >
               {tierStats.passed}/{tierStats.total}
             </span>
             {tierStats.failed > 0 ? (
-              <span className="tabular-nums inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] leading-none font-medium text-danger">
+              <span data-tone="error" className="fui-badge tabular-nums">
                 <X className="size-2.5 shrink-0" aria-hidden="true" />
                 <span>{tierStats.failed}</span>
               </span>

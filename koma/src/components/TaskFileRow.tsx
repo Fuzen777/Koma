@@ -65,7 +65,8 @@ export function TaskFileRow({
               type="button"
               onClick={onJumpToComment}
               data-tooltip={strings.taskFiles.jumpToCommentTitle}
-              className="inline-flex h-4 shrink-0 items-center gap-1 rounded border border-accent-border bg-accent-soft px-1.5 text-[11px] font-medium text-accent transition-colors hover:border-accent"
+              data-tone="signature"
+              className="fui-badge shrink-0"
             >
               <MessageSquare className="size-2.5" aria-hidden="true" />
               <span className="max-w-28 truncate">{commentBadgeLabel}</span>
@@ -104,7 +105,7 @@ export function TaskFileRow({
         </>
       ) : (
         <>
-          <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning">
+          <span data-tone="warning" className="fui-badge shrink-0">
             <AlertTriangle className="size-2.5" aria-hidden="true" />
             <span>{strings.taskFiles.missing}</span>
           </span>

@@ -213,11 +213,11 @@ function PublishedReleaseCard({
             <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
           )}
           <span className="font-mono text-xs font-semibold text-fg">{record.version}</span>
-          <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary">
+          <span data-tone="neutral" className="fui-badge">
             {kindLabel(record.kind)}
           </span>
           {record.superseded_by ? (
-            <span className="rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
+            <span data-tone="warning" className="fui-badge">
               {strings.changelog.supersededBy(record.superseded_by)}
             </span>
           ) : null}
@@ -713,7 +713,7 @@ export function ChangelogView({
                                 {rawEntry || rec.task.title}
                               </span>
                               {isInternal ? (
-                                <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-muted">
+                                <span data-tone="neutral" className="fui-badge">
                                   {strings.changelog.internalBadge}
                                 </span>
                               ) : null}
@@ -869,7 +869,7 @@ export function ChangelogView({
                                   <TaskId id={rec.task.id} />
                                 </TaskReference>
                                 {rec.status_group === "review" ? (
-                                  <span className="shrink-0 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
+                                  <span data-tone="warning" className="fui-badge shrink-0">
                                     {strings.changelog.reviewBadge}
                                   </span>
                                 ) : null}
@@ -879,7 +879,7 @@ export function ChangelogView({
                                   subprojectId={rec.task.subproject}
                                 />
                                 {clusterLabel ? (
-                                  <span className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                                  <span data-tone="signature" className="fui-badge shrink-0">
                                     {clusterLabel}
                                   </span>
                                 ) : null}

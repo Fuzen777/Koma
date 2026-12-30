@@ -219,246 +219,14 @@ select optgroup {
   font-variant-numeric: tabular-nums;
 }
 
-/* Rendered Markdown prose inside Detail Drawer, Templates, and Comment threads. */
-.koma-markdown {
-  color: var(--color-fg);
-  font-size: 13px;
-  line-height: 1.6;
-  word-break: break-word;
-}
-
-.koma-markdown > *:first-child {
-  margin-top: 0;
-}
-
-.koma-markdown > *:last-child {
-  margin-bottom: 0;
-}
-
-.koma-markdown h1,
-.koma-markdown h2,
-.koma-markdown h3,
-.koma-markdown h4 {
-  margin: 0.9em 0 0.4em;
-  font-weight: 600;
-  color: var(--color-fg);
-}
-
-.koma-markdown h1 {
-  font-size: 1.15em;
-}
-
-.koma-markdown h2 {
-  font-size: 1.05em;
-}
-
-.koma-markdown p,
-.koma-markdown ul,
-.koma-markdown ol,
-.koma-markdown blockquote,
-.koma-markdown pre,
-.koma-markdown table {
-  margin: 0.55em 0;
-}
-
-.koma-markdown ul,
-.koma-markdown ol {
-  padding-left: 1.4em;
-}
-
-.koma-markdown ul {
-  list-style-type: disc;
-}
-
-.koma-markdown ol {
-  list-style-type: decimal;
-}
-
-.koma-markdown li + li {
-  margin-top: 0.2em;
-}
-
-.koma-markdown blockquote {
-  border-left: 2px solid var(--color-line-strong);
-  padding-left: 0.85em;
-  color: var(--color-fg-secondary);
-}
-
-.koma-markdown hr {
-  border: 0;
-  border-top: 1px solid var(--color-line);
-  margin: 0.9em 0;
-}
-
-.koma-markdown a {
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.koma-markdown a:hover {
-  color: var(--color-accent-hover);
-}
-
-.koma-markdown :not(pre) > code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  border-radius: 4px;
-  border: 1px solid var(--color-line);
-  background: var(--color-input);
-  padding: 0.08em 0.35em;
-  color: var(--color-fg);
-}
-
-.koma-markdown pre {
-  overflow-x: auto;
-  border-radius: 8px;
-  border: 1px solid var(--color-line);
-  background: var(--color-surface);
-  padding: 0.75em 0.9em;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.koma-markdown table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.koma-markdown th,
-.koma-markdown td {
-  border: 1px solid var(--color-line);
-  padding: 0.35em 0.6em;
-  text-align: left;
-}
-
-.koma-markdown th {
-  background: var(--color-input);
-  font-weight: 600;
-}
-
-.koma-mention-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 4px;
-  border: 1px solid var(--color-accent-border);
-  background: var(--color-accent-soft);
-  padding: 0 0.35em;
-  font-family: var(--font-mono);
-  font-size: 0.88em;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--color-accent);
-  cursor: pointer;
-  vertical-align: baseline;
-  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
-}
-
-.koma-mention-chip:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent-hover);
-}
-
-/* Checklists, callouts, tables, and Mermaid diagrams shared by MarkdownBody and live MarkdownEditor (KOMA-040). */
-.koma-markdown li:has(> .koma-checklist-box),
-.koma-markdown li:has(> p > .koma-checklist-box) {
-  list-style: none;
-  margin-left: -1.1em;
-}
-
+/* Rendered Markdown and its callouts are Fuzen-Kit's `.fui-markdown`. What follows is Koma's own. */
 .koma-checklist-box {
-  accent-color: var(--fui-sig-fill);
   width: 14px;
   height: 14px;
   margin-right: 0.45em;
+  accent-color: var(--fui-sig-fill);
   vertical-align: -2px;
   cursor: pointer;
-}
-
-.koma-checklist-box:disabled {
-  cursor: default;
-}
-
-.koma-callout {
-  --callout-color: var(--color-accent);
-  border-left: 3px solid var(--callout-color);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--callout-color) 10%, transparent);
-  padding: 0.55em 0.85em;
-  margin: 0.55em 0;
-}
-
-.koma-callout[data-callout="warning"],
-.koma-callout[data-callout="caution"] {
-  --callout-color: var(--color-warning);
-}
-
-.koma-callout[data-callout="danger"] {
-  --callout-color: var(--color-danger);
-}
-
-.koma-callout[data-callout="tip"] {
-  --callout-color: var(--color-success);
-}
-
-.koma-callout[data-callout="info"],
-.koma-callout[data-callout="note"] {
-  --callout-color: var(--color-accent);
-}
-
-.koma-callout[data-callout="important"],
-.koma-callout[data-callout="abstract"] {
-  --callout-color: var(--color-hue-violet, var(--color-accent));
-}
-
-.koma-callout[data-callout="example"] {
-  --callout-color: var(--color-hue-teal, var(--color-accent));
-}
-
-.koma-callout[data-callout="quote"] {
-  --callout-color: var(--color-fg-muted);
-}
-
-.koma-callout-title {
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--callout-color);
-  margin-bottom: 0.25em;
-  cursor: default;
-}
-
-summary.koma-callout-title {
-  cursor: pointer;
-}
-
-.koma-callout-inline {
-  padding: 0.42em 0.78em;
-}
-
-.koma-callout-inline .koma-callout-title {
-  margin-bottom: 0;
-  font-weight: 400;
-  color: var(--color-fg);
-}
-
-.koma-callout-inline .koma-callout-title strong {
-  color: var(--callout-color);
-  font-weight: 600;
-}
-
-.koma-callout-body {
-  font-size: 13px;
-  color: var(--color-fg);
-}
-
-.koma-callout-body > :first-child {
-  margin-top: 0;
-}
-
-.koma-callout-body > :last-child {
-  margin-bottom: 0;
 }
 
 .koma-mermaid-host {
@@ -753,15 +521,11 @@ input[type="checkbox"]:active:not(:disabled) {
   transform: scale(0.92);
 }
 
-/* Shared tinted badge recipe (KOMA-002 / KOMA-014): colored text on a soft tint and border. */
+/* A label that is switched on: the shared badge's tint on a label toggle. */
 .koma-tinted-badge {
-  color: var(--badge-color);
-  background-color: color-mix(in srgb, var(--badge-color) 14%, transparent);
-  border-color: color-mix(in srgb, var(--badge-color) 32%, transparent);
-}
-
-.koma-tinted-dot {
-  background-color: var(--badge-color);
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--fui-badge-color) 16%, transparent);
+  color: color-mix(in srgb, var(--fui-badge-color), var(--fui-fg) var(--fui-badge-text-mix));
 }
 
 /* Subtle column and header washes driven by --column-color (KOMA-105). */

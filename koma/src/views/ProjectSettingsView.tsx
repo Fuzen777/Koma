@@ -288,7 +288,7 @@ export function ProjectSettingsView({
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
               {!project.path_exists ? (
-                <span className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
+                <span data-tone="warning" className="fui-badge">
                   <AlertTriangle className="size-3" aria-hidden="true" />
                   <span>{strings.projectsPage.missingFolderBadge}</span>
                 </span>

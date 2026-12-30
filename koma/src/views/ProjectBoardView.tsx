@@ -43,7 +43,7 @@ import {
   Tag,
   X,
 } from "lucide-react"
-import { Button, Input } from "@fuzen/ui/react"
+import { CollapsibleSection, Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
@@ -419,8 +419,6 @@ function SubGroupSection({
       dragKindOf(args.active.data) === "sub-group" &&
       defaultAnimateLayoutChanges(args),
   })
-  const toggleLabel = `${collapsed ? strings.board.expandSubGroup : strings.board.collapseSubGroup} ${subGroup.def.label}`
-
   return (
     <section
       ref={setNodeRef}
@@ -429,41 +427,27 @@ function SubGroupSection({
         isDropTarget ? "bg-accent-soft/40 outline outline-accent-border" : ""
       } ${isDragging ? "opacity-50" : ""}`}
     >
-      <header className="flex h-7 items-center gap-1 text-xs">
-        <Button
-          aria-expanded={!collapsed}
-          aria-label={toggleLabel}
-          tooltip={toggleLabel}
-          onClick={onToggleCollapsed}
-          className="shrink-0"
-          variant="ghost"
-          size="icon-sm"
-        >
-          <ChevronRight
-            className={`size-3.5 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${collapsed ? "" : "rotate-90"}`}
-            aria-hidden="true"
-          />
-        </Button>
-        <div
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          data-tooltip={dragDisabled ? undefined : strings.board.reorderSubGroup}
-          className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1 py-1 ${
-            dragDisabled ? "" : "cursor-grab touch-none"
-          }`}
-        >
-          <span className="truncate font-medium text-fg-secondary">{subGroup.def.label}</span>
-          <span className="tabular-nums text-xs text-fg-muted">
-            <AnimatedCount value={subGroup.cards.length} />
-          </span>
-        </div>
-      </header>
+      <CollapsibleSection
+        look="bar"
+        title={subGroup.def.label}
+        count={<AnimatedCount value={subGroup.cards.length} />}
+        open={!collapsed}
+        onOpenChange={onToggleCollapsed}
+        toggleTooltip={dragDisabled ? undefined : strings.board.reorderSubGroup}
+        headProps={{
+          ref: setActivatorNodeRef,
+          ...attributes,
+          ...listeners,
+          role: undefined,
+          tabIndex: undefined,
+          className: dragDisabled ? undefined : "touch-none [&>button]:cursor-grab",
+        }}
+      >
       <AnimatePresence initial={false}>
         {/* An empty sub-group, shown during a drag, is one line, so the column keeps free space. */}
         {collapsed || (subGroup.cards.length === 0 && !isDropTarget) ? null : (
           <motion.div key="sub-group-body" {...COLLAPSE_MOTION} className="overflow-hidden">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pt-2">
               <CardList
                 cards={subGroup.cards}
                 sortable={manualOrder}
@@ -474,6 +458,7 @@ function SubGroupSection({
           </motion.div>
         )}
       </AnimatePresence>
+      </CollapsibleSection>
     </section>
   )
 }
@@ -497,36 +482,24 @@ function OngoingSection({
 }) {
   return (
     <section className="flex shrink-0 flex-col gap-2 border-t border-line pt-1">
-      <Button
-        aria-expanded={!collapsed}
-        onClick={onToggleCollapsed}
-        className="w-full"
-        variant="ghost"
-        size="sm"
+      <CollapsibleSection
+        look="bar"
+        icon={<LabelIcon labelId="ongoing" className="size-3.5" />}
+        title={strings.board.ongoingGroup}
+        count={<AnimatedCount value={group.cards.length} />}
+        open={!collapsed}
+        onOpenChange={onToggleCollapsed}
       >
-        <span className="flex size-6 shrink-0 items-center justify-center">
-          <ChevronRight
-            className={`size-3.5 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${collapsed ? "" : "rotate-90"}`}
-            aria-hidden="true"
-          />
-        </span>
-        <LabelIcon labelId="ongoing" className="size-3.5" />
-        <span className="min-w-0 flex-1 truncate text-left font-medium text-fg-secondary">
-          {strings.board.ongoingGroup}
-        </span>
-        <span className="tabular-nums text-xs">
-          <AnimatedCount value={group.cards.length} />
-        </span>
-      </Button>
       <AnimatePresence initial={false}>
         {collapsed ? null : (
           <motion.div key="ongoing-body" {...COLLAPSE_MOTION} className="overflow-hidden">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pt-2">
               <CardList cards={group.cards} sortable={manualOrder} renderCard={renderCard} />
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+      </CollapsibleSection>
     </section>
   )
 }
@@ -676,7 +649,7 @@ function BoardColumn({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {hasSortOverride ? (
-            <span className="inline-flex h-5 items-center overflow-hidden rounded-full border border-accent-border bg-accent-soft text-[11px] font-medium text-accent">
+            <span className="inline-flex h-5 items-center overflow-hidden rounded-full bg-accent-soft text-[11px] font-medium text-accent">
               {columnSort.key === "manual" ? (
                 <span className="px-1.5" data-tooltip={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys.manual}`}>
                   {strings.sort.keys.manual}

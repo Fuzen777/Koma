@@ -188,7 +188,7 @@ export function MarkdownBody({
       <div
         ref={containerRef}
         onChange={handleChange}
-        className={`koma-markdown ${className}`}
+        className={`fui-markdown ${className}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </MarkdownMentionScope>

@@ -34,7 +34,7 @@ export function SubprojectBadge({
   return (
     <span
       data-tooltip={`${strings.subprojects.label}: ${name}${titleSuffix}`}
-      className="inline-flex h-5 max-w-40 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] font-medium text-fg-secondary"
+      data-tone="neutral" className="fui-badge max-w-40"
     >
       <SubprojectIcon
         projectUid={projectUid}

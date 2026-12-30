@@ -895,6 +895,7 @@ export const strings = {
     taskNotFound: "This task could not be found in SQLite.",
     titlePlaceholder: "Task Title…",
     descriptionHeading: "Description",
+    jumpTo: "Jump To",
     descriptionPlaceholder: "Add Markdown details and reference tasks with @ID-###…",
     loadExternal: "Load External",
     overwriteWithMine: "Overwrite with Mine",
@@ -1083,9 +1084,7 @@ export const strings = {
     noCustomColumnsBody: "Add status and type columns to the Custom layout in Settings, or give this project its own in its settings.",
     subGroupBy: "Sub-Group By",
     subGroupByNone: "None",
-    expandSubGroup: "Expand",
     ongoingGroup: "Ongoing",
-    collapseSubGroup: "Collapse",
     reorderSubGroup: "Drag to Reorder Sub-Groups",
     typeBoardSubGroupNotice: "Open work only. Drop a card outside the groups to change only its type.",
     statusBoardSubGroupNotice: "Drop a card outside the groups to change only its status.",
@@ -1180,7 +1179,10 @@ export const strings = {
     actionRescan: "Rescan Watched Projects",
     emptyState: "No matching tasks, projects, or commands.",
     aliasPrefix: "Alias",
-    footerHint: "Up/Down Navigate · Enter Open · Esc Close",
+    clearSearch: "Clear Search",
+    run: "Run",
+    open: "Open",
+    copyId: "Copy ID",
   },
 
   smartRelink: {
@@ -1766,7 +1768,7 @@ export const strings = {
     alwaysShowButtonLabelsHint:
       "Keep text labels visible on compact toolbar and row icon buttons instead of collapsing them after hover.",
     resetLearnedIcons: "Reset Learned Icons",
-    resetLearnedIconsHint: "Show labels on every icon button again until you hover each one.",
+    resetLearnedIconsHint: "Show labels on every icon button again until you click each one three times.",
     resetLearnedIconsToastTitle: "Learned Icons Reset",
 
     agentSetupHeading: "Agent and MCP Setup",
@@ -1944,8 +1946,6 @@ export const strings = {
     navigationHeading: "Navigation",
     cardActionsHeading: "Card Actions",
     projectJumpHeading: "Jump to Project",
-    showProjectJumps: "Show Project Slots (1–9)",
-    hideProjectJumps: "Hide Project Slots (1–9)",
     recordingPrompt: "Press Keys…",
     unbound: "Unbound",
     resetAction: "Reset",

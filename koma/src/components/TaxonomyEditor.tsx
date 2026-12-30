@@ -277,7 +277,8 @@ export function TaxonomyEditor({
                   <button
                     type="button"
                     onClick={() => actions.onPromoteEphemeral?.(row.id)}
-                    className="shrink-0 rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                    data-tone="neutral"
+                    className="fui-badge shrink-0"
                   >
                     {strings.taxonomy.makePermanent}
                   </button>

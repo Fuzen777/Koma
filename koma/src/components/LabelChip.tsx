@@ -15,17 +15,12 @@ export function LabelChip({ labelId, labelText, projectConfig, color }: LabelChi
   const cssColor = isQuickWin ? null : resolveLabelColor(labelId, projectConfig, color)
   return (
     <span
+      data-tone={isQuickWin ? "signature" : cssColor ? undefined : "neutral"}
       style={tintedBadgeStyle(cssColor)}
-      className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium ${
-        isQuickWin
-          ? "border-accent-border bg-accent-soft text-accent"
-          : cssColor
-            ? "koma-tinted-badge"
-            : "border-line bg-input text-fg-secondary"
-      }`}
+      className="fui-badge"
     >
       <LabelIcon labelId={labelId} className="size-2.5" />
-      <span className="truncate max-w-32">{labelText}</span>
+      <span className="fui-badge-label max-w-32">{labelText}</span>
     </span>
   )
 }

@@ -6,7 +6,7 @@ export type PaletteItem =
       kind: "command"
       id: string
       label: string
-      hint?: string
+      shortcut?: string
       action: "new-task" | "command-center" | "changelog" | "templates" | "settings" | "rescan"
     }
   | {
@@ -42,7 +42,7 @@ export function buildPaletteItems(params: {
   projects: ReadonlyArray<ProjectSummary>
   allTasks: ReadonlyArray<TaskRecord>
   ftsTasks: ReadonlyArray<TaskRecord>
-  newTaskShortcutLabel: string
+  newTaskShortcut: string
   commandLabels: {
     newTask: string
     commandCenter: string
@@ -52,7 +52,7 @@ export function buildPaletteItems(params: {
     rescan: string
   }
 }): PaletteItem[] {
-  const { query, projects, allTasks, ftsTasks, newTaskShortcutLabel, commandLabels } = params
+  const { query, projects, allTasks, ftsTasks, newTaskShortcut, commandLabels } = params
   const q = query.trim().toLowerCase()
   const items: PaletteItem[] = []
 
@@ -61,7 +61,7 @@ export function buildPaletteItems(params: {
       kind: "command",
       id: "cmd-new-task",
       label: commandLabels.newTask,
-      hint: newTaskShortcutLabel,
+      shortcut: newTaskShortcut,
       action: "new-task",
     },
     {

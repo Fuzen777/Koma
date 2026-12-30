@@ -83,7 +83,7 @@ describe("buildPaletteItems", () => {
       projects: [PROJECT],
       allTasks: [MOVED_TASK],
       ftsTasks: [MOVED_TASK],
-      newTaskShortcutLabel: "Ctrl+Shift+N",
+      newTaskShortcut: "ctrl+shift+n",
       commandLabels,
     })
 
@@ -99,13 +99,13 @@ describe("buildPaletteItems", () => {
       projects: [PROJECT],
       allTasks: [MOVED_TASK],
       ftsTasks: [],
-      newTaskShortcutLabel: "Ctrl+Shift+N",
+      newTaskShortcut: "ctrl+shift+n",
       commandLabels,
     })
     expect(newTaskItems[0]).toMatchObject({
       kind: "command",
       action: "new-task",
-      hint: "Ctrl+Shift+N",
+      shortcut: "ctrl+shift+n",
     })
   })
 })

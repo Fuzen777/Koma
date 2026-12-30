@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence } from "motion/react"
 import {
   Ban,
   Bot,
   FileText,
   Link2,
   Maximize2,
-  MessageSquare,
   Minimize2,
   RefreshCw,
   Send,
@@ -14,7 +13,16 @@ import {
   User,
   X,
 } from "lucide-react"
-import { Button, Select, StatusMessage } from "@fuzen/ui/react"
+import {
+  Button,
+  DRAWER_EXIT_MS,
+  DrawerContent,
+  FocusDrawer,
+  SectionHeading,
+  SectionJumpNav,
+  Select,
+  StatusMessage,
+} from "@fuzen/ui/react"
 import {
   addTaskFile,
   formatApiError,
@@ -39,6 +47,7 @@ import {
 } from "../draftState"
 import {
   useAddComment,
+  useChecks,
   useDeleteTask,
   useMoveTask,
   useSettings,
@@ -87,12 +96,13 @@ import {
 } from "../templateStructure"
 import { PrioritySlider } from "./PrioritySlider"
 import { ProjectIcon } from "./ProjectIcon"
-import { getProjectColor, projectColorStyle } from "../projectColor"
+import { getProjectColor } from "../projectColor"
 import { tintedBadgeStyle } from "../taxonomyColors"
 import { LinkedTaskRow } from "./LinkedTaskRow"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
-import { BACKDROP_MOTION, DRAWER_PANEL_MOTION } from "../motion"
+import { useFloatingPresence } from "../floatingPresence"
+import { TASK_SECTION_IDS } from "../taskSections"
 import { useAutoGrow } from "../useAutoGrow"
 
 interface TaskDrawerProps {
@@ -141,6 +151,7 @@ function DrawerBody({
   const [titleDraft, setTitleDraft] = useState(task.title)
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const descriptionRef = useRef<HTMLElement | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
   useAutoGrow(titleRef, titleDraft)
   const [titleFocused, setTitleFocused] = useState(false)
 
@@ -616,18 +627,28 @@ function DrawerBody({
   )
   const projectColor = getProjectColor(project?.config)
 
+  // Each part's own condition for showing up, so no shortcut leads nowhere.
+  const { data: checkLibrary = [] } = useChecks(record.project_uid)
+  const jumpSections = [
+    { id: TASK_SECTION_IDS.description, label: strings.taskDrawer.descriptionHeading },
+    ...(detail.checks?.length || checkLibrary.length > 0
+      ? [{ id: TASK_SECTION_IDS.checks, label: strings.checks.heading, count: detail.checks?.length || undefined }]
+      : []),
+    ...(project?.config.github || task.github
+      ? [{ id: TASK_SECTION_IDS.github, label: strings.github.commentsHeading }]
+      : []),
+    { id: TASK_SECTION_IDS.files, label: strings.taskFiles.heading, count: detail.files?.length || undefined },
+    { id: TASK_SECTION_IDS.comments, label: strings.taskDrawer.commentsHeading, count: task.comments.length || undefined },
+  ]
+
   return (
-    <motion.aside
-      {...DRAWER_PANEL_MOTION}
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => jumpToDescription(event, descriptionRef.current)}
-      style={projectColorStyle(projectColor)}
-      className={`fui-floating flex h-full flex-col border-l border-line bg-popup shadow-float transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-        expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
-      } ${projectColor ? "koma-project-accent-top" : ""}`}
-    >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="contents" onKeyDown={(event) => jumpToDescription(event, descriptionRef.current)}>
+      <DrawerContent
+        onClose={handleRequestClose}
+        closeLabel={strings.taskDrawer.closeDrawer}
+        bodyRef={bodyRef}
+        eyebrow={
+          <>
           {/* The open task itself: its own hover card would add nothing. */}
           <TaskId
             id={task.id}
@@ -636,20 +657,18 @@ function DrawerBody({
           />
           <span
             style={tintedBadgeStyle(projectColor)}
-            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
-              projectColor
-                ? "koma-tinted-badge"
-                : "border-line bg-input text-fg-secondary"
-            }`}
+            data-tone={projectColor ? undefined : "neutral"}
+            className="fui-badge"
           >
-            <ProjectIcon config={project?.config} projectUid={record.project_uid} className="size-3.5" />
+            <ProjectIcon config={project?.config} projectUid={record.project_uid} className="size-3" />
             <span>{record.project_name}</span>
           </span>
           <TypeBadge typeId={task.type} projectConfig={project?.config} />
           {task.aliases.length > 0 ? (
             <span
               data-tooltip={`${strings.taskDrawer.aliasesPrefix}: ${task.aliases.join(", ")}`}
-              className="truncate rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted"
+              data-tone="neutral"
+              className="fui-badge font-mono!"
             >
               {task.aliases.join(", ")}
             </span>
@@ -659,9 +678,10 @@ function DrawerBody({
           ) : saveState === "saved" ? (
             <span className="text-xs text-success">{strings.taskDrawer.saved}</span>
           ) : null}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
+          </>
+        }
+        actions={
+          <>
           <ExpandingIconButton
             actionId="moveToProject"
             label={strings.taskDrawer.moveToProject}
@@ -699,21 +719,10 @@ function DrawerBody({
               <Maximize2 className="size-3.5" aria-hidden="true" />
             )}
           </Button>
-
-          <Button
-            onClick={handleRequestClose}
-            aria-label={strings.taskDrawer.closeDrawer}
-            tooltip={strings.taskDrawer.closeDrawer}
-            variant="ghost"
-            size="icon-sm"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-
-      {moveOpen ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-5 py-2.5">
+          </>
+        }
+        banner={moveOpen ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-1.5 text-xs text-fg-secondary">
               <span>{strings.taskDrawer.moveTargetLabel}</span>
@@ -746,9 +755,8 @@ function DrawerBody({
             {strings.taskDrawer.moveConfirm}
           </Button>
         </div>
-      ) : null}
-
-      <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+        ) : null}
+      >
         <textarea
           ref={titleRef}
           rows={1}
@@ -766,6 +774,9 @@ function DrawerBody({
           className="w-full shrink-0 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg leading-7 font-semibold text-fg transition-colors hover:border-line focus:border-line-strong focus:bg-input"
         />
 
+        <SectionJumpNav sections={jumpSections} scrollRef={bodyRef} label={strings.taskDrawer.jumpTo} />
+
+        <div className="flex flex-col gap-5 pt-4">
         <div className="grid gap-3 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-muted">
@@ -939,15 +950,13 @@ function DrawerBody({
           </div>
         </div>
 
-        <section ref={descriptionRef} className="flex flex-col gap-2">
+        <section ref={descriptionRef} id={TASK_SECTION_IDS.description} className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold text-fg-secondary">
-              {strings.taskDrawer.descriptionHeading}
-            </h2>
+            <SectionHeading level={2} title={strings.taskDrawer.descriptionHeading} className="min-w-0 flex-1" />
             {descriptionOffTemplate ? (
               <span
                 data-tooltip={strings.structuredDescription.offTemplateHint}
-                className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
+                data-tone="warning" className="fui-badge"
               >
                 {strings.structuredDescription.offTemplate}
               </span>
@@ -1009,7 +1018,7 @@ function DrawerBody({
                   taskId={mention.id}
                   projectUid={mention.project_uid}
                   onClick={() => onOpenTask(mention.id, mention.project_uid)}
-                  className="inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 font-mono text-[11px] font-medium text-accent transition-colors hover:text-accent-hover"
+                  className="fui-mention inline-flex! max-w-full min-w-0 items-center gap-1"
                 >
                   <span className="shrink-0 whitespace-nowrap">
                     @<TaskId id={mention.id} />
@@ -1051,16 +1060,12 @@ function DrawerBody({
           onLinkRelated={(taskId) => void saveField({ related: [...ownRelated, taskId] })}
         />
 
-        <section className="flex flex-col gap-3 border-t border-line pt-4">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="size-3.5 text-fg-muted" aria-hidden="true" />
-            <h2 className="text-xs font-semibold text-fg-secondary">
-              {strings.taskDrawer.commentsHeading}
-            </h2>
-            <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] text-fg-secondary">
-              {task.comments.length}
-            </span>
-          </div>
+        <section id={TASK_SECTION_IDS.comments} className="flex flex-col gap-3">
+          <SectionHeading
+            level={2}
+            title={strings.taskDrawer.commentsHeading}
+            count={task.comments.length || undefined}
+          />
 
           {task.comments.length === 0 ? (
             <p className="text-xs text-fg-muted">{strings.taskDrawer.commentsEmpty}</p>
@@ -1092,11 +1097,8 @@ function DrawerBody({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium ${
-                            isAgent
-                              ? "border-accent-border bg-accent-soft text-accent"
-                              : "border-line bg-input text-fg-secondary"
-                          }`}
+                          data-tone={isAgent ? "signature" : "neutral"}
+                          className="fui-badge"
                         >
                           {isAgent ? (
                             <Bot className="size-3" aria-hidden="true" />
@@ -1113,11 +1115,8 @@ function DrawerBody({
                         <ReasoningEffortMeter effort={comment.reasoning_effort} />
                         {checkReturn ? (
                           <span
-                            className={`inline-flex h-5 items-center rounded border px-1.5 text-[11px] leading-none font-medium ${
-                              checkReturn.result === "partial"
-                                ? "border-warning-border bg-warning-soft text-warning"
-                                : "border-danger-border bg-danger-soft text-danger"
-                            }`}
+                            data-tone={checkReturn.result === "partial" ? "warning" : "error"}
+                            className="fui-badge"
                           >
                             {strings.checks.sentBackBadge}
                           </span>
@@ -1296,7 +1295,8 @@ function DrawerBody({
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </DrawerContent>
       <AnimatePresence>
         {previewFilePath !== null ? (
           <FilePreviewModal
@@ -1319,7 +1319,7 @@ function DrawerBody({
           />
         ) : null}
       </AnimatePresence>
-    </motion.aside>
+    </div>
   )
 }
 
@@ -1338,61 +1338,50 @@ export function TaskDrawer({
   const [expanded, setExpanded] = useState(false)
   const { data: detail, isLoading, isError } = useTaskDetail(taskId, projectUid)
 
+  const isOpen = useFloatingPresence(DRAWER_EXIT_MS + 40)
+  const project = projects.find((candidate) => candidate.uid === detail?.record.project_uid)
+
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      role="dialog"
-      aria-modal="true"
-      aria-label={taskId}
-      onClick={onClose}
-      className="fixed inset-x-0 top-11 bottom-0 z-30 flex justify-end bg-backdrop"
-    >
-      {detail ? (
-        <DrawerBody
-          key={detail.record.internal_uid}
-          detail={detail}
-          projects={projects}
-          allTasks={allTasks}
-          expanded={expanded}
-          onToggleExpand={() => setExpanded((prev) => !prev)}
-          onClose={onClose}
-          onOpenTask={onOpenTask}
-          onOpenCheck={onOpenCheck}
-          onMovedTask={onMovedTask}
-          onDeletedTask={onDeletedTask}
-          isCovered={isCovered}
-        />
-      ) : (
-        <motion.aside
-          {...DRAWER_PANEL_MOTION}
-          onClick={(event) => event.stopPropagation()}
-          className="fui-floating flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line bg-popup shadow-float"
-        >
-          <header className="flex items-center justify-between border-b border-line px-5 py-3">
-            <TaskId
-              id={taskId}
-              showPreview={false}
-              className="font-mono text-sm font-semibold text-fg"
-            />
-            <Button
-              onClick={onClose}
-              aria-label={strings.taskDrawer.closeDrawer}
-              tooltip={strings.taskDrawer.closeDrawer}
-              variant="ghost"
-              size="icon-sm"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          </header>
-          <div className="p-6 text-xs text-fg-secondary">
-            {isLoading
-              ? strings.taskDrawer.loadingTask
-              : isError
-                ? strings.taskDrawer.taskNotFound
-                : strings.taskDrawer.loadingTask}
-          </div>
-        </motion.aside>
-      )}
-    </motion.div>
+    <FocusDrawer
+      open={isOpen}
+      onClose={onClose}
+      label={taskId}
+      top="2.75rem"
+      width={expanded ? "min(880px, calc(100vw - 4rem))" : "min(560px, calc(100vw - 2rem))"}
+      color={getProjectColor(project?.config) ?? undefined}
+      // Once the task is loaded, Escape is its own: a preview or a dialog over it closes first.
+      closeOnEscape={!detail}
+      className="fui-floating"
+      content={
+        detail ? (
+          <DrawerBody
+            key={detail.record.internal_uid}
+            detail={detail}
+            projects={projects}
+            allTasks={allTasks}
+            expanded={expanded}
+            onToggleExpand={() => setExpanded((prev) => !prev)}
+            onClose={onClose}
+            onOpenTask={onOpenTask}
+            onOpenCheck={onOpenCheck}
+            onMovedTask={onMovedTask}
+            onDeletedTask={onDeletedTask}
+            isCovered={isCovered}
+          />
+        ) : (
+          <DrawerContent
+            onClose={onClose}
+            closeLabel={strings.taskDrawer.closeDrawer}
+            eyebrow={
+              <TaskId id={taskId} showPreview={false} className="font-mono text-sm font-semibold text-fg" />
+            }
+          >
+            <p className="text-xs text-fg-secondary">
+              {isError && !isLoading ? strings.taskDrawer.taskNotFound : strings.taskDrawer.loadingTask}
+            </p>
+          </DrawerContent>
+        )
+      }
+    />
   )
 }

@@ -1,12 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
-import { AnimatePresence, motion } from "motion/react"
+import { useRef, useState } from "react"
 import { Check, RotateCcw, SlidersHorizontal } from "lucide-react"
-import { Button } from "@fuzen/ui/react"
+import { Button, PopoverPanel } from "@fuzen/ui/react"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
-import { clampMenuPosition } from "../menuPosition"
-import { POPOVER_MOTION } from "../motion"
 import { SIDEBAR_ACTIVITY_SCOPES, isSidebarSortFilterActive } from "../projectOrder"
 import { PROJECT_SORT_OPTIONS } from "../projectSortOptions"
 import { strings } from "../strings"
@@ -47,9 +43,7 @@ export function SidebarProjectFilterPopover({
   onReset,
 }: SidebarProjectFilterPopoverProps) {
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const panelRef = useRef<HTMLDivElement | null>(null)
 
   const activeIndicator = isSidebarSortFilterActive(projectSort, activityScope)
   const canReset =
@@ -57,52 +51,6 @@ export function SidebarProjectFilterPopover({
   const tooltip = activeIndicator
     ? `${strings.projectSort.sortAndFilter} (${sortLabel(projectSort)} · ${strings.projectSort.scopes[activityScope]})`
     : strings.projectSort.sortAndFilter
-
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current || !panelRef.current) {
-      return
-    }
-    const triggerRect = triggerRef.current.getBoundingClientRect()
-    const panelRect = panelRef.current.getBoundingClientRect()
-    setPosition(
-      clampMenuPosition({
-        anchorX: triggerRect.left,
-        anchorY: triggerRect.bottom + 4,
-        width: panelRef.current.offsetWidth || panelRect.width,
-        height: panelRef.current.offsetHeight || panelRect.height,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-      }),
-    )
-  }, [open, projectSort, activityScope])
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node
-      if (!panelRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation()
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    const onResize = () => setOpen(false)
-    document.addEventListener("pointerdown", onPointerDown, true)
-    document.addEventListener("keydown", onKeyDown, true)
-    window.addEventListener("resize", onResize)
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true)
-      document.removeEventListener("keydown", onKeyDown, true)
-      window.removeEventListener("resize", onResize)
-    }
-  }, [open])
 
   return (
     <>
@@ -126,22 +74,13 @@ export function SidebarProjectFilterPopover({
         ) : null}
       </Button>
 
-      {typeof document !== "undefined"
-        ? createPortal(
-            <AnimatePresence>
-              {open ? (
-                <motion.div
-                  {...POPOVER_MOTION}
-                  ref={panelRef}
-                  role="dialog"
-                  aria-label={strings.projectSort.sortAndFilter}
-                  style={{
-                    left: position?.left ?? 0,
-                    top: position?.top ?? 0,
-                    visibility: position ? "visible" : "hidden",
-                  }}
-                  className="fui-floating fixed z-1050 w-60 rounded-lg border border-line bg-popup p-3 shadow-float"
-                >
+      <PopoverPanel
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        label={strings.projectSort.sortAndFilter}
+        width={240}
+      >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-fg">
                       {strings.projectSort.popoverHeading}
@@ -259,12 +198,7 @@ export function SidebarProjectFilterPopover({
                       </p>
                     ) : null}
                   </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>,
-            document.body,
-          )
-        : null}
+      </PopoverPanel>
     </>
   )
 }

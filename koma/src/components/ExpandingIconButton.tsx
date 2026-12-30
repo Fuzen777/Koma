@@ -1,11 +1,6 @@
-import { useState, type FocusEvent, type MouseEvent, type ReactNode } from "react"
-import { Button } from "@fuzen/ui/react"
-import {
-  ACTION_ICONS,
-  claimPendingLearnedAction,
-  isActionLabelExpanded,
-  type ActionIconId,
-} from "../actionIcons"
+import { type FocusEvent, type MouseEvent, type ReactNode } from "react"
+import { LearnedButton } from "@fuzen/ui/react"
+import { ACTION_ICONS, actionUses, type ActionIconId } from "../actionIcons"
 import { usePatchSettings, useSettings } from "../queries"
 
 export interface ExpandingIconButtonProps {
@@ -36,10 +31,7 @@ const TONE_VARIANTS: Record<
   ghost: { variant: "ghost" },
 }
 
-/**
- * Icon button that stays expanded with its text label until hovered once, then collapses to
- * icon-only and expands smoothly on hover or keyboard focus (KOMA-045).
- */
+/** Fuzen-Kit's learned button for Koma's actions: the label goes after three clicks, counted per action. */
 export function ExpandingIconButton({
   actionId,
   label,
@@ -57,65 +49,34 @@ export function ExpandingIconButton({
 }: ExpandingIconButtonProps) {
   const { data: settings } = useSettings()
   const patchSettings = usePatchSettings()
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-
   const Icon = ACTION_ICONS[actionId]
-  const learnedActions = settings?.learned_icon_actions
-  const expanded = isActionLabelExpanded({
-    actionId,
-    learnedActions,
-    alwaysShowLabels: settings?.always_show_button_labels,
-    hoveredOrFocused: hovered || focused,
-    forceExpanded,
-  })
-
-  const markLearned = () => {
-    if (disabled || !settings) {
-      return
-    }
-    const merged = claimPendingLearnedAction(settings.learned_icon_actions, actionId)
-    if (merged) {
-      patchSettings.mutate({ learned_icon_actions: merged })
-    }
-  }
+  const uses = actionUses(actionId, settings?.icon_action_uses, settings?.learned_icon_actions)
 
   return (
-    <Button
+    <LearnedButton
+      icon={<Icon className="size-3.5 shrink-0" aria-hidden="true" />}
+      label={label}
+      uses={uses}
+      onUse={() => {
+        if (settings) {
+          patchSettings.mutate({ icon_action_uses: { ...settings.icon_action_uses, [actionId]: uses + 1 } })
+        }
+      }}
+      alwaysShowLabel={forceExpanded || settings?.always_show_button_labels}
+      badge={
+        badge !== undefined && badge !== null ? (
+          <span className="tabular-nums text-fg-muted">{badge}</span>
+        ) : undefined
+      }
       variant={TONE_VARIANTS[tone].variant}
       active={pressed ?? TONE_VARIANTS[tone].active}
       size={size}
-      aria-label={label}
       aria-expanded={ariaExpanded}
-      tooltip={title ?? label}
+      tooltip={title}
       disabled={disabled}
-      onMouseEnter={() => {
-        setHovered(true)
-        markLearned()
-      }}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => {
-        setFocused(true)
-        markLearned()
-      }}
-      onBlur={(event) => {
-        setFocused(false)
-        onBlur?.(event)
-      }}
+      onBlur={onBlur}
       onClick={onClick}
       className={`shrink-0 ${className}`}
-    >
-      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span
-        className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-          expanded ? "max-w-44 leading-snug opacity-100" : "-ml-1.5 max-w-0 opacity-0"
-        }`}
-      >
-        {label}
-      </span>
-      {badge !== undefined && badge !== null ? (
-        <span className="tabular-nums text-fg-muted">{badge}</span>
-      ) : null}
-    </Button>
+    />
   )
 }

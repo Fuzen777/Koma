@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify"
 import { Marked, type Tokens } from "marked"
+import { renderCalloutHtml } from "@fuzen/ui/core"
 import { parseCalloutBlock } from "./markdownEditing"
 
 const MENTION_REGEX =
@@ -21,7 +22,7 @@ export function linkifyTaskMentions(escapedText: string): string {
   return escapedText.replace(
     MENTION_REGEX,
     (_full, prefix: string, taskId: string) =>
-      `${prefix}<button type="button" class="koma-mention-chip" data-task-mention="${taskId}">@${taskId}</button>`,
+      `${prefix}<button type="button" class="fui-mention" data-task-mention="${taskId}">@${taskId}</button>`,
   )
 }
 
@@ -47,7 +48,7 @@ komaMarked.use({
     checkbox({ checked }: Tokens.Checkbox) {
       const index = checklistCounter
       checklistCounter += 1
-      return `<input type="checkbox" class="koma-checklist-box" data-checklist-index="${index}"${checked ? " checked" : ""}${interactiveChecklists ? "" : " disabled"} />`
+      return `<input type="checkbox" data-checklist-index="${index}"${checked ? " checked" : ""}${interactiveChecklists ? "" : " disabled"} />`
     },
     blockquote(token: Tokens.Blockquote) {
       const callout = parseCalloutBlock(token.raw.split("\n"))
@@ -59,14 +60,12 @@ komaMarked.use({
       const bodyHtml = callout.body.trim()
         ? komaMarked.parse(callout.body, { async: false })
         : ""
-      if (callout.foldable) {
-        const openAttr = callout.foldable === "+" ? " open" : ""
-        return `<details class="koma-callout" data-callout="${escapeHtml(callout.kind)}"${openAttr}><summary class="koma-callout-title">${titleHtml}</summary><div class="koma-callout-body">${bodyHtml}</div></details>\n`
-      }
-      if (!bodyHtml) {
-        return `<div class="koma-callout koma-callout-inline" data-callout="${escapeHtml(callout.kind)}"><div class="koma-callout-title">${titleHtml}</div></div>\n`
-      }
-      return `<div class="koma-callout" data-callout="${escapeHtml(callout.kind)}"><div class="koma-callout-title">${titleHtml}</div><div class="koma-callout-body">${bodyHtml}</div></div>\n`
+      return `${renderCalloutHtml({
+        kind: callout.kind,
+        titleHtml,
+        bodyHtml,
+        folded: callout.foldable ? callout.foldable === "-" : undefined,
+      })}\n`
     },
     code({ text, lang }: Tokens.Code) {
       const language = (lang ?? "").trim().toLowerCase()
@@ -118,7 +117,6 @@ export function renderMarkdownToHtml(
         "data-checklist-index",
         "checked",
         "disabled",
-        "data-callout",
         "open",
         "data-mermaid-source",
       ],

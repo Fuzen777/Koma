@@ -363,7 +363,8 @@ function SidebarProjectButton({
               {!project.path_exists ? (
                 <span
                   data-tooltip={strings.sidebar.missingFolderBadgeTitle}
-                  className="flex items-center rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-warning"
+                  data-tone="warning"
+                  className="fui-badge px-1!"
                 >
                   <AlertTriangle className="size-2.5" aria-hidden="true" />
                 </span>

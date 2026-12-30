@@ -447,7 +447,7 @@ export function BackupSettingsCard() {
               </span>
               {status.backup_dir ? (
                 status.is_dirty ? (
-                  <span className="rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
+                  <span data-tone="warning" className="fui-badge">
                     {strings.backup.changesPendingBadge}
                   </span>
                 ) : status.last_result === "success" ? (

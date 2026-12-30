@@ -16,6 +16,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react"
+import { LEARNED_LABEL_USES } from "@fuzen/ui/core"
 
 /**
  * Single action-to-icon registry across Koma (KOMA-045): one action keeps one icon everywhere.
@@ -40,57 +41,11 @@ export const ACTION_ICONS = {
 
 export type ActionIconId = keyof typeof ACTION_ICONS
 
-export function isActionLabelExpanded({
-  actionId,
-  learnedActions,
-  alwaysShowLabels,
-  hoveredOrFocused,
-  forceExpanded = false,
-}: {
-  actionId: ActionIconId
-  learnedActions: ReadonlyArray<string> | undefined
-  alwaysShowLabels: boolean | undefined
-  hoveredOrFocused: boolean
-  forceExpanded?: boolean
-}): boolean {
-  if (forceExpanded || alwaysShowLabels || hoveredOrFocused) {
-    return true
-  }
-  return !(learnedActions ?? []).includes(actionId)
-}
-
-export function nextLearnedIconActions(
-  learnedActions: ReadonlyArray<string> | undefined,
+/** Clicks counted for an action. One learned by a hover, before clicks were counted, stays learned. */
+export function actionUses(
   actionId: ActionIconId,
-): string[] | null {
-  const current = learnedActions ?? []
-  if (current.includes(actionId)) {
-    return null
-  }
-  return [...current, actionId]
-}
-
-const pendingLearnedActions = new Set<string>()
-
-/** Clears the local in-flight cache when the user clicks Reset Learned Icons in Settings. */
-export function clearPendingLearnedActions(): void {
-  pendingLearnedActions.clear()
-}
-
-/**
- * Claims `actionId` as learned for this session if not already saved or queued, returning the
- * merged list to persist or `null` if nothing changed.
- */
-export function claimPendingLearnedAction(
+  uses: Readonly<Record<string, number | undefined>> | undefined,
   learnedActions: ReadonlyArray<string> | undefined,
-  actionId: ActionIconId,
-): string[] | null {
-  const current = learnedActions ?? []
-  if (current.includes(actionId) || pendingLearnedActions.has(actionId)) {
-    return null
-  }
-  pendingLearnedActions.add(actionId)
-  return [...current, ...pendingLearnedActions].filter(
-    (id, index, arr) => arr.indexOf(id) === index,
-  )
+): number {
+  return learnedActions?.includes(actionId) ? LEARNED_LABEL_USES : (uses?.[actionId] ?? 0)
 }

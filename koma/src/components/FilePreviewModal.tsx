@@ -328,7 +328,7 @@ function FilePreviewModalContent({
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-sm font-semibold text-fg">{displayName}</h2>
               {preview ? (
-                <span className="shrink-0 rounded border border-line bg-input px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-fg-secondary">
+                <span data-tone="neutral" className="fui-badge shrink-0 font-mono! tabular-nums">
                   {formatFileSize(preview.size_bytes)}
                 </span>
               ) : null}

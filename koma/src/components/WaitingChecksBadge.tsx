@@ -10,7 +10,7 @@ export function WaitingChecksBadge({ count }: { count: number }) {
   return (
     <span
       data-tooltip={`${count} ${strings.checks.waitingBadgeTitle}`}
-      className="tabular-nums inline-flex items-center gap-0.5 rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-[11px] leading-none font-medium text-warning"
+      data-tone="warning" className="fui-badge tabular-nums gap-0.5 px-1"
     >
       <FlaskConical className="size-2.5" aria-hidden="true" />
       <AnimatedCount value={count} />

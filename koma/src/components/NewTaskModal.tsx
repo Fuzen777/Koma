@@ -375,15 +375,12 @@ export function NewTaskModal({
             {selectedProject ? (
               <span
                 style={tintedBadgeStyle(selectedProjectColor)}
-                className={`inline-flex min-w-0 items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
-                  selectedProjectColor
-                    ? "koma-tinted-badge"
-                    : "border-line bg-input text-fg-secondary"
-                }`}
+                data-tone={selectedProjectColor ? undefined : "neutral"}
+                className="fui-badge min-w-0"
               >
                 <ProjectIcon config={selectedProject.config} projectUid={selectedProject.uid} className="size-3.5" />
                 <span className="truncate">{selectedProject.name}</span>
-                <span className="shrink-0 font-mono text-xs opacity-85">
+                <span className="shrink-0 font-mono opacity-85">
                   {selectedProject.prefix}
                 </span>
               </span>

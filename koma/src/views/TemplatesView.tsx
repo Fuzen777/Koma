@@ -793,7 +793,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                       }
                       trailing={
                         activeProject.config.default_template === tmpl.id ? (
-                          <span className="rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                          <span data-tone="signature" className="fui-badge">
                             {strings.templatesView.defaultBadge}
                           </span>
                         ) : null

@@ -285,7 +285,7 @@ export function CheckRunForm({
               {untestedCount > 0 ? (
                 <span
                   data-tooltip={strings.checks.untestedItemsCountTooltip(untestedCount)}
-                  className="tabular-nums inline-flex h-5 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
+                  data-tone="warning" className="fui-badge tabular-nums"
                 >
                   <CircleDashed className="size-3 shrink-0" aria-hidden="true" />
                   <span>{untestedCount}</span>
@@ -394,7 +394,7 @@ export function CheckRunForm({
                     <span
                       data-tooltip={doneBadge.tooltip}
                       aria-label={doneBadge.tooltip}
-                      className="tabular-nums inline-flex h-5 shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] leading-none font-medium text-warning"
+                      data-tone="warning" className="fui-badge tabular-nums shrink-0"
                     >
                       <FlaskConical className="size-2.5" aria-hidden="true" />
                       <span>{doneBadge.label}</span>

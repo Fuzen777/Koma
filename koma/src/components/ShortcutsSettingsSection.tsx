@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react"
-import { Button, ShortcutField } from "@fuzen/ui/react"
+import { RotateCcw } from "lucide-react"
+import { CollapsibleSection, Button, ShortcutField } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import { useSaveSettings } from "../queries"
@@ -147,30 +147,14 @@ export function ShortcutsSettingsSection({ settings }: { settings: AppSettings }
       </div>
 
       <div className="flex flex-col gap-2 border-t border-line pt-4">
-        <button
-          type="button"
-          onClick={() => setShowProjectJumps((prev) => !prev)}
-          aria-expanded={showProjectJumps}
-          className="flex w-fit items-center gap-1.5 text-xs font-semibold text-fg-secondary transition-colors hover:text-fg"
+        <CollapsibleSection
+          title={strings.shortcuts.projectJumpHeading}
+          count={projectActions.length}
+          open={showProjectJumps}
+          onOpenChange={setShowProjectJumps}
         >
-          {showProjectJumps ? (
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-          )}
-          <span>{strings.shortcuts.projectJumpHeading}</span>
-          <span className="font-normal normal-case text-fg-muted">
-            (
-            {showProjectJumps
-              ? strings.shortcuts.hideProjectJumps
-              : strings.shortcuts.showProjectJumps}
-            )
-          </span>
-        </button>
-
-        {showProjectJumps ? (
-          <div className="grid gap-2 md:grid-cols-3">{projectActions.map(renderRow)}</div>
-        ) : null}
+          <div className="grid gap-2 pt-1.5 md:grid-cols-3">{projectActions.map(renderRow)}</div>
+        </CollapsibleSection>
       </div>
     </section>
   )

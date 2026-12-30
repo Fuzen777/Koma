@@ -8,7 +8,7 @@ export function TabCountBadge({ count, title }: { count: number; title: string }
   return (
     <span
       data-tooltip={`${count} ${title}`}
-      className="tabular-nums inline-flex items-center rounded border border-line bg-card/70 px-1 py-0.5 text-[11px] leading-none font-medium text-fg-secondary"
+      data-tone="neutral" className="fui-badge tabular-nums bg-card/70 px-1"
     >
       <AnimatedCount value={count} />
     </span>

@@ -1,5 +1,5 @@
 import { Link2 } from "lucide-react"
-import { Button } from "@fuzen/ui/react"
+import { Button, SectionHeading } from "@fuzen/ui/react"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useSimilarTasks } from "../queries"
 import { strings } from "../strings"
@@ -23,9 +23,7 @@ export function SimilarTasksSection({
   }
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold text-fg-secondary">
-        {strings.similarTasks.heading}
-      </h2>
+      <SectionHeading level={2} title={strings.similarTasks.heading} className="min-w-0 flex-1" />
       <SimilarTasksList
         items={data}
         renderAction={(item) => (

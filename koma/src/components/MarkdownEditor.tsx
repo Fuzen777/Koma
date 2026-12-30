@@ -82,7 +82,7 @@ const VERTICAL_PADDING_PX = 20
 const editorTheme = EditorView.theme({
   "&": {
     minHeight: "var(--koma-editor-min-height)",
-    fontSize: "13px",
+    fontSize: "14px",
     fontFamily: "var(--font-sans)",
     color: "var(--color-fg)",
     backgroundColor: "transparent",

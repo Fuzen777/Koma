@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { CheckCircle2, FolderOpen, FolderSearch, Link2 } from "lucide-react"
 import { Button, Select } from "@fuzen/ui/react"
+import type { BadgeTone } from "@fuzen/ui/core"
 import { formatApiError, pickDirectory } from "../api"
 import type { SmartRelinkMatchKind } from "../bindings/SmartRelinkMatchKind"
 import { useApplySmartRelink, usePreviewSmartRelink } from "../queries"
@@ -16,12 +17,12 @@ interface SmartRelinkModalProps {
 
 type MatchBadgeKey = SmartRelinkMatchKind | "manual"
 
-const MATCH_BADGE_CLASS: Record<MatchBadgeKey, string> = {
-  tracker_uuid: "border-success/35 bg-success/10 text-success",
-  folder_name: "border-accent-border bg-accent-soft text-accent",
-  project_name: "border-line-strong bg-input text-fg-secondary",
-  prefix: "border-line bg-input text-fg-muted",
-  manual: "border-accent-border bg-accent-soft text-accent",
+const MATCH_BADGE_TONE: Record<MatchBadgeKey, BadgeTone> = {
+  tracker_uuid: "success",
+  folder_name: "signature",
+  project_name: "neutral",
+  prefix: "neutral",
+  manual: "signature",
 }
 
 export function SmartRelinkModal({
@@ -230,7 +231,8 @@ export function SmartRelinkModal({
                       </span>
                       {badgeKey ? (
                         <span
-                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium ${MATCH_BADGE_CLASS[badgeKey]}`}
+                          data-tone={MATCH_BADGE_TONE[badgeKey]}
+                          className="fui-badge shrink-0"
                         >
                           {strings.smartRelink.matchKindLabels[badgeKey]}
                         </span>

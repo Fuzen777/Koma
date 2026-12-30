@@ -270,16 +270,13 @@ function ProjectWorkspace({
               )}
               <span
                 style={tintedBadgeStyle(projectColor)}
-                className={
-                  projectColor
-                    ? "koma-tinted-badge rounded border px-1.5 py-0.5 font-mono text-xs font-medium"
-                    : "rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary"
-                }
+                data-tone={projectColor ? undefined : "neutral"}
+                className="fui-badge font-mono!"
               >
                 {project.prefix}
               </span>
               {project.last_branch ? (
-                <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-muted">
+                <span data-tone="neutral" className="fui-badge font-mono!">
                   {project.last_branch}
                 </span>
               ) : null}
@@ -979,6 +976,24 @@ function KomaShell({
     [resolvedKeybinds],
   )
 
+  const copyTaskId = useCallback(
+    (taskId: string) => {
+      navigator.clipboard
+        .writeText(taskId)
+        .then(() =>
+          pushToast({ tone: "success", title: strings.taskMenu.copiedIdTitle, message: taskId }),
+        )
+        .catch((error: unknown) => {
+          pushToast({
+            tone: "error",
+            title: strings.taskMenu.copyFailedTitle,
+            message: formatApiError(error),
+          })
+        })
+    },
+    [pushToast],
+  )
+
   const openNewTaskRef = useRef<() => void>(() => {})
   const handleTrayNewTask = useCallback(() => openNewTaskRef.current(), [])
 
@@ -1260,26 +1275,12 @@ function KomaShell({
         if (!active) {
           return
         }
-        navigator.clipboard
-          .writeText(active.record.task.id)
-          .then(() =>
-            pushToast({
-              tone: "success",
-              title: strings.taskMenu.copiedIdTitle,
-              message: active.record.task.id,
-            }),
-          )
-          .catch((error: unknown) => {
-            pushToast({
-              tone: "error",
-              title: strings.taskMenu.copyFailedTitle,
-              message: formatApiError(error),
-            })
-          })
+        copyTaskId(active.record.task.id)
       },
     }
   }, [
     allTasks,
+    copyTaskId,
     focusSearch,
     handleSelectTask,
     openCommandPalette,
@@ -1925,7 +1926,7 @@ function KomaShell({
               key={paletteSession}
               projects={visibleProjects}
               allTasks={allTasks}
-              newTaskShortcutLabel={newTaskShortcutLabel}
+              newTaskShortcut={resolvedKeybinds["new-task"] || resolvedKeybinds["new-task-quick"]}
               onClose={() => setPaletteSession(null)}
               onNewTask={openNewTask}
               onSelectCommandCenter={() =>
@@ -1937,6 +1938,7 @@ function KomaShell({
               onRescanProjects={handleRescanProjects}
               onSelectProject={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
               onOpenTask={handleOpenTaskById}
+              onCopyTaskId={copyTaskId}
             />
           ) : null}
         </AnimatePresence>

@@ -117,7 +117,7 @@ export function priorityColorToken(priority: number): string {
 }
 
 export function tintedBadgeStyle(cssColor: string | null): CSSProperties | undefined {
-  return cssColor ? ({ "--badge-color": cssColor } as CSSProperties) : undefined
+  return cssColor ? ({ "--fui-badge-color": cssColor } as CSSProperties) : undefined
 }
 
 /** Resolves a board column's accent color from its status or type taxonomy. */
