@@ -18,6 +18,11 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
+      # Windows runners check text files out with CRLF by default, which the bundled skill files and their tests don't expect.
+      - name: Keep LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
