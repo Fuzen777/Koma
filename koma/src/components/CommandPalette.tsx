@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { motion } from "motion/react"
 import { FolderGit2, Layers, Plus, RefreshCw, ScrollText, Search, Settings, FileText, X } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { buildPaletteItems, type PaletteItem } from "../commandPalette"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useTasks } from "../queries"
 import { strings } from "../strings"
 import { formatStatusLabel } from "../taskUtils"
 import { PriorityBadge } from "./PriorityBadge"
 import { StatusPill } from "./StatusPill"
 import { TaskId, TaskReference } from "./TaskReference"
+import { DialogShell } from "./Dialog"
 
 interface CommandPaletteProps {
   projects: ProjectSummary[]
@@ -186,19 +186,12 @@ export function CommandPalette({
   }
 
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      role="dialog"
-      aria-modal="true"
-      aria-label={strings.commandPalette.dialogLabel}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-backdrop px-4 pt-[12vh]"
+    <DialogShell
+      label={strings.commandPalette.dialogLabel}
+      className="max-h-[70vh]! w-full! max-w-2xl!"
+      onDismiss={onClose}
+      scrimClassName="items-start! pt-[12vh]!"
     >
-      <motion.div
-        {...MODAL_PANEL_MOTION}
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[70vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
-      >
         <div className="flex shrink-0 items-center gap-2.5 border-b border-line px-4 py-3">
           <Search className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
           <input
@@ -212,21 +205,21 @@ export function CommandPalette({
             }}
             onKeyDown={handleInputKeyDown}
             placeholder={strings.commandPalette.placeholder}
-            className="min-w-0 flex-1 border-none bg-transparent text-sm text-fg placeholder:text-fg-muted focus:outline-none"
+            className="koma-bare-input min-w-0 flex-1 border-none bg-transparent text-sm text-fg placeholder:text-fg-muted focus:outline-none"
           />
           {query ? (
-            <button
-              type="button"
+            <Button
               aria-label={strings.actions.clearFilters}
               onClick={() => {
                 setQuery("")
                 setHighlightedIndex(0)
                 inputRef.current?.focus()
               }}
-              className="flex size-6 items-center justify-center rounded text-fg-muted hover:bg-input hover:text-fg"
+              variant="ghost"
+              size="icon-sm"
             >
               <X className="size-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -236,7 +229,7 @@ export function CommandPalette({
               {strings.commandPalette.emptyState}
             </p>
           ) : (
-            <div className="flex flex-col gap-0.5">
+            <div data-fui-density="compact" className="fui-list">
               {items.map((item, idx) => {
                 const prevKind = idx > 0 ? items[idx - 1].kind : null
                 const showHeader = item.kind !== prevKind
@@ -245,7 +238,7 @@ export function CommandPalette({
                 return (
                   <div key={item.id}>
                     {showHeader ? (
-                      <div className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                      <div className="px-2.5 pt-2 pb-1 text-xs font-semibold text-fg-muted">
                         {sectionTitleFor(item.kind)}
                       </div>
                     ) : null}
@@ -258,11 +251,9 @@ export function CommandPalette({
                       record={item.kind === "task" ? item.record : undefined}
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => executeItem(item)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
-                        selected
-                          ? "bg-active text-fg"
-                          : "text-fg-secondary hover:bg-input hover:text-fg"
-                      }`}
+                      data-interactive="true"
+                      data-selected={selected ? "true" : undefined}
+                      className="fui-list-row w-full justify-between text-xs"
                     >
                       {item.kind === "command" ? (
                         <>
@@ -271,7 +262,7 @@ export function CommandPalette({
                             <span className="font-medium text-fg">{item.label}</span>
                           </span>
                           {item.hint ? (
-                            <kbd className="rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+                            <kbd className="rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                               {item.hint}
                             </kbd>
                           ) : null}
@@ -281,11 +272,11 @@ export function CommandPalette({
                           <span className="flex min-w-0 items-center gap-2">
                             <FolderGit2 className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                             <span className="truncate font-medium text-fg">{item.project.name}</span>
-                            <span className="rounded bg-card px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+                            <span className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                               {item.project.prefix}
                             </span>
                           </span>
-                          <span className="tabular-nums text-[11px] text-fg-muted">
+                          <span className="tabular-nums text-xs text-fg-muted">
                             {item.project.open_count} {strings.statuses.open.toLowerCase()}
                           </span>
                         </>
@@ -296,19 +287,19 @@ export function CommandPalette({
                               id={item.record.task.id}
                               projectUid={item.record.project_uid}
                               tintPrefix
-                              className="shrink-0 font-mono text-[11px] font-medium text-accent"
+                              className="shrink-0 font-mono text-xs font-medium text-accent"
                             />
                             <span className="truncate font-medium text-fg">
                               {item.record.task.title}
                             </span>
                             {item.matchedAlias ? (
-                              <span className="shrink-0 rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+                              <span className="shrink-0 rounded border border-line bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                                 {strings.commandPalette.aliasPrefix} {item.matchedAlias}
                               </span>
                             ) : null}
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5">
-                            <span className="rounded bg-card px-1.5 py-0.5 text-[10px] text-fg-muted">
+                            <span className="rounded bg-card px-1.5 py-0.5 text-[11px] text-fg-muted">
                               {item.record.project_name}
                             </span>
                             <StatusPill
@@ -332,10 +323,9 @@ export function CommandPalette({
           )}
         </div>
 
-        <footer className="flex shrink-0 items-center justify-between border-t border-line px-4 py-2 text-[11px] text-fg-muted">
+        <footer className="flex shrink-0 items-center justify-between border-t border-line px-4 py-2 text-xs text-fg-muted">
           <span>{strings.commandPalette.footerHint}</span>
         </footer>
-      </motion.div>
-    </motion.div>
+    </DialogShell>
   )
 }

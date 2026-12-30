@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 import { Clock, EyeOff, Palette, Pencil, Pin, Trash2 } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { GlobalTaxonomy } from "../bindings/GlobalTaxonomy"
 import type { LabelDef } from "../bindings/LabelDef"
@@ -27,6 +27,7 @@ import { useToast } from "../toast"
 import { ContextMenu, type ContextMenuGroup } from "./ContextMenu"
 import { LabelIcon } from "./LabelIcon"
 import { QuickLabelButton } from "./QuickLabelButton"
+import { Dialog } from "./Dialog"
 
 interface LabelMenuTarget {
   label: LabelDef
@@ -90,82 +91,52 @@ function RenameLabelDialog({
     onSave(trimmed)
   }
 
-  return createPortal(
-    <div
-      role="presentation"
-      onClick={(event) => {
-        event.stopPropagation()
-        onCancel()
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={
-          target.caps.isGlobalTarget
-            ? strings.labelMenu.renameGlobalHeading
-            : strings.labelMenu.renameHeading
-        }
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-line-strong bg-bg p-4 shadow-2xl"
-      >
-        <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold text-fg">
-            {target.caps.isGlobalTarget
-              ? strings.labelMenu.renameGlobalHeading
-              : strings.labelMenu.renameHeading}
-          </h3>
-          {target.caps.isGlobalTarget ? (
-            <p className="text-xs text-fg-muted">{strings.labelMenu.renameGlobalHint}</p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <input
-            ref={inputRef}
-            type="text"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value)
-              if (error) {
-                setError(null)
-              }
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault()
-                event.stopPropagation()
-                submit()
-              }
-            }}
-            placeholder={strings.labelMenu.renamePlaceholder}
-            aria-label={strings.labelMenu.renamePlaceholder}
-            className="h-8 w-full rounded-lg border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
-          />
-          {error ? <p className="text-[11px] text-danger">{error}</p> : null}
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
-          >
+  return (
+    <Dialog
+      title={
+        target.caps.isGlobalTarget
+          ? strings.labelMenu.renameGlobalHeading
+          : strings.labelMenu.renameHeading
+      }
+      subtitle={target.caps.isGlobalTarget ? strings.labelMenu.renameGlobalHint : undefined}
+      size="sm"
+      onClose={onCancel}
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button variant="boxless" onClick={onCancel}>
             {strings.actions.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={!name.trim() || saving}
-            onClick={submit}
-            className="h-7 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="primary" disabled={!name.trim()} loading={saving} onClick={submit}>
             {strings.actions.save}
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-1">
+        <Input
+          ref={inputRef}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (error) {
+              setError(null)
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.stopPropagation()
+              submit()
+            }
+          }}
+          placeholder={strings.labelMenu.renamePlaceholder}
+          aria-label={strings.labelMenu.renamePlaceholder}
+          wrapperClassName="w-full"
+        />
+        {error ? <p className="text-xs text-danger">{error}</p> : null}
       </div>
-    </div>,
-    document.body,
+    </Dialog>
   )
 }
 
@@ -192,47 +163,27 @@ function DeleteLabelDialog({
     return () => document.removeEventListener("keydown", onKeyDown, true)
   }, [onCancel])
 
-  return createPortal(
-    <div
-      role="presentation"
-      onClick={(event) => {
-        event.stopPropagation()
-        onCancel()
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.labelMenu.confirmDeleteHeading}
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-line-strong bg-bg p-4 shadow-2xl"
-      >
-        <h3 className="text-sm font-semibold text-fg">{strings.labelMenu.confirmDeleteHeading}</h3>
-        <p className="text-xs leading-relaxed text-fg-secondary">
-          {strings.labelMenu.confirmDeleteBody(target.label.label, target.usageCount)}
-        </p>
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
-          >
+  return (
+    <Dialog
+      title={strings.labelMenu.confirmDeleteHeading}
+      size="sm"
+      onClose={onCancel}
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button variant="boxless" onClick={onCancel}>
             {strings.actions.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onConfirm}
-            className="h-7 rounded-lg border border-danger-border bg-danger-fill px-3 text-xs font-medium text-on-danger transition-colors hover:opacity-90 disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="danger" loading={saving} onClick={onConfirm}>
             {strings.labelMenu.confirmDeleteAction}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[13px] leading-relaxed text-fg-secondary">
+        {strings.labelMenu.confirmDeleteBody(target.label.label, target.usageCount)}
+      </p>
+    </Dialog>
   )
 }
 

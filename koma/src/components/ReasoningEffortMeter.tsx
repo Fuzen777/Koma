@@ -16,7 +16,7 @@ export function ReasoningEffortMeter({ effort }: { effort: string | null | undef
       role="img"
       aria-label={description}
       data-tooltip={description}
-      className="ml-1.5 inline-flex items-center gap-1.5 text-[11px] text-fg-muted"
+      className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-fg-muted"
     >
       {filledBars === null ? null : (
         <span className="flex items-end gap-0.5" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 import { Shapes } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { Task } from "../bindings/Task"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
@@ -58,20 +59,19 @@ export function ChangelogEntryField({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+        <h2 className="text-xs font-semibold text-fg-secondary">
           {strings.changelog.entryLabel}
         </h2>
         <div className="flex items-center gap-3">
           {onSelectIcon ? (
             <>
-              <button
+              <Button
                 ref={iconButtonRef}
-                type="button"
                 aria-expanded={iconPickerOpen}
                 aria-label={strings.changelog.chooseIcon}
-                title={task.changelog_icon ?? strings.changelog.chooseIcon}
+                tooltip={task.changelog_icon ?? strings.changelog.chooseIcon}
                 onClick={() => setIconPickerOpen((prev) => !prev)}
-                className="inline-flex h-6 items-center gap-1.5 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                size="sm"
               >
                 {task.changelog_icon ? (
                   <>
@@ -84,7 +84,7 @@ export function ChangelogEntryField({
                     <span>{strings.changelog.iconLabel}</span>
                   </>
                 )}
-              </button>
+              </Button>
               {iconPickerOpen ? (
                 <IconPicker
                   mode="changelog"
@@ -105,7 +105,7 @@ export function ChangelogEntryField({
                 type="checkbox"
                 checked={task.include_in_changelog !== false}
                 onChange={(event) => onToggleInclude(event.target.checked)}
-                className="accent-accent"
+                className="accent-accent-fill"
               />
               <span>{strings.changelog.includeInChangelogLabel}</span>
             </label>
@@ -126,7 +126,7 @@ export function ChangelogEntryField({
             setDraft(stored)
           }
         }}
-        className="resize-none overflow-hidden rounded-lg border border-line bg-input px-3 py-2 text-xs text-fg placeholder:text-fg-muted"
+        className="resize-none overflow-hidden rounded-lg border border-line bg-bg px-3 py-2 text-[13px] text-fg placeholder:text-fg-muted"
       />
       <TaskDates task={task} />
     </section>

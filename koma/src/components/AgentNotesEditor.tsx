@@ -36,7 +36,7 @@ export function AgentNotesEditor({
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+      <h3 className="text-xs font-semibold text-fg-secondary">
         {heading}
       </h3>
       <p className="text-xs text-fg-muted">{hint}</p>
@@ -53,7 +53,7 @@ export function AgentNotesEditor({
             setDraft(value)
           }
         }}
-        className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-2.5 font-mono text-xs leading-relaxed text-fg placeholder:font-sans placeholder:text-fg-muted"
+        className="fui-textarea koma-mono-field"
       />
     </div>
   )

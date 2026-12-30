@@ -81,7 +81,7 @@ export function HoverPreviewCard({
       ref={cardRef}
       role="tooltip"
       style={{ top: `${position.top}px`, left: `${position.left}px` }}
-      className="pointer-events-none fixed z-60 w-80 rounded-xl border border-line-strong bg-bg/95 p-3.5 shadow-xl backdrop-blur-md"
+      className="fui-floating pointer-events-none fixed z-1070 w-80 rounded-xl border border-line bg-popup p-3.5 shadow-float"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">

@@ -9,7 +9,7 @@ import {
   type NotificationTarget,
   type WhatsNewMode,
 } from "@fuzen/ui/core"
-import { WhatsNewModal, useToast as useFuzenToast } from "@fuzen/ui/react"
+import { Button, WhatsNewModal, useToast as useFuzenToast } from "@fuzen/ui/react"
 import changelogIcons from "virtual:fuzen-changelog-icons"
 import {
   formatApiError,
@@ -29,7 +29,7 @@ import type { SidebarActivityScope } from "./bindings/SidebarActivityScope"
 import type { SubprojectDef } from "./bindings/SubprojectDef"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { ThemeMode } from "./bindings/ThemeMode"
-import { setThemeMode, switchThemeMode } from "./colorScheme"
+import { setThemeMode, useEffectiveTheme } from "./colorScheme"
 import {
   CardQuickActionHost,
   type CardQuickActionPopover,
@@ -47,7 +47,7 @@ import { TaskDrawer } from "./components/TaskDrawer"
 import { ProjectIcon, SubprojectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
 import { NotificationHistoryDrawer } from "@fuzen/ui/react"
-import { useFuzenUpdater, watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
+import { setBackdrop, useBackdropChoice, useFuzenUpdater, watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
 import { UpdaterContext } from "./UpdaterContext"
 import { NotificationProvider } from "./components/NotificationProvider"
 import { WindowTitleBar } from "./components/WindowTitleBar"
@@ -252,7 +252,7 @@ function ProjectWorkspace({
                   <button
                     type="button"
                     onClick={onReturnToParent}
-                    title={strings.subprojects.backToProject}
+                    data-tooltip={strings.subprojects.backToProject}
                     className="truncate rounded px-1 py-0.5 text-xl font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fill"
                   >
                     {project.name}
@@ -294,14 +294,13 @@ function ProjectWorkspace({
           {!project.path_exists ? (
             <div className="flex items-center gap-2">
               <span
-                title={strings.projectsPage.missingFolderHint}
+                data-tooltip={strings.projectsPage.missingFolderHint}
                 className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-2 py-1 text-xs font-medium text-warning"
               >
                 <AlertTriangle className="size-3.5" aria-hidden="true" />
                 <span>{strings.projectsPage.missingFolderBadge}</span>
               </span>
-              <button
-                type="button"
+              <Button
                 disabled={relinkProjectPath.isPending}
                 onClick={() => {
                   void pickDirectory(strings.projectsPage.relinkDialogTitle).then((picked) => {
@@ -326,11 +325,11 @@ function ProjectWorkspace({
                       })
                   })
                 }}
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+                size="sm"
               >
                 <Link2 className="size-3.5" aria-hidden="true" />
                 <span>{strings.projectsPage.relinkFolder}</span>
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -533,9 +532,14 @@ function KomaShell({
     setThemeMode(themeMode)
   }, [themeMode])
 
+  const [backdrop] = useBackdropChoice(useEffectiveTheme())
+  useEffect(() => {
+    void setBackdrop(backdrop.backdrop, backdrop.strength)
+  }, [backdrop])
+
   const handleSetTheme = useCallback(
     (mode: ThemeMode) => {
-      switchThemeMode(mode)
+      setThemeMode(mode)
       patchSettings.mutate({ theme: mode })
     },
     [patchSettings],
@@ -1787,7 +1791,6 @@ function KomaShell({
             onResetSortFilter={resetSidebarSortFilter}
             totalReviewCount={totalReviewCount}
             isRescanning={scanRoots.isPending}
-            onOpenSearch={openCommandPalette}
             onSelectCommandCenter={() =>
               setNav((prev) => selectTopLevelRoute(prev, "command-center"))
             }
@@ -1822,7 +1825,7 @@ function KomaShell({
             }
           />
 
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-xl border-t border-l border-line bg-surface">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-xl border-t border-l border-line koma-content">
             <BackupConflictBanner
               onOpenSettings={() => setNav((prev) => selectSettingsRoute(prev, "about"))}
             />

@@ -363,6 +363,7 @@ export const strings = {
     quickValidatedBadge: "Quick Validated",
     tabRun: "Run",
     tabHistory: "History",
+    viewLabel: "Check View",
     tabEdit: "Edit",
     saveCheck: "Save Check",
     addSubheader: "Subheader",
@@ -558,6 +559,7 @@ export const strings = {
   },
 
   filePreview: {
+    viewLabel: "View",
     dialogLabel: "File Preview",
     previewFile: "Preview File",
     previousFile: "Previous File",
@@ -1694,8 +1696,8 @@ export const strings = {
     itemDeletedTitle: "Deleted",
     projectConfigSaveFailedTitle: "Could Not Save Project Config",
 
-    backdrop: "Backdrop",
-    backdropModes: { mica: "Mica", acrylic: "Acrylic", off: "Off" },
+    backdrop: "Window Transparency",
+    backdropHint: "Lets the desktop show through the window. Menus and dialogs stay solid.",
     tabsLabel: "Settings Sections",
     tabs: {
       general: "General",
@@ -1707,7 +1709,7 @@ export const strings = {
     },
     unseenWhatsNew: "New Release Notes",
     boardHeading: "Board",
-    themeAndBackdropHeading: "Theme and Backdrop",
+    themeAndBackdropHeading: "Theme and Transparency",
     cardsAndButtonsHeading: "Cards and Buttons",
     iconsHeading: "Icons",
     subprojectIconsFromNamesLabel: "Pick Subproject Icons From Names",

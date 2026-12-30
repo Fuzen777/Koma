@@ -43,7 +43,7 @@ export function CheckDetailsBody({
                 key={tier}
                 className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-2.5"
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-secondary">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
                   <span className={isMain ? "text-accent" : "text-fg-muted"}>
                     <TierIcon tier={tier} className="size-3" />
                   </span>
@@ -54,7 +54,7 @@ export function CheckDetailsBody({
                 {groups.map((group, groupIndex) => (
                   <div key={`${tier}-${groupIndex}`} className="flex flex-col gap-1">
                     {group.header ? (
-                      <span className="text-[11px] font-medium text-fg-muted uppercase">
+                      <span className="text-xs font-medium text-fg-muted">
                         {group.header}
                       </span>
                     ) : null}
@@ -63,7 +63,7 @@ export function CheckDetailsBody({
                         <li key={item.id} className="text-xs text-fg">
                           <span>• {item.text}</span>
                           {item.expected ? (
-                            <span className="ml-1.5 text-[11px] text-fg-secondary">
+                            <span className="ml-1.5 text-xs text-fg-secondary">
                               — {item.expected}
                             </span>
                           ) : null}
@@ -78,7 +78,7 @@ export function CheckDetailsBody({
         </div>
       ) : check.steps.trim() ? (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-muted">{strings.checks.stepsLabel}</span>
+          <span className="text-xs font-medium text-fg-muted">{strings.checks.stepsLabel}</span>
           <MarkdownBody
             content={check.steps}
             onOpenTask={onOpenTask}
@@ -89,7 +89,7 @@ export function CheckDetailsBody({
 
       {check.expected.trim() ? (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-muted">
+          <span className="text-xs font-medium text-fg-muted">
             {strings.checks.expectedLabel}
           </span>
           <MarkdownBody
@@ -111,7 +111,7 @@ export function CheckDetailsBody({
               date={formatShortDate(agentRun.ran_at)}
             />
             <span className="font-medium text-fg">{agentRun.author}</span>
-            <span className="tabular-nums text-[11px] text-fg-muted">
+            <span className="tabular-nums text-xs text-fg-muted">
               {formatShortDate(agentRun.ran_at)}
             </span>
           </div>
@@ -123,7 +123,7 @@ export function CheckDetailsBody({
 
       {check.runs.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-fg-muted">
+          <span className="text-xs font-medium text-fg-muted">
             {strings.checks.runHistoryHeading} ({check.runs.length})
           </span>
           <CheckHistoryList check={check} defaultExpandLatestHuman={false} />

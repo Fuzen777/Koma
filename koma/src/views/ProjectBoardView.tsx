@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import {
+  createContext,
+  useContext, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   DndContext,
@@ -41,6 +43,7 @@ import {
   Tag,
   X,
 } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
@@ -109,6 +112,8 @@ import { isConcern, withoutConcernType } from "../concerns"
 import { resolveBoardColumnColor, tintedColumnStyle } from "../taxonomyColors"
 import {
   BOARD_CARD_MOTION,
+  MOTION_EASE,
+  MOTION_EXIT_DURATION,
   COLLAPSE_MOTION,
   getBoardDropAnimation,
   shouldAnimateBoardLayout,
@@ -126,6 +131,7 @@ import {
   matchesTaskTextQuery,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { EmptyState } from "../components/EmptyState"
 
 interface ProjectBoardViewProps {
   project: ProjectSummary
@@ -322,23 +328,54 @@ function SortableTaskItem({
   )
 }
 
+/** The card being dragged and the droppable under it, for the list that opens a slot. */
+const BoardDragContext = createContext<{ draggedUid: string; overId: string | null } | null>(null)
+
+/** The dashed zone that opens where a dragged card would land. */
+function LandingSlot() {
+  return (
+    <motion.div
+      aria-hidden="true"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 64, opacity: 1 }}
+      exit={{ height: 0, opacity: 0, transition: { duration: MOTION_EXIT_DURATION.fast } }}
+      transition={{ duration: 0.18, ease: MOTION_EASE.out }}
+      className="shrink-0 rounded-xl border border-dashed border-accent-border bg-accent-soft"
+    />
+  )
+}
+
 /** Renders a list of sortable cards; shared by plain columns and sub-groups. */
 function CardList({
   cards,
   sortable,
+  isLanding = false,
   renderCard,
 }: {
   cards: TaskRecord[]
   sortable: boolean
+  /** The dragged card would land in this list. */
+  isLanding?: boolean
   renderCard: (card: TaskRecord) => ReactNode
 }) {
+  const drag = useContext(BoardDragContext)
+  // Inside its own list the dragged card already makes room for itself.
+  const showSlot =
+    isLanding && drag !== null && !cards.some((card) => card.internal_uid === drag.draggedUid)
+  const overIndex = cards.findIndex((card) => card.internal_uid === drag?.overId)
+  // Under a sort the card's place isn't the pointer's, so the slot only marks the list.
+  const slotIndex = !sortable ? 0 : overIndex === -1 ? cards.length : overIndex
+  const rendered = cards.map(renderCard)
+  if (showSlot) {
+    rendered.splice(slotIndex, 0, <LandingSlot key="landing-slot" />)
+  }
   return (
     <SortableContext
       items={cards.map((c) => c.internal_uid)}
       strategy={sortable ? verticalListSortingStrategy : keepCardsInPlace}
     >
       <AnimatePresence initial={false}>
-        {cards.map(renderCard)}
+        {rendered}
       </AnimatePresence>
     </SortableContext>
   )
@@ -393,40 +430,46 @@ function SubGroupSection({
       } ${isDragging ? "opacity-50" : ""}`}
     >
       <header className="flex h-7 items-center gap-1 text-xs">
-        <button
-          type="button"
+        <Button
           aria-expanded={!collapsed}
           aria-label={toggleLabel}
-          title={toggleLabel}
+          tooltip={toggleLabel}
           onClick={onToggleCollapsed}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          className="shrink-0"
+          variant="ghost"
+          size="icon-sm"
         >
           <ChevronRight
             className={`size-3.5 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${collapsed ? "" : "rotate-90"}`}
             aria-hidden="true"
           />
-        </button>
+        </Button>
         <div
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          title={dragDisabled ? undefined : strings.board.reorderSubGroup}
+          data-tooltip={dragDisabled ? undefined : strings.board.reorderSubGroup}
           className={`flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1 py-1 ${
             dragDisabled ? "" : "cursor-grab touch-none"
           }`}
         >
           <span className="truncate font-medium text-fg-secondary">{subGroup.def.label}</span>
-          <span className="tabular-nums text-[11px] text-fg-muted">
+          <span className="tabular-nums text-xs text-fg-muted">
             <AnimatedCount value={subGroup.cards.length} />
           </span>
         </div>
       </header>
       <AnimatePresence initial={false}>
         {/* An empty sub-group, shown during a drag, is one line, so the column keeps free space. */}
-        {collapsed || subGroup.cards.length === 0 ? null : (
+        {collapsed || (subGroup.cards.length === 0 && !isDropTarget) ? null : (
           <motion.div key="sub-group-body" {...COLLAPSE_MOTION} className="overflow-hidden">
             <div className="flex flex-col gap-2">
-              <CardList cards={subGroup.cards} sortable={manualOrder} renderCard={renderCard} />
+              <CardList
+                cards={subGroup.cards}
+                sortable={manualOrder}
+                isLanding={isDropTarget}
+                renderCard={renderCard}
+              />
             </div>
           </motion.div>
         )}
@@ -454,11 +497,12 @@ function OngoingSection({
 }) {
   return (
     <section className="flex shrink-0 flex-col gap-2 border-t border-line pt-1">
-      <button
-        type="button"
+      <Button
         aria-expanded={!collapsed}
         onClick={onToggleCollapsed}
-        className="flex h-7 w-full items-center gap-1 rounded-md pr-1 text-xs text-fg-muted transition-colors hover:bg-input hover:text-fg"
+        className="w-full"
+        variant="ghost"
+        size="sm"
       >
         <span className="flex size-6 shrink-0 items-center justify-center">
           <ChevronRight
@@ -470,10 +514,10 @@ function OngoingSection({
         <span className="min-w-0 flex-1 truncate text-left font-medium text-fg-secondary">
           {strings.board.ongoingGroup}
         </span>
-        <span className="tabular-nums text-[11px]">
+        <span className="tabular-nums text-xs">
           <AnimatedCount value={group.cards.length} />
         </span>
-      </button>
+      </Button>
       <AnimatePresence initial={false}>
         {collapsed ? null : (
           <motion.div key="ongoing-body" {...COLLAPSE_MOTION} className="overflow-hidden">
@@ -614,7 +658,7 @@ function BoardColumn({
         event.preventDefault()
         onOpenColumnMenu({ x: event.clientX, y: event.clientY })
       }}
-      className={`relative flex h-full min-h-0 min-w-72 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
+      className={`relative flex h-full min-h-0 min-w-64 flex-1 basis-0 flex-col rounded-xl border transition-colors ${
         isDropTarget
           ? "border-accent-border bg-accent-soft/40 ring-1 ring-inset ring-accent-border"
           : columnColor
@@ -632,9 +676,9 @@ function BoardColumn({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {hasSortOverride ? (
-            <span className="inline-flex h-5 items-center overflow-hidden rounded-full border border-accent-border bg-accent-soft text-[10px] font-medium text-accent">
+            <span className="inline-flex h-5 items-center overflow-hidden rounded-full border border-accent-border bg-accent-soft text-[11px] font-medium text-accent">
               {columnSort.key === "manual" ? (
-                <span className="px-1.5" title={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys.manual}`}>
+                <span className="px-1.5" data-tooltip={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys.manual}`}>
                   {strings.sort.keys.manual}
                 </span>
               ) : (
@@ -642,7 +686,7 @@ function BoardColumn({
                   type="button"
                   onClick={onFlipColumnDirection}
                   aria-label={`${strings.sort.columnOverridePrefix}: ${strings.sort.keys[columnSort.key]} (${columnSort.descending ? strings.sort.descending : strings.sort.ascending})`}
-                  title={`${strings.sort.keys[columnSort.key]} — ${strings.sort.flipColumnDirection}`}
+                  data-tooltip={`${strings.sort.keys[columnSort.key]} — ${strings.sort.flipColumnDirection}`}
                   className="inline-flex h-full items-center gap-0.5 pl-1.5 pr-1 transition-colors hover:bg-active"
                 >
                   <span>{strings.sort.keys[columnSort.key]}</span>
@@ -657,7 +701,7 @@ function BoardColumn({
                 type="button"
                 onClick={onResetColumnSort}
                 aria-label={strings.sort.resetColumnSort}
-                title={strings.sort.resetColumnSort}
+                data-tooltip={strings.sort.resetColumnSort}
                 className="flex h-full items-center px-1 transition-colors hover:bg-active"
               >
                 <X className="size-2.5 shrink-0" aria-hidden="true" />
@@ -667,15 +711,15 @@ function BoardColumn({
           <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] font-medium text-fg-secondary">
             <AnimatedCount value={totalCount} />
           </span>
-          <button
-            type="button"
+          <Button
             aria-label={newTaskLabel}
-            title={newTaskLabel}
+            tooltip={newTaskLabel}
             onClick={onNewTask}
-            className="flex size-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            variant="ghost"
+            size="icon-sm"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -685,9 +729,7 @@ function BoardColumn({
       >
         {visibleSubGroups ? (
           visibleSubGroups.length === 0 ? ongoing ? null : (
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
-              {strings.board.emptyColumn}
-            </div>
+            <EmptyState className="flex-1" title={strings.board.emptyColumn} />
           ) : (
             <SortableContext
               items={visibleSubGroups.map((subGroup) => subGroupDropId(column.id, subGroup.def.id))}
@@ -712,14 +754,13 @@ function BoardColumn({
               ))}
             </SortableContext>
           )
-        ) : cards.length === 0 ? ongoing ? null : (
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-fg-muted">
-            {strings.board.emptyColumn}
-          </div>
+        ) : cards.length === 0 && !isDropTarget ? ongoing ? null : (
+          <EmptyState className="flex-1" title={strings.board.emptyColumn} />
         ) : (
           <CardList
             cards={cards}
             sortable={manualOrder && column.axis === "status"}
+            isLanding={isDropTarget}
             renderCard={renderCard}
           />
         )}
@@ -735,16 +776,15 @@ function BoardColumn({
         ) : null}
 
         {column.statusGroup === "done" && hiddenDoneCount > 0 ? (
-          <button
-            type="button"
+          <Button
             onClick={onOpenArchive}
-            className="mt-1 inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg"
+            className="mt-1 shrink-0"
           >
             <Archive className="size-3.5" aria-hidden="true" />
             <span>
               {strings.board.viewOlderPrefix} {hiddenDoneCount} {strings.board.viewOlderSuffix}
             </span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -801,6 +841,7 @@ export function ProjectBoardView({
   const reducedMotion = useReducedMotion()
   useSuppressTaskHover("board-drag", activeTaskId !== null || activeSubGroup !== null)
   const [dropTarget, setDropTarget] = useState<BoardDropTarget | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
   const [cardMenu, setCardMenu] = useState<TaskMenuTarget | null>(null)
   const [columnMenu, setColumnMenu] = useState<{
     column: BoardColumnDef
@@ -1183,13 +1224,20 @@ export function ProjectBoardView({
     if (dragKindOf(event.active.data) === "sub-group") {
       return
     }
+    setOverId(event.over ? String(event.over.id) : null)
     setDropTarget(resolveBoardDropTarget(event.over ? String(event.over.id) : null, placement))
   }
+
+  const boardDrag = useMemo(
+    () => (activeTaskId ? { draggedUid: activeTaskId, overId } : null),
+    [activeTaskId, overId],
+  )
 
   const clearDrag = () => {
     setActiveTaskId(null)
     setActiveSubGroup(null)
     setDropTarget(null)
+    setOverId(null)
   }
 
   /**
@@ -1459,20 +1507,14 @@ export function ProjectBoardView({
             onUseGlobal={followGlobalSort}
           />
 
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
+          <Input
               ref={searchInputRef}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={strings.board.searchPlaceholder}
-              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+              wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
             />
-          </div>
 
           <ExpandingIconButton
             actionId="quickWin"
@@ -1522,10 +1564,9 @@ export function ProjectBoardView({
           ) : null}
 
           {!isFiltered && hiddenTasks.length > 0 ? (
-            <button
-              type="button"
+            <Button
               onClick={() => onShowHiddenTasks(hiddenTasks.map((t) => t.internal_uid))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              variant="ghost"
             >
               <EyeOff className="size-3.5" aria-hidden="true" />
               <span className="tabular-nums">
@@ -1534,16 +1575,15 @@ export function ProjectBoardView({
                   ? strings.board.taskNotShownSuffix
                   : strings.board.tasksNotShownSuffix}
               </span>
-            </button>
+            </Button>
           ) : null}
 
           {isFiltered && offBoardSummary && offBoardSummary.matches.length > 0 ? (
-            <button
-              type="button"
+            <Button
               aria-expanded={offBoardTrayOpen}
-              data-tooltip={strings.board.offBoardTrayHeading}
+              tooltip={strings.board.offBoardTrayHeading}
               onClick={() => setOffBoardTrayOpen((prev) => !prev)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-warning-border bg-warning-soft px-2.5 text-xs font-medium text-warning transition-opacity hover:opacity-90"
+              className="koma-warning-action"
             >
               <ChevronRight
                 className={`size-3.5 shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
@@ -1557,7 +1597,7 @@ export function ProjectBoardView({
               {offBoardBreakdown ? (
                 <span className="opacity-80">({offBoardBreakdown})</span>
               ) : null}
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -1579,16 +1619,15 @@ export function ProjectBoardView({
                 <span className="tabular-nums text-xs font-semibold text-warning">
                   {strings.board.offBoardTrayHeading} ({offBoardSummary.matches.length})
                 </span>
-                <button
-                  type="button"
+                <Button
                   onClick={() =>
                     onShowHiddenTasks(offBoardSummary.matches.map((match) => match.record.internal_uid))
                   }
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg"
+                  size="sm"
                 >
                   <List className="size-3.5" aria-hidden="true" />
                   <span>{strings.board.offBoardOpenInList}</span>
-                </button>
+                </Button>
               </div>
               <div className="koma-scroll mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
                 {offBoardSummary.matches.map(({ record, bucket }) => (
@@ -1613,7 +1652,7 @@ export function ProjectBoardView({
                     ) : null}
                     <TaskId
                       id={record.task.id}
-                      className="shrink-0 font-mono text-[11px] font-medium text-fg-secondary"
+                      className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
                     />
                     <span className="min-w-0 flex-1 truncate text-xs text-fg">
                       {record.task.title}
@@ -1634,16 +1673,13 @@ export function ProjectBoardView({
       </AnimatePresence>
 
       {renderedColumns.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <Columns3 className="size-8 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">
-            {grouping === "custom" ? strings.board.noCustomColumnsTitle : strings.board.noColumnsTitle}
-          </h2>
-          <p className="text-xs text-fg-secondary">
-            {grouping === "custom" ? strings.board.noCustomColumnsBody : strings.board.noColumnsBody}
-          </p>
-        </div>
+        <EmptyState
+          icon={Columns3}
+          title={grouping === "custom" ? strings.board.noCustomColumnsTitle : strings.board.noColumnsTitle}
+          description={grouping === "custom" ? strings.board.noCustomColumnsBody : strings.board.noColumnsBody}
+        />
       ) : (
+        <BoardDragContext value={boardDrag}>
         <DndContext
           sensors={sensors}
           collisionDetection={boardCollisionDetection}
@@ -1714,7 +1750,7 @@ export function ProjectBoardView({
 
           <DragOverlay dropAnimation={getBoardDropAnimation(reducedMotion)}>
             {activeTask ? (
-              <div className="w-full origin-center scale-[1.015] cursor-grabbing motion-reduce:scale-100">
+              <div className="w-full origin-center rotate-[1.4deg] scale-[1.015] cursor-grabbing motion-reduce:rotate-0 motion-reduce:scale-100">
                 <TaskCard
                   record={activeTask}
                   projectConfig={project.config}
@@ -1729,6 +1765,7 @@ export function ProjectBoardView({
             ) : null}
           </DragOverlay>
         </DndContext>
+        </BoardDragContext>
       )}
 
       <AnimatePresence>

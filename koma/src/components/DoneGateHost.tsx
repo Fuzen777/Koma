@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
-import { FlaskConical, LoaderCircle } from "lucide-react"
+import { AnimatePresence } from "motion/react"
+import { FlaskConical } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError, recordCheckRun } from "../api"
 import { setDoneGateHandler, type DoneGateRequest } from "../doneGate"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useCheckMutation, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
@@ -11,6 +11,7 @@ import { TierIcon } from "./CheckBadges"
 import { LabelIcon } from "./LabelIcon"
 import { MarkdownBody } from "./MarkdownBody"
 import { TaskId, TaskReference } from "./TaskReference"
+import { Dialog } from "./Dialog"
 
 /**
  * Asks before a task with outstanding manual checks moves to Done, recapping each check so the
@@ -87,33 +88,43 @@ export function DoneGateHost() {
   return (
     <AnimatePresence>
       {pending ? (
-        <motion.div
+        <Dialog
           key={`${pending.request.taskId}-${pending.request.isOngoing ? "ongoing" : "checks"}`}
-          {...BACKDROP_MOTION}
-          role="dialog"
-          aria-modal="true"
-          aria-label={
-            pending.request.isOngoing ? strings.checks.gateOngoingTitle : strings.checks.gateTitle
-          }
-          onClick={() => (validating ? undefined : answer(false))}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-        >
-          <motion.div
-            {...MODAL_PANEL_MOTION}
-            onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[85vh] w-full max-w-lg flex-col gap-3 rounded-xl border border-line-strong bg-bg p-5 shadow-2xl"
-          >
-            <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
-              {pending.request.isOngoing ? (
+          title={pending.request.isOngoing ? strings.checks.gateOngoingTitle : strings.checks.gateTitle}
+          icon={
+            pending.request.isOngoing ? (
                 <LabelIcon labelId="ongoing" className="size-4 text-warning" />
               ) : (
                 <FlaskConical className="size-4 text-warning" aria-hidden="true" />
+              )
+          }
+          size="md"
+          onClose={() => (validating ? undefined : answer(false))}
+          closeOnEscape={false}
+          footer={
+            <>
+              <Button variant="boxless" disabled={validating} onClick={() => answer(false)}>
+                {strings.actions.cancel}
+              </Button>
+              {pending.request.isOngoing ? null : (
+                <Button variant="boxless" disabled={validating} onClick={() => answer(true)}>
+                  {strings.checks.gateConfirm}
+                </Button>
               )}
-              {pending.request.isOngoing
-                ? strings.checks.gateOngoingTitle
-                : strings.checks.gateTitle}
-            </h2>
-            <p className="text-sm text-fg-secondary">
+              <Button
+                variant="primary"
+                autoFocus
+                loading={validating}
+                onClick={() => (pending.request.isOngoing ? answer(true) : void validateAndAnswer())}
+              >
+                {pending.request.isOngoing
+                  ? strings.checks.gateOngoingConfirm
+                  : strings.checks.gateValidate}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-[13px] leading-relaxed text-fg-secondary">
               <TaskReference as="span" taskId={pending.request.taskId} className="font-mono text-fg">
                 <TaskId id={pending.request.taskId} />
               </TaskReference>{" "}
@@ -122,7 +133,7 @@ export function DoneGateHost() {
                 ? strings.checks.gateOngoingBody
                 : strings.checks.gateBody}
             </p>
-            <ul className="koma-scroll flex min-h-0 flex-col gap-2 overflow-y-auto">
+          <ul className="flex flex-col gap-2">
               {pending.request.checks.map((check) => (
                 <li
                   key={check.id}
@@ -140,7 +151,7 @@ export function DoneGateHost() {
                         return (
                           <div key={tier} className="flex flex-col gap-0.5 text-xs">
                             <span
-                              className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                              className={`inline-flex items-center gap-1 text-xs font-medium ${
                                 tier === "main" ? "text-accent" : "text-fg-muted"
                               }`}
                             >
@@ -162,7 +173,7 @@ export function DoneGateHost() {
                     </div>
                   ) : check.steps.trim() ? (
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[11px] font-medium text-fg-muted">
+                      <span className="text-xs font-medium text-fg-muted">
                         {strings.checks.stepsLabel}
                       </span>
                       <MarkdownBody content={check.steps} className="text-xs text-fg-secondary" />
@@ -170,7 +181,7 @@ export function DoneGateHost() {
                   ) : null}
                   {check.expected.trim() ? (
                     <div className="flex flex-col gap-0.5">
-                      <span className="text-[11px] font-medium text-fg-muted">
+                      <span className="text-xs font-medium text-fg-muted">
                         {strings.checks.expectedLabel}
                       </span>
                       <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
@@ -179,49 +190,7 @@ export function DoneGateHost() {
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={validating}
-                onClick={() => answer(false)}
-                className="h-8 rounded-lg px-3 text-sm font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
-              >
-                {strings.actions.cancel}
-              </button>
-              {pending.request.isOngoing ? null : (
-                <button
-                  type="button"
-                  disabled={validating}
-                  onClick={() => answer(true)}
-                  className="h-8 rounded-lg border border-line bg-input px-3 text-sm font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-                >
-                  {strings.checks.gateConfirm}
-                </button>
-              )}
-              <button
-                type="button"
-                autoFocus
-                disabled={validating}
-                onClick={() =>
-                  pending.request.isOngoing ? answer(true) : void validateAndAnswer()
-                }
-                className="relative h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-              >
-                <span className={validating ? "invisible" : undefined}>
-                  {pending.request.isOngoing
-                    ? strings.checks.gateOngoingConfirm
-                    : strings.checks.gateValidate}
-                </span>
-                {validating ? (
-                  <LoaderCircle
-                    className="absolute inset-0 m-auto size-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
+        </Dialog>
       ) : null}
     </AnimatePresence>
   )

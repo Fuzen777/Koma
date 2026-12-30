@@ -2,12 +2,12 @@ import { useMemo, useState, type ReactNode } from "react"
 import {
   Copy,
   FileText,
-  GripVertical,
   Plus,
   RotateCcw,
   Star,
   Trash2,
 } from "lucide-react"
+import { Button, Select, Input, ListRow } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
@@ -48,32 +48,17 @@ function SortableTemplateButton({
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(template.id)
   return (
-    <div
+    <ListRow
       {...rowProps}
-      className={`group flex items-center rounded-lg transition-colors ${
-        active ? "bg-active" : "hover:bg-input"
-      } ${isDragging ? "bg-input shadow-lg" : ""}`}
-    >
-      <button
-        type="button"
-        {...handleProps}
-        aria-label={`${strings.projectOrder.dragHandle}: ${template.name}`}
-        title={strings.projectOrder.dragHandle}
-        className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-l-lg text-fg-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
-      >
-        <GripVertical className="size-3" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={onSelect}
-        className={`flex min-w-0 flex-1 items-center justify-between gap-2 py-2 pr-2.5 text-left text-xs ${
-          active ? "font-medium text-fg" : "text-fg-secondary hover:text-fg"
-        }`}
-      >
-        <span className="truncate">{template.name}</span>
-        {trailing}
-      </button>
-    </div>
+      {...handleProps}
+      role="button"
+      reorderable
+      dragging={isDragging}
+      selected={active}
+      title={template.name}
+      meta={trailing}
+      onClick={onSelect}
+    />
   )
 }
 
@@ -280,19 +265,15 @@ function TemplateEditorCard({
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-fg">{draft.name || draft.id}</h2>
-          <p className="font-mono text-[11px] text-fg-muted">{draft.id}</p>
+          <p className="font-mono text-xs text-fg-muted">{draft.id}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {selection.scope === "project" && !isNewRecord ? (
-            <button
-              type="button"
+            <Button
               onClick={onToggleDefault}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
-                isProjectDefault
-                  ? "border-accent-border bg-accent-soft text-accent"
-                  : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-              }`}
+              size="sm"
+              active={isProjectDefault}
             >
               <Star className="size-3" aria-hidden="true" />
               <span>
@@ -300,28 +281,23 @@ function TemplateEditorCard({
                   ? strings.templatesView.clearProjectDefault
                   : strings.templatesView.setAsProjectDefault}
               </span>
-            </button>
+            </Button>
           ) : null}
 
-          <button
-            type="button"
+          <Button
             onClick={() => onDuplicate(draft)}
-            title={strings.templatesView.duplicateTemplate}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            tooltip={strings.templatesView.duplicateTemplate}
+            size="sm"
           >
             <Copy className="size-3" aria-hidden="true" />
             <span>{strings.templatesView.duplicateTemplate}</span>
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
             onClick={() => void handleDelete()}
             onBlur={() => setConfirmDelete(false)}
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
-              confirmDelete
-                ? "border-danger-border bg-danger-fill text-on-danger hover:bg-danger-fill-hover"
-                : "border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger"
-            }`}
+            size="sm"
+            variant={confirmDelete ? "danger" : "secondary"}
           >
             <Trash2 className="size-3" aria-hidden="true" />
             <span>
@@ -329,7 +305,7 @@ function TemplateEditorCard({
                 ? strings.templatesView.confirmDelete
                 : strings.templatesView.deleteTemplate}
             </span>
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -339,8 +315,7 @@ function TemplateEditorCard({
             <span className="text-xs font-medium text-fg-secondary">
               {strings.templatesView.templateName}
             </span>
-            <input
-              type="text"
+            <Input
               value={draft.name}
               onChange={(event) => {
                 const nextName = event.target.value
@@ -351,7 +326,7 @@ function TemplateEditorCard({
                 }))
               }}
               placeholder={strings.templatesView.templateNamePlaceholder}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+
             />
           </label>
 
@@ -359,15 +334,14 @@ function TemplateEditorCard({
             <span className="text-xs font-medium text-fg-secondary">
               {strings.templatesView.templateId}
             </span>
-            <input
-              type="text"
+            <Input
               disabled={!isNewRecord}
               value={draft.id}
               onChange={(event) =>
                 setDraft((prev) => ({ ...prev, id: slugifyTemplateId(event.target.value) }))
               }
               placeholder={strings.templatesView.templateIdPlaceholder}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg disabled:opacity-60"
+              className="font-mono"
             />
           </label>
         </div>
@@ -377,8 +351,7 @@ function TemplateEditorCard({
             <span className="text-xs font-medium text-fg-secondary">
               {strings.templatesView.titlePrefix}
             </span>
-            <input
-              type="text"
+            <Input
               value={draft.title_prefix ?? ""}
               onChange={(event) =>
                 setDraft((prev) => ({
@@ -387,7 +360,7 @@ function TemplateEditorCard({
                 }))
               }
               placeholder={strings.templatesView.titlePrefixPlaceholder}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+
             />
           </label>
 
@@ -395,50 +368,36 @@ function TemplateEditorCard({
             <span className="text-xs font-medium text-fg-secondary">
               {strings.templatesView.defaultType}
             </span>
-            <select
+            <Select
               value={draft.default_type ?? ""}
-              onChange={(event) =>
+              options={[
+                { value: "", label: `${strings.templatesView.noDefaultChoice} (${fallback.type?.label ?? ""})` },
+                ...availableTypes.map((item) => ({ value: item.id, label: item.label })),
+              ]}
+              onChange={(next) =>
                 setDraft((prev) => ({
                   ...prev,
-                  default_type: event.target.value || null,
-                }))
-              }
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              <option value="">
-                {`${strings.templatesView.noDefaultChoice} (${fallback.type?.label ?? ""})`}
-              </option>
-              {availableTypes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+                  default_type: next || null,
+                }))}
+            />
           </label>
 
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-secondary">
               {strings.templatesView.defaultStatus}
             </span>
-            <select
+            <Select
               value={draft.default_status ?? ""}
-              onChange={(event) =>
+              options={[
+                { value: "", label: `${strings.templatesView.noDefaultChoice} (${fallback.status?.label ?? ""})` },
+                ...availableStatuses.map((st) => ({ value: st.id, label: st.label })),
+              ]}
+              onChange={(next) =>
                 setDraft((prev) => ({
                   ...prev,
-                  default_status: event.target.value || null,
-                }))
-              }
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              <option value="">
-                {`${strings.templatesView.noDefaultChoice} (${fallback.status?.label ?? ""})`}
-              </option>
-              {availableStatuses.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
+                  default_status: next || null,
+                }))}
+            />
           </label>
 
           {selection.scope === "project" && activeSubprojects(project?.config).length > 0 ? (
@@ -493,38 +452,28 @@ function TemplateEditorCard({
             {strings.templatesView.defaultLabels}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={isQuickWin}
+            <Button
               onClick={() => toggleLabel(QUICK_WIN_LABEL)}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
-                isQuickWin
-                  ? "border-accent-border bg-accent-soft text-accent"
-                  : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-              }`}
+              size="sm"
+              active={isQuickWin}
             >
               <LabelIcon labelId={QUICK_WIN_LABEL} />
               <span>{strings.task.quickWin}</span>
-            </button>
+            </Button>
             {extraLabels.map((label) => {
               const active = draft.default_labels.some(
                 (existing) => existing.toLowerCase() === label.id.toLowerCase(),
               )
               return (
-                <button
+                <Button
                   key={label.id}
-                  type="button"
-                  aria-pressed={active}
                   onClick={() => toggleLabel(label.id)}
-                  className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-line-strong bg-active text-fg"
-                      : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                  }`}
+                  size="sm"
+                  active={active}
                 >
                   <LabelIcon labelId={label.id} />
                   <span>{label.label}</span>
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -584,23 +533,21 @@ function TemplateEditorCard({
           {isDirty || isNewRecord ? strings.templatesView.unsavedChangesNotice : ""}
         </span>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
             disabled={!isDirty}
             onClick={() => setDraft(structuredClone(selection.template))}
-            className="inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg disabled:opacity-40"
+            variant="boxless"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
             <span>{strings.templatesView.discardChanges}</span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             disabled={!isDirty && !isNewRecord}
             onClick={() => void handleSave()}
-            className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+            variant="primary"
           >
             {strings.templatesView.saveTemplate}
-          </button>
+          </Button>
         </div>
       </footer>
     </section>
@@ -747,18 +694,18 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
         <aside className="koma-scroll flex w-72 shrink-0 flex-col gap-5 overflow-y-auto rounded-xl border border-line bg-card p-3.5">
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+              <h2 className="text-xs font-semibold text-fg-muted">
                 {strings.templatesView.globalTemplatesHeading}
               </h2>
-              <button
-                type="button"
+              <Button
                 aria-label={strings.templatesView.addGlobalTemplate}
-                title={strings.templatesView.addGlobalTemplate}
+                tooltip={strings.templatesView.addGlobalTemplate}
                 onClick={handleCreateGlobal}
-                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                variant="ghost"
+                size="icon-sm"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
 
             {globalTemplates.length === 0 ? (
@@ -769,6 +716,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
               <SortableList
                 itemIds={globalTemplates.map((tmpl) => tmpl.id)}
                 withKeyboard
+                wholeRow
                 onReorder={handleReorderGlobal}
               >
                 {globalTemplates.map((tmpl) => (
@@ -780,7 +728,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                       setSelection({ scope: "global", templateId: tmpl.id, template: tmpl })
                     }
                     trailing={
-                      <span className="font-mono text-[10px] text-fg-muted">{tmpl.id}</span>
+                      <span className="font-mono text-xs text-fg-muted">{tmpl.id}</span>
                     }
                   />
                 ))}
@@ -791,32 +739,29 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
           {projects.length > 0 && activeProject ? (
             <div className="flex flex-col gap-2 border-t border-line pt-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+                <h2 className="text-xs font-semibold text-fg-muted">
                   {strings.templatesView.projectTemplatesHeading}
                 </h2>
-                <button
-                  type="button"
+                <Button
                   aria-label={strings.templatesView.addProjectTemplate}
-                  title={strings.templatesView.addProjectTemplate}
+                  tooltip={strings.templatesView.addProjectTemplate}
                   onClick={handleCreateProject}
-                  className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                  variant="ghost"
+                  size="icon-sm"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
 
-              <select
-                aria-label={strings.newTaskModal.projectLabel}
+              <Select
+                ariaLabel={strings.newTaskModal.projectLabel}
                 value={activeProject.uid}
-                onChange={(event) => setSelectedProjectUid(event.target.value)}
-                className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-              >
-                {projects.map((proj) => (
-                  <option key={proj.uid} value={proj.uid}>
-                    {proj.name}
-                  </option>
-                ))}
-              </select>
+                size="sm"
+                options={[
+                  ...projects.map((proj) => ({ value: proj.uid, label: proj.name })),
+                ]}
+                onChange={(next) => setSelectedProjectUid(next)}
+              />
 
               {projectTemplates.length === 0 ? (
                 <p className="px-1 py-1 text-xs text-fg-muted">
@@ -826,6 +771,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                 <SortableList
                   itemIds={projectTemplates.map((tmpl) => tmpl.id)}
                   withKeyboard
+                  wholeRow
                   onReorder={handleReorderProject}
                 >
                   {projectTemplates.map((tmpl) => (
@@ -847,7 +793,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
                       }
                       trailing={
                         activeProject.config.default_template === tmpl.id ? (
-                          <span className="rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                          <span className="rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
                             {strings.templatesView.defaultBadge}
                           </span>
                         ) : null

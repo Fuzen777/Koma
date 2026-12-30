@@ -36,7 +36,6 @@ import type { AddCommentInput } from "./bindings/AddCommentInput"
 import type { DeferralNoteInput } from "./bindings/DeferralNoteInput"
 import type { AppMeta } from "./bindings/AppMeta"
 import type { AppSettings } from "./bindings/AppSettings"
-import type { BackdropMode } from "./bindings/BackdropMode"
 import type { CreateTaskInput } from "./bindings/CreateTaskInput"
 import type { DeleteSubprojectInput } from "./bindings/DeleteSubprojectInput"
 import type { DeleteSubprojectResult } from "./bindings/DeleteSubprojectResult"
@@ -260,10 +259,6 @@ export async function getAppChangelog(): Promise<string> {
   return invoke<string>("get_app_changelog")
 }
 
-export async function getEffectiveBackdrop(): Promise<BackdropMode> {
-  return isTauri() ? invoke<BackdropMode>("effective_backdrop") : "off"
-}
-
 export async function isDevBuild(): Promise<boolean> {
   return isTauri() ? invoke<boolean>("is_dev_build") : false
 }
@@ -279,9 +274,7 @@ export async function saveSettings(settings: AppSettings): Promise<AppSettings> 
   if (!isTauri()) {
     return standInSaveSettings(settings)
   }
-  const [saved, effective] = await invoke<[AppSettings, BackdropMode]>("save_settings", { settings })
-  document.documentElement.dataset.backdrop = effective
-  return saved
+  return invoke<AppSettings>("save_settings", { settings })
 }
 
 export async function sendTestNotification(): Promise<void> {

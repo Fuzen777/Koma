@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react"
-import { motion } from "motion/react"
+import { useId, useEffect, useState } from "react"
 import { FolderCheck, Trash2 } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { DeleteSubprojectResult } from "../bindings/DeleteSubprojectResult"
 import type { DeleteSubprojectTasks } from "../bindings/DeleteSubprojectTasks"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useDeleteSubproject, useSubprojectDeletePreview } from "../queries"
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
 import { useToast } from "../toast"
 import { SubprojectCombobox } from "./SubprojectControls"
+import { Dialog } from "./Dialog"
 
 type TaskHandlingChoice = "clear" | "move" | "delete"
 
@@ -30,6 +30,7 @@ export function DeleteSubprojectDialog({
   onClose: () => void
   onDeleted?: (result: DeleteSubprojectResult) => void
 }) {
+  const formId = useId()
   const { data: preview, isLoading, isError, error: previewError } = useSubprojectDeletePreview(
     project.uid,
     subproject.id,
@@ -114,34 +115,41 @@ export function DeleteSubprojectDialog({
   }
 
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      role="presentation"
-      onClick={onClose}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
+    <Dialog
+      title={strings.deleteSubprojectDialog.title}
+      subtitle={`${project.name} · ${subproject.name}`}
+      size="sm"
+      onClose={onClose}
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button
+            onClick={onClose}
+            variant="boxless"
+          >
+            {strings.actions.cancel}
+          </Button>
+          <Button
+            type="submit"
+              form={formId}
+            disabled={!canSubmit}
+            variant="danger"
+          >
+            {willDeleteTasks
+              ? strings.deleteSubprojectDialog.confirmDeleteWithTasks
+              : strings.deleteSubprojectDialog.confirmDelete}
+          </Button>
+        </>
+      }
     >
-      <motion.form
-        {...MODAL_PANEL_MOTION}
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.deleteSubprojectDialog.title}
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => {
-          event.preventDefault()
-          handleConfirm()
-        }}
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
-      >
-        <header className="flex flex-col gap-1 border-b border-line px-5 py-4">
-          <h2 className="text-sm font-semibold text-fg">
-            {strings.deleteSubprojectDialog.title}
-          </h2>
-          <p className="truncate text-xs text-fg-secondary">
-            {project.name} · {subproject.name}
-          </p>
-        </header>
-
-        <div className="flex flex-col gap-3 px-5 py-4 text-xs text-fg">
+      <form
+          id={formId}
+          onSubmit={(event) => {
+            event.preventDefault()
+            handleConfirm()
+          }}
+        >
+          <div className="flex flex-col gap-3 text-xs text-fg">
           {isLoading ? (
             <p className="text-fg-secondary">{strings.deleteSubprojectDialog.loading}</p>
           ) : isError ? (
@@ -221,7 +229,6 @@ export function DeleteSubprojectDialog({
                         ariaLabel={strings.deleteSubprojectDialog.optionMoveTargetLabel}
                         placeholder={strings.subprojects.searchPlaceholder}
                         clearable={false}
-                        inputClassName="h-7 rounded border border-line bg-bg text-xs text-fg"
                       />
                     ) : null}
                   </span>
@@ -288,26 +295,7 @@ export function DeleteSubprojectDialog({
             </p>
           ) : null}
         </div>
-
-        <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
-          >
-            {strings.actions.cancel}
-          </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="h-8 rounded-lg bg-danger-fill px-3.5 text-xs font-medium text-on-danger transition-colors hover:bg-danger-fill-hover disabled:opacity-50"
-          >
-            {willDeleteTasks
-              ? strings.deleteSubprojectDialog.confirmDeleteWithTasks
-              : strings.deleteSubprojectDialog.confirmDelete}
-          </button>
-        </footer>
-      </motion.form>
-    </motion.div>
+        </form>
+    </Dialog>
   )
 }

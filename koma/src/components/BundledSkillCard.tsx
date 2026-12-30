@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, LoaderCircle } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError, openSkillBackup } from "../api"
 import type { BundledSkillId } from "../bindings/BundledSkillId"
 import type { BundledSkillInfo } from "../bindings/BundledSkillInfo"
@@ -20,9 +21,6 @@ import { useToast } from "../toast"
 import { AgentNotesEditor } from "./AgentNotesEditor"
 import { LineDiffView } from "./LineDiffView"
 import { SegmentedControl } from "./SegmentedControl"
-
-const secondaryButtonClass =
-  "inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
 function SkillEntryRow({
   target,
@@ -88,7 +86,7 @@ function SkillEntryRow({
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-medium text-fg">{info.label}</span>
           <span
-            className={`text-[11px] ${
+            className={`text-xs ${
               upToDate ? "text-success" : outdated ? "text-warning" : "text-fg-muted"
             }`}
           >
@@ -96,44 +94,41 @@ function SkillEntryRow({
           </span>
         </span>
         <span className="flex items-center gap-1.5">
-          <button
-            type="button"
+          <Button
             onClick={() => setShowPreview((open) => !open)}
-            className={secondaryButtonClass}
+            size="sm"
           >
             {showPreview ? strings.onboarding.hideSection : previewLabel}
-          </button>
+          </Button>
           {hasBackup ? (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setShowDetails((open) => !open)
                 setConfirmingRestore(false)
               }}
-              className={secondaryButtonClass}
+              size="sm"
             >
               {strings.agentsMd.details}
-            </button>
+            </Button>
           ) : null}
           {!upToDate ? (
-            <button
-              type="button"
+            <Button
               disabled={installSkill.isPending}
               onClick={() => void handleInstall()}
-              className="relative inline-flex h-7 items-center rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
+              size="sm"
             >
               <span className={isPending ? "invisible" : undefined}>{actionLabel}</span>
               {isPending ? (
                 <LoaderCircle className="absolute inset-0 m-auto size-3.5 animate-spin" aria-hidden="true" />
               ) : null}
-            </button>
+            </Button>
           ) : null}
         </span>
       </div>
 
-      <p className="text-[11px] text-fg-secondary">{info.summary}</p>
-      <p className="truncate font-mono text-[11px] text-fg-muted">{entry.path}</p>
-      {entry.error ? <p className="text-[11px] text-danger">{entry.error}</p> : null}
+      <p className="text-xs text-fg-secondary">{info.summary}</p>
+      <p className="truncate font-mono text-xs text-fg-muted">{entry.path}</p>
+      {entry.error ? <p className="text-xs text-danger">{entry.error}</p> : null}
 
       {showPreview ? (
         outdated && entry.current_content !== undefined ? (
@@ -152,34 +147,32 @@ function SkillEntryRow({
             <span className="font-mono text-fg-muted">{entry.backup_path}</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 void openSkillBackup(target, entry.skill_id).catch((error) =>
                   reportError(strings.agentsMd.openFailedTitle, error),
                 )
               }}
-              className={secondaryButtonClass}
+              size="sm"
             >
               {strings.agentsMd.openBackup}
-            </button>
+            </Button>
             {confirmingRestore ? (
-              <button
-                type="button"
+              <Button
                 disabled={restoreBackup.isPending}
                 onClick={() => void handleRestore()}
-                className="inline-flex h-7 items-center rounded-lg border border-warning-border bg-warning-soft px-2.5 text-xs font-medium text-warning"
+                className="koma-warning-action"
+                size="sm"
               >
                 {strings.skills.confirmRestore}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
                 onClick={() => setConfirmingRestore(true)}
-                className={secondaryButtonClass}
+                size="sm"
               >
                 {strings.agentsMd.restoreBackup}
-              </button>
+              </Button>
             )}
           </span>
         </div>
@@ -269,37 +262,35 @@ function SkillTargetRow({
           )}
           <span className="text-xs font-medium text-fg">{status.label}</span>
           {status.detected ? (
-            <span className="rounded bg-input px-1.5 py-0.5 text-[10px] font-medium text-fg-secondary">
+            <span className="rounded bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary">
               {strings.skills.detected}
             </span>
           ) : null}
-          <span className={`tabular-nums text-[11px] ${badge.toneClass}`}>{badge.text}</span>
+          <span className={`tabular-nums text-xs ${badge.toneClass}`}>{badge.text}</span>
         </button>
         <span className="flex items-center gap-1.5">
-          <button
-            type="button"
+          <Button
             onClick={() => setExpanded((open) => !open)}
-            className={secondaryButtonClass}
+            size="sm"
           >
             {expanded ? strings.skills.hideSkills : strings.skills.showSkills}
-          </button>
+          </Button>
           {!allUpToDate ? (
-            <button
-              type="button"
+            <Button
               disabled={installSkill.isPending}
               onClick={() => void handleInstallSuite()}
-              className="relative inline-flex h-7 items-center rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
+              size="sm"
             >
               <span className={suitePending ? "invisible" : undefined}>{actionLabel}</span>
               {suitePending ? (
                 <LoaderCircle className="absolute inset-0 m-auto size-3.5 animate-spin" aria-hidden="true" />
               ) : null}
-            </button>
+            </Button>
           ) : null}
         </span>
       </div>
 
-      <p className="truncate pl-5 font-mono text-[11px] text-fg-muted">{status.skills_dir}</p>
+      <p className="truncate pl-5 font-mono text-xs text-fg-muted">{status.skills_dir}</p>
 
       {expanded ? (
         <ul className="flex flex-col gap-1.5 border-t border-line pt-2">
@@ -396,14 +387,12 @@ export function BundledSkillCard({ compact = false }: { compact?: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-fg-secondary">{strings.skills.heading}</p>
-          <p className="mt-0.5 text-[11px] text-fg-muted">{strings.skills.hint}</p>
+          <p className="mt-0.5 text-xs text-fg-muted">{strings.skills.hint}</p>
         </div>
         {outdatedCount > 0 ? (
-          <button
-            type="button"
+          <Button
             disabled={updateAll.isPending}
             onClick={() => void handleUpdateAll()}
-            className="relative inline-flex h-8 items-center rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
           >
             <span className={updateAll.isPending ? "invisible" : undefined}>
               {strings.skills.updateAll}
@@ -411,7 +400,7 @@ export function BundledSkillCard({ compact = false }: { compact?: boolean }) {
             {updateAll.isPending ? (
               <LoaderCircle className="absolute inset-0 m-auto size-4 animate-spin" aria-hidden="true" />
             ) : null}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -465,7 +454,7 @@ export function BundledSkillCard({ compact = false }: { compact?: boolean }) {
           />
           <span className="flex flex-col">
             <span className="font-medium">{strings.skills.autoRefresh}</span>
-            <span className="text-[11px] text-fg-secondary">{strings.skills.autoRefreshHint}</span>
+            <span className="text-xs text-fg-secondary">{strings.skills.autoRefreshHint}</span>
           </span>
         </label>
       ) : null}

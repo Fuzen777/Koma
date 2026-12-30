@@ -1,4 +1,4 @@
-export const SIDEBAR_DEFAULT_WIDTH = 240
+export const SIDEBAR_DEFAULT_WIDTH = 272
 export const SIDEBAR_MIN_WIDTH = 180
 export const SIDEBAR_MAX_WIDTH = 420
 export const SIDEBAR_MAX_VIEWPORT_RATIO = 0.45

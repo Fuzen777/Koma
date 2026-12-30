@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { Archive, RotateCcw, Search } from "lucide-react"
+import { Button, Select, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -20,6 +21,7 @@ import {
   selectArchiveTasks,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { EmptyState } from "../components/EmptyState"
 
 type ArchiveSortMode = "closed" | "priority" | "id" | "title"
 
@@ -121,71 +123,59 @@ export function ArchiveView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
+          <Input
               ref={searchInputRef}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={strings.archive.searchPlaceholder}
-              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+              wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
             />
-          </div>
 
-          <select
-            aria-label={strings.list.columns.type}
+          <Select
+            className="w-auto!"
+            ariaLabel={strings.list.columns.type}
             value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-          >
-            <option value="">{strings.list.allTypes}</option>
-            {project.config.types.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: strings.list.allTypes },
+              ...project.config.types.map((item) => ({ value: item.id, label: item.label })),
+            ]}
+            onChange={(next) => setTypeFilter(next)}
+          />
 
-          <select
-            aria-label={strings.list.columns.labels}
+          <Select
+            className="w-auto!"
+            ariaLabel={strings.list.columns.labels}
             value={labelFilter}
-            onChange={(event) => setLabelFilter(event.target.value)}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-          >
-            <option value="">{strings.list.allLabels}</option>
-            {project.config.labels
-              .filter((label) => isOfferedLabel(label.id, []))
-              .map((label) => (
-                <option key={label.id} value={label.id}>
-                  {label.label}
-                </option>
-              ))}
-          </select>
+            options={[
+              { value: "", label: strings.list.allLabels },
+              ...project.config.labels
+                .filter((label) => isOfferedLabel(label.id, [])).map((label) => ({ value: label.id, label: label.label })),
+            ]}
+            onChange={(next) => setLabelFilter(next)}
+          />
 
-          <select
-            aria-label={strings.archive.sortLabel}
+          <Select
+            className="w-auto!"
+            ariaLabel={strings.archive.sortLabel}
             value={sortMode}
-            onChange={(event) => setSortMode(event.target.value as ArchiveSortMode)}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-          >
-            <option value="closed">{strings.archive.sortClosedNewest}</option>
-            <option value="priority">{strings.archive.sortPriorityHigh}</option>
-            <option value="id">{strings.archive.sortIdAsc}</option>
-            <option value="title">{strings.archive.sortTitleAsc}</option>
-          </select>
+            options={[
+              { value: "closed", label: strings.archive.sortClosedNewest },
+              { value: "priority", label: strings.archive.sortPriorityHigh },
+              { value: "id", label: strings.archive.sortIdAsc },
+              { value: "title", label: strings.archive.sortTitleAsc },
+            ]}
+            onChange={(next) => setSortMode(next as ArchiveSortMode)}
+          />
         </div>
       </div>
 
       {archivedTasks.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <Archive className="size-8 text-fg-muted" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-fg">{strings.archive.emptyTitle}</h3>
-          <p className="text-xs text-fg-secondary">{strings.archive.emptyBody}</p>
-        </div>
+        <EmptyState
+          icon={Archive}
+          title={strings.archive.emptyTitle}
+          description={strings.archive.emptyBody}
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {archivedTasks.map((rec) => (
@@ -238,17 +228,16 @@ export function ArchiveView({
                   {formatShortDate(rec.task.closed_at ?? rec.task.updated_at)}
                 </span>
                 {reopenStatusId ? (
-                  <button
-                    type="button"
+                  <Button
                     onClick={(event) => {
                       event.stopPropagation()
                       handleReopen(rec)
                     }}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg"
+                    size="sm"
                   >
                     <RotateCcw className="size-3" aria-hidden="true" />
                     <span>{strings.actions.reopenTask}</span>
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </TaskReference>

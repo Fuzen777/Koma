@@ -4,6 +4,7 @@ import { detectGithubRepo, formatApiError, ghStatus, githubSync } from "../api"
 import type { GithubSettings as GithubSettingsValue } from "../bindings/GithubSettings"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { useQueryClient } from "@tanstack/react-query"
+import { Button, ToggleSwitch } from "@fuzen/ui/react"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { CommitTextInput } from "./CommitTextInput"
@@ -58,18 +59,15 @@ export function GithubSettings({
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+      <h3 className="text-xs font-semibold text-fg-secondary">
         {strings.github.heading}
       </h3>
       <p className="text-xs text-fg-muted">{strings.github.hint}</p>
-      <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-        <input
-          type="checkbox"
-          checked={Boolean(github)}
-          onChange={(event) => void enable(event.target.checked)}
-        />
-        <span>{strings.github.enable}</span>
-      </label>
+      <ToggleSwitch
+        checked={Boolean(github)}
+        label={strings.github.enable}
+        onChange={(checked) => void enable(checked)}
+      />
       {github ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
@@ -79,7 +77,7 @@ export function GithubSettings({
               placeholder="owner/name"
               allowEmpty={false}
               onCommit={(repo) => onSave({ ...github, repo })}
-              className="h-8 w-64 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:text-fg-muted"
+              wrapperClassName="w-64" className="font-mono"
             />
           </label>
           <SegmentedControl
@@ -91,15 +89,13 @@ export function GithubSettings({
             value={github.auto ? "auto" : "manual"}
             onChange={(mode) => onSave({ ...github, auto: mode === "auto" })}
           />
-          <button
-            type="button"
+          <Button
             disabled={syncing || !github.repo}
             onClick={() => void syncNow()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{strings.github.syncNow}</span>
-          </button>
+          </Button>
         </div>
       ) : null}
       {message ? <p className="text-xs text-danger">{message}</p> : null}

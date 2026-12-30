@@ -100,15 +100,15 @@ export function PrioritySlider({
             return (
               <button
                 key={step}
+                type="button"
                 ref={(el) => {
                   buttonRefs.current[step - 1] = el
                 }}
-                type="button"
                 tabIndex={stepTabIndex(step, safeValue)}
                 disabled={disabled}
                 aria-pressed={isExact}
                 aria-label={`${strings.prioritySlider.stepPrefix} ${step}`}
-                title={`${strings.prioritySlider.stepPrefix} ${step} / 10`}
+                data-tooltip={`${strings.prioritySlider.stepPrefix} ${step} / 10`}
                 onClick={() => selectStep(step)}
                 onPointerEnter={() => setHoveredStep(step)}
                 data-filled={isFilled}
@@ -116,7 +116,7 @@ export function PrioritySlider({
                 data-selected={previewStep === null && isExact}
                 data-pulse={pulsePhase ?? undefined}
                 style={stepStyle}
-                className="koma-priority-step tabular-nums flex h-7 items-center justify-center rounded border border-line bg-input text-xs font-medium text-fg-muted hover:text-fg disabled:opacity-50"
+                className="koma-priority-step tabular-nums flex h-[26px] items-center justify-center rounded border border-line bg-input text-xs font-medium text-fg-muted hover:text-fg disabled:opacity-50"
               >
                 {step}
               </button>
@@ -126,7 +126,7 @@ export function PrioritySlider({
         <PriorityBadge priority={safeValue} />
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-fg-muted">
+      <div className="flex items-center justify-between text-xs text-fg-muted">
         <span>{strings.prioritySlider.lowest}</span>
         <span>{strings.prioritySlider.highest}</span>
       </div>

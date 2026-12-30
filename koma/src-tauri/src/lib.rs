@@ -21,7 +21,7 @@ use koma_core::config::{
 };
 use koma_core::db::Database;
 use koma_core::engine::Engine;
-use koma_core::model::{BackdropMode, UpdateMode};
+use koma_core::model::UpdateMode;
 use koma_core::watcher::WorkspaceWatcher;
 use tauri::utils::config::AppDirectoriesOverride;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, WindowEvent};
@@ -249,6 +249,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        .plugin(tauri_plugin_fuzen_backdrop::init())
         // Shared desktop notification overlay coordinated across Fuzen apps.
         .plugin(
             tauri_plugin_fuzen_notifications::Builder::new()
@@ -359,10 +360,8 @@ pub fn run() {
                 .expect("tauri.conf.json defines the main window");
             let settings = engine.get_settings()?;
             commands::apply_theme(&window, settings.theme);
-            let applied = commands::apply_backdrop(&window, BackdropMode::Off, settings.backdrop);
             notifications::sync_notification_config(app.handle(), &settings);
 
-            app.manage(commands::Backdrop(Mutex::new(applied)));
             app.manage(commands::PendingStartupSignals(Mutex::new(startup_signals)));
             let timer_engine = Arc::clone(&engine);
             let timer_app = app.handle().clone();
@@ -406,7 +405,6 @@ pub fn run() {
             commands::save_update_mode,
             commands::open_data_folder,
             commands::move_data_location,
-            commands::effective_backdrop,
             commands::is_dev_build,
             commands::reveal_startup_window,
             commands::get_settings,

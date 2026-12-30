@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { AlertTriangle, ArrowLeft, Link2 } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -56,14 +57,15 @@ export function ProjectSettingsView({
   }, [section, projectUid])
 
   const backLink = (
-    <button
-      type="button"
+    <Button
+ className="self-start"
       onClick={onBack}
-      className="inline-flex h-7 w-fit items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+      variant="ghost"
+      size="sm"
     >
       <ArrowLeft className="size-3.5" aria-hidden="true" />
       <span>{strings.projectsPage.backToProjects}</span>
-    </button>
+    </Button>
   )
 
   if (!project) {
@@ -286,7 +288,7 @@ export function ProjectSettingsView({
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
               {!project.path_exists ? (
-                <span className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                <span className="inline-flex items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
                   <AlertTriangle className="size-3" aria-hidden="true" />
                   <span>{strings.projectsPage.missingFolderBadge}</span>
                 </span>
@@ -297,33 +299,27 @@ export function ProjectSettingsView({
               <p className="mt-1 text-xs text-warning">{strings.projectsPage.missingFolderHint}</p>
             ) : null}
           </div>
-          <button
-            type="button"
+          <Button
             disabled={relinkProjectPath.isPending}
             onClick={() => void handleRelinkFolder()}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover disabled:opacity-50"
+            className="shrink-0"
           >
             <Link2 className="size-3.5" aria-hidden="true" />
             <span>{strings.projectsPage.relinkFolder}</span>
-          </button>
+          </Button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
           <p className="text-xs text-fg-muted">{strings.settings.unregisterNote}</p>
-          <button
-            type="button"
+          <Button
             onClick={() => void handleUnregister()}
             onBlur={() => setConfirmingUnregister(false)}
             disabled={removeProject.isPending}
-            className={`h-8 shrink-0 rounded-lg border px-3 text-xs font-medium transition-colors ${
-              confirmingUnregister
-                ? "border-danger-border bg-danger-fill text-on-danger"
-                : "border-line bg-input text-fg-secondary hover:border-danger-border hover:text-danger"
-            }`}
+            className="shrink-0" variant={confirmingUnregister ? "danger" : "secondary"}
           >
             {confirmingUnregister
               ? strings.settings.confirmUnregister
               : strings.settings.unregisterProject}
-          </button>
+          </Button>
         </div>
       </section>
     </div>

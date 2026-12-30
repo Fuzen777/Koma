@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { Eye, GripVertical } from "lucide-react"
+import { Button, Select, Input } from "@fuzen/ui/react"
 import type { StatusGroup } from "../bindings/StatusGroup"
 import type { TaxonomyKind } from "../bindings/TaxonomyKind"
 import { strings } from "../strings"
@@ -53,8 +54,8 @@ function TierBadge({ tier }: { tier: TaxonomyTier | undefined }) {
   }
   return (
     <span
-      title={strings.taxonomy.tierHints[tier]}
-      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+      data-tooltip={strings.taxonomy.tierHints[tier]}
+      className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
         tier === "project"
           ? "border border-line-strong bg-input text-fg-secondary"
           : "bg-card text-fg-muted"
@@ -78,15 +79,16 @@ function SortableRow({
   return (
     <div {...rowProps} className={`${className} ${isDragging ? "shadow-lg" : ""}`}>
       {row.canDrag ? (
-        <button
-          type="button"
+        <Button
           {...handleProps}
           aria-label={`${strings.projectOrder.dragHandle}: ${row.label}`}
-          title={strings.projectOrder.dragHandle}
-          className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+          tooltip={strings.projectOrder.dragHandle}
+          className="shrink-0 cursor-grab"
+          variant="ghost"
+          size="icon-sm"
         >
           <GripVertical className="size-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       ) : (
         <span className="size-6 shrink-0" aria-hidden="true" />
       )}
@@ -138,7 +140,7 @@ function RowLabel({ kind, row, actions }: { kind: TaxonomyKind; row: TaxonomyRow
       value={row.label}
       allowEmpty={false}
       onCommit={(label) => actions.onRename(kind, row.id, label)}
-      className="h-7 min-w-28 flex-1 rounded border border-line bg-input px-2 text-xs text-fg"
+      size="sm" wrapperClassName="min-w-28 flex-1"
     />
   ) : (
     <span className="min-w-28 flex-1 truncate px-2 text-xs text-fg">{row.label}</span>
@@ -159,13 +161,13 @@ function HiddenItems({
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-fg-muted">{strings.taxonomy.hiddenLabel}</span>
+      <span className="text-xs text-fg-muted">{strings.taxonomy.hiddenLabel}</span>
       {rows.map((row) => (
         <button
           key={row.id}
           type="button"
           onClick={() => actions.onShow(kind, row.id)}
-          title={strings.taxonomy.showItem}
+          data-tooltip={strings.taxonomy.showItem}
           className="inline-flex h-6 items-center gap-1 rounded border border-dashed border-line px-2 text-[11px] text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
         >
           <Eye className="size-3" aria-hidden="true" />
@@ -197,27 +199,24 @@ function AddItem({
   }
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      <input
-        type="text"
+      <Input
         value={label}
         onChange={(event) => setLabel(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && submit()}
         placeholder={placeholder}
-        className="h-7 min-w-32 flex-1 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+        size="sm" wrapperClassName="min-w-32 flex-1"
       />
       {kind === "status" ? (
-        <select
+        <Select
+          className="w-auto!"
+          ariaLabel={strings.settings.statusGroupHeader}
           value={group}
-          aria-label={strings.settings.statusGroupHeader}
-          onChange={(event) => setGroup(event.target.value as StatusGroup)}
-          className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
-        >
-          {STATUS_GROUPS.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
+          size="sm"
+          options={[
+            ...STATUS_GROUPS.map((g) => ({ value: g, label: g })),
+          ]}
+          onChange={(next) => setGroup(next as StatusGroup)}
+        />
       ) : null}
       <ExpandingIconButton
         actionId="addItem"
@@ -269,8 +268,8 @@ export function TaxonomyEditor({
             {kind === "label" && row.ephemeral ? (
               <>
                 <span
-                  title={strings.taxonomy.ephemeralBadgeHint}
-                  className="shrink-0 rounded border border-dashed border-line px-1.5 py-0.5 text-[10px] font-medium text-fg-muted"
+                  data-tooltip={strings.taxonomy.ephemeralBadgeHint}
+                  className="shrink-0 rounded border border-dashed border-line px-1.5 py-0.5 text-[11px] font-medium text-fg-muted"
                 >
                   {strings.taxonomy.ephemeralBadge}
                 </span>
@@ -297,7 +296,7 @@ export function TaxonomyEditor({
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+        <h3 className="text-xs font-semibold text-fg-secondary">
           {strings.settings.statusesHeading}
         </h3>
         <div className="flex flex-col gap-1.5">
@@ -320,24 +319,21 @@ export function TaxonomyEditor({
                   lockedHint={rowLockedHint(row)}
                   onChange={(color) => actions.onChangeColor("status", row.id, color)}
                 />
-                <span className="w-28 truncate font-mono text-[11px] text-fg-muted">{row.id}</span>
+                <span className="w-28 truncate font-mono text-xs text-fg-muted">{row.id}</span>
                 <RowLabel kind="status" row={row} actions={actions} />
                 <TierBadge tier={row.tier} />
-                <select
-                  aria-label={strings.settings.statusGroupHeader}
+                <Select
+                  className="w-auto!"
+                  ariaLabel={strings.settings.statusGroupHeader}
                   value={row.group}
                   disabled={!row.canChangeGroup}
-                  onChange={(event) =>
-                    actions.onChangeGroup(row.id, event.target.value as StatusGroup)
-                  }
-                  className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary disabled:opacity-60"
-                >
-                  {STATUS_GROUPS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
+                  size="sm"
+                  options={[
+                    ...STATUS_GROUPS.map((g) => ({ value: g, label: g })),
+                  ]}
+                  onChange={(next) =>
+                    actions.onChangeGroup(row.id, next as StatusGroup)}
+                />
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
                   <input
                     type="checkbox"
@@ -362,7 +358,7 @@ export function TaxonomyEditor({
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          <h3 className="text-xs font-semibold text-fg-secondary">
             {strings.settings.typesHeading}
           </h3>
           {simpleList("type")}
@@ -374,7 +370,7 @@ export function TaxonomyEditor({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+          <h3 className="text-xs font-semibold text-fg-secondary">
             {strings.settings.labelsHeading}
           </h3>
           {simpleList("label")}

@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react"
+import { Button, Select, NumberStepper } from "@fuzen/ui/react"
 import type { CommandCenterSection } from "../bindings/CommandCenterSection"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SortKey } from "../bindings/SortKey"
@@ -62,10 +63,10 @@ export function CommandCenterSectionEditor({
     <div className="flex flex-col gap-3 border-t border-line pt-3">
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.statusGroupsLabel}
           </span>
-          <span className="text-[11px] text-fg-muted">
+          <span className="text-xs text-fg-muted">
             {strings.commandCenter.allOpenGroupsHint}
           </span>
         </div>
@@ -73,19 +74,14 @@ export function CommandCenterSectionEditor({
           {ALL_STATUS_GROUPS.map((group) => {
             const active = selectedGroups.includes(group)
             return (
-              <button
+              <Button
                 key={group}
-                type="button"
-                aria-pressed={active}
                 onClick={() => toggleGroup(group)}
-                className={`h-6 rounded-md border px-2 text-[11px] font-medium transition-colors ${
-                  active
-                    ? "border-accent-border bg-accent-soft text-accent"
-                    : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                }`}
+                size="sm"
+                active={active}
               >
                 {strings.statuses[group]}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -93,174 +89,144 @@ export function CommandCenterSectionEditor({
 
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.taskTypeLabel}
           </span>
-          <select
+          <Select
             value={section.task_type ?? ""}
-            onChange={(event) =>
-              onChange({ ...section, task_type: event.target.value || undefined })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-          >
-            <option value="">{strings.commandCenter.anyType}</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            options={[
+              { value: "", label: strings.commandCenter.anyType },
+              ...types.map((t) => ({ value: t.id, label: t.label })),
+            ]}
+            onChange={(next) =>
+              onChange({ ...section, task_type: next || undefined })}
+          />
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.labelFilterLabel}
           </span>
-          <select
+          <Select
             value={section.label ?? ""}
-            onChange={(event) =>
-              onChange({ ...section, label: event.target.value || undefined })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-          >
-            <option value="">{strings.commandCenter.anyLabel}</option>
-            {labels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            options={[
+              { value: "", label: strings.commandCenter.anyLabel },
+              ...labels.map((l) => ({ value: l.id, label: l.label })),
+            ]}
+            onChange={(next) =>
+              onChange({ ...section, label: next || undefined })}
+          />
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.projectFilterLabel}
           </span>
-          <select
+          <Select
             value={section.project_uid ?? ""}
-            onChange={(event) =>
-              onChange({ ...section, project_uid: event.target.value || undefined })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-          >
-            <option value="">{strings.commandCenter.allVisibleProjects}</option>
-            {projects.map((p) => (
-              <option key={p.uid} value={p.uid}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            options={[
+              { value: "", label: strings.commandCenter.allVisibleProjects },
+              ...projects.map((p) => ({ value: p.uid, label: p.name })),
+            ]}
+            onChange={(next) =>
+              onChange({ ...section, project_uid: next || undefined })}
+          />
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.minPriorityLabel}
           </span>
-          <select
-            value={section.min_priority ?? ""}
-            onChange={(event) => {
-              const next = parseOptionalInt(event.target.value)
-              onChange({ ...section, min_priority: next })
-            }}
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-          >
-            <option value="">{strings.commandCenter.anyPriority}</option>
-            {PRIORITY_LEVELS.map((p) => (
-              <option key={p} value={p}>
-                {strings.list.minPriorityPrefix} {p}
-                {strings.list.minPrioritySuffix}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={section.min_priority?.toString() ?? ""}
+            size="sm"
+            options={[
+              { value: "", label: strings.commandCenter.anyPriority },
+              ...PRIORITY_LEVELS.map((p) => ({ value: String(p), label: `${strings.list.minPriorityPrefix} ${p}${strings.list.minPrioritySuffix}` })),
+            ]}
+            onChange={(next) => onChange({ ...section, min_priority: parseOptionalInt(next) })}
+          />
         </label>
 
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.sortLabel}
           </span>
           <div className="flex items-center gap-1">
-            <select
-              aria-label={strings.commandCenter.sortLabel}
+            <Select
+              ariaLabel={strings.commandCenter.sortLabel}
               value={sort.key}
-              onChange={(event) => {
-                const key = event.target.value as SortKey
+              size="sm"
+              className="min-w-0 flex-1"
+              options={[
+                ...COMMAND_CENTER_SORT_KEYS.map((key) => ({ value: key, label: strings.sort.keys[key] })),
+              ]}
+              onChange={(next) => {
+                const key = next as SortKey
                 updateSort({ key, descending: defaultDescending(key) })
               }}
-              className="h-7 min-w-0 flex-1 rounded border border-line bg-input px-2 text-xs text-fg"
-            >
-              {COMMAND_CENTER_SORT_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {strings.sort.keys[key]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
+            />
+            <Button
               disabled={isManual}
               aria-label={sort.descending ? strings.sort.descending : strings.sort.ascending}
-              title={sort.descending ? strings.sort.descending : strings.sort.ascending}
+              tooltip={sort.descending ? strings.sort.descending : strings.sort.ascending}
               onClick={() => updateSort({ descending: !sort.descending })}
-              className="flex size-7 shrink-0 items-center justify-center rounded border border-line bg-input text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+              className="shrink-0"
+              size="icon-sm"
             >
               {sort.descending ? (
                 <ArrowDown className="size-3.5" aria-hidden="true" />
               ) : (
                 <ArrowUp className="size-3.5" aria-hidden="true" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.staleDaysLabel}
           </span>
-          <input
-            type="number"
-            min={1}
+          <NumberStepper
+            size="sm"
+            min={0}
             max={3650}
-            value={section.stale_days ?? ""}
-            placeholder={strings.commandCenter.offPlaceholder}
-            onChange={(event) =>
-              onChange({ ...section, stale_days: parseOptionalInt(event.target.value) })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg placeholder:text-fg-muted"
+            value={section.stale_days ?? 0}
+            zeroLabel={strings.commandCenter.offPlaceholder}
+            onChange={(next) => onChange({ ...section, stale_days: next || undefined })}
           />
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.recentDoneDaysLabel}
           </span>
-          <input
-            type="number"
-            min={1}
+          <NumberStepper
+            size="sm"
+            min={0}
             max={3650}
-            value={section.recent_done_days ?? ""}
-            placeholder={strings.commandCenter.offPlaceholder}
-            onChange={(event) =>
-              onChange({ ...section, recent_done_days: parseOptionalInt(event.target.value) })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg placeholder:text-fg-muted"
+            value={section.recent_done_days ?? 0}
+            zeroLabel={strings.commandCenter.offPlaceholder}
+            onChange={(next) => onChange({ ...section, recent_done_days: next || undefined })}
           />
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-secondary">
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.commandCenter.rowLimitLabel}
           </span>
-          <input
-            type="number"
-            min={1}
+          <NumberStepper
+            size="sm"
+            min={0}
             max={100}
-            value={section.limit ?? ""}
-            placeholder={String(DEFAULT_SECTION_LIMIT)}
-            onChange={(event) =>
-              onChange({ ...section, limit: parseOptionalInt(event.target.value) })
-            }
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg placeholder:text-fg-muted"
+            value={section.limit ?? 0}
+            zeroLabel={String(DEFAULT_SECTION_LIMIT)}
+            onChange={(next) => onChange({ ...section, limit: next || undefined })}
           />
-        </label>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
@@ -271,7 +237,7 @@ export function CommandCenterSectionEditor({
             onChange={(event) =>
               onChange({ ...section, unblocked_only: event.target.checked })
             }
-            className="size-3.5 rounded border-line accent-accent"
+            className="size-3.5 rounded border-line accent-accent-fill"
           />
           <span>{strings.commandCenter.unblockedOnlyLabel}</span>
         </label>
@@ -282,7 +248,7 @@ export function CommandCenterSectionEditor({
             disabled={isManual}
             checked={sort.ready_first && !isManual}
             onChange={(event) => updateSort({ ready_first: event.target.checked })}
-            className="size-3.5 rounded border-line accent-accent disabled:opacity-40"
+            className="size-3.5 rounded border-line accent-accent-fill disabled:opacity-40"
           />
           <span className={isManual ? "opacity-40" : ""}>{strings.sort.readyFirst}</span>
         </label>

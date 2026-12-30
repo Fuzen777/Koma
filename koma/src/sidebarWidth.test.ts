@@ -32,7 +32,7 @@ describe("sidebarWidth", () => {
 
   it("falls back safely on non-finite values", () => {
     expect(clampSidebarWidth(Number.NaN)).toBe(SIDEBAR_DEFAULT_WIDTH)
-    expect(clampSidebarWidth(Number.POSITIVE_INFINITY, 600)).toBe(SIDEBAR_DEFAULT_WIDTH)
+    expect(clampSidebarWidth(Number.POSITIVE_INFINITY, 1000)).toBe(SIDEBAR_DEFAULT_WIDTH)
     expect(clampSidebarWidth(Number.NaN, 300)).toBe(SIDEBAR_MIN_WIDTH)
   })
 })

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 import { Archive, ArchiveRestore, Trash2 } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { isFileIcon } from "../projectIcons"
@@ -43,7 +44,7 @@ function SubprojectIconTrigger({
         type="button"
         aria-expanded={open}
         aria-label={`${strings.subprojects.chooseIcon}: ${subproject.name}`}
-        title={isMissing ? strings.projectIdentity.missingFileIcon : strings.subprojects.chooseIcon}
+        data-tooltip={isMissing ? strings.projectIdentity.missingFileIcon : strings.subprojects.chooseIcon}
         onClick={() => setOpen((prev) => !prev)}
         className={`flex size-7 items-center justify-center rounded border bg-input transition-colors hover:border-accent ${
           isMissing ? "border-warning-border" : "border-line"
@@ -112,7 +113,7 @@ export function SubprojectsEditor({
 
   return (
     <div id={SUBPROJECTS_SECTION_ID} className="flex scroll-mt-6 flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+      <h3 className="text-xs font-semibold text-fg-secondary">
         {strings.subprojects.heading}
       </h3>
       <p className="text-xs text-fg-muted">{strings.subprojects.hint}</p>
@@ -135,14 +136,14 @@ export function SubprojectsEditor({
                 value={sub.name}
                 allowEmpty={false}
                 onCommit={(name) => patchById(sub.id, { name })}
-                className="h-7 rounded border border-line bg-input px-2.5 text-xs text-fg"
+                size="sm"
               />
               <CommitTextInput
                 aria-label={strings.subprojects.folderPlaceholder}
                 placeholder={strings.subprojects.folderPlaceholder}
                 value={sub.folder ?? ""}
                 onCommit={(folder) => patchById(sub.id, { folder: folder || undefined })}
-                className="h-7 rounded border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted"
+                size="sm" className="font-mono"
               />
               <CommitTextInput
                 aria-label={strings.subprojects.descriptionPlaceholder}
@@ -151,39 +152,38 @@ export function SubprojectsEditor({
                 onCommit={(description) =>
                   patchById(sub.id, { description: description || undefined })
                 }
-                className="h-7 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+                size="sm"
               />
-              <button
-                type="button"
+              <Button
                 aria-label={`${strings.subprojects.archive} ${sub.name}`}
-                title={strings.subprojects.archive}
+                tooltip={strings.subprojects.archive}
                 onClick={() => onSetSubprojectArchived(sub, true)}
-                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                variant="ghost"
+                size="icon-sm"
               >
                 <Archive className="size-3" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 aria-label={`${strings.subprojects.delete} ${sub.name}`}
-                title={strings.subprojects.delete}
+                tooltip={strings.subprojects.delete}
                 onClick={() => onDeleteSubproject(sub)}
-                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+                variant="ghost"
+                size="icon-sm"
               >
                 <Trash2 className="size-3" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           ))}
         </div>
       ) : null}
 
       <div className="flex items-center gap-1.5">
-        <input
-          type="text"
+        <Input
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && handleAdd()}
           placeholder={strings.subprojects.newPlaceholder}
-          className="h-7 w-60 rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+          size="sm" wrapperClassName="w-60"
         />
         <ExpandingIconButton
           actionId="addItem"
@@ -197,7 +197,7 @@ export function SubprojectsEditor({
       {archived.length > 0 ? (
         <div className="mt-2 flex flex-col gap-2 border-t border-line pt-3">
           <div className="flex flex-col gap-0.5">
-            <h4 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
+            <h4 className="text-xs font-semibold text-fg-muted">
               {strings.subprojects.archivedHeading}
             </h4>
             <p className="text-xs text-fg-muted">{strings.subprojects.archivedHint}</p>
@@ -215,28 +215,27 @@ export function SubprojectsEditor({
                   muted
                 />
                 <span className="truncate text-xs font-medium text-fg-secondary">{sub.name}</span>
-                <span className="truncate font-mono text-[11px] text-fg-muted">
+                <span className="truncate font-mono text-xs text-fg-muted">
                   {sub.folder ?? ""}
                 </span>
                 <span className="truncate text-xs text-fg-muted">{sub.description ?? ""}</span>
-                <button
-                  type="button"
+                <Button
                   aria-label={`${strings.subprojects.unarchive} ${sub.name}`}
                   onClick={() => onSetSubprojectArchived(sub, false)}
-                  className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  size="sm"
                 >
                   <ArchiveRestore className="size-3" aria-hidden="true" />
                   <span>{strings.subprojects.unarchive}</span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   aria-label={`${strings.subprojects.delete} ${sub.name}`}
-                  title={strings.subprojects.delete}
+                  tooltip={strings.subprojects.delete}
                   onClick={() => onDeleteSubproject(sub)}
-                  className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+                  variant="ghost"
+                  size="icon-sm"
                 >
                   <Trash2 className="size-3" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

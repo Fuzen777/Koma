@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { ArrowRight, Inbox, Search } from "lucide-react"
+import { Button, Select, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -18,6 +19,7 @@ import {
   matchesTaskTextQuery,
 } from "../taskUtils"
 import { useToast } from "../toast"
+import { EmptyState } from "../components/EmptyState"
 
 interface ParkedViewProps {
   project: ProjectSummary
@@ -35,7 +37,7 @@ function DeferralSummary({ record }: { record: TaskRecord }) {
     return null
   }
   return (
-    <dl className="flex flex-col gap-0.5 text-[11px] leading-snug">
+    <dl className="flex flex-col gap-0.5 text-xs leading-snug">
       {note.whyDeferred ? (
         <div className="flex gap-1">
           <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.whyDeferredLabel}:</dt>
@@ -125,20 +127,14 @@ export function ParkedView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
+          <Input
               ref={searchInputRef}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={strings.parked.searchPlaceholder}
-              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+              wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
             />
-          </div>
 
           <ExpandingIconButton
             actionId="quickWin"
@@ -151,11 +147,11 @@ export function ParkedView({
       </div>
 
       {parkedTasks.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <Inbox className="size-8 text-fg-muted" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-fg">{strings.parked.emptyTitle}</h3>
-          <p className="text-xs text-fg-secondary">{strings.parked.emptyBody}</p>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title={strings.parked.emptyTitle}
+          description={strings.parked.emptyBody}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {parkedStatuses.map((statusDef) => {
@@ -191,38 +187,34 @@ export function ParkedView({
                         actions={
                           <>
                             {parkedStatuses.length > 1 ? (
-                              <select
-                                aria-label={strings.parked.moveToStatusLabel}
+                              <Select
+                                className="w-auto!"
+                                ariaLabel={strings.parked.moveToStatusLabel}
                                 value={item.task.status}
-                                onChange={(event) => moveTaskStatus(item, event.target.value)}
-                                className="h-6 rounded border border-line bg-input px-2 text-[11px] text-fg-secondary"
-                              >
-                                {parkedStatuses.map((opt) => (
-                                  <option key={opt.id} value={opt.id}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                                size="sm"
+                                options={[
+                                  ...parkedStatuses.map((opt) => ({ value: opt.id, label: opt.label })),
+                                ]}
+                                onChange={(next) => moveTaskStatus(item, next)}
+                              />
                             ) : null}
                             {triageStatusId ? (
-                              <button
-                                type="button"
+                              <Button
                                 onClick={() => moveTaskStatus(item, triageStatusId)}
-                                className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                                size="sm"
                               >
                                 <ArrowRight className="size-3" aria-hidden="true" />
                                 <span>{strings.actions.moveToTriage}</span>
-                              </button>
+                              </Button>
                             ) : null}
                             {pendingStatusId ? (
-                              <button
-                                type="button"
+                              <Button
                                 onClick={() => moveTaskStatus(item, pendingStatusId)}
-                                className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                                size="sm"
                               >
                                 <ArrowRight className="size-3" aria-hidden="true" />
                                 <span>{strings.actions.moveToPending}</span>
-                              </button>
+                              </Button>
                             ) : null}
                           </>
                         }

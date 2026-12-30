@@ -20,6 +20,7 @@ import {
   Strikethrough,
   Table2,
 } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { openExternalUrl } from "../api"
 import {
@@ -606,7 +607,7 @@ export function MarkdownEditor({
   return (
     <div className={`relative ${className}`}>
       <div
-        className={`overflow-hidden rounded-lg border bg-input transition-colors ${
+        className={`overflow-hidden rounded-lg border bg-bg transition-colors ${
           focused ? "border-line-strong" : "border-line"
         } ${disabled ? "opacity-55" : ""}`}
       >
@@ -619,67 +620,62 @@ export function MarkdownEditor({
             {activeToolbarItems.map((btn) => {
               const Icon = btn.icon
               return (
-                <button
+                <Button
                   key={btn.id}
-                  type="button"
                   tabIndex={-1}
-                  title={btn.hint}
+                  tooltip={btn.hint}
                   aria-label={btn.label}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => applyTransform(btn.transform)}
-                  className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                  variant="ghost"
+                  size="icon-sm"
                 >
                   <Icon className="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               )
             })}
             {preset === "changelog" ? (
               <>
                 <span aria-hidden="true" className="mx-1 h-4 border-l border-line" />
-                <button
-                  type="button"
+                <Button
                   tabIndex={-1}
-                  title={strings.markdown.toolbar.changelogEntryHint}
+                  tooltip={strings.markdown.toolbar.changelogEntryHint}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => applyTransform(insertChangelogEntry)}
-                  className="h-6 rounded border border-line bg-input px-1.5 font-mono text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  size="sm"
                 >
                   {strings.markdown.toolbar.changelogEntry}
-                </button>
+                </Button>
                 {CHANGELOG_CATEGORY_BUTTONS.map((cat) => (
-                  <button
+                  <Button
                     key={cat.id}
-                    type="button"
                     tabIndex={-1}
-                    title={strings.markdown.toolbar.insertCategoryHeading(cat.heading)}
+                    tooltip={strings.markdown.toolbar.insertCategoryHeading(cat.heading)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() =>
                       applyTransform((t, f, to) => insertChangelogCategory(t, f, to, cat.heading))
                     }
-                    className="h-6 rounded px-1.5 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                    variant="ghost"
+                    size="sm"
                   >
                     {cat.label}
-                  </button>
+                  </Button>
                 ))}
                 <span aria-hidden="true" className="mx-1 h-4 border-l border-line" />
-                <button
+                <Button
                   ref={iconButtonRef}
-                  type="button"
                   tabIndex={-1}
-                  title={strings.markdown.toolbar.insertIconHint}
+                  tooltip={strings.markdown.toolbar.insertIconHint}
                   aria-label={strings.markdown.toolbar.insertIcon}
                   aria-expanded={iconPickerOpen}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setIconPickerOpen((prev) => !prev)}
-                  className={`flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium transition-colors ${
-                    iconPickerOpen
-                      ? "bg-active text-fg"
-                      : "text-fg-muted hover:bg-input hover:text-fg"
-                  }`}
+                  size="sm"
+                  active={iconPickerOpen}
                 >
                   <Shapes className="size-3.5" aria-hidden="true" />
                   <span>{strings.changelog.iconLabel}</span>
-                </button>
+                </Button>
                 {iconPickerOpen ? (
                   <IconPicker
                     mode="changelog"
@@ -723,7 +719,7 @@ export function MarkdownEditor({
       {isPopupOpen ? (
         <div
           role="listbox"
-          className="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line-strong bg-bg/95 p-1 shadow-xl backdrop-blur-md"
+          className="fui-floating absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line bg-popup p-1 shadow-float"
         >
           {candidates.length === 0 ? (
             <p className="px-2.5 py-2 text-xs text-fg-muted">
@@ -745,7 +741,7 @@ export function MarkdownEditor({
                   role="presentation"
                   className="mx-2 my-1 flex items-center gap-2 select-none"
                 >
-                  <span className="text-[10px] font-medium tracking-wide text-fg-muted uppercase">
+                  <span className="text-xs font-medium text-fg-muted">
                     {strings.markdown.mentionOtherProjects}
                   </span>
                   <span className="flex-1 border-t border-line" aria-hidden="true" />

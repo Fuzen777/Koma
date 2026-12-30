@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { ArrowLeft } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { GlobalTaxonomy } from "../bindings/GlobalTaxonomy"
 import type { TaxonomyKind } from "../bindings/TaxonomyKind"
@@ -108,14 +109,15 @@ export function GlobalSettingsView({ onBack }: { onBack: () => void }) {
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
+        <Button
+ className="self-start"
           onClick={onBack}
-          className="inline-flex h-7 w-fit items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+          variant="ghost"
+          size="sm"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           <span>{strings.projectsPage.backToProjects}</span>
-        </button>
+        </Button>
         <h1 className="text-xl font-semibold text-fg">{strings.globalSettings.title}</h1>
         <p className="text-sm text-fg-secondary">{strings.globalSettings.subtitle}</p>
       </div>

@@ -13,8 +13,8 @@ export function AgentReadyBadge({ ready, unready }: { ready: number; unready: nu
   if (state.kind === "all-ready") {
     return (
       <span
-        title={strings.sidebar.agentReadyAllGreenTitle(state.ready)}
-        className="tabular-nums inline-flex h-[18px] items-center gap-1 rounded border border-success-border bg-success-soft px-1.5 text-[10px] leading-none font-medium text-success"
+        data-tooltip={strings.sidebar.agentReadyAllGreenTitle(state.ready)}
+        className="tabular-nums inline-flex h-[18px] items-center gap-1 rounded border border-success-border bg-success-soft px-1.5 text-[11px] leading-none font-medium text-success"
       >
         <Check className="size-2.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
         <span className="inline-flex items-center leading-none">
@@ -27,8 +27,8 @@ export function AgentReadyBadge({ ready, unready }: { ready: number; unready: nu
   if (state.kind === "partial") {
     return (
       <span
-        title={strings.sidebar.agentReadySplitTitle(state.ready, state.unready)}
-        className="tabular-nums inline-flex h-[18px] items-stretch overflow-hidden rounded border border-line text-[10px] leading-none font-medium"
+        data-tooltip={strings.sidebar.agentReadySplitTitle(state.ready, state.unready)}
+        className="tabular-nums inline-flex h-[18px] items-stretch overflow-hidden rounded border border-line text-[11px] leading-none font-medium"
       >
         <span className="inline-flex items-center gap-1 bg-success-soft px-1.5 text-success">
           <Bot className="size-2.5 shrink-0" aria-hidden="true" />
@@ -48,8 +48,8 @@ export function AgentReadyBadge({ ready, unready }: { ready: number; unready: nu
 
   return (
     <span
-      title={strings.sidebar.agentReadySplitTitle(0, state.unready)}
-      className="tabular-nums inline-flex h-[18px] items-stretch overflow-hidden rounded border border-warning-border text-[10px] leading-none font-medium"
+      data-tooltip={strings.sidebar.agentReadySplitTitle(0, state.unready)}
+      className="tabular-nums inline-flex h-[18px] items-stretch overflow-hidden rounded border border-warning-border text-[11px] leading-none font-medium"
     >
       <span className="inline-flex items-center gap-1 bg-input px-1.5 text-fg-muted">
         <Bot className="size-2.5 shrink-0" aria-hidden="true" />

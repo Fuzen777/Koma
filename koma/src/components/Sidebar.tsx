@@ -29,17 +29,17 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  Search,
   Settings,
   Trash2,
 } from "lucide-react"
+import { Button, NavItem } from "@fuzen/ui/react"
 import { formatApiError, openProjectFolder } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
-import { COLLAPSE_MOTION, MOTION_SPRING } from "../motion"
+import { COLLAPSE_MOTION } from "../motion"
 import {
   activeSubprojectOf,
   isProjectActive,
@@ -106,7 +106,6 @@ interface SidebarProps {
   totalProjectCount: number
   totalReviewCount: number
   isRescanning: boolean
-  onOpenSearch: () => void
   onSelectCommandCenter: () => void
   onSelectProjects: () => void
   onSelectGlobalSettings: () => void
@@ -160,34 +159,21 @@ function SidebarNavItem({
   active: boolean
   collapsed: boolean
   onClick: () => void
-  onContextMenu?: (event: ReactMouseEvent<HTMLButtonElement>) => void
+  onContextMenu?: (event: ReactMouseEvent) => void
   badge?: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      aria-current={active ? "page" : undefined}
-      title={tooltip ?? label}
-      className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
-        collapsed ? "justify-center px-0" : "justify-between px-2.5"
-      } ${active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input hover:text-fg"}`}
-    >
-      {active ? (
-        <motion.span
-          layoutId="sidebar-active-indicator"
-          transition={MOTION_SPRING.settle}
-          aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-        />
-      ) : null}
-      <span className="flex min-w-0 items-center gap-2">
-        <Icon className={`size-4 shrink-0 ${active ? "text-fg" : "text-fg-muted"}`} aria-hidden="true" />
-        {!collapsed ? <span className="truncate">{label}</span> : null}
-      </span>
-      {!collapsed ? badge : null}
-    </button>
+    <div onContextMenu={onContextMenu}>
+      <NavItem
+        label={label}
+        icon={<Icon aria-hidden="true" />}
+        active={active}
+        collapsed={collapsed}
+        tooltip={tooltip ?? label}
+        badge={badge}
+        onClick={onClick}
+      />
+    </div>
   )
 }
 
@@ -197,8 +183,8 @@ function SidebarBadges({ badges }: { badges: SidebarBadge[] }) {
       {badges.map(({ group, count }) => (
         <span
           key={group}
-          title={`${count} ${strings.sidebar.badgeTitles[group]}`}
-          className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium ${
+          data-tooltip={`${count} ${strings.sidebar.badgeTitles[group]}`}
+          className={`tabular-nums rounded-full px-1.5 py-0.5 text-xs leading-none font-medium ${
             group === "review"
               ? "bg-accent-fill text-on-accent"
               : "border border-line bg-input text-fg-secondary"
@@ -245,27 +231,10 @@ function SidebarSubprojectRow({
           onOpenMenu({ x: event.clientX, y: event.clientY })
         }}
         aria-current={isCurrent ? "page" : undefined}
-        title={subproject.folder ? `${subproject.name} — ${subproject.folder}` : subproject.name}
+        data-tooltip={subproject.folder ? `${subproject.name} — ${subproject.folder}` : subproject.name}
         style={isCurrent ? projectColorStyle(projectColor) : undefined}
-        className={`relative flex h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 text-xs transition-colors ${
-          isCurrent
-            ? projectColor
-              ? "koma-project-sidebar-active font-medium text-fg"
-              : "bg-active font-medium text-fg"
-            : "text-fg-secondary hover:bg-input hover:text-fg"
-        } ${isDragging ? "bg-input shadow-lg" : ""}`}
+        className={`fui-nav-item koma-project-nav h-[30px] min-w-0 flex-1 justify-between px-2.5 ${isDragging ? "bg-input! shadow-float" : ""}`}
       >
-        {isCurrent ? (
-          <motion.span
-            layoutId="sidebar-active-indicator"
-            transition={MOTION_SPRING.settle}
-            aria-hidden="true"
-            style={projectColor ? { backgroundColor: projectColor } : undefined}
-            className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
-              projectColor ? "" : "bg-accent"
-            }`}
-          />
-        ) : null}
         <span className="flex min-w-0 items-center gap-2">
           <SubprojectIcon
             projectUid={project.uid}
@@ -371,30 +340,13 @@ function SidebarProjectButton({
             onOpenMenu({ x: event.clientX, y: event.clientY })
           }}
           aria-current={parentHighlighted ? "page" : undefined}
-          title={`${project.name} (${project.prefix}) — ${project.path}`}
+          data-tooltip={`${project.name} (${project.prefix}) — ${project.path}`}
           style={parentHighlighted ? projectColorStyle(projectColor) : undefined}
-          className={`relative flex h-9 min-w-0 flex-1 shrink-0 items-center rounded-md text-xs transition-colors ${sidebarProjectRowPaddingClass(
+          className={`fui-nav-item koma-project-nav h-[30px] min-w-0 flex-1 shrink-0 ${sidebarProjectRowPaddingClass(
             collapsed,
             reserveSubprojectSlot || subprojects.length > 0,
-          )} ${
-            parentHighlighted
-              ? projectColor
-                ? "koma-project-sidebar-active font-medium text-fg"
-                : "bg-active font-medium text-fg"
-              : "text-fg-secondary hover:bg-input hover:text-fg"
-          } ${isDragging ? "bg-input shadow-lg" : ""}`}
+          )} ${isDragging ? "bg-input! shadow-float" : ""}`}
         >
-          {parentHighlighted ? (
-            <motion.span
-              layoutId="sidebar-active-indicator"
-              transition={MOTION_SPRING.settle}
-              aria-hidden="true"
-              style={projectColor ? { backgroundColor: projectColor } : undefined}
-              className={`absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full ${
-                projectColor ? "" : "bg-accent"
-              }`}
-            />
-          ) : null}
           <span className="flex min-w-0 items-center gap-2">
             <ProjectIcon
               config={project.config}
@@ -410,7 +362,7 @@ function SidebarProjectButton({
             <span className="flex shrink-0 items-center gap-1">
               {!project.path_exists ? (
                 <span
-                  title={strings.sidebar.missingFolderBadgeTitle}
+                  data-tooltip={strings.sidebar.missingFolderBadgeTitle}
                   className="flex items-center rounded border border-warning-border bg-warning-soft px-1 py-0.5 text-warning"
                 >
                   <AlertTriangle className="size-2.5" aria-hidden="true" />
@@ -434,7 +386,7 @@ function SidebarProjectButton({
             aria-label={
               subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList
             }
-            title={subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList}
+            data-tooltip={subprojectsOpen ? strings.subprojects.hideList : strings.subprojects.showList}
             onClick={onToggleSubprojects}
             className="absolute left-1 flex size-5 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
           >
@@ -502,7 +454,6 @@ export function Sidebar({
   totalProjectCount,
   totalReviewCount,
   isRescanning,
-  onOpenSearch,
   onSelectCommandCenter,
   onSelectProjects,
   onSelectGlobalSettings,
@@ -956,27 +907,7 @@ export function Sidebar({
       } ${collapsed ? "w-14 px-2" : "px-2.5"}`}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          title={`${strings.sidebar.searchButton} (${strings.sidebar.searchShortcut})`}
-          aria-label={strings.sidebar.searchButton}
-          className={`flex h-8 items-center rounded-lg border border-line bg-input text-xs text-fg-secondary transition-colors hover:border-line-strong hover:bg-input-hover hover:text-fg ${
-            collapsed ? "justify-center px-0" : "justify-between px-2.5"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-            {!collapsed ? <span>{strings.sidebar.searchButton}</span> : null}
-          </span>
-          {!collapsed ? (
-            <kbd className="rounded bg-card px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
-              {strings.sidebar.searchShortcut}
-            </kbd>
-          ) : null}
-        </button>
-
-        <nav className="mt-1 flex flex-col gap-0.5">
+        <nav className="flex flex-col gap-0.5">
           <SidebarNavItem
             label={strings.sidebar.commandCenter}
             icon={LayoutDashboard}
@@ -986,8 +917,8 @@ export function Sidebar({
             badge={
               totalReviewCount > 0 ? (
                 <span
-                  title={strings.sidebar.reviewBadgeTitle}
-                  className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none font-medium text-on-accent"
+                  data-tooltip={strings.sidebar.reviewBadgeTitle}
+                  className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[11px] leading-none font-medium text-on-accent"
                 >
                   <AnimatedCount value={totalReviewCount} />
                 </span>
@@ -1011,7 +942,7 @@ export function Sidebar({
         <div className="mt-3 flex min-h-0 flex-1 flex-col" onContextMenu={openListMenu}>
           {!collapsed ? (
             <div className="mb-1 flex items-center justify-between gap-1">
-              <h2 className="flex h-6 min-w-0 flex-1 items-center px-2 text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+              <h2 className="flex h-6 min-w-0 flex-1 items-center px-2 text-xs font-semibold text-fg-muted">
                 {strings.sidebar.projectsHeading}
               </h2>
               <SidebarProjectFilterPopover
@@ -1025,19 +956,19 @@ export function Sidebar({
                 onSetHideEmptyProjects={onSetHideEmptyProjects}
                 onReset={onResetSortFilter}
               />
-              <button
-                type="button"
+              <Button
                 onClick={onRescanProjects}
                 disabled={isRescanning}
                 aria-label={strings.sidebar.rescanProjects}
-                title={strings.sidebar.rescanProjects}
-                className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+                tooltip={strings.sidebar.rescanProjects}
+                variant="ghost"
+                size="icon-sm"
               >
                 <RefreshCw
                   className={`size-3.5 ${isRescanning ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -1054,13 +985,9 @@ export function Sidebar({
                           strings.projectSort.scopes[activityScope],
                         )}
                   </p>
-                  <button
-                    type="button"
-                    onClick={onResetSortFilter}
-                    className="rounded-md border border-line bg-input px-2 py-1 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                  >
+                  <Button size="sm" onClick={onResetSortFilter}>
                     {strings.sidebar.resetProjectFilter}
-                  </button>
+                  </Button>
                 </div>
               )
             ) : null}
@@ -1146,61 +1073,21 @@ export function Sidebar({
       </div>
 
       <div className="mt-2 flex flex-col gap-0.5 border-t border-line pt-2">
-        <button
-          type="button"
+        <SidebarNavItem
+          label={strings.sidebar.templates}
+          icon={FileText}
+          active={isTemplates}
+          collapsed={collapsed}
           onClick={onSelectTemplates}
-          aria-current={isTemplates ? "page" : undefined}
-          title={strings.sidebar.templates}
-          className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
-            collapsed ? "justify-center px-0" : "gap-2 px-2.5"
-          } ${
-            isTemplates
-              ? "bg-active text-fg"
-              : "text-fg-secondary hover:bg-input hover:text-fg"
-          }`}
-        >
-          {isTemplates ? (
-            <motion.span
-              layoutId="sidebar-active-indicator"
-              transition={MOTION_SPRING.settle}
-              aria-hidden="true"
-              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-            />
-          ) : null}
-          <FileText
-            className={`size-4 shrink-0 ${isTemplates ? "text-fg" : "text-fg-muted"}`}
-            aria-hidden="true"
-          />
-          {!collapsed ? <span>{strings.sidebar.templates}</span> : null}
-        </button>
+        />
 
-        <button
-          type="button"
+        <SidebarNavItem
+          label={strings.sidebar.settings}
+          icon={Settings}
+          active={isSettings}
+          collapsed={collapsed}
           onClick={onSelectSettings}
-          aria-current={isSettings ? "page" : undefined}
-          title={strings.sidebar.settings}
-          className={`relative flex h-8 items-center rounded-md text-xs font-medium transition-colors ${
-            collapsed ? "justify-center px-0" : "gap-2 px-2.5"
-          } ${
-            isSettings
-              ? "bg-active text-fg"
-              : "text-fg-secondary hover:bg-input hover:text-fg"
-          }`}
-        >
-          {isSettings ? (
-            <motion.span
-              layoutId="sidebar-active-indicator"
-              transition={MOTION_SPRING.settle}
-              aria-hidden="true"
-              className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-accent"
-            />
-          ) : null}
-          <Settings
-            className={`size-4 shrink-0 ${isSettings ? "text-fg" : "text-fg-muted"}`}
-            aria-hidden="true"
-          />
-          {!collapsed ? <span>{strings.sidebar.settings}</span> : null}
-        </button>
+        />
       </div>
 
       <AnimatePresence>
@@ -1255,7 +1142,7 @@ export function Sidebar({
           aria-valuemin={SIDEBAR_MIN_WIDTH}
           aria-valuemax={maxWidth}
           aria-valuenow={effectiveWidth}
-          title={strings.sidebar.resize}
+          data-tooltip={strings.sidebar.resize}
           tabIndex={0}
           onPointerDown={(event) => {
             if (event.button !== 0) {

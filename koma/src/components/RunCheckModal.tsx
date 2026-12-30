@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react"
-import { createPortal } from "react-dom"
-import { motion } from "motion/react"
 import { FlaskConical, X } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { OtherOutstandingChecks } from "../checkRunActions"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { CheckEditorPane } from "./CheckEditorPane"
 import { CheckHistoryList } from "./CheckHistoryList"
 import { CheckRunnerPane } from "./CheckRunnerPane"
 import { TaskId, TaskReference } from "./TaskReference"
+import { SegmentedControl } from "./SegmentedControl"
+import { DialogShell } from "./Dialog"
 
 export interface RunCheckGatedTask {
   id: string
@@ -67,28 +67,17 @@ export function RunCheckModal({
     return () => document.removeEventListener("keydown", onKeyDown, true)
   }, [busy, followUpOpen, onClose])
 
-  return createPortal(
-    <motion.div
-      {...BACKDROP_MOTION}
-      role="presentation"
-      onClick={(event) => {
-        event.stopPropagation()
+  return (
+    <DialogShell
+      label={check.title}
+      className="max-h-[88vh]! w-full! max-w-3xl!"
+      onDismiss={() => {
         if (!busy) {
           onClose()
         }
       }}
-      className={`fixed inset-0 z-50 items-center justify-center bg-backdrop p-4 ${
-        followUpOpen ? "hidden" : "flex"
-      }`}
+      hidden={followUpOpen}
     >
-      <motion.div
-        {...MODAL_PANEL_MOTION}
-        role="dialog"
-        aria-modal="true"
-        aria-label={check.title}
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
-      >
         <header className="flex shrink-0 flex-wrap items-start gap-2.5 border-b border-line px-5 py-3">
           <FlaskConical
             className={`mt-0.5 size-4 shrink-0 ${isOutstanding ? "text-warning" : "text-success"}`}
@@ -123,7 +112,7 @@ export function RunCheckModal({
                       <TaskId id={task.id} />
                     </TaskReference>
                     {task.reviewSince ? (
-                      <span className="tabular-nums text-[11px] text-fg-muted">
+                      <span className="tabular-nums text-xs text-fg-muted">
                         {strings.checks.inReviewSince} {formatShortDate(task.reviewSince)}
                       </span>
                     ) : null}
@@ -134,34 +123,29 @@ export function RunCheckModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[11px]">
-              {(["run", "history", "edit"] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setTab(item)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                    tab === item ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  {item === "run"
-                    ? strings.checks.tabRun
-                    : item === "history"
-                      ? `${strings.checks.tabHistory} (${check.runs.length})`
-                      : strings.checks.tabEdit}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
+            <SegmentedControl
+              label={strings.checks.viewLabel}
+              hideLabel
+              size="sm"
+              options={[
+                { value: "run", label: strings.checks.tabRun },
+                { value: "history", label: `${strings.checks.tabHistory} (${check.runs.length})` },
+                { value: "edit", label: strings.checks.tabEdit },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+            <Button
               disabled={busy}
               aria-label={strings.actions.cancel}
-              data-tooltip={strings.actions.cancel}
+              tooltip={strings.actions.cancel}
               onClick={onClose}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-40"
+              className="shrink-0"
+              variant="ghost"
+              size="icon-sm"
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -192,8 +176,6 @@ export function RunCheckModal({
             onSaved={() => setTab("run")}
           />
         )}
-      </motion.div>
-    </motion.div>,
-    document.body,
+    </DialogShell>
   )
 }

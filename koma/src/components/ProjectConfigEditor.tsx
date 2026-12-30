@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { Select } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -172,7 +173,7 @@ export function ProjectConfigEditor({
             value={config.name}
             allowEmpty={false}
             onCommit={(name) => patch({ name })}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+
           />
         </label>
 
@@ -184,27 +185,23 @@ export function ProjectConfigEditor({
             value={config.prefix}
             allowEmpty={false}
             onCommit={(prefix) => patch({ prefix })}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
+            className="font-mono"
           />
-          <span className="text-[11px] text-fg-muted">{strings.settings.prefixHint}</span>
+          <span className="text-xs text-fg-muted">{strings.settings.prefixHint}</span>
         </label>
 
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">
             {strings.settings.defaultTemplateLabel}
           </span>
-          <select
+          <Select
             value={config.default_template ?? ""}
-            onChange={(event) => patch({ default_template: event.target.value || null })}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-          >
-            <option value="">{strings.settings.defaultTemplateUsesGlobal}</option>
-            {mergedTemplates.map((tmpl) => (
-              <option key={tmpl.id} value={tmpl.id}>
-                {tmpl.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: strings.settings.defaultTemplateUsesGlobal },
+              ...mergedTemplates.map((tmpl) => ({ value: tmpl.id, label: tmpl.name })),
+            ]}
+            onChange={(next) => patch({ default_template: next || null })}
+          />
         </label>
 
         <div className="sm:col-span-2">
@@ -229,18 +226,14 @@ export function ProjectConfigEditor({
           <span className="text-xs font-medium text-fg-secondary">
             {strings.settings.followUpTemplateLabel}
           </span>
-          <select
+          <Select
             value={config.follow_up_template ?? ""}
-            onChange={(event) => patch({ follow_up_template: event.target.value || undefined })}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-          >
-            <option value="">{strings.settings.followUpUsesGlobal}</option>
-            {mergedTemplates.map((tmpl) => (
-              <option key={tmpl.id} value={tmpl.id}>
-                {tmpl.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: strings.settings.followUpUsesGlobal },
+              ...mergedTemplates.map((tmpl) => ({ value: tmpl.id, label: tmpl.name })),
+            ]}
+            onChange={(next) => patch({ follow_up_template: next || undefined })}
+          />
         </label>
       </div>
 
@@ -271,7 +264,7 @@ export function ProjectConfigEditor({
           />
           <span className="flex flex-col">
             <span className="font-medium">{strings.agentNotes.skipGlobalLabel}</span>
-            <span className="text-[11px] text-fg-muted">{strings.agentNotes.skipGlobalHint}</span>
+            <span className="text-xs text-fg-muted">{strings.agentNotes.skipGlobalHint}</span>
           </span>
         </label>
         {/* The project's AGENTS.md state: a notes change shows here as out of date, ready to write. */}

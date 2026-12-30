@@ -1,7 +1,8 @@
-import { useState, type InputHTMLAttributes } from "react"
+import { useState } from "react"
+import { Input, type InputProps } from "@fuzen/ui/react"
 
 interface CommitTextInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "onBlur"> {
+  extends Omit<InputProps, "value" | "onChange" | "onBlur"> {
   value: string
   /** Called with the trimmed text when the field loses focus or Enter is pressed, if it changed. */
   onCommit: (value: string) => void
@@ -40,8 +41,7 @@ export function CommitTextInput({
   }
 
   return (
-    <input
-      type="text"
+    <Input
       {...rest}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}

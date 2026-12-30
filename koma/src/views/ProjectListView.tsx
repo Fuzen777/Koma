@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
-  ChevronDown,
   CircleDot,
   CopyCheck,
   ListFilter,
@@ -13,6 +12,7 @@ import {
   Zap,
 } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
+import { Button, Select, Input } from "@fuzen/ui/react"
 import { formatApiError, githubSync } from "../api"
 import type { Effort } from "../bindings/Effort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -28,9 +28,8 @@ import { SubprojectBadge, SubprojectFilterSelect } from "../components/Subprojec
 import { LabelChip } from "../components/LabelChip"
 import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
-import { TypeBadge } from "../components/TypeBadge"
+import { TypeBadgeMenu } from "../components/TypeBadgeMenu"
 import { visibleProjectLabels } from "../ephemeralLabels"
-import { resolveTypeColor } from "../taxonomyColors"
 import { useUpdateTask } from "../queries"
 import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
 import { strings } from "../strings"
@@ -51,6 +50,7 @@ import {
 } from "../taskUtils"
 import { useToast } from "../toast"
 import { projectNotificationTarget } from "../notificationTargets"
+import { EmptyState } from "../components/EmptyState"
 
 /** Headers that sort by a shared Sort By key; Status and Type sort the List alone. */
 const KEY_FOR_HEADER: Partial<Record<ListSortField, SortKey>> = {
@@ -234,7 +234,7 @@ export function ProjectListView({
   const renderSortHeader = (field: ListSortField, label: string, alignRight = false) => {
     const active = activeHeader?.field === field
     return (
-      <th className={`px-3 py-2 text-xs font-medium text-fg-muted ${alignRight ? "text-right" : "text-left"}`}>
+      <th className={`px-3 py-1.5 text-xs font-medium text-fg-muted ${alignRight ? "text-right" : "text-left"}`}>
         <button
           type="button"
           onClick={() => toggleSort(field)}
@@ -271,12 +271,7 @@ export function ProjectListView({
           }
         />
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-            aria-hidden="true"
-          />
-          <input
+        <Input
             ref={searchInputRef}
             type="search"
             value={filters.search}
@@ -284,84 +279,66 @@ export function ProjectListView({
               setFilters((prev) => ({ ...prev, search: event.target.value }))
             }
             placeholder={strings.list.searchPlaceholder}
-            className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+            wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
           />
-        </div>
 
-        <select
-          aria-label={strings.list.columns.status}
+        <Select
+          className="w-auto!"
+          ariaLabel={strings.list.columns.status}
           value={filters.status ?? ""}
-          onChange={(event) =>
-            setFilters((prev) => ({ ...prev, status: event.target.value || null }))
-          }
-          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-        >
-          <option value="">{strings.list.allStatuses}</option>
-          {project.config.statuses.map((st) => (
-            <option key={st.id} value={st.id}>
-              {st.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: strings.list.allStatuses },
+            ...project.config.statuses.map((st) => ({ value: st.id, label: st.label })),
+          ]}
+          onChange={(next) =>
+            setFilters((prev) => ({ ...prev, status: next || null }))}
+        />
 
-        <select
-          aria-label={strings.list.columns.type}
+        <Select
+          className="w-auto!"
+          ariaLabel={strings.list.columns.type}
           value={filters.type ?? ""}
-          onChange={(event) =>
-            setFilters((prev) => ({ ...prev, type: event.target.value || null }))
-          }
-          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-        >
-          <option value="">{strings.list.allTypes}</option>
-          {project.config.types.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: strings.list.allTypes },
+            ...project.config.types.map((item) => ({ value: item.id, label: item.label })),
+          ]}
+          onChange={(next) =>
+            setFilters((prev) => ({ ...prev, type: next || null }))}
+        />
 
-        <select
-          aria-label={strings.list.columns.labels}
+        <Select
+          className="w-auto!"
+          ariaLabel={strings.list.columns.labels}
           value={filters.label ?? ""}
-          onChange={(event) =>
-            setFilters((prev) => ({ ...prev, label: event.target.value || null }))
-          }
-          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-        >
-          <option value="">{strings.list.allLabels}</option>
-          {(filters.includeDone
-            ? project.config.labels
-            : visibleProjectLabels(
-                project.config,
-                tasks,
-                filters.label ? [filters.label] : [],
-              )
-          ).map((label) => (
-            <option key={label.id} value={label.id}>
-              {label.label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: strings.list.allLabels },
+            ...(filters.includeDone
+              ? project.config.labels
+              : visibleProjectLabels(
+                  project.config,
+                  tasks,
+                  filters.label ? [filters.label] : [],
+                )
+            ).map((label) => ({ value: label.id, label: label.label })),
+          ]}
+          onChange={(next) =>
+            setFilters((prev) => ({ ...prev, label: next || null }))}
+        />
 
-        <select
-          aria-label={strings.list.columns.priority}
-          value={filters.minPriority ?? ""}
-          onChange={(event) =>
+        <Select
+          className="w-auto!"
+          ariaLabel={strings.list.columns.priority}
+          value={filters.minPriority?.toString() ?? ""}
+          options={[
+            { value: "", label: strings.list.anyPriority },
+            ...[9, 7, 5, 3].map((minP) => ({ value: String(minP), label: `${strings.list.minPriorityPrefix} ${minP}${strings.list.minPrioritySuffix}` })),
+          ]}
+          onChange={(next) =>
             setFilters((prev) => ({
               ...prev,
-              minPriority: event.target.value ? Number(event.target.value) : null,
-            }))
-          }
-          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-        >
-          <option value="">{strings.list.anyPriority}</option>
-          {[9, 7, 5, 3].map((minP) => (
-            <option key={minP} value={minP}>
-              {strings.list.minPriorityPrefix} {minP}
-              {strings.list.minPrioritySuffix}
-            </option>
-          ))}
-        </select>
+              minPriority: next ? Number(next) : null,
+            }))}
+        />
 
         <EffortFilterSelect
           value={filters.effort}
@@ -387,26 +364,19 @@ export function ProjectListView({
           }
         />
 
-        <button
-          type="button"
-          aria-pressed={filters.includeDone}
+        <Button
           onClick={() =>
             setFilters((prev) => ({ ...prev, includeDone: !prev.includeDone }))
           }
-          className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-            filters.includeDone
-              ? "border-line-strong bg-active text-fg"
-              : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-          }`}
+          active={filters.includeDone}
         >
           {strings.list.includeDone}
-        </button>
+        </Button>
 
         {onlyTaskUids ? (
-          <button
-            type="button"
+          <Button
             onClick={onClearOnlyTasks}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-active px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong"
+            active
           >
             <X className="size-3.5" aria-hidden="true" />
             <span className="tabular-nums">
@@ -415,29 +385,25 @@ export function ProjectListView({
                 ? strings.board.taskNotShownSuffix
                 : strings.board.tasksNotShownSuffix}
             </span>
-          </button>
+          </Button>
         ) : null}
 
         {project.config.github ? (
-          <button
-            type="button"
+          <Button
             disabled={githubSyncing}
             onClick={() => void syncGithubNow()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             <CircleDot className="size-3.5" aria-hidden="true" />
             <span>{strings.github.syncGithub}</span>
-          </button>
+          </Button>
         ) : null}
 
-        <button
-          type="button"
+        <Button
           onClick={() => setAuditOpen(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
           <CopyCheck className="size-3.5" aria-hidden="true" />
           <span>{strings.similarTasks.findDuplicates}</span>
-        </button>
+        </Button>
 
         {hasActiveFilter ? (
           <ExpandingIconButton
@@ -454,15 +420,15 @@ export function ProjectListView({
       </div>
 
       {rows.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <ListFilter className="size-8 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">{strings.list.emptyTitle}</h2>
-          <p className="text-xs text-fg-secondary">{strings.list.emptyBody}</p>
-        </div>
+        <EmptyState
+          icon={ListFilter}
+          title={strings.list.emptyTitle}
+          description={strings.list.emptyBody}
+        />
       ) : (
         <div className="koma-scroll min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-card">
           <table className="w-full border-collapse text-left">
-            <thead className="sticky top-0 z-10 border-b border-line bg-bg/95 backdrop-blur-sm">
+            <thead className="sticky top-0 z-10 border-b border-line bg-popup">
               <tr>
                 {renderSortHeader("id", strings.list.columns.id)}
                 {renderSortHeader("title", strings.list.columns.title)}
@@ -470,7 +436,7 @@ export function ProjectListView({
                 {renderSortHeader("status", strings.list.columns.status)}
                 {renderSortHeader("priority", strings.list.columns.priority)}
                 {renderSortHeader("effort", strings.list.columns.effort)}
-                <th className="px-3 py-2 text-xs font-medium text-fg-muted">
+                <th className="px-3 py-1.5 text-xs font-medium text-fg-muted">
                   {strings.list.columns.labels}
                 </th>
                 {renderSortHeader("updated", strings.list.columns.updated, true)}
@@ -495,13 +461,13 @@ export function ProjectListView({
                     onClick={() => onSelectTask(rec)}
                     className="cursor-pointer transition-colors hover:bg-input/60 focus-visible:bg-input/60 focus-visible:outline-none"
                   >
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs font-medium text-fg-secondary">
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs font-medium text-fg-secondary">
                       <span className="inline-flex items-center gap-1.5">
                         <TaskId id={rec.task.id} />
                       </span>
                     </td>
 
-                    <td className="max-w-md px-3 py-2">
+                    <td className="max-w-xs px-3 py-1.5">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[13px] font-medium text-fg">
                           {rec.task.title}
@@ -520,89 +486,60 @@ export function ProjectListView({
                       </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <div className="relative inline-flex max-w-full items-center rounded has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-fill">
-                        <TypeBadge
-                          typeId={rec.task.type}
-                          projectConfig={project.config}
-                          className="pr-5"
-                        />
-                        <ChevronDown
-                          style={
-                            resolveTypeColor(rec.task.type, project.config)
-                              ? { color: resolveTypeColor(rec.task.type, project.config) ?? undefined }
-                              : undefined
-                          }
-                          className={`pointer-events-none absolute right-1.5 size-3 opacity-75 ${
-                            resolveTypeColor(rec.task.type, project.config) ? "" : "text-fg-secondary"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <select
-                          aria-label={`${rec.task.id} ${strings.list.columns.type}`}
-                          value={rec.task.type}
-                          onChange={(event) => patchTask(rec, { type: event.target.value })}
-                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        >
-                          {project.config.types.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <TypeBadgeMenu
+                        ariaLabel={`${rec.task.id} ${strings.list.columns.type}`}
+                        typeId={rec.task.type}
+                        projectConfig={project.config}
+                        onChange={(next) => patchTask(rec, { type: next })}
+                      />
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        aria-label={`${rec.task.id} ${strings.list.columns.status}`}
+                    <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <Select
+                        className="w-auto!"
+                        ariaLabel={`${rec.task.id} ${strings.list.columns.status}`}
                         value={rec.task.status}
-                        onChange={(event) => patchTask(rec, { status: event.target.value })}
-                        className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-                      >
-                        {project.config.statuses.map((st) => (
-                          <option key={st.id} value={st.id}>
-                            {st.label}
-                          </option>
-                        ))}
-                      </select>
+                        size="sm"
+                        options={[
+                          ...project.config.statuses.map((st) => ({ value: st.id, label: st.label })),
+                        ]}
+                        onChange={(next) => patchTask(rec, { status: next })}
+                      />
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                    <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1.5">
                         <PriorityBadge priority={rec.task.priority} />
-                        <select
-                          aria-label={`${rec.task.id} ${strings.list.columns.priority}`}
-                          value={rec.task.priority}
-                          onChange={(event) =>
-                            patchTask(rec, { priority: Number(event.target.value) })
-                          }
-                          className="h-7 rounded border border-line bg-input px-1.5 font-mono text-xs text-fg-secondary"
-                        >
-                          {PRIORITY_VALUES.map((val) => (
-                            <option key={val} value={val}>
-                              {val}
-                            </option>
-                          ))}
-                        </select>
+                        <Select
+                          className="w-auto!"
+                          ariaLabel={`${rec.task.id} ${strings.list.columns.priority}`}
+                          value={String(rec.task.priority)}
+                          size="sm"
+                          options={[
+                            ...PRIORITY_VALUES.map((val) => ({ value: String(val), label: String(val) })),
+                          ]}
+                          onChange={(next) =>
+                            patchTask(rec, { priority: Number(next) })}
+                        />
                       </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                    <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                       <EffortSelect
                         ariaLabel={`${rec.task.id} ${strings.list.columns.effort}`}
                         value={rec.task.effort}
                         onChange={(effort) => patchTask(rec, { effort })}
-                        className="h-7 rounded border border-line bg-input px-1.5 font-mono text-xs text-fg-secondary"
+                        size="sm"
                       />
                     </td>
 
-                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
                           aria-pressed={isQuickWin}
-                          title={strings.list.toggleQuickWin}
+                          data-tooltip={strings.list.toggleQuickWin}
                           onClick={() =>
                             patchTask(rec, { labels: toggleQuickWinLabels(rec.task.labels) })
                           }
@@ -626,7 +563,7 @@ export function ProjectListView({
                       </div>
                     </td>
 
-                    <td className="tabular-nums whitespace-nowrap px-3 py-2 text-right text-xs text-fg-muted">
+                    <td className="tabular-nums whitespace-nowrap px-3 py-1.5 text-right text-xs text-fg-muted">
                       {formatShortDate(rec.task.updated_at)}
                     </td>
                   </TaskReference>

@@ -66,9 +66,9 @@ export function HiddenColumnStrip({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: MOTION_DURATION.fast }}
-      className="absolute inset-x-0 bottom-4 z-[1000] mx-auto flex w-fit max-w-full flex-col gap-1.5 rounded-xl border border-line-strong bg-bg p-2 shadow-xl"
+      className="fui-floating absolute inset-x-0 bottom-4 z-[1000] mx-auto flex w-fit max-w-full flex-col gap-1.5 rounded-xl border border-line bg-popup p-2 shadow-float"
     >
-      <p className="px-1 text-[11px] font-medium text-fg-muted">{strings.board.hiddenColumns}</p>
+      <p className="px-1 text-xs font-medium text-fg-muted">{strings.board.hiddenColumns}</p>
       <div className="flex flex-wrap gap-2">
         {columns.map((column) => (
           <HiddenColumnTarget

@@ -117,7 +117,7 @@ export function CheckHistoryList({
                 ) : null}
                 <span
                   data-tooltip={authorTip}
-                  className="tabular-nums ml-auto inline-flex items-center gap-1 text-[11px] text-fg-muted"
+                  className="tabular-nums ml-auto inline-flex items-center gap-1 text-xs text-fg-muted"
                 >
                   {run.author_type === "agent" ? (
                     <Bot className="size-3 shrink-0" aria-hidden="true" />
@@ -145,7 +145,7 @@ export function CheckHistoryList({
                 )}
                 <span
                   data-tooltip={authorTip}
-                  className="tabular-nums ml-auto inline-flex items-center gap-1 text-[11px] text-fg-muted"
+                  className="tabular-nums ml-auto inline-flex items-center gap-1 text-xs text-fg-muted"
                 >
                   {run.author_type === "agent" ? (
                     <Bot className="size-3 shrink-0" aria-hidden="true" />
@@ -202,7 +202,7 @@ export function CheckHistoryList({
                             }
                           >
                             {item.header ? (
-                              <span className="mr-1.5 text-[11px] font-medium text-fg-muted">
+                              <span className="mr-1.5 text-xs font-medium text-fg-muted">
                                 [{item.header}]
                               </span>
                             ) : null}
@@ -210,7 +210,7 @@ export function CheckHistoryList({
                           </span>
                         </div>
                         {item.note ? (
-                          <p className="mt-0.5 border-l-2 border-danger pl-2 text-[11px] text-danger select-text">
+                          <p className="mt-0.5 border-l-2 border-danger pl-2 text-xs text-danger select-text">
                             {item.note}
                           </p>
                         ) : null}

@@ -22,6 +22,8 @@ interface SortableListProps {
   withKeyboard: boolean
   /** `grid` lets items move in both directions (Projects page tiles). Defaults to a vertical list. */
   layout?: "vertical" | "grid"
+  /** The rows themselves are dragged: Space lifts one, which leaves Enter to select it. */
+  wholeRow?: boolean
   onReorder: (activeUid: string, overUid: string) => void
   /** Turns dragging off, e.g. while the list follows a sort instead of the manual order. */
   disabled?: boolean
@@ -33,6 +35,7 @@ export function SortableList({
   itemIds,
   withKeyboard,
   layout = "vertical",
+  wholeRow = false,
   onReorder,
   disabled = false,
   children,
@@ -40,6 +43,11 @@ export function SortableList({
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   const keyboardSensor = useSensor(KeyboardSensor, {
     coordinateGetter: sortableKeyboardCoordinates,
+    keyboardCodes: {
+      start: wholeRow ? ["Space"] : ["Space", "Enter"],
+      cancel: ["Escape"],
+      end: ["Space", "Enter", "Tab"],
+    },
   })
   const sensors = useSensors(pointerSensor, withKeyboard ? keyboardSensor : null)
 

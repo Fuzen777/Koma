@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react"
+import { Button, Select } from "@fuzen/ui/react"
 import type { SortKey } from "../bindings/SortKey"
 import type { SortPrefs } from "../bindings/SortPrefs"
 import type { SortRule } from "../bindings/SortRule"
@@ -22,19 +23,19 @@ function DirectionButton({
   const directionLabel = descending ? strings.sort.descending : strings.sort.ascending
   const fullLabel = label ? `${label}: ${directionLabel}` : directionLabel
   return (
-    <button
-      type="button"
+    <Button
       onClick={onToggle}
       aria-label={fullLabel}
-      title={fullLabel}
-      className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-input text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+      tooltip={fullLabel}
+      className="shrink-0"
+      size="icon-md"
     >
       {descending ? (
         <ArrowDown className="size-3.5" aria-hidden="true" />
       ) : (
         <ArrowUp className="size-3.5" aria-hidden="true" />
       )}
-    </button>
+    </Button>
   )
 }
 
@@ -65,40 +66,38 @@ function RuleRow({
         type="button"
         {...handleProps}
         aria-label={`${strings.projectOrder.dragHandle}: ${keyLabel}`}
-        title={strings.projectOrder.dragHandle}
+        data-tooltip={strings.projectOrder.dragHandle}
         className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted hover:text-fg active:cursor-grabbing"
       >
         <GripVertical className="size-3.5" aria-hidden="true" />
       </button>
-      <select
-        aria-label={strings.sort.ruleKey}
+      <Select
+        ariaLabel={strings.sort.ruleKey}
         value={rule.key}
-        onChange={(event) => {
-          const key = event.target.value as SortKey
+        className="min-w-0 flex-1"
+        options={[
+          ...RULE_KEYS.filter((key) => key === rule.key || !usedKeys.has(key)).map((key) => ({ value: key, label: strings.sort.keys[key] })),
+        ]}
+        onChange={(next) => {
+          const key = next as SortKey
           onChange({ key, descending: defaultDescending(key) })
         }}
-        className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-input px-2 text-xs text-fg"
-      >
-        {RULE_KEYS.filter((key) => key === rule.key || !usedKeys.has(key)).map((key) => (
-          <option key={key} value={key}>
-            {strings.sort.keys[key]}
-          </option>
-        ))}
-      </select>
+      />
       <DirectionButton
         descending={rule.descending}
         label={keyLabel}
         onToggle={() => onChange({ ...rule, descending: !rule.descending })}
       />
-      <button
-        type="button"
+      <Button
         onClick={onRemove}
         aria-label={removeLabel}
-        title={removeLabel}
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-input hover:text-fg"
+        tooltip={removeLabel}
+        className="shrink-0"
+        variant="ghost"
+        size="icon-md"
       >
         <X className="size-3.5" aria-hidden="true" />
-      </button>
+      </Button>
     </div>
   )
 }
@@ -153,7 +152,7 @@ function CustomRulesPopover({
         onClick={() => setOpen((prev) => !prev)}
       />
       {open ? (
-        <div className="absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-1.5 rounded-xl border border-line bg-popup p-2 shadow-xl">
+        <div className="fui-floating absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-1.5 rounded-xl border border-line bg-popup p-2 shadow-float">
           {rules.length === 0 ? (
             <p className="px-1 py-1.5 text-xs text-fg-muted">{strings.sort.noRules}</p>
           ) : (
@@ -177,16 +176,15 @@ function CustomRulesPopover({
             </SortableList>
           )}
           {nextKey ? (
-            <button
-              type="button"
+            <Button
               onClick={() =>
                 onChange([...rules, { key: nextKey, descending: defaultDescending(nextKey) }])
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              variant="ghost"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>{strings.sort.addRule}</span>
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -212,21 +210,18 @@ export function SortControl({
   return (
     <div className="flex items-center gap-1.5">
       <label className="flex items-center gap-2 text-xs text-fg-muted">
-        <span>{strings.sort.sortBy}</span>
-        <select
+        <span className="text-[13px] font-medium whitespace-nowrap text-fg">{strings.sort.sortBy}</span>
+        <Select
+          className="w-auto!"
           value={sort.key}
-          onChange={(event) => {
-            const key = event.target.value as SortKey
+          options={[
+            ...SORT_KEYS.map((key) => ({ value: key, label: strings.sort.keys[key] })),
+          ]}
+          onChange={(next) => {
+            const key = next as SortKey
             onChange({ ...sort, key, descending: defaultDescending(key) })
           }}
-          className="h-8 rounded-lg border border-line bg-input px-2 text-xs text-fg"
-        >
-          {SORT_KEYS.map((key) => (
-            <option key={key} value={key}>
-              {strings.sort.keys[key]}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       {sort.key === "custom" ? (
         <CustomRulesPopover
@@ -256,13 +251,12 @@ export function SortControl({
           >
             {strings.sort.projectOnly}
           </span>
-          <button
-            type="button"
+          <Button
             onClick={onUseGlobal}
-            className="koma-pressable h-8 rounded-lg px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            variant="ghost"
           >
             {strings.sort.useGlobal}
-          </button>
+          </Button>
         </>
       ) : null}
     </div>

@@ -299,7 +299,7 @@ export function TaskId({
     id
   )
   if (insideReference) {
-    return <span className={className}>{content}</span>
+    return <span className={`whitespace-nowrap ${className ?? ""}`}>{content}</span>
   }
   return (
     <TaskReference

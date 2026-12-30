@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
-import { CheckCircle2, FolderOpen, FolderSearch, Link2, X } from "lucide-react"
-import { motion } from "motion/react"
+import { CheckCircle2, FolderOpen, FolderSearch, Link2 } from "lucide-react"
+import { Button, Select } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import type { SmartRelinkMatchKind } from "../bindings/SmartRelinkMatchKind"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useApplySmartRelink, usePreviewSmartRelink } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
+import { Dialog } from "./Dialog"
+import { EmptyState } from "./EmptyState"
 
 interface SmartRelinkModalProps {
   onClose: () => void
@@ -108,41 +109,41 @@ export function SmartRelinkModal({
   }
 
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !applyRelink.isPending) {
+    <Dialog
+      title={strings.smartRelink.modalTitle}
+      subtitle={strings.smartRelink.modalSubtitle}
+      size="lg"
+      onClose={() => {
+        if (!applyRelink.isPending) {
           onClose()
         }
       }}
-    >
-      <motion.div
-        {...MODAL_PANEL_MOTION}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="smart-relink-modal-title"
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col gap-4 rounded-xl border border-line bg-card p-5 shadow-xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 id="smart-relink-modal-title" className="text-sm font-semibold text-fg">
-              {strings.smartRelink.modalTitle}
-            </h2>
-            <p className="text-xs text-fg-muted">{strings.smartRelink.modalSubtitle}</p>
-          </div>
-          <button
-            type="button"
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button
             disabled={applyRelink.isPending}
             onClick={onClose}
-            aria-label={strings.actions.cancel}
-            className="flex size-7 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+            variant="boxless"
           >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-2">
+            {strings.actions.cancel}
+          </Button>
+          <Button
+            disabled={pendingItems.length === 0 || applyRelink.isPending}
+            onClick={() => void handleApply()}
+            variant="primary"
+          >
+            <Link2 className="size-3.5" aria-hidden="true" />
+            <span>
+              {applyRelink.isPending
+                ? strings.smartRelink.applying
+                : strings.smartRelink.applyButton(pendingItems.length)}
+            </span>
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-medium text-fg-secondary">
               {strings.smartRelink.scanFolderLabel}
@@ -156,30 +157,28 @@ export function SmartRelinkModal({
                     setOnlyMissing(event.target.checked)
                     setOverrides({})
                   }}
-                  className="size-3.5 rounded border-line accent-accent"
+                  className="size-3.5 rounded border-line accent-accent-fill"
                 />
                 <span>{strings.smartRelink.onlyMissingLabel}</span>
               </label>
               {scanRoot ? (
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setScanRoot(null)
                     setOverrides({})
                   }}
-                  className="h-7 rounded-md border border-line bg-input px-2.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  size="sm"
                 >
                   {strings.smartRelink.useWatchedFolders}
-                </button>
+                </Button>
               ) : null}
-              <button
-                type="button"
+              <Button
                 onClick={() => void handleChooseScanFolder()}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-input px-2.5 text-[11px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+                size="sm"
               >
                 <FolderSearch className="size-3.5" aria-hidden="true" />
                 <span>{strings.smartRelink.chooseScanFolder}</span>
-              </button>
+              </Button>
             </div>
           </div>
           <code className="truncate rounded-lg border border-line bg-input px-3 py-1.5 font-mono text-xs text-fg">
@@ -193,13 +192,11 @@ export function SmartRelinkModal({
               {strings.smartRelink.scanning}
             </p>
           ) : candidates.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
-              <CheckCircle2 className="size-5 text-success" aria-hidden="true" />
-              <p className="text-xs font-medium text-fg">
-                {strings.smartRelink.noCandidatesTitle}
-              </p>
-              <p className="text-xs text-fg-muted">{strings.smartRelink.noCandidatesBody}</p>
-            </div>
+            <EmptyState
+              icon={CheckCircle2}
+              title={strings.smartRelink.noCandidatesTitle}
+              description={strings.smartRelink.noCandidatesBody}
+            />
           ) : (
             candidates.map((candidate) => {
               const override = overrides[candidate.project_uid]
@@ -228,12 +225,12 @@ export function SmartRelinkModal({
                       <span className="truncate text-xs font-semibold text-fg">
                         {candidate.project_name}
                       </span>
-                      <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
+                      <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary">
                         {candidate.project_prefix}
                       </span>
                       {badgeKey ? (
                         <span
-                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${MATCH_BADGE_CLASS[badgeKey]}`}
+                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium ${MATCH_BADGE_CLASS[badgeKey]}`}
                         >
                           {strings.smartRelink.matchKindLabels[badgeKey]}
                         </span>
@@ -241,31 +238,30 @@ export function SmartRelinkModal({
                     </div>
                     <div className="flex items-center gap-1.5">
                       {effectivePath ? (
-                        <button
-                          type="button"
+                        <Button
                           onClick={() =>
                             setOverrides((prev) => ({
                               ...prev,
                               [candidate.project_uid]: { path: "", manual: false },
                             }))
                           }
-                          className="h-7 rounded-md px-2 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                          variant="ghost"
+                          size="sm"
                         >
                           {strings.smartRelink.clearMatch}
-                        </button>
+                        </Button>
                       ) : null}
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => void handleBrowseCandidate(candidate.project_uid)}
-                        className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                        size="sm"
                       >
                         <FolderOpen className="size-3" aria-hidden="true" />
                         <span>{strings.smartRelink.browseFolder}</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-1 text-[11px]">
+                  <div className="flex flex-col gap-1 text-xs">
                     <div className="flex items-baseline gap-2 text-fg-muted">
                       <span className="shrink-0 font-medium">
                         {strings.smartRelink.previousPathLabel}:
@@ -283,25 +279,22 @@ export function SmartRelinkModal({
                       )}
                     </div>
                     {allOptions.length > 1 ? (
-                      <select
+                      <Select
                         value={allOptions.includes(effectivePath) ? effectivePath : ""}
-                        onChange={(event) =>
+                        size="sm"
+                        className="mt-1"
+                        options={[
+                          ...allOptions.map((option) => ({ value: option, label: option })),
+                        ]}
+                        onChange={(next) =>
                           setOverrides((prev) => ({
                             ...prev,
                             [candidate.project_uid]: {
-                              path: event.target.value,
+                              path: next,
                               manual: false,
                             },
-                          }))
-                        }
-                        className="mt-1 h-7 rounded-md border border-line bg-input px-2 font-mono text-[11px] text-fg"
-                      >
-                        {allOptions.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
+                          }))}
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -309,31 +302,6 @@ export function SmartRelinkModal({
             })
           )}
         </div>
-
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            disabled={applyRelink.isPending}
-            onClick={onClose}
-            className="h-8 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-          >
-            {strings.actions.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={pendingItems.length === 0 || applyRelink.isPending}
-            onClick={() => void handleApply()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-40"
-          >
-            <Link2 className="size-3.5" aria-hidden="true" />
-            <span>
-              {applyRelink.isPending
-                ? strings.smartRelink.applying
-                : strings.smartRelink.applyButton(pendingItems.length)}
-            </span>
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
+    </Dialog>
   )
 }

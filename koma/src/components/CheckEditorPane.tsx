@@ -3,12 +3,12 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  FileText,
   GitBranch,
   Plus,
   Target,
   Trash2,
 } from "lucide-react"
+import { Button, Input, StatusMessage } from "@fuzen/ui/react"
 import { createCheck, formatApiError, updateCheck } from "../api"
 import type { Check } from "../bindings/Check"
 import type { CheckGroup } from "../bindings/CheckGroup"
@@ -24,9 +24,6 @@ import { useCheckMutation } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { TierIcon } from "./CheckBadges"
-
-const inputClass =
-  "rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
 
 function createInitialSections(check?: Check): CheckSections {
   if (check && hasStructuredItems(check.sections) && check.sections) {
@@ -203,27 +200,25 @@ export function CheckEditorPane({
             <span>{isMain ? strings.checks.mainTierHeading : strings.checks.subTierHeading}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <Button
               onClick={() => addSubheader(tier)}
-              className="koma-pressable inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+              size="sm"
             >
               <Plus className="size-3" aria-hidden="true" />
               <span>{strings.checks.addSubheader}</span>
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               onClick={() => addItem(tier)}
-              className="koma-pressable inline-flex h-6 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2 text-[11px] font-medium text-accent transition-colors hover:border-accent"
+              size="sm"
             >
               <Plus className="size-3" aria-hidden="true" />
               <span>{strings.checks.addItem}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         {groups.length === 0 ? (
-          <p className="text-[11px] text-fg-muted">{strings.checks.emptyTierHint}</p>
+          <p className="text-xs text-fg-muted">{strings.checks.emptyTierHint}</p>
         ) : (
           <div className="flex flex-col gap-2">
             {groups.map((group, groupIndex) => (
@@ -232,8 +227,7 @@ export function CheckEditorPane({
                 className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <input
-                    type="text"
+                  <Input
                     value={group.header ?? ""}
                     placeholder={strings.checks.subheaderPlaceholder}
                     aria-label={strings.checks.subheaderPlaceholder}
@@ -244,28 +238,30 @@ export function CheckEditorPane({
                         return list
                       })
                     }}
-                    className={`h-7 flex-1 text-[11px] font-medium ${inputClass}`}
+                    size="sm"
+                    wrapperClassName="flex-1"
                   />
-                  <button
-                    type="button"
-                    data-tooltip={strings.checks.addItem}
+                  <Button
+                    tooltip={strings.checks.addItem}
                     aria-label={strings.checks.addItem}
                     onClick={() => addItem(tier, groupIndex)}
-                    className="flex size-6 shrink-0 items-center justify-center rounded border border-line bg-input text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                    className="shrink-0"
+                    size="icon-sm"
                   >
                     <Plus className="size-3" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    data-tooltip={strings.checks.removeGroupTooltip}
+                  </Button>
+                  <Button
+                    tooltip={strings.checks.removeGroupTooltip}
                     aria-label={strings.checks.removeGroupTooltip}
                     onClick={() =>
                       updateTier(tier, (list) => list.filter((_, idx) => idx !== groupIndex))
                     }
-                    className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+                    className="shrink-0"
+                    variant="ghost"
+                    size="icon-sm"
                   >
                     <Trash2 className="size-3" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -275,8 +271,7 @@ export function CheckEditorPane({
                       className="flex flex-col gap-1.5 rounded-md border border-line/70 bg-bg/50 p-2"
                     >
                       <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
+                        <Input
                           value={item.text}
                           placeholder={strings.checks.itemTextPlaceholder}
                           aria-label={strings.checks.itemTextPlaceholder}
@@ -287,31 +282,31 @@ export function CheckEditorPane({
                               return list
                             })
                           }}
-                          className={`h-7 flex-1 ${inputClass}`}
+                          size="sm"
+                          wrapperClassName="flex-1"
                         />
-                        <button
-                          type="button"
+                        <Button
                           disabled={itemIndex === 0}
-                          data-tooltip={strings.checks.moveUpTooltip}
+                          tooltip={strings.checks.moveUpTooltip}
                           aria-label={strings.checks.moveUpTooltip}
                           onClick={() => moveItemOrder(tier, groupIndex, itemIndex, -1)}
-                          className="flex size-6 shrink-0 items-center justify-center rounded border border-line bg-input text-fg-muted transition-colors hover:text-fg disabled:opacity-30"
+                          className="shrink-0"
+                          size="icon-sm"
                         >
                           <ArrowUp className="size-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
                           disabled={itemIndex === group.items.length - 1}
-                          data-tooltip={strings.checks.moveDownTooltip}
+                          tooltip={strings.checks.moveDownTooltip}
                           aria-label={strings.checks.moveDownTooltip}
                           onClick={() => moveItemOrder(tier, groupIndex, itemIndex, 1)}
-                          className="flex size-6 shrink-0 items-center justify-center rounded border border-line bg-input text-fg-muted transition-colors hover:text-fg disabled:opacity-30"
+                          className="shrink-0"
+                          size="icon-sm"
                         >
                           <ArrowDown className="size-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          data-tooltip={
+                        </Button>
+                        <Button
+                          tooltip={
                             isMain
                               ? strings.checks.moveToSubTooltip
                               : strings.checks.moveToMainTooltip
@@ -322,7 +317,8 @@ export function CheckEditorPane({
                               : strings.checks.moveToMainTooltip
                           }
                           onClick={() => moveItemToOtherTier(tier, groupIndex, itemIndex)}
-                          className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded border border-line bg-input px-1.5 text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+                          className="shrink-0"
+                          size="sm"
                         >
                           <ArrowRight className="size-2.5" aria-hidden="true" />
                           {otherTier === "main" ? (
@@ -330,10 +326,9 @@ export function CheckEditorPane({
                           ) : (
                             <GitBranch className="size-3" aria-hidden="true" />
                           )}
-                        </button>
-                        <button
-                          type="button"
-                          data-tooltip={strings.checks.removeItemTooltip}
+                        </Button>
+                        <Button
+                          tooltip={strings.checks.removeItemTooltip}
                           aria-label={strings.checks.removeItemTooltip}
                           onClick={() =>
                             updateTier(tier, (list) => {
@@ -341,13 +336,14 @@ export function CheckEditorPane({
                               return list
                             })
                           }
-                          className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-danger"
+                          className="shrink-0"
+                          variant="ghost"
+                          size="icon-sm"
                         >
                           <Trash2 className="size-3" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </div>
-                      <input
-                        type="text"
+                      <Input
                         value={item.expected ?? ""}
                         placeholder={strings.checks.itemExpectedPlaceholder}
                         aria-label={strings.checks.itemExpectedPlaceholder}
@@ -358,7 +354,7 @@ export function CheckEditorPane({
                             return list
                           })
                         }}
-                        className={`h-7 text-[11px] ${inputClass}`}
+                        size="sm"
                       />
                     </div>
                   ))}
@@ -375,31 +371,21 @@ export function CheckEditorPane({
     <form onSubmit={(event) => void handleSubmit(event)} className="flex min-h-0 flex-1 flex-col">
       <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         {isLegacy && !convertedBannerDismissed ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning">
-            <span className="inline-flex items-center gap-1.5">
-              <FileText className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>{strings.checks.legacyEditorBanner}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setConvertedBannerDismissed(true)}
-              className="text-[11px] font-medium underline hover:opacity-80"
-            >
-              {strings.actions.dismiss}
-            </button>
-          </div>
+          <StatusMessage
+            tone="warning"
+            message={strings.checks.legacyEditorBanner}
+            onDismiss={() => setConvertedBannerDismissed(true)}
+          />
         ) : null}
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-fg-muted">{strings.checks.titleLabel}</span>
-          <input
-            type="text"
+          <span className="text-xs font-medium text-fg-muted">{strings.checks.titleLabel}</span>
+          <Input
             autoFocus={mode === "create"}
             required
             placeholder={strings.checks.titlePlaceholder}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            className={`h-8 text-sm ${inputClass}`}
           />
         </label>
 
@@ -408,14 +394,14 @@ export function CheckEditorPane({
 
         {sharedExpected.trim() || check?.expected.trim() ? (
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.checks.expectedLabel}
             </span>
             <textarea
               rows={2}
               value={sharedExpected}
               onChange={(event) => setSharedExpected(event.target.value)}
-              className={`resize-y ${inputClass}`}
+              className="fui-textarea"
             />
           </label>
         ) : null}
@@ -423,27 +409,26 @@ export function CheckEditorPane({
 
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3">
         {!hasAnyItem ? (
-          <span className="text-[11px] text-warning">{strings.checks.editorNeedsItemHint}</span>
+          <span className="text-xs text-warning">{strings.checks.editorNeedsItemHint}</span>
         ) : (
           <span />
         )}
         <div className="ml-auto flex items-center gap-2">
           {onCancel ? (
-            <button
-              type="button"
+            <Button
               onClick={onCancel}
-              className="h-8 rounded-lg px-3 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              variant="ghost"
             >
               {strings.actions.cancel}
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="submit"
             disabled={!canSave}
-            className="koma-pressable h-8 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+            variant="primary"
           >
             {mode === "create" ? strings.checks.createCheck : strings.checks.saveCheck}
-          </button>
+          </Button>
         </div>
       </footer>
     </form>

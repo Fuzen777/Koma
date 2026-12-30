@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, ChevronDown, ShieldCheck, Sparkles } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import {
   MCP_CLIENTS,
   MCP_CLIENT_GUIDES,
@@ -57,15 +58,15 @@ export function McpSetupCard() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-fg-secondary">{strings.settings.mcpSetup.heading}</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+          <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
             {strings.settings.mcpSetup.subtitle}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
+          <Button
             onClick={() => copyPrompt("setup", buildMcpSetupPrompt(safeMode))}
-            className="koma-pressable inline-flex h-7 shrink-0 items-center gap-1.5 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            className="shrink-0"
+            size="sm"
           >
             {copiedPrompt === "setup" ? (
               <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -77,11 +78,11 @@ export function McpSetupCard() {
                 ? strings.settings.mcpSetup.promptCopied
                 : strings.settings.mcpSetup.copyPrompt}
             </span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             onClick={() => copyPrompt("permission", buildPermissionPrompt(client))}
-            className="koma-pressable inline-flex h-7 shrink-0 items-center gap-1.5 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            className="shrink-0"
+            size="sm"
           >
             {copiedPrompt === "permission" ? (
               <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -93,7 +94,7 @@ export function McpSetupCard() {
                 ? strings.settings.mcpSetup.permissionPromptCopied
                 : strings.settings.mcpSetup.copyPermissionPrompt}
             </span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -115,11 +116,11 @@ export function McpSetupCard() {
           type="checkbox"
           checked={safeMode}
           onChange={(event) => setSafeMode(event.target.checked)}
-          className="mt-0.5 size-3.5 shrink-0 accent-accent"
+          className="mt-0.5 size-3.5 shrink-0 accent-accent-fill"
         />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="font-medium text-fg">{strings.settings.mcpSetup.safeModeLabel}</span>
-          <span className="text-[11px] leading-relaxed text-fg-muted">
+          <span className="text-xs leading-relaxed text-fg-muted">
             {strings.settings.mcpSetup.safeModeHint}
           </span>
         </span>
@@ -147,16 +148,16 @@ export function McpSetupCard() {
               <p className="text-xs font-medium text-fg-secondary">
                 {strings.settings.mcpSetup.permissionsHeading}
               </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+              <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
                 {strings.settings.mcpSetup.permissionsSummary}
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <Button
             onClick={() => setTipsExpanded((prev) => !prev)}
             aria-expanded={tipsExpanded}
-            className="koma-pressable inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            className="shrink-0"
+            size="sm"
           >
             <span>
               {tipsExpanded
@@ -167,7 +168,7 @@ export function McpSetupCard() {
               className={`size-3.5 transition-transform duration-150 ${tipsExpanded ? "rotate-180" : ""}`}
               aria-hidden="true"
             />
-          </button>
+          </Button>
         </div>
 
         <AnimatePresence initial={false}>
@@ -178,7 +179,7 @@ export function McpSetupCard() {
               className="overflow-hidden"
             >
               <div className="mt-2.5 flex flex-col gap-2.5 rounded-lg border border-line bg-surface-alt p-3">
-                <p className="text-[11px] leading-relaxed text-fg-secondary">
+                <p className="text-xs leading-relaxed text-fg-secondary">
                   {strings.settings.mcpSetup.permissionGuidance[client]}
                 </p>
                 <CopyableCodeBlock
@@ -191,7 +192,7 @@ export function McpSetupCard() {
                       title={strings.settings.mcpSetup.safeToolsHeading}
                       content={MCP_SAFE_TOOLS_LIST}
                     />
-                    <p className="text-[11px] leading-relaxed text-fg-muted">
+                    <p className="text-xs leading-relaxed text-fg-muted">
                       {strings.settings.mcpSetup.safeToolsHint}
                     </p>
                   </div>

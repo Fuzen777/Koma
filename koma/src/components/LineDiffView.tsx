@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { Button } from "@fuzen/ui/react"
 import { annotateInlineDiffs, collapseUnchangedLines, diffLines } from "../lineDiff"
 import { strings } from "../strings"
 
@@ -17,13 +18,13 @@ export function LineDiffView({ before, after }: { before: string; after: string 
     <div className="flex flex-col gap-1">
       {hasCollapsed ? (
         <div className="flex justify-end">
-          <button
-            type="button"
+          <Button
             onClick={() => setShowFull((open) => !open)}
-            className="h-6 rounded px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+            variant="boxless"
+            size="sm"
           >
             {showFull ? strings.agentsMd.showChangesOnly : strings.agentsMd.showFullSection}
-          </button>
+          </Button>
         </div>
       ) : null}
       <pre className="koma-scroll overflow-x-auto rounded-lg border border-line bg-card py-1.5 font-mono text-[11px] leading-relaxed">
@@ -38,7 +39,7 @@ export function LineDiffView({ before, after }: { before: string; after: string 
                 key={`collapsed-${rowIndex}`}
                 type="button"
                 onClick={() => setShowFull(true)}
-                className="block w-full border-y border-line/60 bg-surface/60 px-2.5 py-0.5 text-left font-sans text-[10px] text-fg-muted transition-colors hover:bg-input hover:text-fg-secondary"
+                className="block w-full border-y border-line/60 bg-surface/60 px-2.5 py-0.5 text-left font-sans text-xs text-fg-muted transition-colors hover:bg-input hover:text-fg-secondary"
               >
                 ··· {entry.count} {label} ···
               </button>

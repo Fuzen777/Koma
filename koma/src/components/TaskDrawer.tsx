@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import {
-  AlertTriangle,
   Ban,
   Bot,
   FileText,
@@ -15,6 +14,7 @@ import {
   User,
   X,
 } from "lucide-react"
+import { Button, Select, StatusMessage } from "@fuzen/ui/react"
 import {
   addTaskFile,
   formatApiError,
@@ -622,7 +622,7 @@ function DrawerBody({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => jumpToDescription(event, descriptionRef.current)}
       style={projectColorStyle(projectColor)}
-      className={`flex h-full flex-col border-l border-line-strong bg-bg shadow-2xl transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+      className={`fui-floating flex h-full flex-col border-l border-line bg-popup shadow-float transition-[width] duration-[var(--motion-panel)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
         expanded ? "w-[min(880px,calc(100vw-4rem))]" : "w-[min(560px,calc(100vw-2rem))]"
       } ${projectColor ? "koma-project-accent-top" : ""}`}
     >
@@ -648,16 +648,16 @@ function DrawerBody({
           <TypeBadge typeId={task.type} projectConfig={project?.config} />
           {task.aliases.length > 0 ? (
             <span
-              title={`${strings.taskDrawer.aliasesPrefix}: ${task.aliases.join(", ")}`}
+              data-tooltip={`${strings.taskDrawer.aliasesPrefix}: ${task.aliases.join(", ")}`}
               className="truncate rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-fg-muted"
             >
               {task.aliases.join(", ")}
             </span>
           ) : null}
           {saveState === "saving" ? (
-            <span className="text-[11px] text-fg-muted">{strings.taskDrawer.saving}</span>
+            <span className="text-xs text-fg-muted">{strings.taskDrawer.saving}</span>
           ) : saveState === "saved" ? (
-            <span className="text-[11px] text-success">{strings.taskDrawer.saved}</span>
+            <span className="text-xs text-success">{strings.taskDrawer.saved}</span>
           ) : null}
         </div>
 
@@ -670,49 +670,45 @@ function DrawerBody({
             onClick={() => setMoveOpen((prev) => !prev)}
           />
 
-          <button
-            type="button"
+          <Button
             onClick={() => void handleDelete()}
             onBlur={() => setConfirmDelete(false)}
             aria-label={confirmDelete ? confirmDeleteLabel : strings.taskDrawer.deleteTask}
-            title={confirmDelete ? confirmDeleteLabel : strings.taskDrawer.deleteTask}
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-xs font-medium transition-colors ${
-              confirmDelete
-                ? "border-danger-border bg-danger-fill text-on-danger hover:bg-danger-fill-hover"
-                : "border-line bg-input text-fg-muted hover:border-danger-border hover:text-danger"
-            }`}
+            tooltip={confirmDelete ? confirmDeleteLabel : strings.taskDrawer.deleteTask}
+            size="sm"
+            variant={confirmDelete ? "danger" : "secondary"}
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
             {confirmDelete ? <span>{confirmDeleteLabel}</span> : null}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
             onClick={onToggleExpand}
             aria-label={
               expanded ? strings.taskDrawer.collapseWidth : strings.taskDrawer.expandWidth
             }
-            title={
+            tooltip={
               expanded ? strings.taskDrawer.collapseWidth : strings.taskDrawer.expandWidth
             }
-            className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            variant="ghost"
+            size="icon-sm"
           >
             {expanded ? (
               <Minimize2 className="size-3.5" aria-hidden="true" />
             ) : (
               <Maximize2 className="size-3.5" aria-hidden="true" />
             )}
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
             onClick={handleRequestClose}
             aria-label={strings.taskDrawer.closeDrawer}
-            title={strings.taskDrawer.closeDrawer}
-            className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            tooltip={strings.taskDrawer.closeDrawer}
+            variant="ghost"
+            size="icon-sm"
           >
             <X className="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -721,17 +717,14 @@ function DrawerBody({
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-1.5 text-xs text-fg-secondary">
               <span>{strings.taskDrawer.moveTargetLabel}</span>
-              <select
+              <Select
                 value={targetProjectUid || otherProjects[0]?.uid || ""}
-                onChange={(event) => setTargetProjectUid(event.target.value)}
-                className="h-7 rounded border border-line bg-input px-2 text-xs text-fg"
-              >
-                {otherProjects.map((proj) => (
-                  <option key={proj.uid} value={proj.uid}>
-                    {proj.name} ({proj.prefix})
-                  </option>
-                ))}
-              </select>
+                size="sm"
+                options={[
+                  ...otherProjects.map((proj) => ({ value: proj.uid, label: `${proj.name} (${proj.prefix})` })),
+                ]}
+                onChange={(next) => setTargetProjectUid(next)}
+              />
             </label>
 
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
@@ -744,14 +737,14 @@ function DrawerBody({
             </label>
           </div>
 
-          <button
-            type="button"
+          <Button
             disabled={moveTask.isPending}
             onClick={() => void handleMove()}
-            className="h-7 rounded bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+            variant="primary"
+            size="sm"
           >
             {strings.taskDrawer.moveConfirm}
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -775,41 +768,33 @@ function DrawerBody({
 
         <div className="grid gap-3 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.status}
             </span>
-            <select
+            <Select
               value={task.status}
-              onChange={(event) => void saveField({ status: event.target.value })}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              {(project?.config.statuses ?? []).map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                ...(project?.config.statuses ?? []).map((st) => ({ value: st.id, label: st.label })),
+              ]}
+              onChange={(next) => void saveField({ status: next })}
+            />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.type}
             </span>
-            <select
+            <Select
               value={task.type}
-              onChange={(event) => void saveField({ type: event.target.value })}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              {(project?.config.types ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                ...(project?.config.types ?? []).map((item) => ({ value: item.id, label: item.label })),
+              ]}
+              onChange={(next) => void saveField({ type: next })}
+            />
           </label>
 
           <div className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.priority}
             </span>
             <PrioritySlider
@@ -819,21 +804,20 @@ function DrawerBody({
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.effort.label}
             </span>
             <EffortSelect
               ariaLabel={strings.effort.label}
               value={task.effort}
               onChange={(effort) => void saveField({ effort })}
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
             />
           </label>
 
           {activeSubprojects(project?.config).length > 0 ||
           Boolean(findSubproject(project?.config, task.subproject)) ? (
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-fg-muted">
+              <span className="text-xs font-medium text-fg-muted">
                 {strings.subprojects.label}
               </span>
               <SubprojectSelect
@@ -848,7 +832,7 @@ function DrawerBody({
           ) : null}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.labels}
             </span>
             <TaskLabelsRow
@@ -861,7 +845,7 @@ function DrawerBody({
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.taskDrawer.parentLabel}
             </span>
             <TaskPicker
@@ -876,7 +860,7 @@ function DrawerBody({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.taskDrawer.blockersHeading}
             </span>
             <TaskPicker
@@ -922,7 +906,7 @@ function DrawerBody({
           ) : null}
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.taskDrawer.relatedHeading}
             </span>
             <TaskPicker
@@ -957,12 +941,12 @@ function DrawerBody({
 
         <section ref={descriptionRef} className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+            <h2 className="text-xs font-semibold text-fg-secondary">
               {strings.taskDrawer.descriptionHeading}
             </h2>
             {descriptionOffTemplate ? (
               <span
-                title={strings.structuredDescription.offTemplateHint}
+                data-tooltip={strings.structuredDescription.offTemplateHint}
                 className="inline-flex h-5 items-center rounded border border-warning-border bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
               >
                 {strings.structuredDescription.offTemplate}
@@ -971,31 +955,18 @@ function DrawerBody({
           </div>
 
           {descState.externalConflict !== null ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs">
-              <div className="flex items-start gap-2">
-                <AlertTriangle
-                  className="mt-0.5 size-4 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-                <p className="text-fg">{strings.notices.externalUpdateNotice}</p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleLoadExternal}
-                  className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
-                >
-                  {strings.taskDrawer.loadExternal}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOverwriteWithMine}
-                  className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
-                >
-                  {strings.taskDrawer.overwriteWithMine}
-                </button>
-              </div>
-            </div>
+            <StatusMessage
+              tone="warning"
+              message={strings.notices.externalUpdateNotice}
+              primaryAction={{
+                label: strings.taskDrawer.overwriteWithMine,
+                onClick: handleOverwriteWithMine,
+              }}
+              secondaryAction={{
+                label: strings.taskDrawer.loadExternal,
+                onClick: handleLoadExternal,
+              }}
+            />
           ) : null}
 
           {structuredTemplate ? (
@@ -1027,7 +998,7 @@ function DrawerBody({
 
           {mentions.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] font-medium text-fg-muted">
+              <span className="text-xs font-medium text-fg-muted">
                 {strings.taskDrawer.mentionsHeading}:
               </span>
               {mentions.map((mention) => (
@@ -1083,7 +1054,7 @@ function DrawerBody({
         <section className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center gap-2">
             <MessageSquare className="size-3.5 text-fg-muted" aria-hidden="true" />
-            <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+            <h2 className="text-xs font-semibold text-fg-secondary">
               {strings.taskDrawer.commentsHeading}
             </h2>
             <span className="tabular-nums rounded-full bg-input px-2 py-0.5 text-[11px] text-fg-secondary">
@@ -1121,7 +1092,7 @@ function DrawerBody({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium ${
+                          className={`inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium ${
                             isAgent
                               ? "border-accent-border bg-accent-soft text-accent"
                               : "border-line bg-input text-fg-secondary"
@@ -1142,7 +1113,7 @@ function DrawerBody({
                         <ReasoningEffortMeter effort={comment.reasoning_effort} />
                         {checkReturn ? (
                           <span
-                            className={`inline-flex h-5 items-center rounded border px-1.5 text-[10px] leading-none font-medium ${
+                            className={`inline-flex h-5 items-center rounded border px-1.5 text-[11px] leading-none font-medium ${
                               checkReturn.result === "partial"
                                 ? "border-warning-border bg-warning-soft text-warning"
                                 : "border-danger-border bg-danger-soft text-danger"
@@ -1154,15 +1125,15 @@ function DrawerBody({
                       </div>
 
                       <span className="flex items-center gap-1.5">
-                        <button
-                          type="button"
+                        <Button
                           onClick={() => linkFileToExistingComment(comment.id)}
                           aria-label={strings.taskDrawer.linkFileToComment}
-                          title={strings.taskDrawer.linkFileToComment}
-                          className="flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                          tooltip={strings.taskDrawer.linkFileToComment}
+                          variant="ghost"
+                          size="icon-sm"
                         >
                           <Link2 className="size-3.5" aria-hidden="true" />
-                        </button>
+                        </Button>
                         {task.github ? (
                           <PostCommentToGithub
                             record={record}
@@ -1170,7 +1141,7 @@ function DrawerBody({
                             posted={comment.github_comment_id !== undefined}
                           />
                         ) : null}
-                        <span className="tabular-nums text-[11px] text-fg-muted">
+                        <span className="tabular-nums text-xs text-fg-muted">
                           {formatShortDate(comment.created_at)}
                         </span>
                       </span>
@@ -1272,7 +1243,7 @@ function DrawerBody({
                     <button
                       type="button"
                       aria-label={`${strings.taskFiles.remove}: ${pending.name}`}
-                      title={strings.taskFiles.remove}
+                      data-tooltip={strings.taskFiles.remove}
                       onClick={() =>
                         setPendingCommentFiles((prev) => prev.filter((p) => p.key !== pending.key))
                       }
@@ -1287,41 +1258,41 @@ function DrawerBody({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <PasteFileButton onFiles={(pasted) => void addCommentPastedFiles(pasted)} />
-                <button
-                  type="button"
+                <Button
                   onClick={linkPendingCommentFile}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  size="sm"
                 >
                   <Link2 className="size-3.5" aria-hidden="true" />
                   <span>{strings.taskDrawer.linkFileToComment}</span>
-                </button>
-                <span className="text-[11px] text-fg-muted">
+                </Button>
+                <span className="text-xs text-fg-muted">
                   {pendingCommentFiles.length > 0
                     ? strings.taskFiles.commentPendingHint
                     : strings.taskDrawer.commentShortcutHint}
                 </span>
               </div>
               {acceptsPasses(record) ? (
-                <button
-                  type="button"
-                  data-tooltip={strings.ongoing.logPassHint}
+                <Button
+                  tooltip={strings.ongoing.logPassHint}
                   disabled={isLogging || pendingCommentFiles.length > 0}
                   onClick={() => void handleLogPass()}
-                  className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+                  className="ml-auto"
+                  variant="boxless"
+                  size="sm"
                 >
                   <RefreshCw className="size-3" aria-hidden="true" />
                   <span>{strings.ongoing.logPass}</span>
-                </button>
+                </Button>
               ) : null}
-              <button
-                type="button"
+              <Button
                 disabled={!commentBody.trim() || addComment.isPending}
                 onClick={() => void handleAddComment()}
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+                variant="primary"
+                size="sm"
               >
                 <Send className="size-3" aria-hidden="true" />
                 <span>{strings.taskDrawer.addComment}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -1395,7 +1366,7 @@ export function TaskDrawer({
         <motion.aside
           {...DRAWER_PANEL_MOTION}
           onClick={(event) => event.stopPropagation()}
-          className="flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line-strong bg-bg shadow-2xl"
+          className="fui-floating flex h-full w-[min(560px,calc(100vw-2rem))] flex-col border-l border-line bg-popup shadow-float"
         >
           <header className="flex items-center justify-between border-b border-line px-5 py-3">
             <TaskId
@@ -1403,15 +1374,15 @@ export function TaskDrawer({
               showPreview={false}
               className="font-mono text-sm font-semibold text-fg"
             />
-            <button
-              type="button"
+            <Button
               onClick={onClose}
               aria-label={strings.taskDrawer.closeDrawer}
-              title={strings.taskDrawer.closeDrawer}
-              className="flex size-7 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              tooltip={strings.taskDrawer.closeDrawer}
+              variant="ghost"
+              size="icon-sm"
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </Button>
           </header>
           <div className="p-6 text-xs text-fg-secondary">
             {isLoading

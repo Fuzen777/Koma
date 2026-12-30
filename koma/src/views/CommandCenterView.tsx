@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { CommandCenterSection } from "../bindings/CommandCenterSection"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
@@ -54,6 +55,7 @@ import {
 } from "../taskUtils"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
+import { EmptyState } from "../components/EmptyState"
 
 interface CommandCenterViewProps {
   projects: ProjectSummary[]
@@ -102,30 +104,31 @@ function SortableSectionCard({
       }`}
     >
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
           {...handleProps}
           aria-label={strings.projectOrder.dragHandle}
-          title={strings.projectOrder.dragHandle}
-          className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+          tooltip={strings.projectOrder.dragHandle}
+          className="shrink-0 cursor-grab"
+          variant="ghost"
+          size="icon-sm"
         >
           <GripVertical className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
 
         <CommitTextInput
           aria-label={strings.commandCenter.sectionTitleLabel}
           value={section.title}
           allowEmpty={false}
           onCommit={(title) => onChange({ ...section, title })}
-          className="h-7 min-w-0 flex-1 rounded border border-line bg-input px-2 text-xs font-semibold text-fg"
+          size="sm" wrapperClassName="min-w-0 flex-1" className="font-semibold"
         />
 
         {section.kind === "tasks" ? (
-          <button
-            type="button"
+          <Button
             onClick={onToggleEditor}
             aria-expanded={editorOpen}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            className="shrink-0"
+            size="sm"
           >
             <SlidersHorizontal className="size-3" aria-hidden="true" />
             <span>
@@ -136,18 +139,18 @@ function SortableSectionCard({
             ) : (
               <ChevronDown className="size-3" aria-hidden="true" />
             )}
-          </button>
+          </Button>
         ) : null}
 
-        <button
-          type="button"
+        <Button
           onClick={onRemove}
           aria-label={strings.commandCenter.removeSection}
-          title={strings.commandCenter.removeSection}
-          className="flex size-7 shrink-0 items-center justify-center rounded border border-line bg-input text-fg-muted transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger"
+          tooltip={strings.commandCenter.removeSection}
+          className="shrink-0"
+          size="icon-sm"
         >
           <Trash2 className="size-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {section.kind === "needs_testing" ? (
@@ -306,8 +309,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="sendBack"
               label={strings.actions.sendBack}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "pending", "triage", [SENT_BACK_LABEL])
@@ -316,8 +318,8 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="markDone"
               label={strings.actions.markDone}
-              size="xs"
-              tone="primary"
+              size="sm"
+              tone="success"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "done")
@@ -331,8 +333,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="parkTask"
               label={strings.actions.parkTask}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "parked")
@@ -341,8 +342,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="sendToReview"
               label={strings.actions.sendToReview}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "review", "done")
@@ -356,8 +356,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="parkTask"
               label={strings.actions.parkTask}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "parked")
@@ -366,8 +365,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="moveToPending"
               label={strings.actions.moveToPending}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "pending")
@@ -376,8 +374,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="startWork"
               label={strings.actions.startWork}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "active")
@@ -391,8 +388,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="parkTask"
               label={strings.actions.parkTask}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "parked")
@@ -401,8 +397,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="startWork"
               label={strings.actions.startWork}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "active")
@@ -416,8 +411,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="moveToPending"
               label={strings.actions.moveToPending}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "pending")
@@ -426,8 +420,7 @@ export function CommandCenterView({
             <ExpandingIconButton
               actionId="startWork"
               label={strings.actions.startWork}
-              size="xs"
-              tone="card"
+              size="sm"
               onClick={(event) => {
                 event.stopPropagation()
                 moveToGroup(item, "active")
@@ -492,11 +485,11 @@ export function CommandCenterView({
                         id={item.task.id}
                         projectUid={item.project_uid}
                         tintPrefix
-                        className="font-mono text-[11px] font-medium text-fg-secondary"
+                        className="font-mono text-xs font-medium text-fg-secondary"
                       />
                       <button
                         type="button"
-                        title={strings.commandCenter.openProjectTitle}
+                        data-tooltip={strings.commandCenter.openProjectTitle}
                         onClick={(event) => {
                           event.stopPropagation()
                           onSelectProject(item.project_uid)
@@ -507,7 +500,7 @@ export function CommandCenterView({
                       </button>
                       {showGroupBadge ? (
                         <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${STATUS_BADGE_CLASS[item.status_group]}`}
+                          className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${STATUS_BADGE_CLASS[item.status_group]}`}
                         >
                           {strings.statuses[item.status_group]}
                         </span>
@@ -541,7 +534,7 @@ export function CommandCenterView({
                         />
                       ))}
                       {item.task.comments.length > 0 ? (
-                        <span className="tabular-nums inline-flex items-center gap-1 px-1 text-[11px] text-fg-muted">
+                        <span className="tabular-nums inline-flex items-center gap-1 px-1 text-xs text-fg-muted">
                           <MessageSquare className="size-3" aria-hidden="true" />
                           <span>{item.task.comments.length}</span>
                         </span>
@@ -557,8 +550,7 @@ export function CommandCenterView({
         )}
 
         {matched.length > limit ? (
-          <button
-            type="button"
+          <Button
             onClick={() =>
               setExpandedRows((prev) => {
                 const next = new Set(prev)
@@ -570,12 +562,13 @@ export function CommandCenterView({
                 return next
               })
             }
-            className="mt-auto inline-flex h-7 items-center justify-center rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            className="mt-auto"
+            size="sm"
           >
             {showAll
               ? strings.commandCenter.showLess
               : `${strings.commandCenter.showMore} (+${hiddenCount} ${strings.commandCenter.moreSuffix})`}
-          </button>
+          </Button>
         ) : null}
       </section>
     )
@@ -626,20 +619,14 @@ export function CommandCenterView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
+          <Input
               ref={searchInputRef}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={strings.commandCenter.filterPlaceholder}
-              className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+              wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
             />
-          </div>
 
           <ExpandingIconButton
             actionId="quickWin"
@@ -649,21 +636,15 @@ export function CommandCenterView({
             onClick={() => setQuickWinOnly((prev) => !prev)}
           />
 
-          <button
-            type="button"
-            aria-pressed={customizing}
+          <Button
             onClick={() => setCustomizing((prev) => !prev)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-              customizing
-                ? "border-accent-border bg-accent-soft text-accent"
-                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-            }`}
+            active={customizing}
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
             <span>
               {customizing ? strings.commandCenter.doneCustomizing : strings.commandCenter.customize}
             </span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -684,41 +665,31 @@ export function CommandCenterView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              aria-pressed={selectedProjects.length === 0}
+            <Button
               onClick={() => saveSelectedProjects([])}
-              className={`h-7 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                selectedProjects.length === 0
-                  ? "border-line-strong bg-active text-fg"
-                  : "border-line bg-input text-fg-secondary hover:bg-input-hover hover:text-fg"
-              }`}
+              size="sm"
+              active={selectedProjects.length === 0}
             >
               {strings.commandCenter.allProjects}
-            </button>
+            </Button>
             {projects.map((proj) => {
               const active = selectedProjectSet.has(proj.uid)
               return (
-                <button
+                <Button
                   key={proj.uid}
-                  type="button"
-                  aria-pressed={active}
                   onClick={() =>
                     saveSelectedProjects(toggleSelectedProject(selectedProjects, proj.uid))
                   }
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-line-strong bg-active text-fg"
-                      : "border-line bg-input text-fg-secondary hover:bg-input-hover hover:text-fg"
-                  }`}
+                  size="sm"
+                  active={active}
                 >
                   <span>{proj.name}</span>
                   {proj.review_count > 0 ? (
-                    <span className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[10px] leading-none text-on-accent">
+                    <span className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[11px] leading-none text-on-accent">
                       <AnimatedCount value={proj.review_count} />
                     </span>
                   ) : null}
-                </button>
+                </Button>
               )
             })}
           </div>
@@ -726,13 +697,11 @@ export function CommandCenterView({
       ) : null}
 
       {projects.length === 0 ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-          <Layers className="size-8 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-fg">
-            {strings.views.commandCenterEmptyTitle}
-          </h2>
-          <p className="text-sm text-fg-secondary">{strings.views.commandCenterEmptyBody}</p>
-        </div>
+        <EmptyState
+          icon={Layers}
+          title={strings.views.commandCenterEmptyTitle}
+          description={strings.views.commandCenterEmptyBody}
+        />
       ) : customizing ? (
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-4">
@@ -742,23 +711,21 @@ export function CommandCenterView({
                 <p className="text-xs text-fg-muted">{strings.commandCenter.dragSectionHint}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+                <Button
                   onClick={handleAddCustom}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-accent-border bg-accent-soft px-2.5 text-xs font-medium text-accent transition-colors hover:bg-active"
+                  size="sm" active
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                   <span>{strings.commandCenter.addCustomSection}</span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   disabled={settings?.command_center_sections === undefined}
                   onClick={() => saveSections(undefined)}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+                  size="sm"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   <span>{strings.commandCenter.resetDefaults}</span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -774,7 +741,7 @@ export function CommandCenterView({
                     <Plus className="size-3 text-accent" aria-hidden="true" />
                     <span>{preset.title}</span>
                   </span>
-                  <span className="text-[11px] leading-snug text-fg-muted">
+                  <span className="text-xs leading-snug text-fg-muted">
                     {preset.description}
                   </span>
                 </button>
@@ -783,9 +750,7 @@ export function CommandCenterView({
           </section>
 
           {sections.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-xs text-fg-muted">
-              {strings.commandCenter.emptyCustomLayout}
-            </p>
+            <EmptyState title={strings.commandCenter.emptyCustomLayout} />
           ) : (
             <SortableList
               itemIds={sections.map((section) => section.id)}
@@ -831,9 +796,7 @@ export function CommandCenterView({
           )}
         </div>
       ) : sections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-xs text-fg-muted">
-          {strings.commandCenter.emptyCustomLayout}
-        </p>
+        <EmptyState title={strings.commandCenter.emptyCustomLayout} />
       ) : (
         <div className={gridClass}>
           {sections.map((section) =>

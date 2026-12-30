@@ -1,3 +1,4 @@
+import { Select } from "@fuzen/ui/react"
 import type { StatusDef } from "../bindings/StatusDef"
 import type { TypeDef } from "../bindings/TypeDef"
 import { strings } from "../strings"
@@ -32,20 +33,14 @@ export function NewTaskDefaultsFields({
   ) => (
     <label className="flex flex-col gap-1">
       <span className="text-xs font-medium text-fg-secondary">{label}</span>
-      <select
+      <Select
         value={current ?? ""}
-        onChange={(event) => save(event.target.value || null)}
-        className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-      >
-        {fallbackLabel !== undefined ? (
-          <option value="">{`${strings.settings.usesGlobalChoice} (${fallbackLabel})`}</option>
-        ) : null}
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.label}
-          </option>
-        ))}
-      </select>
+        options={[
+          ...(fallbackLabel !== undefined ? [{ value: "", label: `${strings.settings.usesGlobalChoice} (${fallbackLabel})` }] : []),
+          ...items.map((item) => ({ value: item.id, label: item.label })),
+        ]}
+        onChange={(next) => save(next || null)}
+      />
     </label>
   )
   return (
@@ -58,7 +53,7 @@ export function NewTaskDefaultsFields({
           onChange({ type: id }),
         )}
       </div>
-      <span className="text-[11px] text-fg-muted">{strings.settings.newTaskDefaultsHint}</span>
+      <span className="text-xs text-fg-muted">{strings.settings.newTaskDefaultsHint}</span>
     </div>
   )
 }

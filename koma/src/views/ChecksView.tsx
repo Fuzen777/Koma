@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 import {
   Check,
   ChevronDown,
@@ -13,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
+import { Button, Select, Input } from "@fuzen/ui/react"
 import { deleteCheck, formatApiError, importTestingMd } from "../api"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -69,11 +69,10 @@ import { useCheckMutation, useChecks, usePatchSettings, useSettings } from "../q
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
+import { Dialog } from "../components/Dialog"
+import { EmptyState } from "../components/EmptyState"
 
 type WorkspaceTab = "run" | "history" | "edit"
-
-const selectClass =
-  "h-7 flex-1 min-w-0 rounded-md border border-line bg-input px-2 text-[11px] text-fg-secondary"
 
 const STATUS_GROUP_META: Record<CheckStatusBucket, { label: string; pillClass: string }> = {
   failed: {
@@ -339,7 +338,7 @@ export function ChecksView({
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             {firstTaskId ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-accent">
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-accent">
                 <TaskId id={firstTaskId} />
                 {extraTaskCount > 0 ? (
                   <span className="text-fg-muted">+{extraTaskCount}</span>
@@ -397,46 +396,41 @@ export function ChecksView({
       >
         <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2.5">
           <div className="flex items-center gap-1.5">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-fg-muted"
-                aria-hidden="true"
-              />
-              <input
+            <Input
                 ref={searchInputRef}
                 type="search"
                 value={filters.search}
                 onChange={(event) => updateFilters({ search: event.target.value })}
                 aria-label={strings.checks.searchPlaceholder}
                 placeholder={strings.checks.searchPlaceholder}
-                className="h-7 w-full rounded-md border border-line bg-input pr-2 pl-7 text-xs text-fg placeholder:text-fg-muted"
+                size="sm" wrapperClassName="min-w-0 flex-1" leading={<Search className="size-3.5" aria-hidden="true" />}
               />
-            </div>
-            <button
-              type="button"
-              data-tooltip={strings.checks.importTesting}
+            <Button
+              tooltip={strings.checks.importTesting}
               aria-label={strings.checks.importTesting}
               onClick={() => void importFile()}
-              className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-input text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+              className="shrink-0"
+              size="icon-sm"
             >
               <Import className="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-tooltip={strings.checks.newCheck}
+            </Button>
+            <Button
+              tooltip={strings.checks.newCheck}
               aria-label={strings.checks.newCheck}
               onClick={() => {
                 setComposing(true)
                 setTab("edit")
               }}
-              className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-fill text-on-accent transition-colors hover:bg-accent-fill-hover"
+              className="shrink-0"
+              variant="primary"
+              size="icon-sm"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-fg-secondary">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-fg-secondary">
               <CircleDashed className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
               <span className="truncate">{strings.checks.hasUntestedItems}</span>
             </span>
@@ -454,21 +448,20 @@ export function ChecksView({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <select
-              aria-label={strings.checks.statusFilterLabel}
+            <Select
+              ariaLabel={strings.checks.statusFilterLabel}
               value={filters.status}
-              onChange={(event) =>
-                updateFilters({ status: event.target.value as CheckStatusFilter })
-              }
-              className={selectClass}
-            >
-              <option value="all">{strings.checks.allStatuses}</option>
-              <option value="not_passed">{strings.checks.notPassed}</option>
-              <option value="failed">{strings.checks.failed}</option>
-              <option value="partial">{strings.checks.partial}</option>
-              <option value="none">{strings.checks.neverRun}</option>
-              <option value="passed">{strings.checks.passed}</option>
-            </select>
+              options={[
+                { value: "all", label: strings.checks.allStatuses },
+                { value: "not_passed", label: strings.checks.notPassed },
+                { value: "failed", label: strings.checks.failed },
+                { value: "partial", label: strings.checks.partial },
+                { value: "none", label: strings.checks.neverRun },
+                { value: "passed", label: strings.checks.passed },
+              ]}
+              onChange={(next) =>
+                updateFilters({ status: next as CheckStatusFilter })}
+            />
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -484,41 +477,41 @@ export function ChecksView({
               onChange={setGroupBy}
             />
             {filteredActive ? (
-              <button
-                type="button"
+              <Button
                 onClick={clearFilters}
-                className="inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-[11px] font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                className="shrink-0"
+                variant="ghost"
+                size="sm"
               >
                 <X className="size-3" aria-hidden="true" />
                 <span>{strings.actions.clearFilters}</span>
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
 
         <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5">
           {checks.length === 0 ? (
-            <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-card p-4">
-              <FlaskConical className="size-6 text-fg-muted" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-fg">{strings.checks.emptyTitle}</h2>
-              <p className="text-[11px] leading-relaxed text-fg-secondary">
-                {strings.checks.emptyBody}
-              </p>
-            </div>
+            <EmptyState
+              icon={FlaskConical}
+              title={strings.checks.emptyTitle}
+              description={strings.checks.emptyBody}
+            />
           ) : flatFiltered.length === 0 ? (
-            <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-card p-4">
-              <FlaskConical className="size-6 text-fg-muted" aria-hidden="true" />
-              <h2 className="text-xs font-semibold text-fg">{strings.checks.noMatchesTitle}</h2>
-              <p className="text-[11px] text-fg-secondary">{strings.checks.noMatchesBody}</p>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary hover:border-line-strong hover:text-fg"
-              >
-                <X className="size-3" aria-hidden="true" />
-                <span>{strings.actions.clearFilters}</span>
-              </button>
-            </div>
+            <EmptyState
+              icon={FlaskConical}
+              title={strings.checks.noMatchesTitle}
+              description={strings.checks.noMatchesBody}
+              action={
+                <Button
+                  onClick={clearFilters}
+                  size="sm"
+                >
+                  <X className="size-3" aria-hidden="true" />
+                  <span>{strings.actions.clearFilters}</span>
+                </Button>
+              }
+            />
           ) : groupBy === "none" ? (
             <>
               {waitingFiltered.length > 0 ? (
@@ -527,7 +520,7 @@ export function ChecksView({
                     type="button"
                     aria-expanded={!collapsedGroups.has("none:waiting")}
                     onClick={() => toggleGroupCollapsed("none:waiting")}
-                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-warning uppercase transition-colors hover:bg-input"
+                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-warning transition-colors hover:bg-input"
                   >
                     {collapsedGroups.has("none:waiting") ? (
                       <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -548,7 +541,7 @@ export function ChecksView({
                     type="button"
                     aria-expanded={!collapsedGroups.has("none:library")}
                     onClick={() => toggleGroupCollapsed("none:library")}
-                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold tracking-wider text-fg-muted uppercase transition-colors hover:bg-input"
+                    className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] font-semibold text-fg-muted transition-colors hover:bg-input"
                   >
                     {collapsedGroups.has("none:library") ? (
                       <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -587,7 +580,7 @@ export function ChecksView({
                     >
                       {label}
                     </span>
-                    <span className="tabular-nums ml-auto text-[11px] text-fg-muted">
+                    <span className="tabular-nums ml-auto text-xs text-fg-muted">
                       {group.items.length}
                     </span>
                   </button>
@@ -765,7 +758,7 @@ export function ChecksView({
                             </span>
                           ) : null}
                           {isGated && record?.task.review_since ? (
-                            <span className="tabular-nums text-[11px] text-fg-muted">
+                            <span className="tabular-nums text-xs text-fg-muted">
                               {strings.checks.inReviewSince}{" "}
                               {formatShortDate(record.task.review_since)}
                             </span>
@@ -778,33 +771,27 @@ export function ChecksView({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[11px]">
-                  {(["run", "history", "edit"] as const).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setTab(item)}
-                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                        tab === item ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
-                      }`}
-                    >
-                      {item === "run"
-                        ? strings.checks.tabRun
-                        : item === "history"
-                          ? `${strings.checks.tabHistory} (${activeSummary.check.runs.length})`
-                          : strings.checks.tabEdit}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  data-tooltip={strings.checks.deleteCheck}
+                <SegmentedControl
+              label={strings.checks.viewLabel}
+              hideLabel
+              size="sm"
+              options={[
+                { value: "run", label: strings.checks.tabRun },
+                { value: "history", label: `${strings.checks.tabHistory} (${activeSummary.check.runs.length})` },
+                { value: "edit", label: strings.checks.tabEdit },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+                <Button
+                  tooltip={strings.checks.deleteCheck}
                   aria-label={strings.checks.deleteCheck}
                   onClick={() => setDeleteTarget(activeSummary)}
-                  className="koma-pressable flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-input text-fg-muted transition-colors hover:border-danger-border hover:text-danger"
+                  className="shrink-0"
+                  size="icon-sm"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </header>
 
@@ -889,49 +876,30 @@ function DeleteCheckDialog({
     return () => document.removeEventListener("keydown", onKeyDown, true)
   }, [onCancel])
 
-  return createPortal(
-    <div
-      role="presentation"
-      onClick={(event) => {
-        event.stopPropagation()
-        onCancel()
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.checks.deleteCheckHeading}
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-line-strong bg-bg p-4 shadow-2xl"
-      >
-        <h3 className="text-sm font-semibold text-fg">{strings.checks.deleteCheckHeading}</h3>
-        <p className="text-xs leading-relaxed text-fg-secondary">
-          {strings.checks.confirmDeleteCheckBody(
-            summary.check.title,
-            summary.check.tasks.length,
-            summary.check.runs.length,
-          )}
-        </p>
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
-          >
+  return (
+    <Dialog
+      title={strings.checks.deleteCheckHeading}
+      size="sm"
+      onClose={onCancel}
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button variant="boxless" onClick={onCancel}>
             {strings.actions.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={onConfirm}
-            className="h-7 rounded-lg border border-danger-border bg-danger-fill px-3 text-xs font-medium text-on-danger transition-colors hover:opacity-90 disabled:opacity-40"
-          >
+          </Button>
+          <Button variant="danger" loading={deleting} onClick={onConfirm}>
             {strings.checks.confirmDeleteCheckAction}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[13px] leading-relaxed text-fg-secondary">
+        {strings.checks.confirmDeleteCheckBody(
+          summary.check.title,
+          summary.check.tasks.length,
+          summary.check.runs.length,
+        )}
+      </p>
+    </Dialog>
   )
 }

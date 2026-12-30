@@ -1,3 +1,4 @@
+import { Select } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { AppSettings } from "../bindings/AppSettings"
 import type { BoardGrouping } from "../bindings/BoardGrouping"
@@ -46,18 +47,14 @@ export function ProjectDefaultsCard({ settings }: { settings: AppSettings }) {
         <span className="text-xs font-medium text-fg-secondary">
           {strings.settings.defaultTemplateLabel}
         </span>
-        <select
+        <Select
           value={settings.default_template ?? ""}
-          onChange={(event) => save({ default_template: event.target.value || undefined })}
-          className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-        >
-          <option value="">{strings.settings.noDefaultTemplate}</option>
-          {settings.global_templates.map((tmpl) => (
-            <option key={tmpl.id} value={tmpl.id}>
-              {tmpl.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: strings.settings.noDefaultTemplate },
+            ...settings.global_templates.map((tmpl) => ({ value: tmpl.id, label: tmpl.name })),
+          ]}
+          onChange={(next) => save({ default_template: next || undefined })}
+        />
       </label>
 
       <div className="max-w-sm">

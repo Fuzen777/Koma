@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Button } from "@fuzen/ui/react"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { formatApiError, openAgentsMdBackup } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -14,9 +15,6 @@ import { isAgentsMdOutdated } from "../agentsMdStatus"
 import { withEditedAgentNotes } from "../lineDiff"
 import { LineDiffView } from "./LineDiffView"
 import { ProjectIcon } from "./ProjectIcon"
-
-const secondaryButtonClass =
-  "inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
 /**
  * One project's AGENTS.md row: what Koma would do, the exact text, the write action, and Koma's
@@ -87,7 +85,7 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
           <span className="truncate text-xs font-medium text-fg">{project.name}</span>
           {preview ? (
             <span
-              className={`text-[11px] ${
+              className={`text-xs ${
                 upToDate ? "text-success" : outdated ? "text-warning" : "text-fg-muted"
               }`}
             >
@@ -97,11 +95,11 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
         </span>
         {preview && (!upToDate || hasBackup) ? (
           <span className="flex items-center gap-1.5">
-            <button
-              type="button"
+            <Button
               aria-expanded={showSection}
               onClick={() => setShowSection((open) => !open)}
-              className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+              variant="boxless"
+              size="sm"
             >
               {showSection
                 ? strings.onboarding.hideSection
@@ -110,81 +108,77 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
                   : outdated
                     ? strings.onboarding.showDiff
                     : strings.onboarding.showSection}
-            </button>
+            </Button>
             {showSection && !upToDate ? (
-              <button
-                type="button"
+              <Button
                 disabled={writeAgentsMd.isPending}
                 onClick={() => void handleWrite()}
-                className={secondaryButtonClass}
+                size="sm"
               >
                 {hasCustomLines ? strings.onboarding.moveAndWrite : strings.onboarding.writeSection}
-              </button>
+              </Button>
             ) : null}
           </span>
         ) : null}
       </div>
       {preview?.claude_md === "not_imported" ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-warning">{strings.agentsMd.claudeMdNotImported}</span>
-          <button
-            type="button"
+          <span className="text-xs text-warning">{strings.agentsMd.claudeMdNotImported}</span>
+          <Button
             disabled={linkClaudeMd.isPending}
             onClick={() => void handleLinkClaudeMd()}
-            className={secondaryButtonClass}
+            size="sm"
           >
             {strings.agentsMd.linkClaudeMd}
-          </button>
+          </Button>
         </div>
       ) : null}
       {showSection && hasCustomLines && !upToDate ? (
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">{strings.agentNotes.heading}</span>
-          <span className="text-[11px] text-fg-muted">{strings.onboarding.customLinesBody}</span>
+          <span className="text-xs text-fg-muted">{strings.onboarding.customLinesBody}</span>
           <AutoGrowTextarea
             rows={Math.min(8, notes.split("\n").length + 1)}
             value={notes}
             onChange={(event) => setNotesDraft(event.target.value)}
-            className="koma-scroll w-full resize-y rounded-lg border border-line bg-input p-2.5 font-mono text-[11px] leading-relaxed text-fg"
+            className="fui-textarea koma-mono-field"
           />
         </label>
       ) : null}
       {showSection && preview ? (
         <div className="flex flex-col gap-1.5">
-          <span className="font-mono text-[11px] break-all text-fg-muted">{preview.path}</span>
+          <span className="font-mono text-xs break-all text-fg-muted">{preview.path}</span>
           {hasBackup ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-fg-muted">{strings.agentsMd.backupHint}</span>
-              <button
-                type="button"
+              <span className="text-xs text-fg-muted">{strings.agentsMd.backupHint}</span>
+              <Button
                 onClick={() =>
                   void openAgentsMdBackup(project.uid).catch((error: unknown) =>
                     reportError(strings.agentsMd.openFailedTitle, error),
                   )
                 }
-                className={secondaryButtonClass}
+                size="sm"
               >
                 {strings.agentsMd.openBackup}
-              </button>
+              </Button>
               {confirmingRestore ? (
-                <button
-                  type="button"
+                <Button
                   autoFocus
                   disabled={restoreBackup.isPending}
                   onClick={() => void handleRestore()}
                   onBlur={() => setConfirmingRestore(false)}
-                  className="inline-flex h-7 items-center rounded-lg border border-danger-border bg-danger-soft px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-soft-hover disabled:opacity-50"
+                  variant="danger"
+                  size="sm"
                 >
                   {strings.agentsMd.confirmRestore}
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
+                <Button
                   onClick={() => setConfirmingRestore(true)}
-                  className={secondaryButtonClass}
+                  size="sm"
                 >
                   {strings.agentsMd.restoreBackup}
-                </button>
+                </Button>
               )}
             </div>
           ) : null}

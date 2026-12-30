@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, RotateCcw, SlidersHorizontal } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { SidebarActivityScope } from "../bindings/SidebarActivityScope"
 import { clampMenuPosition } from "../menuPosition"
@@ -105,19 +106,16 @@ export function SidebarProjectFilterPopover({
 
   return (
     <>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={tooltip}
-        title={tooltip}
+        tooltip={tooltip}
         onClick={() => setOpen((prev) => !prev)}
-        className={`relative flex size-6 items-center justify-center rounded transition-colors ${
-          activeIndicator || open
-            ? "bg-active text-fg"
-            : "text-fg-muted hover:bg-input hover:text-fg"
-        }`}
+        variant="ghost"
+        size="icon-sm"
+        active={activeIndicator || open || undefined}
       >
         <SlidersHorizontal className="size-3.5" aria-hidden="true" />
         {activeIndicator ? (
@@ -126,7 +124,7 @@ export function SidebarProjectFilterPopover({
             className="absolute top-1 right-1 size-1.5 rounded-full bg-accent"
           />
         ) : null}
-      </button>
+      </Button>
 
       {typeof document !== "undefined"
         ? createPortal(
@@ -142,7 +140,7 @@ export function SidebarProjectFilterPopover({
                     top: position?.top ?? 0,
                     visibility: position ? "visible" : "hidden",
                   }}
-                  className="fixed z-50 w-60 rounded-lg border border-line-strong bg-bg p-3 shadow-xl"
+                  className="fui-floating fixed z-1050 w-60 rounded-lg border border-line bg-popup p-3 shadow-float"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-fg">
@@ -161,7 +159,7 @@ export function SidebarProjectFilterPopover({
                   </div>
 
                   <div className="mt-2.5">
-                    <p className="mb-1 text-[11px] font-medium text-fg-muted">
+                    <p className="mb-1 text-xs font-medium text-fg-muted">
                       {strings.projectSort.sortByHeading}
                     </p>
                     <div className="flex flex-col gap-0.5">
@@ -175,7 +173,7 @@ export function SidebarProjectFilterPopover({
                             onClick={() => onSetProjectSort(option.value)}
                             className={`flex h-7 w-full items-center justify-between rounded-md px-2 text-left text-xs transition-colors ${
                               selected
-                                ? "bg-active font-medium text-fg"
+                                ? "bg-accent-soft font-medium text-accent"
                                 : "text-fg-secondary hover:bg-input hover:text-fg"
                             }`}
                           >
@@ -200,12 +198,12 @@ export function SidebarProjectFilterPopover({
                           checked={excludePinned}
                           disabled={projectSort === "manual"}
                           onChange={(event) => onSetExcludePinned(event.target.checked)}
-                          className="size-3.5 rounded border-line accent-accent"
+                          className="size-3.5 rounded border-line accent-accent-fill"
                         />
                         <span>{strings.projectSort.excludePinned}</span>
                       </label>
                       {projectSort === "manual" ? (
-                        <p className="mt-1 text-[11px] text-fg-muted">
+                        <p className="mt-1 text-xs text-fg-muted">
                           {strings.projectSort.excludePinnedManualHint}
                         </p>
                       ) : null}
@@ -213,31 +211,26 @@ export function SidebarProjectFilterPopover({
                   </div>
 
                   <div className="mt-2.5 border-t border-line pt-2.5">
-                    <p className="mb-1.5 text-[11px] font-medium text-fg-muted">
+                    <p className="mb-1.5 text-xs font-medium text-fg-muted">
                       {strings.projectSort.activityFilterHeading}
                     </p>
                     <div className="grid grid-cols-2 gap-1">
                       {SIDEBAR_ACTIVITY_SCOPES.map((scope) => {
                         const selected = activityScope === scope
                         return (
-                          <button
+                          <Button
                             key={scope}
-                            type="button"
-                            aria-pressed={selected}
                             onClick={() => onSetActivityScope(scope)}
-                            className={`flex h-7 items-center justify-center rounded-md border px-2 text-xs transition-colors ${
-                              selected
-                                ? "border-accent bg-active font-medium text-fg"
-                                : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
-                            }`}
+                            size="sm"
+                            active={selected}
                           >
                             {strings.projectSort.scopes[scope]}
-                          </button>
+                          </Button>
                         )
                       })}
                     </div>
                     {projectSort === "last_activity" && activityScope !== "all" ? (
-                      <p className="mt-1.5 text-[11px] text-fg-muted">
+                      <p className="mt-1.5 text-xs text-fg-muted">
                         {strings.projectSort.scopedActivityHint}
                       </p>
                     ) : null}
@@ -256,12 +249,12 @@ export function SidebarProjectFilterPopover({
                         checked={hideEmptyProjects}
                         disabled={activityScope === "all"}
                         onChange={(event) => onSetHideEmptyProjects(event.target.checked)}
-                        className="size-3.5 rounded border-line accent-accent"
+                        className="size-3.5 rounded border-line accent-accent-fill"
                       />
                       <span>{strings.projectSort.hideEmptyProjects}</span>
                     </label>
                     {activityScope === "all" ? (
-                      <p className="mt-1 text-[11px] text-fg-muted">
+                      <p className="mt-1 text-xs text-fg-muted">
                         {strings.projectSort.hideEmptyProjectsHint}
                       </p>
                     ) : null}

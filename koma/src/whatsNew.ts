@@ -8,8 +8,8 @@ export const KOMA_REPO_URL = "https://github.com/Fuzen777/Koma"
 
 /** Monochrome shogi-crest icon on the shared dark rounded tile (matching `public/favicon.svg`). */
 export const KOMA_APP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true">
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#111111"/>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#404040" stroke-width="12"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#0c0c0c"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#404040" stroke-width="16"/>
   <polygon points="512,218 706,322 762,776 262,776 318,322" fill="none" stroke="#51a2ff" stroke-width="68" stroke-linejoin="round"/>
   <polyline points="398,578 512,472 626,578" fill="none" stroke="#51a2ff" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`

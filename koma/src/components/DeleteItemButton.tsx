@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { EyeOff, Trash2 } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { strings } from "../strings"
 
 /**
@@ -29,37 +30,35 @@ export function DeleteItemButton({
 
   if (confirming) {
     return (
-      <button
-        type="button"
+      <Button
         autoFocus
         onClick={() => {
           setConfirming(false)
           onDelete()
         }}
         onBlur={() => setConfirming(false)}
-        className="inline-flex h-6 items-center gap-1 rounded border border-danger-border bg-danger-soft px-2 text-[11px] font-medium text-danger transition-colors hover:bg-danger-soft-hover"
+        variant="danger"
+        size="sm"
       >
         <Icon className="size-3" aria-hidden="true" />
         <span>
           {confirmLabel} · {usageCount}{" "}
           {usageCount === 1 ? strings.settings.taskSingular : strings.settings.taskPlural}
         </span>
-      </button>
+      </Button>
     )
   }
 
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
       disabled={disabled}
       aria-label={`${actionLabel} ${itemLabel}`}
-      title={actionLabel}
+      tooltip={actionLabel}
       onClick={() => (usageCount > 0 ? setConfirming(true) : onDelete())}
-      className={`flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input disabled:opacity-40 ${
-        variant === "hide" ? "hover:text-fg" : "hover:text-danger"
-      }`}
     >
       <Icon className="size-3" aria-hidden="true" />
-    </button>
+    </Button>
   )
 }

@@ -1,4 +1,5 @@
 import { useState, type FocusEvent, type MouseEvent, type ReactNode } from "react"
+import { Button } from "@fuzen/ui/react"
 import {
   ACTION_ICONS,
   claimPendingLearnedAction,
@@ -12,8 +13,8 @@ export interface ExpandingIconButtonProps {
   label: string
   title?: string
   badge?: ReactNode
-  size?: "xs" | "sm" | "md"
-  tone?: "default" | "card" | "accent" | "active" | "primary" | "ghost"
+  size?: "sm" | "md"
+  tone?: "default" | "accent" | "active" | "primary" | "success" | "ghost"
   pressed?: boolean
   disabled?: boolean
   forceExpanded?: boolean
@@ -23,28 +24,16 @@ export interface ExpandingIconButtonProps {
   className?: string
 }
 
-const SIZE_CLASSES: Record<NonNullable<ExpandingIconButtonProps["size"]>, string> = {
-  xs: "h-6 rounded px-1.5 text-[11px]",
-  sm: "h-7 rounded px-2 text-xs",
-  md: "h-8 rounded-lg px-2.5 text-xs",
-}
-
-const ICON_SIZE_CLASSES: Record<NonNullable<ExpandingIconButtonProps["size"]>, string> = {
-  xs: "size-3",
-  sm: "size-3.5",
-  md: "size-3.5",
-}
-
-const TONE_CLASSES: Record<NonNullable<ExpandingIconButtonProps["tone"]>, string> = {
-  default:
-    "border border-line bg-input text-fg-secondary enabled:hover:border-line-strong enabled:hover:text-fg",
-  card: "border border-line bg-card text-fg-secondary enabled:hover:border-line-strong enabled:hover:text-fg",
-  accent: "border border-accent-border bg-accent-soft text-accent",
-  active: "border border-line-strong bg-active text-fg",
-  primary:
-    "bg-accent-fill text-on-accent enabled:hover:bg-accent-fill-hover",
-  ghost:
-    "border border-transparent text-fg-muted enabled:hover:bg-input enabled:hover:text-fg",
+const TONE_VARIANTS: Record<
+  NonNullable<ExpandingIconButtonProps["tone"]>,
+  { variant: "primary" | "secondary" | "ghost" | "success"; active?: boolean }
+> = {
+  default: { variant: "secondary" },
+  accent: { variant: "secondary", active: true },
+  active: { variant: "secondary", active: true },
+  primary: { variant: "primary" },
+  success: { variant: "success" },
+  ghost: { variant: "ghost" },
 }
 
 /**
@@ -92,12 +81,13 @@ export function ExpandingIconButton({
   }
 
   return (
-    <button
-      type="button"
+    <Button
+      variant={TONE_VARIANTS[tone].variant}
+      active={pressed ?? TONE_VARIANTS[tone].active}
+      size={size}
       aria-label={label}
-      aria-pressed={pressed}
       aria-expanded={ariaExpanded}
-      title={title ?? label}
+      tooltip={title ?? label}
       disabled={disabled}
       onMouseEnter={() => {
         setHovered(true)
@@ -113,19 +103,19 @@ export function ExpandingIconButton({
         onBlur?.(event)
       }}
       onClick={onClick}
-      className={`koma-pressable inline-flex shrink-0 items-center font-medium disabled:opacity-45 ${SIZE_CLASSES[size]} ${TONE_CLASSES[tone]} ${className}`}
+      className={`shrink-0 ${className}`}
     >
-      <Icon className={`shrink-0 ${ICON_SIZE_CLASSES[size]}`} aria-hidden="true" />
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span
         className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-          expanded ? "ml-1.5 max-w-44 opacity-100" : "ml-0 max-w-0 opacity-0"
+          expanded ? "max-w-44 leading-snug opacity-100" : "-ml-1.5 max-w-0 opacity-0"
         }`}
       >
         {label}
       </span>
       {badge !== undefined && badge !== null ? (
-        <span className="tabular-nums ml-1 text-fg-muted">{badge}</span>
+        <span className="tabular-nums text-fg-muted">{badge}</span>
       ) : null}
-    </button>
+    </Button>
   )
 }

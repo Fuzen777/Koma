@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { Sparkles } from "lucide-react"
 import { playCompletionChime, playNotificationChime } from "@fuzen/ui/core"
 import { useQueryClient } from "@tanstack/react-query"
-import { DataLocationRow, WhatsNewAboutCard } from "@fuzen/ui/react"
+import { Button, DataLocationRow, WhatsNewAboutCard, Select, ToggleSwitch, NumberStepper } from "@fuzen/ui/react"
 import { formatApiError, moveDataLocation, openDataFolder, openExternalUrl, releasePageOf, sendTestNotification } from "../api"
 import { clearPendingLearnedActions } from "../actionIcons"
 import type { AppSettings } from "../bindings/AppSettings"
@@ -15,6 +15,7 @@ import { BundledSkillCard } from "../components/BundledSkillCard"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { McpSetupCard } from "../components/McpSetupCard"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { SettingsTabBar } from "../components/SettingsTabBar"
 import { ShortcutsSettingsSection } from "../components/ShortcutsSettingsSection"
 import type { SettingsTab } from "../navigation"
@@ -36,7 +37,7 @@ interface SettingNumberFieldProps {
   onCommit: (value: number) => void
 }
 
-/** Number preference that saves when the field loses focus or Enter is pressed. */
+/** Number preference that saves on every step, or when a typed value is committed. */
 function SettingNumberField({
   label,
   hint,
@@ -45,43 +46,15 @@ function SettingNumberField({
   max,
   onCommit,
 }: SettingNumberFieldProps) {
-  const [draft, setDraft] = useState(String(value))
-  const [syncedValue, setSyncedValue] = useState(value)
-  if (syncedValue !== value) {
-    setSyncedValue(value)
-    setDraft(String(value))
-  }
-
-  const commit = () => {
-    const parsed = Number(draft)
-    const next = Number.isFinite(parsed)
-      ? Math.min(max, Math.max(min, Math.round(parsed)))
-      : value
-    setDraft(String(next))
-    if (next !== value) {
-      onCommit(next)
-    }
-  }
-
+  const id = useId()
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-fg-secondary">{label}</span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            commit()
-          }
-        }}
-        className="tabular-nums h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-      />
-      <span className="text-[11px] text-fg-muted">{hint}</span>
-    </label>
+    <div className="flex flex-col items-start gap-1">
+      <label htmlFor={id} className="text-[13px] font-medium text-fg">
+        {label}
+      </label>
+      <NumberStepper id={id} value={value} min={min} max={max} onChange={onCommit} />
+      <span className="text-xs text-fg-secondary">{hint}</span>
+    </div>
   )
 }
 
@@ -102,9 +75,9 @@ function SettingTextField({ label, hint, value, placeholder, onCommit }: Setting
         value={value}
         placeholder={placeholder}
         onCommit={onCommit}
-        className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+
       />
-      <span className="text-[11px] text-fg-muted">{hint}</span>
+      <span className="text-xs text-fg-muted">{hint}</span>
     </label>
   )
 }
@@ -161,80 +134,47 @@ function GeneralTab({ settings }: { settings: AppSettings }) {
             onCommit={(next) => void savePreference({ done_board_limit: next })}
           />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-            <input
-              type="checkbox"
-              checked={settings.hide_empty_triage_column ?? true}
-              onChange={(event) =>
-                void savePreference({ hide_empty_triage_column: event.target.checked })
-              }
-              className="size-3.5 rounded border-line accent-accent"
-            />
-            <span>{strings.settings.hideEmptyTriageLabel}</span>
-          </label>
-          <p className="text-[11px] text-fg-muted">{strings.settings.hideEmptyTriageHint}</p>
-        </div>
+        <ToggleSwitch
+          checked={settings.hide_empty_triage_column ?? true}
+          label={strings.settings.hideEmptyTriageLabel}
+          description={strings.settings.hideEmptyTriageHint}
+          onChange={(checked) => void savePreference({ hide_empty_triage_column: checked })}
+        />
       </SettingsSection>
 
       <SettingsSection title={strings.settings.startupAndTrayHeading}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  checked={settings.tray_enabled}
-                  onChange={(event) =>
-                    void savePreference({ tray_enabled: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.settings.trayEnabledLabel}</span>
-              </label>
-              <p className="text-[11px] text-fg-muted">{strings.settings.trayEnabledHint}</p>
-            </div>
+            <ToggleSwitch
+              checked={settings.tray_enabled}
+              label={strings.settings.trayEnabledLabel}
+              description={strings.settings.trayEnabledHint}
+              onChange={(checked) => void savePreference({ tray_enabled: checked })}
+            />
             <div
               className={`ml-6 flex flex-col gap-0.5 ${
                 settings.tray_enabled ? "" : "opacity-50"
               }`}
             >
-              <label
-                className={`flex w-fit items-center gap-2 text-xs text-fg ${
-                  settings.tray_enabled ? "cursor-pointer" : "cursor-not-allowed"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={settings.minimize_to_tray_on_close}
-                  disabled={!settings.tray_enabled}
-                  onChange={(event) =>
-                    void savePreference({ minimize_to_tray_on_close: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.settings.minimizeToTrayLabel}</span>
-              </label>
-              <p className="text-[11px] text-fg-muted">{strings.settings.minimizeToTrayHint}</p>
+              <ToggleSwitch
+                checked={settings.minimize_to_tray_on_close}
+                disabled={!settings.tray_enabled}
+                label={strings.settings.minimizeToTrayLabel}
+                onChange={(checked) => void savePreference({ minimize_to_tray_on_close: checked })}
+              />
+              <p className="text-xs text-fg-muted">{strings.settings.minimizeToTrayHint}</p>
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-0.5">
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  checked={settings.start_with_windows}
-                  onChange={(event) =>
-                    void savePreference({ start_with_windows: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.settings.startWithWindowsLabel}</span>
-              </label>
-              <p className="text-[11px] text-fg-muted">{strings.settings.startWithWindowsHint}</p>
-              {devBuild ? (
-                <p className="text-[11px] text-fg-muted">
+              <ToggleSwitch
+                checked={settings.start_with_windows}
+                label={strings.settings.startWithWindowsLabel}
+                description={strings.settings.startWithWindowsHint}
+                onChange={(checked) => void savePreference({ start_with_windows: checked })}
+              />{devBuild ? (
+                <p className="text-xs text-fg-muted">
                   {strings.settings.startWithWindowsDevHint}
                 </p>
               ) : null}
@@ -244,23 +184,13 @@ function GeneralTab({ settings }: { settings: AppSettings }) {
                 settings.start_with_windows ? "" : "opacity-50"
               }`}
             >
-              <label
-                className={`flex w-fit items-center gap-2 text-xs text-fg ${
-                  settings.start_with_windows ? "cursor-pointer" : "cursor-not-allowed"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={settings.start_minimized_to_tray}
-                  disabled={!settings.start_with_windows}
-                  onChange={(event) =>
-                    void savePreference({ start_minimized_to_tray: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.settings.startMinimizedToTrayLabel}</span>
-              </label>
-              <p className="text-[11px] text-fg-muted">
+              <ToggleSwitch
+                checked={settings.start_minimized_to_tray}
+                disabled={!settings.start_with_windows}
+                label={strings.settings.startMinimizedToTrayLabel}
+                onChange={(checked) => void savePreference({ start_minimized_to_tray: checked })}
+              />
+              <p className="text-xs text-fg-muted">
                 {strings.settings.startMinimizedToTrayHint}
               </p>
             </div>
@@ -282,22 +212,12 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
       </SettingsSection>
 
       <SettingsSection title={strings.settings.iconsHeading}>
-        <div className="flex flex-col gap-0.5">
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-            <input
-              type="checkbox"
-              checked={settings.subproject_icons_from_names}
-              onChange={(event) =>
-                void savePreference({ subproject_icons_from_names: event.target.checked })
-              }
-              className="size-3.5 rounded border-line accent-accent"
-            />
-            <span>{strings.settings.subprojectIconsFromNamesLabel}</span>
-          </label>
-          <p className="text-[11px] text-fg-muted">
-            {strings.settings.subprojectIconsFromNamesHint}
-          </p>
-        </div>
+        <ToggleSwitch
+          checked={settings.subproject_icons_from_names}
+          label={strings.settings.subprojectIconsFromNamesLabel}
+          description={strings.settings.subprojectIconsFromNamesHint}
+          onChange={(checked) => void savePreference({ subproject_icons_from_names: checked })}
+        />
       </SettingsSection>
 
       <SettingsSection title={strings.settings.cardsAndButtonsHeading}>
@@ -312,27 +232,17 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-fg">
-              <input
-                type="checkbox"
-                checked={Boolean(settings.always_show_button_labels)}
-                onChange={(event) =>
-                  void savePreference({ always_show_button_labels: event.target.checked })
-                }
-                className="size-3.5 rounded border-line accent-accent"
-              />
-              <span>{strings.settings.alwaysShowButtonLabels}</span>
-            </label>
-            <p className="text-[11px] text-fg-muted">
-              {strings.settings.alwaysShowButtonLabelsHint}
-            </p>
-          </div>
+          <ToggleSwitch
+            className="min-w-0 flex-1"
+            checked={Boolean(settings.always_show_button_labels)}
+            label={strings.settings.alwaysShowButtonLabels}
+            description={strings.settings.alwaysShowButtonLabelsHint}
+            onChange={(checked) => void savePreference({ always_show_button_labels: checked })}
+          />
 
-          <button
-            type="button"
+          <Button
             disabled={(settings.learned_icon_actions ?? []).length === 0}
-            title={strings.settings.resetLearnedIconsHint}
+            tooltip={strings.settings.resetLearnedIconsHint}
             onClick={() => {
               clearPendingLearnedActions()
               void savePreference({ learned_icon_actions: [] }).then(() => {
@@ -342,17 +252,16 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
                 })
               })
             }}
-            className="inline-flex h-8 items-center rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
           >
             {strings.settings.resetLearnedIcons}
-          </button>
+          </Button>
         </div>
       </SettingsSection>
 
       <SettingsSection title={strings.settings.sidebarHeading}>
         <div>
           <h3 className="text-xs font-medium text-fg-secondary">{strings.settings.sidebarBadgesHeading}</h3>
-          <p className="mt-1 text-[11px] text-fg-muted">{strings.settings.sidebarBadgesHint}</p>
+          <p className="mt-1 text-xs text-fg-muted">{strings.settings.sidebarBadgesHint}</p>
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
             {SIDEBAR_BADGE_GROUPS.map((group) => {
               const chosen = settings.sidebar_badge_groups.includes(group)
@@ -364,6 +273,7 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
                   <input
                     type="checkbox"
                     checked={chosen}
+                    className="size-3.5 accent-accent-fill"
                     onChange={() =>
                       void savePreference({
                         sidebar_badge_groups: SIDEBAR_BADGE_GROUPS.filter((g) =>
@@ -383,6 +293,7 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
                 onChange={(event) =>
                   void savePreference({ sidebar_show_agent_ready_badge: event.target.checked })
                 }
+                className="size-3.5 accent-accent-fill"
               />
               <span>{strings.settings.sidebarAgentReadyBadgeLabel}</span>
             </label>
@@ -391,18 +302,12 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
         <div>
           <h3 className="text-xs font-medium text-fg-secondary">{strings.settings.sidebarIconsHeading}</h3>
           <div className="mt-2 flex flex-col gap-0.5">
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-              <input
-                type="checkbox"
-                checked={settings.sidebar_round_file_icons ?? true}
-                onChange={(event) =>
-                  void savePreference({ sidebar_round_file_icons: event.target.checked })
-                }
-                className="size-3.5 rounded border-line accent-accent"
-              />
-              <span>{strings.settings.sidebarRoundFileIconsLabel}</span>
-            </label>
-            <p className="text-[11px] text-fg-muted">{strings.settings.sidebarRoundFileIconsHint}</p>
+            <ToggleSwitch
+              checked={settings.sidebar_round_file_icons ?? true}
+              label={strings.settings.sidebarRoundFileIconsLabel}
+              onChange={(checked) => void savePreference({ sidebar_round_file_icons: checked })}
+            />
+            <p className="text-xs text-fg-muted">{strings.settings.sidebarRoundFileIconsHint}</p>
           </div>
         </div>
       </SettingsSection>
@@ -418,99 +323,61 @@ function NotificationsTab({ settings }: { settings: AppSettings }) {
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <span className="text-xs text-fg">{strings.notifications.desktopModeLabel}</span>
-          <p className="text-[11px] text-fg-muted">{strings.notifications.desktopModeHint}</p>
-          <div className="mt-1 inline-flex w-fit items-center gap-0.5 rounded-lg border border-line bg-input p-0.5">
-            {(["custom", "native", "off"] as const satisfies readonly DesktopNotificationMode[]).map(
-              (mode) => {
-                const active = (settings.desktop_notification_mode ?? "custom") === mode
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void savePreference({ desktop_notification_mode: mode })}
-                    className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                      active ? "bg-active text-fg" : "text-fg-secondary hover:text-fg"
-                    }`}
-                  >
-                    {strings.notifications.modes[mode]}
-                  </button>
-                )
-              },
-            )}
-          </div>
+          <p className="text-xs text-fg-muted">{strings.notifications.desktopModeHint}</p>
+          <SegmentedControl
+                className="mt-1"
+                label={strings.notifications.desktopModeLabel}
+                hideLabel
+                options={(["custom", "native", "off"] as const satisfies readonly DesktopNotificationMode[]).map((value) => ({
+                  value,
+                  label: strings.notifications.modes[value],
+                }))}
+                value={settings.desktop_notification_mode ?? "custom"}
+                onChange={(value) => void savePreference({ desktop_notification_mode: value })}
+              />
         </div>
 
         {(settings.desktop_notification_mode ?? "custom") === "custom" ? (
           <div className="flex flex-col gap-2.5 border-t border-line pt-3">
             <div className="flex flex-col gap-1">
               <span className="text-xs text-fg">{strings.notifications.cornerLabel}</span>
-              <div className="mt-1 inline-flex w-fit items-center gap-0.5 rounded-lg border border-line bg-input p-0.5">
-                {(["br", "tr", "bl", "tl"] as const satisfies readonly NotificationCorner[]).map(
-                  (corner) => {
-                    const active = (settings.notification_corner ?? "br") === corner
-                    return (
-                      <button
-                        key={corner}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => void savePreference({ notification_corner: corner })}
-                        className={`h-6 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                          active ? "bg-active text-fg" : "text-fg-secondary hover:text-fg"
-                        }`}
-                      >
-                        {strings.notifications.corners[corner]}
-                      </button>
-                    )
-                  },
-                )}
-              </div>
-            </div>
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-              <input
-                type="checkbox"
-                checked={settings.notification_show_countdown ?? true}
-                onChange={(event) =>
-                  void savePreference({ notification_show_countdown: event.target.checked })
-                }
-                className="size-3.5 rounded border-line accent-accent"
+              <SegmentedControl
+                className="mt-1"
+                label={strings.notifications.cornerLabel}
+                hideLabel
+                options={(["br", "tr", "bl", "tl"] as const satisfies readonly NotificationCorner[]).map((value) => ({
+                  value,
+                  label: strings.notifications.corners[value],
+                }))}
+                value={settings.notification_corner ?? "br"}
+                onChange={(value) => void savePreference({ notification_corner: value })}
               />
-              <span>{strings.notifications.showCountdownLabel}</span>
-            </label>
+            </div>
+            <ToggleSwitch
+              checked={settings.notification_show_countdown ?? true}
+              label={strings.notifications.showCountdownLabel}
+              onChange={(checked) => void savePreference({ notification_show_countdown: checked })}
+            />
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  checked={settings.notification_sound ?? false}
-                  onChange={(event) =>
-                    void savePreference({ notification_sound: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.notifications.soundLabel}</span>
-              </label>
-              <button
-                type="button"
+              <ToggleSwitch
+                className="min-w-0 flex-1"
+                checked={settings.notification_sound ?? false}
+                label={strings.notifications.soundLabel}
+                onChange={(checked) => void savePreference({ notification_sound: checked })}
+              />
+              <Button
                 onClick={() => playNotificationChime("info")}
-                className="h-6 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                size="sm"
               >
                 {strings.notifications.testSound}
-              </button>
+              </Button>
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  checked={settings.notification_keep_history ?? true}
-                  onChange={(event) =>
-                    void savePreference({ notification_keep_history: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.notifications.keepHistoryLabel}</span>
-              </label>
-              <p className="text-[11px] text-fg-muted">{strings.notifications.keepHistoryHint}</p>
-            </div>
+            <ToggleSwitch
+              checked={settings.notification_keep_history ?? true}
+              label={strings.notifications.keepHistoryLabel}
+              description={strings.notifications.keepHistoryHint}
+              onChange={(checked) => void savePreference({ notification_keep_history: checked })}
+            />
           </div>
         ) : null}
 
@@ -518,60 +385,41 @@ function NotificationsTab({ settings }: { settings: AppSettings }) {
           <span className="text-xs font-medium text-fg-secondary">
             {strings.notifications.eventsHeading}
           </span>
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-            <input
-              type="checkbox"
-              checked={settings.notify_review_ready ?? true}
-              onChange={(event) =>
-                void savePreference({ notify_review_ready: event.target.checked })
-              }
-              className="size-3.5 rounded border-line accent-accent"
-            />
-            <span>{strings.notifications.reviewReadyLabel}</span>
-          </label>
+          <ToggleSwitch
+            checked={settings.notify_review_ready ?? true}
+            label={strings.notifications.reviewReadyLabel}
+            onChange={(checked) => void savePreference({ notify_review_ready: checked })}
+          />
           <div className="flex flex-col gap-1.5">
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg">
-              <input
-                type="checkbox"
-                checked={settings.notify_work_complete ?? true}
-                onChange={(event) =>
-                  void savePreference({ notify_work_complete: event.target.checked })
-                }
-                className="size-3.5 rounded border-line accent-accent"
-              />
-              <span>{strings.notifications.workCompleteLabel}</span>
-            </label>
+            <ToggleSwitch
+              checked={settings.notify_work_complete ?? true}
+              label={strings.notifications.workCompleteLabel}
+              onChange={(checked) => void savePreference({ notify_work_complete: checked })}
+            />
             <div className="flex flex-wrap items-center gap-3 pl-5">
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-fg-secondary">
-                <input
-                  type="checkbox"
-                  checked={settings.notify_work_complete_sound ?? true}
-                  onChange={(event) =>
-                    void savePreference({ notify_work_complete_sound: event.target.checked })
-                  }
-                  className="size-3.5 rounded border-line accent-accent"
-                />
-                <span>{strings.notifications.workCompleteSoundLabel}</span>
-              </label>
-              <button
-                type="button"
+              <ToggleSwitch
+                className="min-w-0 flex-1"
+                checked={settings.notify_work_complete_sound ?? true}
+                label={strings.notifications.workCompleteSoundLabel}
+                onChange={(checked) => void savePreference({ notify_work_complete_sound: checked })}
+              />
+              <Button
                 onClick={() => playCompletionChime()}
-                className="h-6 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                size="sm"
               >
                 {strings.notifications.testCompletionChime}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
 
         <div className="flex justify-end border-t border-line pt-3">
-          <button
-            type="button"
+          <Button
             onClick={() => void sendTestNotification()}
-            className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
+            size="sm"
           >
             {strings.notifications.sendTest}
-          </button>
+          </Button>
         </div>
       </div>
     </SettingsSection>
@@ -593,14 +441,12 @@ function SetupTab({
       <SettingsSection title={strings.settings.setupWizardHeading}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-fg-secondary">{strings.settings.setupWizardHint}</p>
-          <button
-            type="button"
+          <Button
             onClick={() => onOpenOnboarding()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
           >
             <Sparkles className="size-3.5" aria-hidden="true" />
             <span>{strings.onboarding.runAgain}</span>
-          </button>
+          </Button>
         </div>
       </SettingsSection>
 
@@ -610,20 +456,15 @@ function SetupTab({
             <span className="text-xs font-medium text-fg-secondary">
               {strings.settings.followUpTemplateLabel}
             </span>
-            <select
+            <Select
               value={settings.follow_up_template ?? ""}
-              onChange={(event) =>
-                void savePreference({ follow_up_template: event.target.value || undefined })
-              }
-              className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-            >
-              <option value="">{strings.settings.followUpUsesDefault}</option>
-              {settings.global_templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: strings.settings.followUpUsesDefault },
+                ...settings.global_templates.map((template) => ({ value: template.id, label: template.name })),
+              ]}
+              onChange={(next) =>
+                void savePreference({ follow_up_template: next || undefined })}
+            />
             <span className="text-xs text-fg-muted">{strings.settings.followUpTemplateHint}</span>
           </label>
           <SettingTextField

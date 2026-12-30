@@ -2,10 +2,10 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MotionConfig } from "motion/react"
-import { attachTooltipHost } from "@fuzen/ui/core"
+import { DEFAULT_BACKDROP_STRENGTH, adoptBackdropChoice, attachTooltipHost } from "@fuzen/ui/core"
 import { ToastOverlay } from "@fuzen/ui/tauri/react"
 import { App } from "./App"
-import { getEffectiveBackdrop, getSettings, onThemeChanged } from "./api"
+import { getSettings, onThemeChanged } from "./api"
 import { followSystemColorScheme, setThemeMode } from "./colorScheme"
 import { suppressNativeContextMenu } from "./contextMenu"
 import "./index.css"
@@ -46,7 +46,15 @@ async function bootstrap() {
     },
   })
 
-  document.documentElement.dataset.backdrop = await getEffectiveBackdrop().catch(() => "off")
+  // The choice made before Fuzen-Kit kept one per theme goes to both, once.
+  const saved = await getSettings().catch(() => null)
+  if (saved) {
+    setThemeMode(saved.theme ?? "auto")
+    adoptBackdropChoice({
+      backdrop: saved.backdrop === "off" ? "solid" : saved.backdrop,
+      strength: DEFAULT_BACKDROP_STRENGTH,
+    })
+  }
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

@@ -315,7 +315,7 @@ describe("draftState", () => {
 
     const pickerSource = tabIndexSources["./components/TaskPicker.tsx"] ?? ""
     expect(pickerSource).toMatch(/aria-label=\{strings\.taskPicker\.clear\}[\s\S]*?tabIndex=\{-1\}|tabIndex=\{-1\}[\s\S]*?aria-label=\{strings\.taskPicker\.clear\}/)
-    expect(pickerSource).toMatch(/tabIndex=\{-1\}[\s\S]*?aria-pressed=\{showAllProjects\}/)
+    expect(pickerSource).toMatch(/tabIndex=\{-1\}[\s\S]*?active=\{showAllProjects\}/)
 
     const modalSource = tabIndexSources["./components/NewTaskModal.tsx"] ?? ""
     expect(modalSource).toMatch(/tabIndex=\{-1\}[\s\S]*?blockerId/)

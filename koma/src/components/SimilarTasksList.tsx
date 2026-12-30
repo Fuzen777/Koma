@@ -26,10 +26,10 @@ export function SimilarTasksList({
           >
             <TaskId
               id={item.task.id}
-              className="shrink-0 font-mono text-[11px] font-medium text-fg-secondary"
+              className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
             />
             <span className="truncate text-xs text-fg">{item.task.title}</span>
-            <span className="shrink-0 text-[11px] text-fg-muted">{item.task.status}</span>
+            <span className="shrink-0 text-xs text-fg-muted">{item.task.status}</span>
           </TaskReference>
           {renderAction?.(item)}
         </li>

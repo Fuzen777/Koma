@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Plus } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import { addQuickProjectLabel } from "../ephemeralLabels"
@@ -103,7 +104,7 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
         type="button"
         aria-expanded={open}
         aria-label={strings.quickLabel.buttonTitle}
-        title={strings.quickLabel.buttonTitle}
+        data-tooltip={strings.quickLabel.buttonTitle}
         onClick={() => {
           setOpen((prev) => !prev)
           setError(null)
@@ -117,14 +118,13 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
         <div
           role="dialog"
           aria-label={strings.quickLabel.popoverHeading}
-          className="absolute top-full left-0 z-40 mt-1 flex w-64 flex-col gap-2.5 rounded-xl border border-line-strong bg-bg p-3 shadow-xl"
+          className="fui-floating absolute top-full left-0 z-40 mt-1 flex w-64 flex-col gap-2.5 rounded-xl border border-line bg-popup p-3 shadow-float"
         >
           <span className="text-xs font-medium text-fg">{strings.quickLabel.popoverHeading}</span>
 
           <div className="flex flex-col gap-1">
-            <input
+            <Input
               ref={inputRef}
-              type="text"
               value={name}
               onChange={(event) => {
                 setName(event.target.value)
@@ -141,9 +141,9 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
               }}
               placeholder={strings.quickLabel.namePlaceholder}
               aria-label={strings.quickLabel.namePlaceholder}
-              className="h-7 w-full rounded border border-line bg-input px-2.5 text-xs text-fg placeholder:text-fg-muted"
+              size="sm" wrapperClassName="w-full"
             />
-            {error ? <p className="text-[11px] text-danger">{error}</p> : null}
+            {error ? <p className="text-xs text-danger">{error}</p> : null}
           </div>
 
           <label className="flex cursor-pointer items-start gap-2 text-xs text-fg">
@@ -155,26 +155,26 @@ export function QuickLabelButton({ project, onCreated, size = "md" }: QuickLabel
             />
             <span className="flex flex-col">
               <span className="font-medium">{strings.quickLabel.ephemeralLabel}</span>
-              <span className="text-[11px] text-fg-muted">{strings.quickLabel.ephemeralHint}</span>
+              <span className="text-xs text-fg-muted">{strings.quickLabel.ephemeralHint}</span>
             </span>
           </label>
 
           <div className="flex items-center justify-end gap-1.5 border-t border-line pt-2">
-            <button
-              type="button"
+            <Button
               onClick={() => setOpen(false)}
-              className="h-7 rounded px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              variant="ghost"
+              size="sm"
             >
               {strings.actions.cancel}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={!name.trim() || updateProjectConfig.isPending}
               onClick={() => void submit()}
-              className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-40"
+              variant="primary"
+              size="sm"
             >
               {strings.quickLabel.add}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

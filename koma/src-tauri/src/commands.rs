@@ -24,10 +24,10 @@ use koma_core::git_sync::{GitAction, GitRepository, GitStatus};
 use koma_core::github::{GhStatus, GithubSyncReport, SystemGh};
 use koma_core::inheritance::{GlobalTaxonomy, InheritanceDifference, ReviewChoice};
 use koma_core::model::{
-    AddCommentInput, AddTaskFileInput, AppSettings, BackdropMode, CreateTaskInput,
-    DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectResult, MoveTaskInput,
-    MoveTaskResult, ProjectConfig, ProjectSummary, ReorderTaskInput, SubprojectDeletePreview,
-    TaskDetail, TaskFilter, TaskRecord, Template, ThemeMode, UpdateTaskInput,
+    AddCommentInput, AddTaskFileInput, AppSettings, CreateTaskInput, DeferralNoteInput,
+    DeleteSubprojectInput, DeleteSubprojectResult, MoveTaskInput, MoveTaskResult, ProjectConfig,
+    ProjectSummary, ReorderTaskInput, SubprojectDeletePreview, TaskDetail, TaskFilter, TaskRecord,
+    Template, ThemeMode, UpdateTaskInput,
 };
 use koma_core::project_icons::{
     DiscoveredIconCandidate, ImportProjectIconResult, ResolvedFileIcon,
@@ -65,9 +65,6 @@ impl From<KomaError> for CommandError {
     }
 }
 
-/// Tracks the material Windows actually applied, including the solid fallback.
-pub struct Backdrop(pub Mutex<BackdropMode>);
-
 /// Work-cycle signals queued while Koma was closed, drained once on startup into Missed Alerts History.
 pub struct PendingStartupSignals(pub Mutex<Vec<NotifySignal>>);
 
@@ -75,35 +72,6 @@ pub struct PendingStartupSignals(pub Mutex<Vec<NotifySignal>>);
 pub fn take_pending_startup_signals(state: State<'_, PendingStartupSignals>) -> Vec<NotifySignal> {
     let mut guard = state.0.lock().unwrap_or_else(|error| error.into_inner());
     std::mem::take(&mut *guard)
-}
-
-pub fn apply_backdrop(
-    window: &tauri::WebviewWindow,
-    current: BackdropMode,
-    requested: BackdropMode,
-) -> BackdropMode {
-    if current == requested {
-        return current;
-    }
-    match current {
-        BackdropMode::Mica => {
-            let _ = window_vibrancy::clear_mica(window);
-        }
-        BackdropMode::Acrylic => {
-            let _ = window_vibrancy::clear_acrylic(window);
-        }
-        BackdropMode::Off => {}
-    }
-    let applied = match requested {
-        BackdropMode::Mica => window_vibrancy::apply_mica(window, None),
-        BackdropMode::Acrylic => window_vibrancy::apply_acrylic(window, None),
-        BackdropMode::Off => return BackdropMode::Off,
-    };
-    if applied.is_ok() {
-        requested
-    } else {
-        BackdropMode::Off
-    }
 }
 
 /// Sets the native window theme (title bar, Mica tint and the webview's preferred color scheme);
@@ -262,11 +230,6 @@ pub fn get_app_changelog() -> String {
 }
 
 #[tauri::command]
-pub fn effective_backdrop(backdrop: State<'_, Backdrop>) -> BackdropMode {
-    *backdrop.0.lock().unwrap_or_else(|error| error.into_inner())
-}
-
-#[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, CommandError> {
     state.engine.get_settings().map_err(Into::into)
 }
@@ -294,15 +257,12 @@ pub fn reveal_startup_window(
 pub fn save_settings(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-    backdrop: State<'_, Backdrop>,
     tray_runtime: State<'_, crate::tray::TrayRuntime>,
     window: tauri::WebviewWindow,
     settings: AppSettings,
-) -> Result<(AppSettings, BackdropMode), CommandError> {
+) -> Result<AppSettings, CommandError> {
     let previous = state.engine.get_settings().ok();
-    let mut effective = backdrop.0.lock().unwrap_or_else(|error| error.into_inner());
     state.engine.save_settings(&settings)?;
-    *effective = apply_backdrop(&window, *effective, settings.backdrop);
     apply_theme(&window, settings.theme);
     crate::notifications::sync_notification_config(&app, &settings);
     if let Some(overlay) = app.get_webview_window(tauri_plugin_fuzen_notifications::OVERLAY_LABEL) {
@@ -335,7 +295,7 @@ pub fn save_settings(
             message,
         })?;
     }
-    Ok((settings, *effective))
+    Ok(settings)
 }
 
 #[tauri::command]

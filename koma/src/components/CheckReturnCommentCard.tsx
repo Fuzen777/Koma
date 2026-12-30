@@ -1,4 +1,5 @@
 import { AlertTriangle, ExternalLink, X } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { ResolvedCheckReturn } from "../checkReturnComment"
 import { strings } from "../strings"
 import { TierIcon } from "./CheckBadges"
@@ -50,25 +51,24 @@ export function CheckReturnCommentCard({
 
         <span className="flex flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex h-5 items-center rounded border px-1.5 text-[10px] leading-none font-medium ${badgeClasses}`}
+            className={`inline-flex h-5 items-center rounded border px-1.5 text-[11px] leading-none font-medium ${badgeClasses}`}
           >
             {resultLabel}
           </span>
           {data.failedItems.length > 0 ? (
-            <span className="tabular-nums inline-flex h-5 items-center rounded border border-line bg-input px-1.5 text-[10px] leading-none font-medium text-fg-secondary">
+            <span className="tabular-nums inline-flex h-5 items-center rounded border border-line bg-input px-1.5 text-[11px] leading-none font-medium text-fg-secondary">
               {strings.checks.failedCountBadge(data.failedItems.length)}
             </span>
           ) : null}
           {canJump && data.checkId && onOpenCheck ? (
-            <button
-              type="button"
+            <Button
               onClick={() => onOpenCheck(data.checkId!)}
-              data-tooltip={strings.checks.openCheckTooltip}
-              className="koma-pressable inline-flex h-[22px] items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-accent-border hover:bg-input-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+              tooltip={strings.checks.openCheckTooltip}
+              size="sm"
             >
               <span>{strings.checks.openCheck}</span>
               <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </span>
       </div>
@@ -97,7 +97,7 @@ export function CheckReturnCommentCard({
                   <X className={`mt-0.5 size-3 shrink-0 ${toneText}`} aria-hidden="true" />
                   <span
                     data-tooltip={tierTip}
-                    className={`mt-0.5 inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium ${
+                    className={`mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-medium ${
                       item.tier === "main" ? "text-accent" : "text-fg-muted"
                     }`}
                   >
@@ -106,7 +106,7 @@ export function CheckReturnCommentCard({
                   </span>
                   <span className="min-w-0 flex-1 break-words">
                     {item.header ? (
-                      <span className="mr-1.5 inline-block rounded border border-line bg-input px-1 py-px text-[10px] leading-tight font-medium text-fg-muted align-baseline">
+                      <span className="mr-1.5 inline-block rounded border border-line bg-input px-1 py-px text-[11px] leading-tight font-medium text-fg-muted align-baseline">
                         {item.header}
                       </span>
                     ) : null}
@@ -121,7 +121,7 @@ export function CheckReturnCommentCard({
                     {item.note}
                   </p>
                 ) : (
-                  <p className="ml-5 text-[11px] italic text-fg-muted">
+                  <p className="ml-5 text-xs italic text-fg-muted">
                     {strings.checks.noFailureNote}
                   </p>
                 )}

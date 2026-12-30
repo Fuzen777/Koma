@@ -1517,7 +1517,7 @@ pub enum ThemeMode {
     Light,
 }
 
-/// Preferred native window material.
+/// Window material chosen before Fuzen-Kit saved one per theme. The app only reads it, once, to carry it over.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]

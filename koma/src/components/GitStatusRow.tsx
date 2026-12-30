@@ -3,17 +3,14 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   GitBranch,
-  LoaderCircle,
   RefreshCw,
 } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { ReactNode } from "react"
 import type { GitAction } from "../bindings/GitAction"
 import type { GitRepository } from "../bindings/GitRepository"
 import { canPull, canPush, hasDiverged } from "../gitSync"
 import { strings } from "../strings"
-
-const buttonClass =
-  "flex size-6 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:pointer-events-none disabled:opacity-30"
 
 function GitButton({
   label,
@@ -29,16 +26,16 @@ function GitButton({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      data-tooltip={label}
-      disabled={disabled || busy}
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      tooltip={label}
+      disabled={disabled}
+      loading={busy}
       onClick={onClick}
-      className={buttonClass}
     >
-      {busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : children}
-    </button>
+      {children}
+    </Button>
   )
 }
 
@@ -73,7 +70,7 @@ export function GitStatusRow({
           className="inline-flex min-w-0 items-center gap-1.5 text-fg-muted"
         >
           <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate font-mono text-[11px]">{status.branch ?? text.detached}</span>
+          <span className="truncate font-mono text-xs">{status.branch ?? text.detached}</span>
         </span>
         <span className="tabular-nums flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
           {!status.has_remote ? <span className="text-fg-muted">{text.localOnly}</span> : null}
@@ -117,7 +114,7 @@ export function GitStatusRow({
         ) : null}
       </div>
       {problem || hasDiverged(status) ? (
-        <p role="status" className="flex items-start gap-1.5 text-[11px] text-warning">
+        <p role="status" className="flex items-start gap-1.5 text-xs text-warning">
           <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words select-text">{problem ?? text.diverged}</span>
         </p>

@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { ChevronDown, CircleDashed, FlaskConical, ListChecks, LoaderCircle } from "lucide-react"
+import { ChevronDown, CircleDashed, FlaskConical, ListChecks } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import type { CheckResult } from "../bindings/CheckResult"
 import type { RecordRunItemInput } from "../bindings/RecordRunItemInput"
 import { formatApiError, getTaskDetail, recordCheckRun } from "../api"
@@ -20,13 +21,6 @@ import { useToast } from "../toast"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu"
 import { SegmentedControl } from "./SegmentedControl"
-
-const secondaryButton =
-  "koma-pressable relative h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
-const primaryButton =
-  "koma-pressable relative h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-const dangerButton =
-  "koma-pressable relative h-7 rounded bg-danger-fill px-2.5 text-xs font-medium text-on-danger transition-colors hover:bg-danger-fill-hover disabled:opacity-50"
 
 /**
  * Records a human run of a check: result, optional evidence summary, and optional per-item
@@ -230,24 +224,18 @@ export function CheckRunForm({
     partialSkippedPrefix: strings.checks.partialDoneTooltipSkipped,
   })
   const button = (move: CheckRunMove, label: string) => {
-    const cls =
-      move === primary ? (move === "back" ? dangerButton : primaryButton) : secondaryButton
+    const variant = move !== primary ? "secondary" : move === "back" ? "danger" : "primary"
     return (
-      <button
+      <Button
         key={move}
-        type="button"
+        variant={variant}
+        size="sm"
         disabled={inFlight !== null}
+        loading={inFlight === move}
         onClick={() => void save(move)}
-        className={cls}
       >
-        <span className={inFlight === move ? "invisible" : undefined}>{label}</span>
-        {inFlight === move ? (
-          <LoaderCircle
-            className="absolute inset-0 m-auto size-3.5 animate-spin"
-            aria-hidden="true"
-          />
-        ) : null}
-      </button>
+        {label}
+      </Button>
     )
   }
 
@@ -270,26 +258,23 @@ export function CheckRunForm({
             {
               value: "passed",
               label: strings.checks.passed,
-              activePillClass: "border border-success-border bg-success-soft",
-              activeTextClass: "peer-checked:text-success",
+              tone: "success",
             },
             {
               value: "partial",
               label: strings.checks.partial,
-              activePillClass: "border border-warning-border bg-warning-soft",
-              activeTextClass: "peer-checked:text-warning",
+              tone: "warning",
             },
             {
               value: "failed",
               label: strings.checks.failed,
-              activePillClass: "border border-danger-border bg-danger-soft",
-              activeTextClass: "peer-checked:text-danger",
+              tone: "error",
             },
           ]}
           value={result}
           onChange={setResult}
         />
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
           {itemResults ? (
             <>
               <span>
@@ -308,8 +293,7 @@ export function CheckRunForm({
               ) : null}
             </>
           ) : canInsertUnchecked ? (
-            <button
-              type="button"
+            <Button
               disabled={inFlight !== null}
               onClick={() =>
                 setEvidence(
@@ -320,11 +304,11 @@ export function CheckRunForm({
                   ),
                 )
               }
-              className="inline-flex h-7 items-center gap-1.5 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+              size="sm"
             >
               <ListChecks className="size-3.5" aria-hidden="true" />
               <span>{strings.checks.insertUnchecked}</span>
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -344,7 +328,7 @@ export function CheckRunForm({
             void save(primary ?? "none")
           }
         }}
-        className="resize-y rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
+        className="fui-textarea"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -354,28 +338,27 @@ export function CheckRunForm({
               type="button"
               disabled={inFlight !== null}
               onClick={onResetTicks}
-              className="text-[11px] font-medium text-fg-muted transition-colors hover:text-fg hover:underline disabled:opacity-50"
+              className="text-xs font-medium text-fg-muted transition-colors hover:text-fg hover:underline disabled:opacity-50"
             >
               {strings.checks.resetTicks}
             </button>
           ) : null}
-          <span className="text-[11px] text-fg-muted">{strings.checks.evidenceShortcutHint}</span>
+          <span className="text-xs text-fg-muted">{strings.checks.evidenceShortcutHint}</span>
         </div>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {onCancel ? (
-            <button
-              type="button"
+            <Button
               disabled={inFlight !== null}
               onClick={onCancel}
-              className="h-7 rounded px-2.5 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+              variant="ghost"
+              size="sm"
             >
               {strings.actions.cancel}
-            </button>
+            </Button>
           ) : null}
           {launcher ? (
-            <button
-              type="button"
+            <Button size="sm"
               disabled={inFlight !== null}
               aria-haspopup={followUpItems.length > 1 ? "menu" : undefined}
               onClick={(event) => {
@@ -386,13 +369,12 @@ export function CheckRunForm({
                 const rect = event.currentTarget.getBoundingClientRect()
                 setFollowUpMenu({ x: rect.left, y: rect.bottom + 4 })
               }}
-              className={`${secondaryButton} inline-flex items-center gap-1.5`}
             >
               <span>{strings.checks.followUp}</span>
               {followUpItems.length > 1 ? (
                 <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
               ) : null}
-            </button>
+            </Button>
           ) : null}
           {followUpMenu ? (
             <ContextMenu

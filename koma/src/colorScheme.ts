@@ -1,7 +1,7 @@
+import { useSyncExternalStore } from "react"
 import type { ThemeMode } from "./bindings/ThemeMode"
 
 const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)"
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
 
 export type EffectiveTheme = "dark" | "light"
 
@@ -17,8 +17,21 @@ export function effectiveTheme(mode: ThemeMode = themeMode): EffectiveTheme {
   return mode === "auto" ? systemTheme() : mode
 }
 
+const listeners = new Set<() => void>()
+
 function applyColorScheme() {
   document.documentElement.style.colorScheme = effectiveTheme()
+  listeners.forEach((listener) => listener())
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** The theme on screen, following overrides and Windows. */
+export function useEffectiveTheme(): EffectiveTheme {
+  return useSyncExternalStore(subscribe, effectiveTheme)
 }
 
 /**
@@ -40,14 +53,4 @@ export function followSystemColorScheme(): void {
 export function setThemeMode(mode: ThemeMode): void {
   themeMode = mode
   applyColorScheme()
-}
-
-/** Applies a theme the user just picked, crossfading the window unless motion is reduced. */
-export function switchThemeMode(mode: ThemeMode): void {
-  const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY).matches
-  if (reducedMotion || effectiveTheme(mode) === effectiveTheme() || !document.startViewTransition) {
-    setThemeMode(mode)
-    return
-  }
-  document.startViewTransition(() => setThemeMode(mode))
 }

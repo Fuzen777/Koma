@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
-import { ChevronDown, X } from "lucide-react"
+import { Check, ChevronDown, X } from "lucide-react"
+import { Input, Button } from "@fuzen/ui/react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { SubprojectDef } from "../bindings/SubprojectDef"
 import { isFileIcon } from "../projectIcons"
@@ -32,7 +33,7 @@ export function SubprojectBadge({
   const titleSuffix = subproject?.archived ? ` (${strings.subprojects.archivedSuffix})` : ""
   return (
     <span
-      title={`${strings.subprojects.label}: ${name}${titleSuffix}`}
+      data-tooltip={`${strings.subprojects.label}: ${name}${titleSuffix}`}
       className="inline-flex h-5 max-w-40 items-center gap-1 rounded border border-line bg-input px-1.5 text-[11px] font-medium text-fg-secondary"
     >
       <SubprojectIcon
@@ -90,7 +91,7 @@ export function SubprojectCombobox({
   clearValue = null,
   dropdownAlign = "left",
   className = "w-full",
-  inputClassName = "h-8 rounded-lg border border-line bg-input text-xs text-fg",
+  size = "md",
   dropdownClassName = "min-w-full",
 }: {
   projectUid?: string
@@ -105,7 +106,7 @@ export function SubprojectCombobox({
   clearValue?: string | null
   dropdownAlign?: "left" | "right"
   className?: string
-  inputClassName?: string
+  size?: "md" | "sm"
   dropdownClassName?: string
 }) {
   const [query, setQuery] = useState("")
@@ -180,14 +181,14 @@ export function SubprojectCombobox({
 
   return (
     <div className={`relative ${className}`}>
-      <input
+      <Input
         ref={inputRef}
-        type="text"
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={isOpen}
         aria-autocomplete="list"
         value={isOpen ? query : selectedLabel}
+        size={size}
         placeholder={isOpen ? strings.subprojects.searchPlaceholder : placeholder}
         onFocus={() => setIsOpen(true)}
         onBlur={close}
@@ -217,32 +218,33 @@ export function SubprojectCombobox({
             inputRef.current?.blur()
           }
         }}
-        className={`w-full truncate pl-2.5 placeholder:text-fg-muted ${
-          showClear ? "pr-12" : "pr-7"
-        } ${inputClassName}`}
-      />
-      <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center gap-1 text-fg-muted">
-        {showClear ? (
-          <button
-            type="button"
+        trailing={
+          <>
+            {showClear ? (
+          <Button
             tabIndex={-1}
             aria-label={strings.subprojects.clearSelection}
-            title={strings.subprojects.clearSelection}
+            tooltip={strings.subprojects.clearSelection}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onChange(clearValue)}
-            className="pointer-events-auto rounded p-0.5 hover:bg-input-hover hover:text-fg"
+            variant="ghost"
+            size="icon-bare"
           >
-            <X className="size-3" aria-hidden="true" />
-          </button>
+            <X className="size-3"aria-hidden="true" />
+          </Button>
         ) : null}
-        <ChevronDown className="size-3.5" aria-hidden="true" />
-      </div>
+            <span className="fui-combobox-toggle -mr-1.5" data-open={isOpen ? "true" : undefined}>
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </span>
+          </>
+        }
+      />
 
       {isOpen ? (
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className={`koma-scroll absolute z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line-strong bg-bg/95 p-1 shadow-xl backdrop-blur-md ${
+          className={`fui-floating koma-scroll absolute z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-popup p-1 shadow-float ${
             dropdownAlign === "right" ? "right-0" : "left-0"
           } ${dropdownClassName}`}
         >
@@ -271,9 +273,8 @@ export function SubprojectCombobox({
                       document.activeElement.blur()
                     }
                   }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                    isHighlighted ? "bg-active text-fg" : "text-fg-secondary hover:bg-input"
-                  }`}
+                  data-active={isHighlighted ? "true" : undefined}
+                  className="fui-select-option"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     {!option.isSpecial ? (
@@ -285,22 +286,16 @@ export function SubprojectCombobox({
                       />
                     ) : null}
                     <span className="flex min-w-0 flex-col">
-                      <span
-                        className={`truncate ${
-                          isSelected ? "font-medium text-fg" : option.isSpecial ? "text-fg-secondary" : "text-fg"
-                        }`}
-                      >
-                        {option.label}
-                      </span>
+                      <span className="truncate">{option.label}</span>
                       {option.folder ? (
-                        <span className="truncate font-mono text-[10px] text-fg-muted">
+                        <span className="truncate font-mono text-xs text-fg-muted">
                           {option.folder}
                         </span>
                       ) : null}
                     </span>
                   </span>
                   {isSelected ? (
-                    <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
                   ) : null}
                 </button>
               )
@@ -356,7 +351,6 @@ export function SubprojectFilterSelect({
       clearValue={null}
       className="w-44"
       dropdownClassName="w-64 min-w-full"
-      inputClassName="h-8 rounded-lg border border-line bg-input text-xs text-fg-secondary"
     />
   )
 }

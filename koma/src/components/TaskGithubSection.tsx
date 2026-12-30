@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { CircleDot, ExternalLink } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError, githubPublish, openExternalUrl } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -41,20 +42,19 @@ export function TaskGithubSection({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+        <h2 className="text-xs font-semibold text-fg-secondary">
           {strings.github.commentsHeading}
         </h2>
         {link ? (
-          <button
-            type="button"
+          <Button
             onClick={() => void openExternalUrl(link.url)}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            size="sm"
           >
             <CircleDot className="size-3.5" aria-hidden="true" />
             <span>#{link.number}</span>
             <ExternalLink className="size-3" aria-hidden="true" />
             <span className="sr-only">{strings.github.openOnGithub}</span>
-          </button>
+          </Button>
         ) : (
           <ExpandingIconButton
             actionId="publishToGithub"
@@ -84,7 +84,7 @@ export function TaskGithubSection({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-fg">{comment.author}</span>
-                  <span className="tabular-nums text-[11px] text-fg-muted">
+                  <span className="tabular-nums text-xs text-fg-muted">
                     {formatShortDate(comment.created_at)}
                   </span>
                 </div>

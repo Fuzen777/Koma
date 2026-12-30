@@ -11,6 +11,7 @@ import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { ITEM_ICON_NAMES, getChangelogIconSvg } from "@fuzen/ui/core"
 import { AlertTriangle, FolderOpen, Search } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError, pickIconFile } from "../api"
 import { clampMenuPosition } from "../menuPosition"
 import { POPOVER_MOTION } from "../motion"
@@ -249,12 +250,12 @@ export function IconPicker({
       <button
         key={name}
         type="button"
-        title={name}
+        data-tooltip={name}
         aria-label={name}
         aria-pressed={isSelected}
         onClick={() => onPick(name)}
         className={`flex size-8 items-center justify-center rounded-lg transition-colors ${
-          isSelected ? "bg-active text-fg" : "text-fg-secondary hover:bg-input hover:text-fg"
+          isSelected ? "bg-accent-soft text-accent" : "text-fg-secondary hover:bg-input hover:text-fg"
         }`}
       >
         {mode === "project" ? (
@@ -289,7 +290,7 @@ export function IconPicker({
           top: position?.top ?? 0,
           visibility: position ? "visible" : "hidden",
         }}
-        className="fixed z-50 flex w-80 flex-col gap-2 rounded-xl border border-line-strong bg-bg p-2.5 shadow-xl"
+        className="fui-floating fixed z-1050 flex w-80 flex-col gap-2 rounded-xl border border-line bg-popup p-2.5 shadow-float"
       >
         <label className="flex h-8 items-center gap-2 rounded-lg border border-line bg-input px-2.5">
           <Search className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
@@ -300,7 +301,7 @@ export function IconPicker({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={strings.projectIdentity.searchIcons}
             aria-label={strings.projectIdentity.searchIcons}
-            className="min-w-0 flex-1 bg-transparent text-xs text-fg placeholder:text-fg-muted focus:outline-none"
+            className="koma-bare-input min-w-0 flex-1 border-none bg-transparent text-xs text-fg placeholder:text-fg-muted focus:outline-none"
           />
         </label>
 
@@ -335,19 +336,18 @@ export function IconPicker({
           {showFileIcons ? (
             <div className="flex flex-col gap-1.5 border-b border-line pb-2">
               <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                <span className="text-xs font-semibold text-fg-muted">
                   {strings.projectIdentity.foundInFolderHeading}
                 </span>
-                <button
-                  type="button"
+                <Button
                   disabled={importIcon.isPending}
-                  data-tooltip={strings.projectIdentity.browseFileTooltip}
+                  tooltip={strings.projectIdentity.browseFileTooltip}
                   onClick={() => void handleBrowseFile()}
-                  className="inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
+                  size="sm"
                 >
                   <FolderOpen className="size-3" aria-hidden="true" />
                   <span>{strings.projectIdentity.browseFile}</span>
-                </button>
+                </Button>
               </div>
               {presentFormats.length > 1 ? (
                 <div className="flex flex-wrap items-center gap-1 px-1">
@@ -355,7 +355,7 @@ export function IconPicker({
                     type="button"
                     aria-pressed={effectiveFormatFilter === "all"}
                     onClick={() => setFormatFilter("all")}
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium transition-colors ${
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium transition-colors ${
                       effectiveFormatFilter === "all"
                         ? "border-accent-border bg-accent-soft text-accent"
                         : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
@@ -371,7 +371,7 @@ export function IconPicker({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setFormatFilter(fmt)}
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase transition-colors ${
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium uppercase transition-colors ${
                           active
                             ? "border-accent-border bg-accent-soft text-accent"
                             : "border-line bg-input text-fg-secondary hover:border-line-strong hover:text-fg"
@@ -384,15 +384,15 @@ export function IconPicker({
                 </div>
               ) : null}
               {isLoadingCandidates ? (
-                <p className="px-1 text-[11px] text-fg-muted">
+                <p className="px-1 text-xs text-fg-muted">
                   {strings.projectIdentity.scanningFolder}
                 </p>
               ) : discoveredCandidates.length === 0 ? (
-                <p className="px-1 text-[11px] text-fg-muted">
+                <p className="px-1 text-xs text-fg-muted">
                   {strings.projectIdentity.noFolderIcons}
                 </p>
               ) : groupedCandidates.length === 0 ? (
-                <p className="px-1 text-[11px] text-fg-muted">
+                <p className="px-1 text-xs text-fg-muted">
                   {strings.projectIdentity.noMatchingFolderIcons}
                 </p>
               ) : (
@@ -401,7 +401,7 @@ export function IconPicker({
                     <div key={format} className="flex flex-col gap-0.5">
                       <div className="flex items-center gap-1.5 px-1">
                         <span
-                          className={`rounded border px-1 font-mono text-[10px] leading-[15px] font-semibold uppercase ${
+                          className={`rounded border px-1 font-mono text-[11px] leading-[15px] font-semibold uppercase ${
                             format === "svg"
                               ? "border-accent-border bg-accent-soft text-accent"
                               : "border-line bg-input text-fg-secondary"
@@ -409,7 +409,7 @@ export function IconPicker({
                         >
                           {format}
                         </span>
-                        <span className="tabular-nums text-[10px] text-fg-muted">
+                        <span className="tabular-nums text-xs text-fg-muted">
                           {items.length}
                         </span>
                       </div>
@@ -433,7 +433,7 @@ export function IconPicker({
                             onClick={() => onPick(cand.icon)}
                             className={`flex h-8 w-full min-w-0 shrink-0 items-center justify-between gap-2 rounded-lg border px-1.5 text-left transition-colors ${
                               isSelected
-                                ? "border-accent bg-active"
+                                ? "border-accent-border bg-accent-soft"
                                 : "border-transparent hover:bg-input"
                             }`}
                           >
@@ -450,14 +450,14 @@ export function IconPicker({
                                   {cand.file_name}
                                 </span>
                                 {parentDir ? (
-                                  <span className="truncate font-mono text-[10px] text-fg-muted">
+                                  <span className="truncate font-mono text-xs text-fg-muted">
                                     {parentDir}
                                   </span>
                                 ) : null}
                               </span>
                             </span>
                             {dimensions ? (
-                              <span className="tabular-nums shrink-0 font-mono text-[10px] text-fg-muted">
+                              <span className="tabular-nums shrink-0 font-mono text-xs text-fg-muted">
                                 {dimensions}
                               </span>
                             ) : null}
@@ -469,7 +469,7 @@ export function IconPicker({
                 </div>
               )}
               {discoveredCandidates.length > 0 ? (
-                <div className="flex min-h-[18px] items-center border-t border-line px-1 pt-1 text-[10px]">
+                <div className="flex min-h-[18px] items-center border-t border-line px-1 pt-1 text-[11px]">
                   {hoveredPath ? (
                     <span className="truncate font-mono text-fg-secondary">{hoveredPath}</span>
                   ) : (
@@ -487,7 +487,7 @@ export function IconPicker({
           ) : showGroupedChangelog ? (
             <>
               <div className="flex flex-col gap-1">
-                <span className="px-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                <span className="px-1 text-xs font-semibold text-fg-muted">
                   {strings.changelog.suggestedIconsHeading}
                 </span>
                 <div className="grid grid-cols-8 gap-1">
@@ -496,7 +496,7 @@ export function IconPicker({
               </div>
               {otherChangelogNames.length > 0 ? (
                 <div className="flex flex-col gap-1 border-t border-line pt-2">
-                  <span className="px-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                  <span className="px-1 text-xs font-semibold text-fg-muted">
                     {strings.changelog.allIconsHeading}
                   </span>
                   <div className="grid grid-cols-8 gap-1">
@@ -508,7 +508,7 @@ export function IconPicker({
           ) : (
             <div className="flex flex-col gap-1">
               {showFileIcons ? (
-                <span className="px-1 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+                <span className="px-1 text-xs font-semibold text-fg-muted">
                   {strings.projectIdentity.lucideIconsHeading}
                 </span>
               ) : null}
@@ -520,16 +520,16 @@ export function IconPicker({
         </div>
 
         <div className="flex justify-end border-t border-line pt-2">
-          <button
-            type="button"
+          <Button
             onClick={() => onPick(null)}
-            className="h-7 rounded-lg px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+            variant="boxless"
+            size="sm"
           >
             {clearLabel ??
               (mode === "project"
                 ? strings.projectIdentity.defaultIcon
                 : strings.changelog.clearIcon)}
-          </button>
+          </Button>
         </div>
       </motion.div>
     </AnimatePresence>,

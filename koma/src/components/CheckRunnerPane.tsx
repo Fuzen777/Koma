@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -8,6 +7,7 @@ import {
   FileText,
   X,
 } from "lucide-react"
+import { Button, StatusMessage } from "@fuzen/ui/react"
 import { formatApiError, updateCheck } from "../api"
 import type { CheckItemStatus } from "../bindings/CheckItemStatus"
 import type { CheckResult } from "../bindings/CheckResult"
@@ -38,6 +38,24 @@ import { useToast } from "../toast"
 import { AgentResultIconPill, TierIcon, UntestedCountPill } from "./CheckBadges"
 import { CheckRunForm } from "./CheckRunForm"
 import { MarkdownBody } from "./MarkdownBody"
+
+/** A green check that pops in and draws itself. */
+function DrawnCheck() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="koma-check-pop size-3"
+    >
+      <path className="fui-draw-check-path" d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}
 
 /**
  * Interactive structured check runner shared by Option B's Split Inbox right pane and
@@ -115,8 +133,11 @@ export function CheckRunnerPane({
     }))
   }
 
+  /** Only an item the person just passed plays the check animation, not those passed earlier. */
+  const [justPassedId, setJustPassedId] = useState<string | null>(null)
   const togglePass = (itemId: string) => {
     const current = itemStates[itemId] ?? "untested"
+    setJustPassedId(current === "passed" ? null : itemId)
     setItemStatus(itemId, current === "passed" ? "untested" : "passed")
   }
 
@@ -252,19 +273,18 @@ export function CheckRunnerPane({
               </span>
             ) : null}
             {!isMain && !expanded ? (
-              <span className="text-[11px] text-fg-muted">{strings.checks.subOptionalHint}</span>
+              <span className="text-xs text-fg-muted">{strings.checks.subOptionalHint}</span>
             ) : null}
           </div>
 
           {expanded && tierStats.passed < tierStats.total ? (
-            <button
-              type="button"
+            <Button
               onClick={() => passAllInTier(tier)}
-              className="koma-pressable inline-flex h-6 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+              size="sm"
             >
               <Check className="size-3 shrink-0" aria-hidden="true" />
               <span>{isMain ? strings.checks.passAllMain : strings.checks.passAllSub}</span>
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -273,7 +293,7 @@ export function CheckRunnerPane({
             {groups.map((group, groupIndex) => (
               <div key={`${tier}-g-${groupIndex}`} className="flex flex-col gap-1">
                 {group.header ? (
-                  <div className="px-2 pt-0.5 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
+                  <div className="px-2 pt-0.5 text-xs font-semibold text-fg-muted">
                     {group.header}
                   </div>
                 ) : null}
@@ -307,7 +327,11 @@ export function CheckRunnerPane({
                             className={`koma-pressable mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border ${boxClass}`}
                           >
                             {status === "passed" ? (
-                              <Check className="size-3" aria-hidden="true" />
+                              justPassedId === item.id ? (
+                                <DrawnCheck />
+                              ) : (
+                                <Check className="size-3" aria-hidden="true" />
+                              )
                             ) : status === "failed" ? (
                               <X className="size-3" aria-hidden="true" />
                             ) : null}
@@ -337,7 +361,7 @@ export function CheckRunnerPane({
                               {hint === "failed" ? (
                                 <span
                                   data-tooltip={strings.checks.lastRunFailedTooltip}
-                                  className="inline-flex items-center gap-1 rounded bg-danger-soft px-1.5 py-0.5 text-[10px] leading-none font-medium text-danger"
+                                  className="inline-flex items-center gap-1 rounded bg-danger-soft px-1.5 py-0.5 text-[11px] leading-none font-medium text-danger"
                                 >
                                   <X className="size-2.5 shrink-0" aria-hidden="true" />
                                   <span>{strings.checks.lastRunHint}</span>
@@ -345,7 +369,7 @@ export function CheckRunnerPane({
                               ) : hint === "untested" ? (
                                 <span
                                   data-tooltip={strings.checks.lastRunUntestedTooltip}
-                                  className="inline-flex items-center gap-1 rounded bg-input px-1.5 py-0.5 text-[10px] leading-none font-medium text-fg-muted"
+                                  className="inline-flex items-center gap-1 rounded bg-input px-1.5 py-0.5 text-[11px] leading-none font-medium text-fg-muted"
                                 >
                                   <CircleDashed className="size-2.5 shrink-0" aria-hidden="true" />
                                   <span>{strings.checks.lastRunHint}</span>
@@ -353,7 +377,7 @@ export function CheckRunnerPane({
                               ) : null}
                             </div>
                             {item.expected ? (
-                              <div className="mt-0.5 text-[11px] leading-snug text-fg-secondary">
+                              <div className="mt-0.5 text-xs leading-snug text-fg-secondary">
                                 <span className="font-medium text-fg-muted">
                                   {strings.checks.expectPrefix}
                                 </span>{" "}
@@ -367,7 +391,7 @@ export function CheckRunnerPane({
                             onClick={() => toggleFail(item.id)}
                             className={`koma-pressable inline-flex h-6 shrink-0 items-center gap-1 rounded border px-1.5 text-[11px] font-medium transition-colors ${
                               status === "failed"
-                                ? "border-danger bg-danger-fill text-on-danger"
+                                ? "border-danger bg-danger-soft text-danger"
                                 : "border-line bg-input text-fg-muted hover:border-line-strong hover:text-fg"
                             }`}
                           >
@@ -451,7 +475,7 @@ export function CheckRunnerPane({
             />
           </div>
           <span
-            className={`tabular-nums text-[11px] font-medium ${
+            className={`tabular-nums text-xs font-medium ${
               coverage.allMainPassed ? "text-success" : "text-fg-secondary"
             }`}
           >
@@ -473,7 +497,7 @@ export function CheckRunnerPane({
                 style={{ width: `${pctSub}%` }}
               />
             </div>
-            <span className="tabular-nums text-[11px] text-fg-muted">
+            <span className="tabular-nums text-xs text-fg-muted">
               {coverage.sub.passed}/{coverage.sub.total}
             </span>
           </div>
@@ -493,7 +517,7 @@ export function CheckRunnerPane({
               date={formatShortDate(agentRun.ran_at)}
             />
           ) : null}
-          <span className="hidden text-[11px] text-fg-muted sm:inline">
+          <span className="hidden text-xs text-fg-muted sm:inline">
             {strings.checks.rmbHint}
           </span>
         </div>
@@ -507,34 +531,23 @@ export function CheckRunnerPane({
               <FileText className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{strings.checks.legacyBanner}</span>
             </span>
-            <button
-              type="button"
+            <Button
               disabled={converting}
               onClick={() => void handleConvertLegacy()}
-              className="koma-pressable h-6 rounded-md bg-accent-fill px-2.5 text-[11px] font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+              variant="primary"
+              size="sm"
             >
               {strings.checks.convertToStructured}
-            </button>
+            </Button>
           </div>
         ) : null}
 
         {outdated ? (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-fg"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
-              <span>{strings.checks.outdatedTicks}</span>
-            </span>
-            <button
-              type="button"
-              onClick={resetTicks}
-              className="koma-pressable h-6 rounded-md border border-warning-border px-2.5 text-[11px] font-medium text-warning transition-colors hover:text-fg"
-            >
-              {strings.checks.resetTicks}
-            </button>
-          </div>
+          <StatusMessage
+            tone="warning"
+            message={strings.checks.outdatedTicks}
+            primaryAction={{ label: strings.checks.resetTicks, onClick: resetTicks }}
+          />
         ) : null}
 
         {renderTier("main")}
@@ -542,7 +555,7 @@ export function CheckRunnerPane({
 
         {check.expected.trim() ? (
           <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2">
-            <span className="text-[11px] font-medium text-fg-muted">
+            <span className="text-xs font-medium text-fg-muted">
               {strings.checks.expectedLabel}
             </span>
             <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
@@ -558,7 +571,7 @@ export function CheckRunnerPane({
                 date={formatShortDate(agentRun.ran_at)}
               />
               <span className="font-medium text-fg">{agentRun.author}</span>
-              <span className="tabular-nums text-[11px] text-fg-muted">
+              <span className="tabular-nums text-xs text-fg-muted">
                 {formatShortDate(agentRun.ran_at)}
               </span>
             </div>

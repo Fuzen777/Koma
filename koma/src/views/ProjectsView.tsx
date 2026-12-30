@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   CloudDownload,
   FolderOpen,
-  FolderSearch,
   Globe,
   GripVertical,
   Kanban,
@@ -19,6 +18,7 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react"
+import { Button, StatusMessage } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import type { ProjectSort } from "../bindings/ProjectSort"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -49,6 +49,7 @@ import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
+import { EmptyState } from "../components/EmptyState"
 
 interface ProjectsViewProps {
   projects: ProjectSummary[]
@@ -111,7 +112,7 @@ function ProjectGroupSummary({ project, hasTasks }: { project: ProjectSummary; h
             className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 ${GROUP_PILL_CLASS[key]}`}
           >
             <span className="tabular-nums text-sm font-semibold">{count}</span>
-            <span className="text-[11px]">{strings.projectsPage.groupCounts[key]}</span>
+            <span className="text-xs">{strings.projectsPage.groupCounts[key]}</span>
           </span>
         ))}
       </div>
@@ -133,12 +134,6 @@ function ProjectGroupSummary({ project, hasTasks }: { project: ProjectSummary; h
     </div>
   )
 }
-
-const iconButtonClass =
-  "flex size-7 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-input hover:text-fg"
-
-const secondaryButtonClass =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
 interface TileAction {
   id: string
@@ -181,20 +176,20 @@ function ProjectTileCard({
       <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <span className="flex max-w-full items-center gap-2">
           <span className="truncate text-sm font-semibold text-fg">{project.name}</span>
-          <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[10px] text-fg-secondary">
+          <span className="shrink-0 rounded bg-input px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary">
             {project.prefix}
           </span>
           {!project.path_exists ? (
             <span
-              title={strings.projectsPage.missingFolderHint}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning"
+              data-tooltip={strings.projectsPage.missingFolderHint}
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning"
             >
               <AlertTriangle className="size-2.5" aria-hidden="true" />
               <span>{strings.projectsPage.missingFolderBadge}</span>
             </span>
           ) : null}
         </span>
-        <span className="max-w-full truncate font-mono text-[11px] text-fg-muted">
+        <span className="max-w-full truncate font-mono text-xs text-fg-muted">
           {project.path}
         </span>
       </span>
@@ -209,13 +204,13 @@ function ProjectTileCard({
           <button
             type="button"
             onClick={onOpenBoard}
-            title={project.path}
+            data-tooltip={project.path}
             className="flex min-w-0 flex-1 items-center text-left"
           >
             {heading}
           </button>
         ) : (
-          <div title={project.path} className="flex min-w-0 flex-1 items-center">
+          <div data-tooltip={project.path} className="flex min-w-0 flex-1 items-center">
             {heading}
           </div>
         )}
@@ -234,16 +229,16 @@ function ProjectTileCard({
           </span>
           <div className="flex items-center gap-0.5">
             {actions.map((action) => (
-              <button
+              <Button
                 key={action.id}
-                type="button"
                 onClick={action.onClick}
                 aria-label={action.label}
-                title={action.label}
-                className={iconButtonClass}
+                tooltip={action.label}
+                variant="ghost"
+                size="icon-sm"
               >
                 {action.icon}
-              </button>
+              </Button>
             ))}
             {footerEnd}
           </div>
@@ -315,15 +310,16 @@ function ActiveProjectTile({
         }
         dragHandle={
           draggable ? (
-            <button
-              type="button"
+            <Button
               {...handleProps}
               aria-label={`${strings.projectOrder.dragHandle}: ${project.name}`}
-              title={strings.projectOrder.dragHandle}
-              className="-ml-1.5 flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg active:cursor-grabbing"
+              tooltip={strings.projectOrder.dragHandle}
+              className="-ml-1.5 shrink-0 cursor-grab"
+              variant="ghost"
+              size="icon-sm"
             >
               <GripVertical className="size-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           ) : undefined
         }
         actions={[
@@ -421,19 +417,14 @@ function ArchivedProjectTile({
           },
         ]}
         footerEnd={
-          <button
-            type="button"
+          <Button
             onClick={() => void handleUnregister()}
             onBlur={() => setConfirming(false)}
             disabled={removeProject.isPending}
-            className={`ml-1 h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-              confirming
-                ? "border-danger-border bg-danger-fill text-on-danger"
-                : "border-line bg-input text-fg-secondary hover:border-danger-border hover:text-danger"
-            }`}
+            className="ml-1" size="sm" variant={confirming ? "danger" : "secondary"}
           >
             {confirming ? strings.settings.confirmUnregister : strings.settings.unregisterProject}
-          </button>
+          </Button>
         }
       />
     </div>
@@ -548,49 +539,41 @@ export function ProjectsView({
           onOpenSmartRelink={() => setRelinkModalOpen(true)}
           leading={
             <>
-              <button
-                type="button"
+              <Button
                 disabled={scanRoots.isPending}
                 onClick={() => void scanRoots.mutateAsync()}
-                data-tooltip={strings.settings.rescanAllHint}
-                className={secondaryButtonClass}
+                tooltip={strings.settings.rescanAllHint}
               >
                 <RefreshCw
                   className={`size-3.5 ${scanRoots.isPending ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
                 <span>{strings.settings.rescanAll}</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 onClick={onOpenGlobal}
-                data-tooltip={strings.globalSettings.tileBody}
-                className={secondaryButtonClass}
+                tooltip={strings.globalSettings.tileBody}
               >
                 <Globe className="size-3.5" aria-hidden="true" />
                 <span>{strings.globalSettings.headerButton}</span>
-              </button>
+              </Button>
               {git.canAct && git.syncable.length > 0 ? (
                 <>
-                  <button
-                    type="button"
+                  <Button
                     disabled={git.isBusy}
                     onClick={() => void git.runAll(git.syncable, "fetch")}
-                    className={secondaryButtonClass}
                   >
                     <CloudDownload className="size-3.5" aria-hidden="true" />
                     <span>{strings.gitSync.fetchAll}</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
                     disabled={git.isBusy}
                     onClick={() => void handleSyncAll()}
-                    data-tooltip={strings.gitSync.syncAllHint}
-                    className={secondaryButtonClass}
+                    tooltip={strings.gitSync.syncAllHint}
                   >
                     <ArrowDownUp className="size-3.5" aria-hidden="true" />
                     <span>{strings.gitSync.syncAll}</span>
-                  </button>
+                  </Button>
                 </>
               ) : null}
             </>
@@ -598,25 +581,15 @@ export function ProjectsView({
         />
 
       {missingActiveProjects.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-semibold text-fg">
-                {strings.projectsPage.missingBannerTitle(missingActiveProjects.length)}
-              </span>
-              <span className="text-fg-secondary">{strings.projectsPage.missingBannerBody}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setRelinkModalOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
-          >
-            <FolderSearch className="size-3.5" aria-hidden="true" />
-            <span>{strings.projectsPage.smartRelink}</span>
-          </button>
-        </div>
+        <StatusMessage
+          tone="warning"
+          title={strings.projectsPage.missingBannerTitle(missingActiveProjects.length)}
+          message={strings.projectsPage.missingBannerBody}
+          primaryAction={{
+            label: strings.projectsPage.smartRelink,
+            onClick: () => setRelinkModalOpen(true),
+          }}
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -662,7 +635,7 @@ export function ProjectsView({
               checked={excludePinnedFromSort}
               disabled={projectSort === "manual"}
               onChange={(event) => onSetExcludePinnedFromSort(event.target.checked)}
-              className="size-3.5 rounded border-line accent-accent"
+              className="size-3.5 rounded border-line accent-accent-fill"
             />
             <span>{strings.projectSort.excludePinned}</span>
           </label>
@@ -671,11 +644,11 @@ export function ProjectsView({
 
       {tab === "active" ? (
         activeProjects.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-6 py-12 text-center">
-            <FolderOpen className="size-6 text-fg-muted" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.emptyTitle}</h2>
-            <p className="text-xs text-fg-secondary">{strings.projectsPage.emptyBody}</p>
-          </div>
+          <EmptyState
+            icon={FolderOpen}
+            title={strings.projectsPage.emptyTitle}
+            description={strings.projectsPage.emptyBody}
+          />
         ) : (
           (() => {
             const pinnedSet = new Set(pinnedProjectUids)
@@ -727,10 +700,10 @@ export function ProjectsView({
                 <section className="flex flex-col gap-2.5">
                   <div className="flex items-center gap-1.5">
                     <Pin className="size-3.5 text-fg-muted" aria-hidden="true" />
-                    <h2 className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                    <h2 className="text-xs font-semibold text-fg-muted">
                       {strings.projectsPage.pinnedSectionHeading}
                     </h2>
-                    <span className="tabular-nums text-[11px] text-fg-muted">
+                    <span className="tabular-nums text-xs text-fg-muted">
                       {pinnedActive.length}
                     </span>
                   </div>
@@ -741,10 +714,10 @@ export function ProjectsView({
                     <div aria-hidden="true" className="border-t border-line" />
                     <section className="flex flex-col gap-2.5">
                       <div className="flex items-center gap-1.5">
-                        <h2 className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
+                        <h2 className="text-xs font-semibold text-fg-muted">
                           {strings.projectsPage.unpinnedSectionHeading}
                         </h2>
-                        <span className="tabular-nums text-[11px] text-fg-muted">
+                        <span className="tabular-nums text-xs text-fg-muted">
                           {unpinnedActive.length}
                         </span>
                       </div>
@@ -757,11 +730,11 @@ export function ProjectsView({
           })()
         )
       ) : archivedProjects.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-6 py-12 text-center">
-          <Archive className="size-6 text-fg-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.archiveEmptyTitle}</h2>
-          <p className="max-w-md text-xs text-fg-secondary">{strings.projectsPage.archiveEmptyBody}</p>
-        </div>
+        <EmptyState
+          icon={Archive}
+          title={strings.projectsPage.archiveEmptyTitle}
+          description={strings.projectsPage.archiveEmptyBody}
+        />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
           {archivedProjects.map((proj) => (

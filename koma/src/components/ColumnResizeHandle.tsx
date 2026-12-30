@@ -34,7 +34,7 @@ export function ColumnResizeHandle({
       aria-orientation="vertical"
       aria-label={label}
       aria-valuenow={minWidth > 0 ? minWidth : undefined}
-      title={label}
+      data-tooltip={label}
       tabIndex={0}
       onPointerDown={(event) => {
         if (event.button !== 0) {

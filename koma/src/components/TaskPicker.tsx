@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { ChevronDown, X } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { filterPickerCandidates } from "../mentionAutocomplete"
 import { strings } from "../strings"
@@ -80,9 +81,8 @@ export function TaskPicker({
       record={selected}
       className={`relative ${className}`}
     >
-      <input
+      <Input
         ref={inputRef}
-        type="text"
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={isOpen}
@@ -117,53 +117,49 @@ export function TaskPicker({
             inputRef.current?.blur()
           }
         }}
-        className={`h-8 w-full truncate rounded-lg border border-line bg-input pl-2.5 text-xs text-fg placeholder:text-fg-muted ${
-          value && onClear ? "pr-12" : "pr-7"
-        }`}
-      />
-      <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center gap-1 text-fg-muted">
-        {value && onClear ? (
-          <button
-            type="button"
+        trailing={
+          <>
+            {value && onClear ? (
+          <Button
             tabIndex={-1}
             aria-label={strings.taskPicker.clear}
-            title={strings.taskPicker.clear}
+            tooltip={strings.taskPicker.clear}
             onMouseDown={(event) => event.preventDefault()}
             onClick={onClear}
-            className="pointer-events-auto rounded p-0.5 hover:bg-input-hover hover:text-fg"
+            variant="ghost"
+            size="icon-bare"
           >
-            <X className="size-3" aria-hidden="true" />
-          </button>
+            <X className="size-3"aria-hidden="true" />
+          </Button>
         ) : null}
-        <ChevronDown className="size-3.5" aria-hidden="true" />
-      </div>
+            <span className="fui-combobox-toggle -mr-1.5" data-open={isOpen ? "true" : undefined}>
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </span>
+          </>
+        }
+      />
 
       {isOpen ? (
         <div
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line-strong bg-bg/95 p-1 shadow-xl backdrop-blur-md"
+          className="fui-floating absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line bg-popup p-1 shadow-float"
         >
           {scopeProjectUid !== null ? (
             <div className="flex justify-end px-1 pt-0.5 pb-1">
-              <button
-                type="button"
+              <Button
                 tabIndex={-1}
-                aria-pressed={showAllProjects}
                 // Keeps focus in the field so the dropdown stays open.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   setShowAllProjects((previous) => !previous)
                   setHighlightedIndex(0)
                 }}
-                className={`h-6 rounded border px-2 text-[11px] font-medium transition-colors ${
-                  showAllProjects
-                    ? "border-fg-secondary bg-active text-fg"
-                    : "border-line bg-input text-fg-muted hover:bg-input-hover hover:text-fg"
-                }`}
+                size="sm"
+                active={showAllProjects}
               >
                 {strings.taskPicker.allProjects}
-              </button>
+              </Button>
             </div>
           ) : null}
           {matches.length === 0 ? (

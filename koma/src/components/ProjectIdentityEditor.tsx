@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { AlertTriangle } from "lucide-react"
-import { ColorPickerPopover } from "@fuzen/ui/react"
+import { Button, ColorPickerPopover } from "@fuzen/ui/react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import { effectiveTheme } from "../colorScheme"
 import {
@@ -58,18 +58,16 @@ export function ProjectIdentityEditor({
         <span className="text-xs font-medium text-fg-secondary">
           {strings.projectIdentity.iconLabel}
         </span>
-        <button
+        <Button
           ref={triggerRef}
-          type="button"
           aria-expanded={pickerOpen}
           onClick={() => setPickerOpen((open) => !open)}
-          className="inline-flex h-8 items-center gap-2 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg"
         >
           <ProjectIcon config={config} projectUid={projectUid} />
           <span>{strings.projectIdentity.chooseIcon}</span>
-        </button>
+        </Button>
         {missingFileIcon ? (
-          <span className="inline-flex items-center gap-1 text-[11px] text-warning">
+          <span className="inline-flex items-center gap-1 text-xs text-warning">
             <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
             <span>{strings.projectIdentity.missingFileIconBadge}</span>
           </span>
@@ -93,16 +91,14 @@ export function ProjectIdentityEditor({
         <span className="text-xs font-medium text-fg-secondary">
           {strings.projectIdentity.colorLabel}
         </span>
-        <button
+        <Button
           ref={colorTriggerRef}
-          type="button"
           aria-expanded={colorAnchor !== null}
-          data-tooltip={strings.taxonomy.chooseColor}
+          tooltip={strings.taxonomy.chooseColor}
           onClick={() => {
             setPreviewHex(null)
             setColorAnchor((prev) => (prev ? null : colorTriggerRef.current))
           }}
-          className="inline-flex h-8 items-center gap-2 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg"
         >
           <span
             aria-hidden="true"
@@ -114,7 +110,7 @@ export function ProjectIdentityEditor({
           <span className={config.color && !colorName.includes(" ") && config.color.startsWith("#") ? "font-mono" : undefined}>
             {colorName}
           </span>
-        </button>
+        </Button>
         {colorAnchor ? (
           <ColorPickerPopover
             anchor={colorAnchor}

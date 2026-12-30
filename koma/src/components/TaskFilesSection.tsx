@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { FilePlus, Link2 } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import {
   addTaskFile,
   formatApiError,
@@ -111,34 +112,31 @@ export function TaskFilesSection({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+        <h2 className="text-xs font-semibold text-fg-secondary">
           {strings.taskFiles.heading}
         </h2>
         <div className="flex items-center gap-1.5">
           <PasteFileButton onFiles={(pasted) => void attachPasted(pasted)} />
-          <button
-            type="button"
+          <Button
             onClick={() => void linkExisting()}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            size="sm"
           >
             <Link2 className="size-3.5" aria-hidden="true" />
             <span>{strings.taskFiles.linkFile}</span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             onClick={() => setNewFileName("")}
-            className="inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+            size="sm"
           >
             <FilePlus className="size-3.5" aria-hidden="true" />
             <span>{strings.taskFiles.newFile}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {newFileName !== null ? (
         <div className="flex flex-col gap-1">
-          <input
-            type="text"
+          <Input
             autoFocus
             aria-label={strings.taskFiles.newFileNameLabel}
             value={newFileName}
@@ -154,7 +152,7 @@ export function TaskFilesSection({
                 setNewFileName(null)
               }
             }}
-            className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted"
+            className="font-mono placeholder:font-sans"
           />
           <span className="text-xs text-fg-muted">{strings.taskFiles.newFileHint}</span>
         </div>

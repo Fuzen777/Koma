@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ChevronDown, ChevronRight, FlaskConical, Play, X } from "lucide-react"
+import { Button, Select } from "@fuzen/ui/react"
 import { formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -84,23 +85,20 @@ export function TaskChecksSection({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+        <h2 className="text-xs font-semibold text-fg-secondary">
           {strings.checks.heading}
         </h2>
         {linkable.length > 0 ? (
-          <select
-            aria-label={strings.checks.linkCheck}
+          <Select
+            ariaLabel={strings.checks.linkCheck}
             value=""
-            onChange={(event) => event.target.value && setLinked(event.target.value, true)}
-            className="h-7 rounded border border-line bg-input px-2 text-xs text-fg-secondary"
-          >
-            <option value="">{strings.checks.linkCheck}</option>
-            {linkable.map((summary) => (
-              <option key={summary.check.id} value={summary.check.id}>
-                {summary.check.title}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            options={[
+              { value: "", label: strings.checks.linkCheck },
+              ...linkable.map((summary) => ({ value: summary.check.id, label: summary.check.title })),
+            ]}
+            onChange={(next) => next && setLinked(next, true)}
+          />
         ) : null}
       </div>
       {checks.length > 0 ? (
@@ -183,29 +181,30 @@ export function TaskChecksSection({
                     />
                   ) : null}
 
-                  <button
-                    type="button"
+                  <Button
                     onClick={(event) => {
                       event.stopPropagation()
                       setRunningCheckId(check.check_id)
                     }}
-                    className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                    className="shrink-0"
+                    size="sm"
                   >
                     <Play className="size-3" aria-hidden="true" />
                     <span>{strings.checks.run}</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
                     aria-label={strings.checks.unlink}
-                    data-tooltip={strings.checks.unlink}
+                    tooltip={strings.checks.unlink}
                     onClick={(event) => {
                       event.stopPropagation()
                       setLinked(check.check_id, false)
                     }}
-                    className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
+                    className="shrink-0"
+                    variant="ghost"
+                    size="icon-sm"
                   >
                     <X className="size-3.5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
                 {isExpanded && summary ? (
                   <div className="pt-1 pl-5">

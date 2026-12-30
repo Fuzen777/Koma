@@ -2,46 +2,10 @@
 @import "@fuzen/ui/styles.css";
 
 :root {
-  --fui-sig-fill: var(--color-accent-fill);
-  --fui-sig-fill-hover: var(--color-accent-fill-hover);
-  --fui-sig-text: var(--color-accent);
-  --fui-on-sig: var(--color-on-accent);
-  --fui-sig-soft: var(--color-accent-soft);
-  --fui-sig-border: var(--color-accent-border);
-  --fui-error: var(--color-danger);
-  --fui-error-soft: var(--color-danger-soft);
-  --fui-error-border: var(--color-danger-border);
-  --fui-warning: var(--color-warning);
-  --fui-warning-soft: var(--color-warning-soft);
-  --fui-warning-border: var(--color-warning-border);
-  --fui-success: var(--color-success);
-  --fui-success-soft: var(--color-success-soft);
-  --fui-success-border: var(--color-success-border);
-  --fui-scrim: var(--color-backdrop);
-  --fui-tooltip-bg: light-dark(#2b2b2b, #404040);
-  --fui-tooltip-fg: light-dark(#ffffff, #f5f5f5);
-  --fui-tooltip-fg-soft: light-dark(rgb(255 255 255 / 0.75), #c4c4c4);
-  --fui-surface: light-dark(#ffffff, #171717);
-  --fui-page: light-dark(#f3f3f3, #111111);
-  --fui-control: light-dark(#ebebeb, #262626);
-  --fui-control-hover: light-dark(#e0e0e0, #333333);
-  --fui-active: light-dark(#d4d4d4, #404040);
-  --fui-border: light-dark(#d4d4d4, #404040);
-  --fui-border-soft: light-dark(#e5e5e5, #2e2e2e);
-  --fui-accent: light-dark(#575757, #a1a1a1);
-  --fui-fg: var(--color-fg);
-  --fui-fg-secondary: var(--color-fg-secondary);
-  --fui-fg-muted: var(--color-fg-muted);
+  /* Koma's signature blue is Fuzen-Kit's default, so only the title bar's height differs. */
   --fui-title-bar-height: 2.75rem;
 }
 
-/* The title bar's buttons sit on the window's backdrop, so they lighten it as the app's own controls do instead of
-   covering it. Its height is Tailwind's `11`, which the task drawer starts under (`top-11`). */
-.fui-title-bar {
-  --fui-control: var(--color-input);
-  --fui-caption-hover: var(--color-input);
-  --fui-caption-pressed: var(--color-input-hover);
-}
 .fui-theme-button,
 .fui-notif-bell {
   width: 1.75rem;
@@ -65,63 +29,74 @@
   overflow: hidden;
 }
 
-@theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+/* Every color comes from Fuzen-Kit's tokens, so Mica, Mica Alt and Acrylic (`data-fui-backdrop`) and the light theme
+   follow by themselves. Inline, so a `.fui-floating` panel gets its own solid surface. */
+@theme inline static {
+  --font-sans: var(--fui-font-sans);
+  --font-mono: var(--fui-font-mono);
 
-  /* Neutral ladder (zero chroma; aligned with workspace DESIGN.md and Mica Variant). */
-  --color-bg: light-dark(#f3f3f3, #202020);
-  --color-surface: light-dark(rgb(0 0 0 / 0.035), rgb(0 0 0 / 0.45));
-  --color-card: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.04));
-  --color-input: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.075));
-  --color-input-hover: light-dark(rgb(0 0 0 / 0.075), rgb(255 255 255 / 0.11));
-  --color-active: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16));
-  --color-line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
-  --color-line-strong: light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.24));
+  --text-xs: 0.75rem;
+  --text-xl: var(--fui-text-view);
+  --text-xl--letter-spacing: -0.02em;
 
-  /* Solid fill for native dropdown lists, which cannot show the translucent layers. */
-  --color-popup: light-dark(#ffffff, #2b2b2b);
+  --radius-sm: var(--fui-radius-sm);
+  --radius-md: var(--fui-radius-sm);
+  --radius-lg: var(--fui-radius-md);
+  --radius-xl: var(--fui-radius-lg);
 
-  --color-fg: light-dark(#1b1b1b, #f5f5f5);
-  --color-fg-secondary: light-dark(#575757, #a1a1a1);
-  --color-fg-muted: light-dark(#767676, #737373);
+  --shadow-float: var(--fui-shadow-float);
+  --shadow-card: var(--fui-card-shadow);
 
-  /* Shared developer-tool signature blue (aligned with Terminal Control Center). */
-  --color-accent: light-dark(#1447e6, #51a2ff);
-  --color-accent-hover: light-dark(#193cb8, #8ec5ff);
-  --color-accent-fill: light-dark(#155dfc, #155dfc);
-  --color-accent-fill-hover: light-dark(#1447e6, #2b7fff);
-  --color-on-accent: #ffffff;
-  --color-accent-soft: light-dark(rgb(20 71 230 / 0.12), rgb(81 162 255 / 0.16));
-  --color-accent-border: light-dark(rgb(20 71 230 / 0.3), rgb(81 162 255 / 0.34));
+  /* Neutral ladder. `surface` is the recessed fill (wells, code, nested boxes), `card` the raised one. */
+  --color-bg: var(--fui-page);
+  --color-surface: var(--fui-page);
+  --color-card: var(--fui-surface);
+  --color-input: var(--fui-control);
+  --color-input-hover: var(--fui-control-hover);
+  --color-active: var(--fui-active);
+  --color-line: var(--fui-border);
+  --color-line-strong: var(--fui-border-emphasis);
 
-  /* Status tokens. */
-  --color-danger: light-dark(#b3261e, #ff6467);
-  --color-danger-fill: light-dark(#b3261e, #8f1d1d);
-  --color-danger-fill-hover: light-dark(#931f19, #a32424);
-  --color-danger-soft: light-dark(rgb(179 38 30 / 0.12), rgb(251 44 54 / 0.2));
-  --color-danger-soft-hover: light-dark(rgb(179 38 30 / 0.2), rgb(251 44 54 / 0.3));
-  --color-danger-mark: light-dark(rgb(179 38 30 / 0.24), rgb(251 44 54 / 0.34));
-  --color-danger-border: light-dark(rgb(179 38 30 / 0.3), rgb(251 44 54 / 0.3));
-  --color-on-danger: #ffffff;
+  /* Solid in every window: menus, dialogs, and the card being dragged. */
+  --color-popup: var(--fui-floating);
 
-  --color-warning: light-dark(#9a5b00, #ffb900);
-  --color-warning-soft: light-dark(rgb(154 91 0 / 0.12), rgb(255 185 0 / 0.15));
-  --color-warning-border: light-dark(rgb(154 91 0 / 0.3), rgb(255 185 0 / 0.3));
+  --color-fg: var(--fui-fg);
+  --color-fg-secondary: var(--fui-fg-secondary);
+  --color-fg-muted: var(--fui-fg-muted);
 
-  --color-success: light-dark(#0f7b0f, #05df72);
-  --color-success-soft: light-dark(rgb(15 123 15 / 0.12), rgb(5 223 114 / 0.15));
-  --color-success-mark: light-dark(rgb(15 123 15 / 0.24), rgb(5 223 114 / 0.3));
-  --color-success-border: light-dark(rgb(15 123 15 / 0.3), rgb(5 223 114 / 0.3));
+  --color-accent: var(--fui-sig-text);
+  --color-accent-hover: light-dark(#1447e6, #8ec5ff);
+  --color-accent-fill: var(--fui-sig-fill);
+  --color-accent-fill-hover: var(--fui-sig-fill-hover);
+  --color-on-accent: var(--fui-on-sig);
+  --color-accent-soft: var(--fui-sig-soft);
+  --color-accent-soft-hover: var(--fui-sig-soft-hover);
+  --color-accent-border: var(--fui-sig-border);
+
+  /* Status tokens, at the strength of pills and badges. Banners are `StatusMessage`. */
+  --color-danger: var(--fui-error);
+  --color-danger-soft: var(--fui-error-pill);
+  --color-danger-soft-hover: var(--fui-error-pill-hover);
+  --color-danger-mark: color-mix(in srgb, var(--fui-error) 34%, transparent);
+  --color-danger-border: var(--fui-error-border);
+
+  --color-warning: var(--fui-warning);
+  --color-warning-soft: var(--fui-warning-pill);
+  --color-warning-border: var(--fui-warning-border);
+
+  --color-success: var(--fui-success);
+  --color-success-soft: var(--fui-success-pill);
+  --color-success-mark: color-mix(in srgb, var(--fui-success) 30%, transparent);
+  --color-success-border: var(--fui-success-border);
 
   /* Status-group colors (Koma-defined meanings, see DESIGN.md): Triage amber, Pending neutral, Active blue, Review teal.
      Green stays reserved for Success and the All Clear state. */
   --color-group-triage: light-dark(#a86200, #fbbf24);
   --color-group-triage-soft: light-dark(rgb(168 98 0 / 0.12), rgb(251 191 36 / 0.15));
   --color-group-triage-border: light-dark(rgb(168 98 0 / 0.3), rgb(251 191 36 / 0.3));
-  --color-group-pending: light-dark(#575757, #a1a1a1);
-  --color-group-pending-soft: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.075));
-  --color-group-pending-border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+  --color-group-pending: var(--fui-fg-secondary);
+  --color-group-pending-soft: var(--fui-control);
+  --color-group-pending-border: var(--fui-border);
   --color-group-active: light-dark(#1d5fd6, #60a5fa);
   --color-group-active-soft: light-dark(rgb(29 95 214 / 0.12), rgb(96 165 250 / 0.15));
   --color-group-active-border: light-dark(rgb(29 95 214 / 0.3), rgb(96 165 250 / 0.3));
@@ -129,7 +104,7 @@
   --color-group-review-soft: light-dark(rgb(15 118 110 / 0.12), rgb(45 212 191 / 0.15));
   --color-group-review-border: light-dark(rgb(15 118 110 / 0.3), rgb(45 212 191 / 0.3));
 
-  --color-backdrop: rgb(0 0 0 / 0.6);
+  --color-backdrop: var(--fui-scrim);
 }
 
 @theme static {
@@ -166,18 +141,17 @@
   color-scheme: light dark;
   font-family: var(--font-sans);
   color: var(--color-fg);
-  font-size: 14px;
   -webkit-font-smoothing: antialiased;
 
-  /* Motion scale (see DESIGN.md Motion). */
-  --motion-micro: 120ms;
-  --motion-fast: 160ms;
-  --motion-normal: 220ms;
-  --motion-panel: 240ms;
-  --motion-theme-icon: 280ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* The shared motion scale (DESIGN.md, Motion), under the names Koma's utilities use. */
+  --motion-micro: var(--fui-motion-fast);
+  --motion-fast: var(--fui-motion-micro);
+  --motion-normal: var(--fui-motion-surface);
+  --motion-panel: var(--fui-motion-panel-out);
+  --ease-out: var(--fui-ease-surface);
+  --ease-in: var(--fui-ease-exit);
+  --ease-standard: var(--fui-ease-surface);
+  --ease-spring: var(--fui-ease-micro);
 }
 
 html,
@@ -186,56 +160,52 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--color-bg);
 }
 
-html:is([data-backdrop="mica"], [data-backdrop="acrylic"]),
-html:is([data-backdrop="mica"], [data-backdrop="acrylic"]) body,
-html:is([data-backdrop="mica"], [data-backdrop="acrylic"]) #root {
-  background: transparent;
+body {
+  background: var(--fui-page);
+  font-size: 0.875rem;
+}
+
+/* The views' own layer, sunk below the title bar and sidebar. */
+.koma-content {
+  background: var(--fui-content);
 }
 
 .koma-scroll {
   scrollbar-gutter: stable;
 }
 
-/* Slim Windows 11 overlay scrollbars across scrollable views and lists. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+/* The fix for a warning, outside a `StatusMessage`: the shared 16% tint. */
+.fui-btn.koma-warning-action {
+  background: var(--fui-warning-pill);
+  color: var(--fui-fg);
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+.fui-btn.koma-warning-action:hover:not(:disabled) {
+  background: var(--fui-warning-pill-hover);
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+/* Koma's own fields, for the few places Fuzen-Kit's Input can't reach: the shared Recessed Well. */
+.koma-well {
+  border: 1px solid var(--fui-border);
+  background: var(--fui-page);
 }
 
-::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  border: 3px solid transparent;
-  background-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3));
-  background-clip: content-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  border-width: 2px;
-  background-color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5));
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-accent-fill);
+:focus-visible:not([class*="fui-"]) {
+  outline: 2px solid var(--fui-sig-fill);
   outline-offset: 2px;
 }
 
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
+/* A field whose frame is the dialog or well around it. */
+.koma-bare-input:focus-visible {
   outline: none;
-  border-color: var(--color-fg-secondary);
+}
+
+:is(.koma-well, input:not([class*="fui-"], .koma-bare-input), textarea:not([class*="fui-"])):focus-visible {
+  outline: none;
+  border-color: var(--fui-sig-fill);
+  box-shadow: 0 0 0 1px var(--fui-sig-fill);
 }
 
 /* Native dropdown lists use explicit theme colors so they stay legible after a theme switch. */
@@ -399,7 +369,7 @@ select optgroup {
 }
 
 .koma-checklist-box {
-  accent-color: var(--color-accent);
+  accent-color: var(--fui-sig-fill);
   width: 14px;
   height: 14px;
   margin-right: 0.45em;
@@ -641,7 +611,7 @@ summary.koma-callout-title {
   width: 100%;
   border: 1px solid var(--color-accent-border);
   border-radius: 4px;
-  background: var(--color-bg);
+  background: var(--fui-page);
   color: var(--color-fg);
   padding: 2px 4px;
   font: inherit;
@@ -744,20 +714,22 @@ summary.koma-callout-title {
   animation-delay: calc(var(--step-index) * 18ms);
 }
 
-/* Theme switch: the new icon turns into place while the window crossfades (View Transitions). */
-@keyframes koma-theme-icon-in {
+/* An item just passed in a check: the box pops while its check draws itself. */
+@keyframes koma-check-pop {
   from {
-    transform: rotate(-90deg) scale(0.6);
+    transform: rotate(-28deg) scale(0.6);
+    filter: blur(2.5px);
     opacity: 0;
   }
   to {
     transform: none;
+    filter: none;
     opacity: 1;
   }
 }
 
-.fui-theme-button svg {
-  animation: koma-theme-icon-in var(--motion-theme-icon) var(--ease-out);
+.koma-check-pop {
+  animation: koma-check-pop var(--fui-motion-micro) var(--fui-ease-micro) both;
 }
 
 /* Shared tactile press feedback for interactive controls (excluding Windows caption buttons). */
@@ -766,11 +738,11 @@ summary.koma-callout-title {
     color var(--motion-micro) var(--ease-out),
     background-color var(--motion-micro) var(--ease-out),
     border-color var(--motion-micro) var(--ease-out),
-    transform var(--motion-micro) var(--ease-out);
+    transform var(--fui-motion-press) var(--ease-spring);
 }
 
 .koma-pressable:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.955);
 }
 
 input[type="checkbox"] {
@@ -813,18 +785,25 @@ input[type="checkbox"]:active:not(:disabled) {
   box-shadow: inset 0 3px 0 var(--project-color);
 }
 
-.koma-project-sidebar-active {
-  background-color: color-mix(in srgb, var(--project-color) 15%, var(--color-active));
-}
-
+/* The open project's row and tab: the shared Signature Wash, in the project's own color when it has one. */
+.koma-project-nav[aria-current="page"],
 .koma-project-tab-active {
-  background-color: color-mix(in srgb, var(--project-color) 20%, var(--color-active));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 32%, transparent);
+  background: color-mix(in srgb, var(--project-color, var(--fui-sig-fill)) 18%, transparent);
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--motion-panel);
+.koma-project-nav[aria-current="page"],
+[role="tab"][aria-selected="true"].koma-project-tab {
+  color: var(--project-color, var(--fui-sig-text));
+}
+
+/* The row centers one line of text, which would clip letters that hang below it. */
+.koma-project-nav .truncate {
+  line-height: 1.4;
+}
+
+.koma-project-nav.fui-nav-item[aria-current="page"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--project-color, var(--fui-sig-fill)) 28%, transparent);
+  color: var(--project-color, var(--fui-sig-text));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -833,16 +812,17 @@ input[type="checkbox"]:active:not(:disabled) {
     --motion-fast: 0.01ms;
     --motion-normal: 0.01ms;
     --motion-panel: 0.01ms;
-    --motion-theme-icon: 0.01ms;
+  }
+
+  .koma-check-pop,
+  .koma-check-pop .fui-draw-check-path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 
   .koma-priority-step {
     transition: none;
     animation: none !important;
-  }
-
-  .fui-theme-button svg {
-    animation: none;
   }
 
   .koma-pressable,
@@ -853,10 +833,5 @@ input[type="checkbox"]:active:not(:disabled) {
   .koma-pressable:active:not(:disabled),
   input[type="checkbox"]:active:not(:disabled) {
     transform: none;
-  }
-
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
   }
 }

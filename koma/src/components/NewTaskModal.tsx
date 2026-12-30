@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { motion } from "motion/react"
-import { AlertTriangle, FileText, Link2, Plus, X } from "lucide-react"
+import { FileText, Link2, Plus, X } from "lucide-react"
+import { Button, Select, StatusMessage } from "@fuzen/ui/react"
 import { addTaskFile, formatApiError, pickFile } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -25,7 +25,6 @@ import { activeSubprojects, findActiveSubproject } from "../subprojects"
 import { SimilarWhileTyping } from "./SimilarWhileTyping"
 import { SubprojectSelect } from "./SubprojectControls"
 import { mergeTemplates } from "../templateOrder"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useToast } from "../toast"
 import { taskNotificationTarget } from "../notificationTargets"
 import { MarkdownEditor } from "./MarkdownEditor"
@@ -41,6 +40,7 @@ import { useAutoGrow } from "../useAutoGrow"
 import { filesFromPaste, pendingFromFiles, type PendingTaskFile } from "../pastedFiles"
 import { PasteFileButton } from "./PasteFileButton"
 import { TaskLabelsRow } from "./TaskLabelsRow"
+import { DialogShell } from "./Dialog"
 
 interface NewTaskModalProps {
   projects: ProjectSummary[]
@@ -76,8 +76,6 @@ function withKeyHint(label: string, keyLabel: string | null): string {
 }
 
 
-const fileButtonClass =
-  "inline-flex h-7 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
 export function NewTaskModal({
   projects,
   allTasks,
@@ -366,23 +364,14 @@ export function NewTaskModal({
   const selectedProjectColor = getProjectColor(selectedProject?.config)
 
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
+    <DialogShell
+      label={strings.newTaskModal.title}
+      className={`w-full! max-w-2xl! ${selectedProjectColor ? "koma-project-accent-top" : ""}`}
+      style={projectColorStyle(selectedProjectColor)}
     >
-      <motion.div
-        {...MODAL_PANEL_MOTION}
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.newTaskModal.title}
-        style={projectColorStyle(selectedProjectColor)}
-        className={`flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl ${
-          selectedProjectColor ? "koma-project-accent-top" : ""
-        }`}
-      >
-        <header className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+        <header className="fui-modal-head justify-between">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h2 className="shrink-0 text-base font-semibold text-fg">{strings.newTaskModal.title}</h2>
+            <h2 className="fui-modal-title shrink-0">{strings.newTaskModal.title}</h2>
             {selectedProject ? (
               <span
                 style={tintedBadgeStyle(selectedProjectColor)}
@@ -394,21 +383,21 @@ export function NewTaskModal({
               >
                 <ProjectIcon config={selectedProject.config} projectUid={selectedProject.uid} className="size-3.5" />
                 <span className="truncate">{selectedProject.name}</span>
-                <span className="shrink-0 font-mono text-[11px] opacity-85">
+                <span className="shrink-0 font-mono text-xs opacity-85">
                   {selectedProject.prefix}
                 </span>
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
+          <Button
             aria-label={strings.actions.cancel}
-            title={strings.actions.cancel}
+            tooltip={strings.actions.cancel}
             onClick={onClose}
-            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+            variant="ghost"
+            size="icon-sm"
           >
             <X className="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         </header>
 
         {!selectedProject ? (
@@ -435,69 +424,44 @@ export function NewTaskModal({
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.projectLabel}
                   </span>
-                  <select
+                  <Select
                     value={selectedProject.uid}
-                    onChange={(event) => handleProjectChange(event.target.value)}
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    {projects.map((proj) => (
-                      <option key={proj.uid} value={proj.uid}>
-                        {proj.name} ({proj.prefix})
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      ...projects.map((proj) => ({ value: proj.uid, label: `${proj.name} (${proj.prefix})` })),
+                    ]}
+                    onChange={(next) => handleProjectChange(next)}
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.templateLabel}
                   </span>
-                  <select
+                  <Select
                     value={draft.templateId ?? ""}
-                    onChange={(event) => handleTemplateSelect(event.target.value)}
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    <option value="">{strings.newTaskModal.noTemplate}</option>
-                    {availableTemplates.map((tmpl, index) => (
-                      <option key={tmpl.id} value={tmpl.id}>
-                        {withKeyHint(tmpl.name, functionKeyLabel(index, false))}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: strings.newTaskModal.noTemplate },
+                      ...availableTemplates.map((tmpl, index) => ({ value: tmpl.id, label: withKeyHint(tmpl.name, functionKeyLabel(index, false)) })),
+                    ]}
+                    onChange={(next) => handleTemplateSelect(next)}
+                  />
                 </label>
               </div>
 
               {pendingTemplateConfirm.open ? (
-                <div className="flex flex-col gap-2.5 rounded-xl border border-warning-border bg-warning-soft p-3">
-                  <div className="flex items-start gap-2 text-xs text-fg">
-                    <AlertTriangle
-                      className="mt-0.5 size-4 shrink-0 text-warning"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="font-semibold">{strings.newTaskModal.confirmTemplateTitle}</p>
-                      <p className="mt-0.5 text-fg-secondary">
-                        {strings.newTaskModal.confirmTemplateBody}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => resolvePendingTemplate(false)}
-                      className="h-7 rounded border border-line bg-input px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong hover:bg-input-hover"
-                    >
-                      {strings.newTaskModal.keepMyText}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resolvePendingTemplate(true)}
-                      className="h-7 rounded bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
-                    >
-                      {strings.newTaskModal.replaceDescription}
-                    </button>
-                  </div>
-                </div>
+                <StatusMessage
+                  tone="warning"
+                  title={strings.newTaskModal.confirmTemplateTitle}
+                  message={strings.newTaskModal.confirmTemplateBody}
+                  primaryAction={{
+                    label: strings.newTaskModal.replaceDescription,
+                    onClick: () => resolvePendingTemplate(true),
+                  }}
+                  secondaryAction={{
+                    label: strings.newTaskModal.keepMyText,
+                    onClick: () => resolvePendingTemplate(false),
+                  }}
+                />
               ) : null}
 
               <label className="flex flex-col gap-1">
@@ -532,7 +496,7 @@ export function NewTaskModal({
                     }
                   }}
                   placeholder={strings.newTaskModal.titlePlaceholder}
-                  className="min-h-9 resize-none overflow-hidden rounded-lg border border-line bg-input px-3 py-[7px] text-sm leading-5 text-fg placeholder:text-fg-muted"
+                  className="min-h-9 resize-none overflow-hidden rounded-lg border border-line bg-bg px-3 py-[7px] text-sm leading-5 text-fg placeholder:text-fg-muted"
                 />
               </label>
 
@@ -543,39 +507,30 @@ export function NewTaskModal({
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.typeLabel}
                   </span>
-                  <select
+                  <Select
                     value={draft.taskType}
-                    onChange={(event) => {
+                    options={[
+                      ...selectedProject.config.types.map((item, index) => ({ value: item.id, label: withKeyHint(item.label, functionKeyLabel(index, true)) })),
+                    ]}
+                    onChange={(next) => {
                       setTypeManuallySet(true)
-                      setDraft((prev) => ({ ...prev, taskType: event.target.value }))
+                      setDraft((prev) => ({ ...prev, taskType: next }))
                     }}
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    {selectedProject.config.types.map((item, index) => (
-                      <option key={item.id} value={item.id}>
-                        {withKeyHint(item.label, functionKeyLabel(index, true))}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
 
                 <label className="flex flex-col gap-1">
                   <span className="text-xs font-medium text-fg-secondary">
                     {strings.newTaskModal.statusLabel}
                   </span>
-                  <select
+                  <Select
                     value={draft.status}
-                    onChange={(event) =>
-                      setDraft((prev) => ({ ...prev, status: event.target.value }))
-                    }
-                    className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
-                  >
-                    {selectedProject.config.statuses.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      ...selectedProject.config.statuses.map((st) => ({ value: st.id, label: st.label })),
+                    ]}
+                    onChange={(next) =>
+                      setDraft((prev) => ({ ...prev, status: next }))}
+                  />
                 </label>
               </div>
 
@@ -782,14 +737,13 @@ export function NewTaskModal({
                   </span>
                   <div className="flex items-center gap-1.5">
                     <PasteFileButton onFiles={(pasted) => void addPasted(pasted)} />
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => void linkExistingFile()}
-                      className={fileButtonClass}
+                      size="sm"
                     >
                       <Link2 className="size-3.5" aria-hidden="true" />
                       <span>{strings.taskFiles.linkFile}</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {pendingFiles.length > 0 ? (
@@ -804,7 +758,7 @@ export function NewTaskModal({
                         <button
                           type="button"
                           aria-label={`${strings.taskFiles.remove}: ${pending.name}`}
-                          title={strings.taskFiles.remove}
+                          data-tooltip={strings.taskFiles.remove}
                           onClick={() =>
                             setPendingFiles((prev) => prev.filter((p) => p.key !== pending.key))
                           }
@@ -816,34 +770,32 @@ export function NewTaskModal({
                     ))}
                   </ul>
                 ) : null}
-                <p className="text-[11px] text-fg-muted">{strings.taskFiles.pendingHint}</p>
+                <p className="text-xs text-fg-muted">{strings.taskFiles.pendingHint}</p>
               </div>
             </div>
 
-            <footer className="flex shrink-0 items-center justify-between border-t border-line px-5 py-3">
+            <footer className="fui-modal-foot">
               <span className="text-xs text-fg-muted">{strings.markdown.mentionHint}</span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <Button
                   onClick={onClose}
-                  className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+                  variant="boxless"
                 >
                   {strings.actions.cancel}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  title={withKeyHint(strings.newTaskModal.createButton, "Ctrl+Enter")}
+                  tooltip={withKeyHint(strings.newTaskModal.createButton, "Ctrl+Enter")}
                   disabled={!draft.title.trim() || createTask.isPending}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+                  variant="primary"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                   <span>{strings.newTaskModal.createButton}</span>
-                </button>
+                </Button>
               </div>
             </footer>
           </form>
         )}
-      </motion.div>
-    </motion.div>
+    </DialogShell>
   )
 }

@@ -1,4 +1,5 @@
 import { GripVertical, X } from "lucide-react"
+import { Button, Select } from "@fuzen/ui/react"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import { moveSubGroup, toggleCustomColumnStatus, type SubGroupDef } from "../boardMath"
 import { strings } from "../strings"
@@ -36,7 +37,7 @@ function SortableFilterChip({
         type="button"
         {...handleProps}
         aria-label={`${strings.projectOrder.dragHandle}: ${label}`}
-        title={strings.projectOrder.dragHandle}
+        data-tooltip={strings.projectOrder.dragHandle}
         className="flex h-full cursor-grab touch-none items-center rounded text-fg-muted hover:text-fg active:cursor-grabbing"
       >
         <GripVertical className="size-3" aria-hidden="true" />
@@ -46,7 +47,7 @@ function SortableFilterChip({
         type="button"
         onClick={onRemove}
         aria-label={`${removeLabel}: ${label}`}
-        title={`${removeLabel}: ${label}`}
+        data-tooltip={`${removeLabel}: ${label}`}
         className="flex size-4 items-center justify-center rounded text-fg-muted transition-colors hover:bg-input hover:text-fg"
       >
         <X className="size-2.5" aria-hidden="true" />
@@ -142,7 +143,7 @@ function LayoutRow({
         type="button"
         {...handleProps}
         aria-label={`${strings.projectOrder.dragHandle}: ${label}`}
-        title={strings.projectOrder.dragHandle}
+        data-tooltip={strings.projectOrder.dragHandle}
         className="flex h-6 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-fg-muted hover:text-fg active:cursor-grabbing"
       >
         <GripVertical className="size-3.5" aria-hidden="true" />
@@ -159,7 +160,7 @@ function LayoutRow({
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-3">
             {column.kind === "status" ? (
-              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
                 <input
                   type="checkbox"
                   checked={subGroupByType}
@@ -170,7 +171,7 @@ function LayoutRow({
                 {strings.customLayout.subGroupByType}
               </label>
             ) : null}
-            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary">
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-fg-secondary">
               <input
                 type="checkbox"
                 checked={column.hide_when_empty ?? false}
@@ -205,19 +206,18 @@ function LayoutRow({
             {unselectedStatuses.length > 0 ? (
               <div className="flex flex-wrap gap-1">
                 {unselectedStatuses.map((status) => (
-                  <button
+                  <Button
                     key={status.id}
-                    type="button"
                     aria-pressed={false}
                     onClick={() => toggleStatus(status.id)}
-                    className="h-6 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg"
+                    size="sm"
                   >
                     {status.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : null}
-            <p className="text-[11px] text-fg-muted">
+            <p className="text-xs text-fg-muted">
               {column.statuses.length === 0
                 ? strings.customLayout.allOpenStatusesHint
                 : strings.customLayout.subGroupStatusesHint}
@@ -248,31 +248,31 @@ function LayoutRow({
             {unselectedTypes.length > 0 ? (
               <div className="flex flex-wrap gap-1">
                 {unselectedTypes.map((taskType) => (
-                  <button
+                  <Button
                     key={taskType.id}
-                    type="button"
                     aria-pressed={false}
                     onClick={() => toggleType(taskType.id)}
-                    className="h-6 rounded border border-line bg-input px-2 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg"
+                    size="sm"
                   >
                     {taskType.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : null}
-            <p className="text-[11px] text-fg-muted">{statusHint}</p>
+            <p className="text-xs text-fg-muted">{statusHint}</p>
           </div>
         )}
       </div>
-      <button
-        type="button"
+      <Button
         onClick={onRemove}
         aria-label={removeLabel}
-        title={removeLabel}
-        className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-input hover:text-fg"
+        tooltip={removeLabel}
+        className="shrink-0"
+        variant="ghost"
+        size="icon-sm"
       >
         <X className="size-3.5" aria-hidden="true" />
-      </button>
+      </Button>
     </div>
   )
 }
@@ -327,39 +327,32 @@ export function CustomLayoutEditor({
           </div>
         </SortableList>
       )}
-      <select
-        aria-label={strings.customLayout.addColumn}
-        value=""
+      <Select
+        className="w-fit min-w-44"
+        ariaLabel={strings.customLayout.addColumn}
+        placeholder={strings.customLayout.addColumn}
+        value={null}
         disabled={addableStatuses.length + addableTypes.length === 0}
-        onChange={(event) => {
-          const [kind, ...rest] = event.target.value.split(":")
+        options={[
+          ...addableStatuses.map((status) => ({
+            value: `status:${status.id}`,
+            label: status.label,
+            description: strings.customLayout.statusesGroup,
+          })),
+          ...addableTypes.map((taskType) => ({
+            value: `type:${taskType.id}`,
+            label: taskType.label,
+            description: strings.customLayout.typesGroup,
+          })),
+        ]}
+        onChange={(next) => {
+          const [kind, ...rest] = next.split(":")
           const id = rest.join(":")
           if ((kind === "status" || kind === "type") && id) {
             onChange([...layout, { kind, id, statuses: [] }])
           }
         }}
-        className="h-8 w-fit rounded-lg border border-line bg-input px-2.5 text-xs text-fg disabled:opacity-50"
-      >
-        <option value="">{strings.customLayout.addColumn}</option>
-        {addableStatuses.length > 0 ? (
-          <optgroup label={strings.customLayout.statusesGroup}>
-            {addableStatuses.map((status) => (
-              <option key={status.id} value={`status:${status.id}`}>
-                {status.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        {addableTypes.length > 0 ? (
-          <optgroup label={strings.customLayout.typesGroup}>
-            {addableTypes.map((taskType) => (
-              <option key={taskType.id} value={`type:${taskType.id}`}>
-                {taskType.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-      </select>
+      />
     </div>
   )
 }

@@ -4,11 +4,9 @@ import {
   BOARD_CARD_MOTION,
   COLLAPSE_MOTION,
   DRAWER_PANEL_MOTION,
-  MODAL_PANEL_MOTION,
   MOTION_DURATION,
   MOTION_EXIT_DURATION,
   POPOVER_MOTION,
-  TOAST_MOTION,
   VIEW_ENTER_MOTION,
   getBoardDropAnimation,
   shouldAnimateBoardLayout,
@@ -35,17 +33,15 @@ describe("motion tokens and helpers", () => {
       ...Object.values(MOTION_EXIT_DURATION),
     ]) {
       expect(duration).toBeGreaterThan(0)
-      expect(duration).toBeLessThanOrEqual(0.28)
+      expect(duration).toBeLessThanOrEqual(0.34)
     }
   })
 
   it("defines enter/exit presets cleanly and keeps view navigation non-blocking", () => {
     for (const preset of [
       BACKDROP_MOTION,
-      MODAL_PANEL_MOTION,
       DRAWER_PANEL_MOTION,
       POPOVER_MOTION,
-      TOAST_MOTION,
       BOARD_CARD_MOTION,
       COLLAPSE_MOTION,
     ]) {
@@ -69,11 +65,11 @@ describe("motion tokens and helpers", () => {
   it("disables DragOverlay drop animation under reduced motion", () => {
     expect(getBoardDropAnimation(false)).toEqual({
       duration: 200,
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     })
     expect(getBoardDropAnimation(null)).toEqual({
       duration: 200,
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     })
     expect(getBoardDropAnimation(true)).toBeNull()
   })

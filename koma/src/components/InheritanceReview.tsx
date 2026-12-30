@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { ReviewChoice } from "../bindings/ReviewChoice"
@@ -55,13 +56,11 @@ export function InheritanceReview({ project }: { project: ProjectSummary }) {
           </p>
         </div>
         {!open ? (
-          <button
-            type="button"
+          <Button
             onClick={() => setOpen(true)}
-            className="inline-flex h-8 items-center rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
           >
             {strings.inheritance.startReview}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -86,7 +85,7 @@ export function InheritanceReview({ project }: { project: ProjectSummary }) {
                           <span className="text-fg-muted"> → {diff.global_label}</span>
                         ) : null}
                       </span>
-                      <span className="text-[11px] text-fg-muted">
+                      <span className="text-xs text-fg-muted">
                         {strings.inheritance.differences[diff.difference]}
                       </span>
                     </div>
@@ -118,25 +117,23 @@ export function InheritanceReview({ project }: { project: ProjectSummary }) {
               })}
             </ul>
           )}
-          <p className="text-[11px] text-fg-muted">{strings.inheritance.orderNote}</p>
+          <p className="text-xs text-fg-muted">{strings.inheritance.orderNote}</p>
           <div className="flex justify-end gap-2">
             {!needsReview ? (
-              <button
-                type="button"
+              <Button
                 onClick={() => setOpen(false)}
-                className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
+                variant="boxless"
               >
                 {strings.inheritance.cancel}
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
+            <Button
               disabled={!differences || applyReview.isPending}
               onClick={() => void handleApply()}
-              className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+              variant="primary"
             >
               {strings.inheritance.apply}
-            </button>
+            </Button>
           </div>
         </>
       ) : null}

@@ -1,14 +1,12 @@
 import { useState, type ReactNode } from "react"
 import { FolderOpen, FolderPlus, FolderSearch } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import { useProjectSources } from "../projectSources"
 import { useInitProject } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { projectNotificationTarget } from "../notificationTargets"
-
-const secondaryButtonClass =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
 
 /**
  * Ways to add or reconnect projects: watch a parent folder, add a project folder, or launch
@@ -81,29 +79,25 @@ export function ProjectSourceActions({
       <div className="flex flex-wrap items-center gap-2">
         {leading}
         {showWatchedFolder ? (
-          <button
-            type="button"
+          <Button
             onClick={() => void addWatchedFolder()}
-            className={secondaryButtonClass}
           >
             <FolderOpen className="size-3.5" aria-hidden="true" />
             <span>{strings.settings.addWatchedFolder}</span>
-          </button>
+          </Button>
         ) : null}
-        <button
-          type="button"
+        <Button
           aria-expanded={initOpen}
           onClick={() => setInitOpen((prev) => !prev)}
-          className={secondaryButtonClass}
         >
           <FolderPlus className="size-3.5" aria-hidden="true" />
           <span>{strings.settings.addProjectFolder}</span>
-        </button>
+        </Button>
         {onOpenSmartRelink ? (
-          <button type="button" onClick={onOpenSmartRelink} className={secondaryButtonClass}>
+          <Button onClick={onOpenSmartRelink}>
             <FolderSearch className="size-3.5" aria-hidden="true" />
             <span>{strings.projectsPage.smartRelink}</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -114,20 +108,17 @@ export function ProjectSourceActions({
               <span className="text-xs font-medium text-fg-secondary">
                 {strings.settings.folderPathLabel}
               </span>
-              <input
-                type="text"
+              <Input
                 value={initPath}
                 onChange={(event) => setInitPath(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
+                className="font-mono"
               />
             </label>
-            <button
-              type="button"
+            <Button
               onClick={() => void handleChooseInitFolder()}
-              className={secondaryButtonClass}
             >
               {strings.settings.chooseFolder}
-            </button>
+            </Button>
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -135,44 +126,40 @@ export function ProjectSourceActions({
               <span className="text-xs font-medium text-fg-secondary">
                 {strings.settings.initProjectNameLabel}
               </span>
-              <input
-                type="text"
+              <Input
                 value={initName}
                 onChange={(event) => setInitName(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg"
+
               />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-fg-secondary">
                 {strings.settings.initProjectPrefixLabel}
               </span>
-              <input
-                type="text"
+              <Input
                 value={initPrefix}
                 onChange={(event) => setInitPrefix(event.target.value)}
-                className="h-8 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg"
+                className="font-mono"
               />
             </label>
           </div>
 
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
+            <Button
               onClick={() => setInitOpen(false)}
-              className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary hover:bg-input hover:text-fg"
+              variant="boxless"
             >
               {strings.actions.cancel}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={
                 !initPath.trim() || !initName.trim() || !initPrefix.trim() || initProject.isPending
               }
               onClick={() => void handleInitSubmit()}
-              className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent hover:bg-accent-fill-hover disabled:opacity-40"
+              variant="primary"
             >
               {strings.settings.initSubmit}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}

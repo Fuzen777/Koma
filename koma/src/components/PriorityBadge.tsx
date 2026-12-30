@@ -8,7 +8,7 @@ interface PriorityBadgeProps {
 export function PriorityBadge({ priority }: PriorityBadgeProps) {
   return (
     <span
-      title={`${strings.list.columns.priority} ${priority}/10`}
+      data-tooltip={`${strings.list.columns.priority} ${priority}/10`}
       style={tintedBadgeStyle(priorityColorToken(priority))}
       className="koma-tinted-badge tabular-nums inline-flex h-5 items-center rounded border px-1.5 font-mono text-[11px] font-medium"
     >

@@ -14,6 +14,7 @@
     "core:window:allow-is-maximized",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
+    "fuzen-backdrop:default",
     "fuzen-title-bar:default",
     "fuzen-notifications:default",
     "fuzen-updater:default",

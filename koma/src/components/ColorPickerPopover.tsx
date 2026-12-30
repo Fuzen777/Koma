@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { ColorPickerPopover as SharedColorPickerPopover } from "@fuzen/ui/react"
+import { Button, ColorPickerPopover as SharedColorPickerPopover } from "@fuzen/ui/react"
 import { effectiveTheme } from "../colorScheme"
 import {
   normalizeProjectColorOnCommit,
@@ -61,17 +61,16 @@ export function ColorPickerPopover({
 
   return (
     <div className="relative shrink-0">
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
         aria-expanded={anchor !== null}
         aria-label={`${strings.taxonomy.chooseColor}: ${itemLabel}`}
-        data-tooltip={strings.taxonomy.chooseColor}
+        tooltip={strings.taxonomy.chooseColor}
         onClick={() => {
           setPreviewHex(null)
           setAnchor((prev) => (prev ? null : triggerRef.current))
         }}
-        className="flex size-6 items-center justify-center rounded border border-line bg-input transition-colors hover:border-line-strong"
+        size="icon-sm"
       >
         <span
           style={dotStyle}
@@ -79,7 +78,7 @@ export function ColorPickerPopover({
             activeColor ? "border-transparent" : "border-line-strong bg-surface"
           }`}
         />
-      </button>
+      </Button>
 
       {anchor ? (
         <SharedColorPickerPopover

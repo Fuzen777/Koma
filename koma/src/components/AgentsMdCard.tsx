@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import { countOutdatedAgentsMd } from "../agentsMdStatus"
 import {
@@ -58,14 +59,12 @@ export function AgentsMdCard() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-fg-secondary">{strings.agentsMd.heading}</p>
-          <p className="mt-0.5 text-[11px] text-fg-muted">{strings.agentsMd.hint}</p>
+          <p className="mt-0.5 text-xs text-fg-muted">{strings.agentsMd.hint}</p>
         </div>
         {outdated > 0 ? (
-          <button
-            type="button"
+          <Button
             disabled={updateAll.isPending}
             onClick={() => void handleUpdateAll()}
-            className="relative inline-flex h-8 items-center rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-accent hover:text-fg disabled:opacity-50"
           >
             <span className={updateAll.isPending ? "invisible" : undefined}>
               {strings.agentsMd.updateAll}
@@ -73,7 +72,7 @@ export function AgentsMdCard() {
             {updateAll.isPending ? (
               <LoaderCircle className="absolute inset-0 m-auto size-4 animate-spin" aria-hidden="true" />
             ) : null}
-          </button>
+          </Button>
         ) : null}
       </div>
       {statuses ? (
@@ -128,7 +127,7 @@ export function AgentsMdCard() {
           />
           <span className="flex flex-col">
             <span className="font-medium">{strings.agentsMd.autoRefresh}</span>
-            <span className="text-[11px] text-fg-secondary">{strings.agentsMd.autoRefreshHint}</span>
+            <span className="text-xs text-fg-secondary">{strings.agentsMd.autoRefreshHint}</span>
           </span>
         </label>
       ) : null}

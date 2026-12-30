@@ -1,36 +1,36 @@
 import type { DropAnimation } from "@dnd-kit/core"
 import type { Transition } from "motion/react"
 
-/** Duration scale in seconds matching `--motion-*` tokens in `index.css`. */
+/**
+ * The shared motion scale of DESIGN.md in seconds, for what Motion animates itself. The matching
+ * `--motion-*` tokens in `index.css` come from Fuzen-Kit.
+ */
 export const MOTION_DURATION = {
   micro: 0.12,
-  fast: 0.16,
-  normal: 0.22,
+  fast: 0.18,
+  normal: 0.2,
+  panel: 0.34,
+} as const
+
+/** Leaving is faster than arriving. */
+export const MOTION_EXIT_DURATION = {
+  fast: 0.11,
+  normal: 0.12,
   panel: 0.24,
 } as const
 
-/** Snappier exit durations (~70% of entrance) so closing never feels sluggish. */
-export const MOTION_EXIT_DURATION = {
-  fast: 0.11,
-  normal: 0.14,
-  panel: 0.18,
-} as const
-
-/** Cubic-bezier curves matching `--ease-*` tokens in `index.css`. */
+/** `spring` for small controls, `out` for surfaces, `in` for exits. */
 export const MOTION_EASE = {
-  out: [0.16, 1, 0.3, 1],
+  spring: [0.34, 1.28, 0.64, 1],
+  out: [0.22, 1, 0.36, 1],
   in: [0.4, 0, 1, 1],
-  standard: [0.2, 0, 0, 1],
+  standard: [0.22, 1, 0.36, 1],
 } as const
 
-/** Critically damped spring for spatial continuity (pills, active bars, card settle) without playful bounce. */
+/** Glides between places: `glide` for indicators, with the controls' slight spring, `settle` for cards. */
 export const MOTION_SPRING = {
-  settle: {
-    type: "spring",
-    stiffness: 500,
-    damping: 38,
-    mass: 0.8,
-  } satisfies Transition,
+  glide: { duration: 0.225, ease: MOTION_EASE.spring } satisfies Transition,
+  settle: { duration: 0.22, ease: MOTION_EASE.out } satisfies Transition,
 } as const
 
 export const BACKDROP_MOTION = {
@@ -45,24 +45,8 @@ export const BACKDROP_MOTION = {
   },
 } as const
 
-export const MODAL_PANEL_MOTION = {
-  initial: { opacity: 0, scale: 0.97, y: 6 },
-  animate: {
-    opacity: 1,
-    scale: 1,
-    y: 0,
-    transition: { duration: MOTION_DURATION.normal, ease: MOTION_EASE.out },
-  },
-  exit: {
-    opacity: 0,
-    scale: 0.98,
-    y: 4,
-    transition: { duration: MOTION_EXIT_DURATION.normal, ease: MOTION_EASE.in },
-  },
-} as const
-
 export const DRAWER_PANEL_MOTION = {
-  initial: { opacity: 0, x: 28 },
+  initial: { opacity: 0, x: "100%" },
   animate: {
     opacity: 1,
     x: 0,
@@ -70,40 +54,24 @@ export const DRAWER_PANEL_MOTION = {
   },
   exit: {
     opacity: 0,
-    x: 28,
+    x: "100%",
     transition: { duration: MOTION_EXIT_DURATION.panel, ease: MOTION_EASE.in },
   },
 } as const
 
 export const POPOVER_MOTION = {
-  initial: { opacity: 0, scale: 0.97, y: -4 },
+  initial: { opacity: 0, scale: 0.93, y: -8 },
   animate: {
     opacity: 1,
     scale: 1,
     y: 0,
-    transition: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.out },
+    transition: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.spring },
   },
   exit: {
     opacity: 0,
     scale: 0.98,
     y: -2,
     transition: { duration: MOTION_EXIT_DURATION.fast, ease: MOTION_EASE.in },
-  },
-} as const
-
-export const TOAST_MOTION = {
-  initial: { opacity: 0, y: 12, scale: 0.98 },
-  animate: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: MOTION_DURATION.normal, ease: MOTION_EASE.out },
-  },
-  exit: {
-    opacity: 0,
-    x: 18,
-    scale: 0.98,
-    transition: { duration: MOTION_EXIT_DURATION.normal, ease: MOTION_EASE.in },
   },
 } as const
 
@@ -160,6 +128,6 @@ export function getBoardDropAnimation(reducedMotion: boolean | null): DropAnimat
   }
   return {
     duration: 200,
-    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+    easing: "cubic-bezier(0.22, 1, 0.36, 1)",
   }
 }

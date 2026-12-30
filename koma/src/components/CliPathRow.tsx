@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertTriangle, Info } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import { hasCliMismatch } from "../cliHealth"
 import { useAddCliToPath, useCliHealth, useCliPathStatus } from "../queries"
@@ -65,23 +66,21 @@ export function CliPathRow() {
               )}
             </span>
             {status.resolved && !isOk ? (
-              <span className="font-mono text-[11px] break-all text-fg-muted">{status.resolved}</span>
+              <span className="font-mono text-xs break-all text-fg-muted">{status.resolved}</span>
             ) : null}
           </span>
         </span>
         {canFix ? (
-          <button
-            type="button"
+          <Button
             disabled={addCliToPath.isPending}
             onClick={() => void handleAdd()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             {strings.onboarding.cliPath.addToPath}
-          </button>
+          </Button>
         ) : null}
       </div>
       {canFix ? (
-        <p className="text-[11px] text-fg-muted">
+        <p className="text-xs text-fg-muted">
           {strings.onboarding.cliPath.hint}{" "}
           <span className="font-mono break-all">{status.cli_folder}</span>
         </p>
@@ -102,14 +101,13 @@ export function CliPathRow() {
             </span>
           </span>
           {hasMismatch ? (
-            <button
-              type="button"
+            <Button
               onClick={repair}
-              data-tooltip={strings.cliHealth.repairHint}
-              className="inline-flex h-8 items-center rounded-lg border border-warning-border bg-warning-soft px-3 text-xs font-medium text-warning transition-colors hover:text-fg"
+              tooltip={strings.cliHealth.repairHint}
+              className="koma-warning-action"
             >
               {repairLabel}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

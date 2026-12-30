@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Check, Eye, Plus, Search, SquarePlus } from "lucide-react"
+import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
@@ -20,6 +21,7 @@ import { strings } from "../strings"
 import { findTemplateForTaskType } from "../templateStructure"
 import { findStatusIdByGroup, formatShortDate, matchesTaskTextQuery } from "../taskUtils"
 import { useToast } from "../toast"
+import { EmptyState } from "../components/EmptyState"
 
 interface ConcernsViewProps {
   project: ProjectSummary
@@ -27,9 +29,6 @@ interface ConcernsViewProps {
   activeSubprojectId?: string | null
   onSelectTask: (record: TaskRecord) => void
 }
-
-const fieldClass =
-  "rounded-lg border border-line bg-input px-2.5 py-1.5 text-xs text-fg placeholder:text-fg-muted"
 
 /** Per-project list of concerns (observations, risks, open questions), kept apart from the board. */
 export function ConcernsView({
@@ -157,44 +156,37 @@ export function ConcernsView({
   return (
     <div className="koma-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-4 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-            aria-hidden="true"
-          />
-          <input
+        <Input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={strings.concerns.searchPlaceholder}
-            className="h-8 w-56 rounded-lg border border-line bg-input pr-2.5 pl-8 text-xs text-fg placeholder:text-fg-muted"
+            wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
           />
-        </div>
         {typeReady ? (
-          <button
-            type="button"
+          <Button
             onClick={() => setComposing(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover"
+            variant="primary"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             <span>{strings.concerns.newConcern}</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {!typeReady ? (
-        <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-4">
-          <h2 className="text-sm font-semibold text-fg">{strings.concerns.noTypeTitle}</h2>
-          <p className="text-xs text-fg-secondary">{strings.concerns.noTypeBody}</p>
-          <button
-            type="button"
-            onClick={addConcernType}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>{strings.concerns.addType}</span>
-          </button>
-        </div>
+        <EmptyState
+          title={strings.concerns.noTypeTitle}
+          description={strings.concerns.noTypeBody}
+          action={
+            <Button
+              onClick={addConcernType}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>{strings.concerns.addType}</span>
+            </Button>
+          }
+        />
       ) : null}
 
       {composing ? (
@@ -202,15 +194,14 @@ export function ConcernsView({
           onSubmit={(event) => void submit(event)}
           className="flex max-w-2xl flex-col gap-2 rounded-xl border border-line bg-card p-4"
         >
-          <input
-            type="text"
-            autoFocus
+          <Input
+                        autoFocus
             required
             aria-label={strings.concerns.titleLabel}
             value={title}
             placeholder={strings.concerns.titlePlaceholder}
             onChange={(event) => setTitle(event.target.value)}
-            className={`h-8 ${fieldClass}`}
+
           />
           {CONCERN_SECTIONS.map((heading, index) => (
             <label key={heading} className="flex flex-col gap-1">
@@ -221,36 +212,35 @@ export function ConcernsView({
                 onChange={(event) =>
                   setSections((prev) => prev.map((v, i) => (i === index ? event.target.value : v)))
                 }
-                className={`resize-y ${fieldClass}`}
+                className="fui-textarea"
               />
             </label>
           ))}
           <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
+            <Button
               onClick={() => setComposing(false)}
-              className="h-8 rounded-lg px-3 text-sm font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg"
+              variant="ghost"
             >
               {strings.actions.cancel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={!title.trim() || createTask.isPending}
-              className="h-8 rounded-lg bg-accent-fill px-3 text-sm font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+              variant="primary"
             >
               {strings.concerns.createConcern}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
 
       {concerns.length === 0 ? (
         typeReady ? (
-          <div className="flex max-w-lg flex-col items-start gap-2 rounded-xl border border-line bg-card p-6">
-            <Eye className="size-8 text-fg-muted" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-fg">{strings.concerns.emptyTitle}</h2>
-            <p className="text-xs text-fg-secondary">{strings.concerns.emptyBody}</p>
-          </div>
+          <EmptyState
+            icon={Eye}
+            title={strings.concerns.emptyTitle}
+            description={strings.concerns.emptyBody}
+          />
         ) : null
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-card">
@@ -271,7 +261,7 @@ export function ConcernsView({
                   <span className="flex min-w-0 items-center gap-2">
                     <TaskId
                       id={rec.task.id}
-                      className="shrink-0 font-mono text-[11px] font-medium text-fg-secondary"
+                      className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
                     />
                     <span
                       className={`truncate text-[13px] font-medium ${closed ? "text-fg-muted line-through" : "text-fg"}`}
@@ -290,23 +280,24 @@ export function ConcernsView({
                 </span>
                 {!closed ? (
                   <>
-                    <button
-                      type="button"
+                    <Button
                       onClick={() => void createTaskFrom(rec)}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-line bg-input px-2 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                      className="shrink-0"
+                      size="sm"
                     >
                       <SquarePlus className="size-3.5" aria-hidden="true" />
                       <span>{strings.concerns.createTask}</span>
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
                       disabled={!doneStatus}
                       onClick={() => close(rec)}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-2 text-xs font-medium text-fg-muted transition-colors hover:bg-input hover:text-fg disabled:opacity-50"
+                      className="shrink-0"
+                      variant="ghost"
+                      size="sm"
                     >
                       <Check className="size-3.5" aria-hidden="true" />
                       <span>{strings.concerns.close}</span>
-                    </button>
+                    </Button>
                   </>
                 ) : null}
               </li>

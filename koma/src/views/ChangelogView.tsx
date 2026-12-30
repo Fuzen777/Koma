@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -10,14 +9,13 @@ import {
   RefreshCw,
   ScrollText,
   Search,
-  Settings2,
   Shapes,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react"
 import type { ChangelogRelease } from "@fuzen/ui/core"
-import { WhatsNewModal } from "@fuzen/ui/react"
+import { Button, WhatsNewModal, Select, Input, StatusMessage } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { ReleaseKind } from "../bindings/ReleaseKind"
@@ -53,6 +51,7 @@ import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
 import { useToast } from "../toast"
 import { KOMA_APP_ICON_SVG } from "../whatsNew"
+import { EmptyState } from "../components/EmptyState"
 
 type ChangelogMode = "release-notes" | "dev-ledger"
 
@@ -86,7 +85,7 @@ function InlineIconButton({
         type="button"
         aria-label={label}
         aria-expanded={open}
-        title={icon ?? strings.changelog.chooseIcon}
+        data-tooltip={icon ?? strings.changelog.chooseIcon}
         onClick={() => setOpen((prev) => !prev)}
         className={`flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors ${
           icon
@@ -140,8 +139,7 @@ function InlineEntryInput({
   }
 
   return (
-    <input
-      type="text"
+    <Input
       value={draft}
       placeholder={placeholder}
       aria-label={strings.changelog.entryLabel}
@@ -156,7 +154,7 @@ function InlineEntryInput({
           event.currentTarget.blur()
         }
       }}
-      className="h-7 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-xs text-fg placeholder:text-fg-muted transition-colors hover:border-line hover:bg-input focus:border-accent-border focus:bg-input focus:outline-none"
+      size="sm" wrapperClassName="w-full min-w-0"
     />
   )
 }
@@ -215,27 +213,27 @@ function PublishedReleaseCard({
             <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
           )}
           <span className="font-mono text-xs font-semibold text-fg">{record.version}</span>
-          <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[10px] font-medium text-fg-secondary">
+          <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-secondary">
             {kindLabel(record.kind)}
           </span>
           {record.superseded_by ? (
-            <span className="rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+            <span className="rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
               {strings.changelog.supersededBy(record.superseded_by)}
             </span>
           ) : null}
-          <span className="ml-auto shrink-0 text-[11px] tabular-nums text-fg-muted">
+          <span className="ml-auto shrink-0 text-xs tabular-nums text-fg-muted">
             {strings.changelog.tasksCountSuffix(record.source_task_ids.length)}
             {record.published_at ? ` · ${formatShortDate(record.published_at)}` : ""}
           </span>
         </button>
-        <button
-          type="button"
+        <Button
           onClick={() => onPreview(record.version, draft, record.published_at ?? null)}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          className="shrink-0"
+          size="sm"
         >
           <Eye className="size-3" aria-hidden="true" />
           <span>{strings.changelog.previewWhatsNew}</span>
-        </button>
+        </Button>
       </div>
 
       {expanded ? (
@@ -250,23 +248,22 @@ function PublishedReleaseCard({
             placeholder={strings.changelog.sectionBodyPlaceholder}
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="mr-auto font-mono text-[11px] text-fg-muted">{changelogPath}</span>
-            <button
-              type="button"
+            <span className="mr-auto font-mono text-xs text-fg-muted">{changelogPath}</span>
+            <Button
               disabled={saving}
               onClick={() => void handleSave(false)}
-              className="h-7 rounded-md border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+              size="sm"
             >
               {strings.changelog.saveRecord}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={saving}
               onClick={() => void handleSave(true)}
-              className="h-7 rounded-md bg-accent-fill px-2.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+              variant="primary"
+              size="sm"
             >
               {strings.changelog.updateInFile}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -601,21 +598,13 @@ export function ChangelogView({
         />
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted"
-              aria-hidden="true"
-            />
-            <input
+          <Input
               ref={searchRef}
-              type="text"
               value={search}
               placeholder={strings.changelog.searchPlaceholder}
               aria-label={strings.changelog.searchPlaceholder}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-8 w-52 rounded-lg border border-line bg-input pr-7 pl-8 text-xs text-fg placeholder:text-fg-muted"
-            />
-            {search ? (
+              wrapperClassName="w-52" leading={<Search className="size-3.5" aria-hidden="true" />} trailing={search ? (
               <button
                 type="button"
                 aria-label={strings.actions.clearFilters}
@@ -625,7 +614,7 @@ export function ChangelogView({
                 <X className="size-3.5" aria-hidden="true" />
               </button>
             ) : null}
-          </div>
+            />
 
           {hasSubprojects ? (
             <SubprojectFilterSelect
@@ -637,39 +626,29 @@ export function ChangelogView({
           ) : null}
 
           {mode === "dev-ledger" ? (
-            <button
-              type="button"
+            <Button
               disabled={!ledgerPreview?.markdown}
               onClick={() =>
                 void copyText(ledgerPreview?.markdown ?? "", strings.changelog.ledgerCopied)
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
             >
               <Copy className="size-3.5" aria-hidden="true" />
               <span>{strings.changelog.copyLedger}</span>
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
 
       {!hasVersionSource ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-soft px-3.5 py-2.5">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <div>
-              <p className="text-xs font-semibold text-fg">{strings.changelog.inactiveTitle}</p>
-              <p className="text-xs text-fg-secondary">{strings.changelog.inactiveBody}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenProjectSettings}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-fg transition-colors hover:border-line-strong"
-          >
-            <Settings2 className="size-3.5" aria-hidden="true" />
-            <span>{strings.changelog.openProjectSettings}</span>
-          </button>
-        </div>
+        <StatusMessage
+          tone="warning"
+          title={strings.changelog.inactiveTitle}
+          message={strings.changelog.inactiveBody}
+          primaryAction={{
+            label: strings.changelog.openProjectSettings,
+            onClick: onOpenProjectSettings,
+          }}
+        />
       ) : null}
 
       {mode === "dev-ledger" ? (
@@ -680,13 +659,11 @@ export function ChangelogView({
           </div>
 
           {groups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-12 text-center">
-              <ScrollText className="mb-2 size-7 text-fg-muted" aria-hidden="true" />
-              <p className="text-sm font-semibold text-fg">{strings.changelog.emptyLedgerTitle}</p>
-              <p className="mt-1 max-w-md text-xs text-fg-muted">
-                {strings.changelog.emptyLedgerBody}
-              </p>
-            </div>
+            <EmptyState
+              icon={ScrollText}
+              title={strings.changelog.emptyLedgerTitle}
+              description={strings.changelog.emptyLedgerBody}
+            />
           ) : (
             groups.map((group) => (
               <section key={group.version} className="rounded-xl border border-line bg-surface">
@@ -704,7 +681,7 @@ export function ChangelogView({
                 <div className="flex flex-col gap-3 p-4">
                   {group.categories.map((cat) => (
                     <div key={cat.key} className="flex flex-col gap-1.5">
-                      <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+                      <h3 className="text-xs font-semibold text-fg-secondary">
                         {cat.heading}
                       </h3>
                       <ul className="flex flex-col gap-1">
@@ -736,7 +713,7 @@ export function ChangelogView({
                                 {rawEntry || rec.task.title}
                               </span>
                               {isInternal ? (
-                                <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
+                                <span className="rounded border border-line bg-input px-1.5 py-0.5 text-[11px] font-medium text-fg-muted">
                                   {strings.changelog.internalBadge}
                                 </span>
                               ) : null}
@@ -758,25 +735,26 @@ export function ChangelogView({
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5">
               <label className="flex items-center gap-1.5 text-xs text-fg-secondary">
                 <span>{strings.changelog.rangeLabel}</span>
-                <select
+                <Select
+                  className="w-auto!"
                   value={rangeMode}
-                  onChange={(event) => setRangeMode(event.target.value as ChangelogRangeMode)}
-                  className="h-7 rounded-md border border-line bg-input px-2 text-xs text-fg"
-                >
-                  <option value="since-last-publish">{strings.changelog.sinceLastPublish}</option>
-                  <option value="since-version">{strings.changelog.sinceVersion}</option>
-                  <option value="since-date">{strings.changelog.sinceDate}</option>
-                  <option value="all">{strings.changelog.allHistory}</option>
-                </select>
+                  size="sm"
+                  options={[
+                    { value: "since-last-publish", label: strings.changelog.sinceLastPublish },
+                    { value: "since-version", label: strings.changelog.sinceVersion },
+                    { value: "since-date", label: strings.changelog.sinceDate },
+                    { value: "all", label: strings.changelog.allHistory },
+                  ]}
+                  onChange={(next) => setRangeMode(next as ChangelogRangeMode)}
+                />
               </label>
 
               {rangeMode === "since-version" ? (
-                <input
-                  type="text"
+                <Input
                   value={sinceVersion}
                   placeholder={strings.changelog.sinceVersionPlaceholder}
                   onChange={(event) => setSinceVersion(event.target.value)}
-                  className="h-7 w-28 rounded-md border border-line bg-input px-2 font-mono text-xs text-fg placeholder:text-fg-muted"
+                  size="sm" wrapperClassName="w-28" className="font-mono"
                 />
               ) : rangeMode === "since-date" ? (
                 <input
@@ -792,7 +770,7 @@ export function ChangelogView({
                   type="checkbox"
                   checked={includeReview}
                   onChange={(event) => setIncludeReview(event.target.checked)}
-                  className="accent-accent"
+                  className="accent-accent-fill"
                 />
                 <span>{strings.changelog.includeReview}</span>
               </label>
@@ -802,7 +780,7 @@ export function ChangelogView({
                   type="checkbox"
                   checked={showMissingEntry}
                   onChange={(event) => setShowMissingEntry(event.target.checked)}
-                  className="accent-accent"
+                  className="accent-accent-fill"
                 />
                 <span>{strings.changelog.showMissingEntry}</span>
               </label>
@@ -832,13 +810,11 @@ export function ChangelogView({
             ) : null}
 
             {groups.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-12 text-center">
-                <ScrollText className="mb-2 size-7 text-fg-muted" aria-hidden="true" />
-                <p className="text-sm font-semibold text-fg">{strings.changelog.emptyTitle}</p>
-                <p className="mt-1 max-w-md text-xs text-fg-muted">
-                  {strings.changelog.emptyBody}
-                </p>
-              </div>
+              <EmptyState
+                icon={ScrollText}
+                title={strings.changelog.emptyTitle}
+                description={strings.changelog.emptyBody}
+              />
             ) : (
               groups.map((group) => (
                 <section key={group.version} className="rounded-xl border border-line bg-surface">
@@ -856,7 +832,7 @@ export function ChangelogView({
                   <div className="flex flex-col gap-3 p-4">
                     {group.categories.map((cat) => (
                       <div key={cat.key} className="flex flex-col gap-1.5">
-                        <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+                        <h3 className="text-xs font-semibold text-fg-secondary">
                           {cat.heading}
                         </h3>
                         <ul className="flex flex-col gap-1">
@@ -877,7 +853,7 @@ export function ChangelogView({
                                     onChange={(event) =>
                                       toggleTaskIncluded(rec, event.target.checked)
                                     }
-                                    className="shrink-0 accent-accent"
+                                    className="shrink-0 accent-accent-fill"
                                   />
                                 ) : (
                                   <span className="w-3.5 shrink-0" aria-hidden="true" />
@@ -893,7 +869,7 @@ export function ChangelogView({
                                   <TaskId id={rec.task.id} />
                                 </TaskReference>
                                 {rec.status_group === "review" ? (
-                                  <span className="shrink-0 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                                  <span className="shrink-0 rounded border border-warning-border bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning">
                                     {strings.changelog.reviewBadge}
                                   </span>
                                 ) : null}
@@ -903,7 +879,7 @@ export function ChangelogView({
                                   subprojectId={rec.task.subproject}
                                 />
                                 {clusterLabel ? (
-                                  <span className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                                  <span className="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
                                     {clusterLabel}
                                   </span>
                                 ) : null}
@@ -934,16 +910,15 @@ export function ChangelogView({
             <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-fg">{strings.changelog.draftHeading}</h2>
-                <span className="font-mono text-[11px] text-fg-muted">{changelogPath}</span>
+                <span className="font-mono text-xs text-fg-muted">{changelogPath}</span>
               </div>
 
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-fg-secondary">
+                  <span className="text-xs font-medium text-fg-secondary">
                     {strings.changelog.targetVersionLabel}
                   </span>
-                  <input
-                    type="text"
+                  <Input
                     value={targetVersionInput}
                     placeholder={
                       suggestedVersion !== "Unreleased" ? suggestedVersion : (currentVersion ?? "0.1.0")
@@ -952,16 +927,17 @@ export function ChangelogView({
                       setTargetVersionInput(event.target.value)
                       setConfirmCollapse(false)
                     }}
-                    className="h-8 w-28 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:text-fg-muted"
+                    wrapperClassName="w-28" className="font-mono"
                   />
                 </label>
 
                 <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-fg-secondary">
+                  <span className="text-xs font-medium text-fg-secondary">
                     {strings.changelog.releaseKindLabel}
                   </span>
                   <SegmentedControl
                     label={strings.changelog.releaseKindLabel}
+                    hideLabel
                     value={effectiveKind}
                     onChange={(next) => {
                       setKindOverride(next)
@@ -977,8 +953,7 @@ export function ChangelogView({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
+                <Button
                   onClick={() =>
                     void copyText(
                       buildRollupPrompt({
@@ -993,20 +968,15 @@ export function ChangelogView({
                       strings.changelog.rollupPromptCopied,
                     )
                   }
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+                  size="sm"
                 >
                   <Sparkles className="size-3" aria-hidden="true" />
                   <span>{strings.changelog.copyRollupPrompt}</span>
-                </button>
+                </Button>
 
-                <button
-                  type="button"
+                <Button
                   onClick={handleRefreshFromTasks}
-                  className={
-                    confirmRefresh
-                      ? "inline-flex h-7 items-center gap-1 rounded-md border border-warning-border bg-warning-soft px-2 text-[11px] font-medium text-warning"
-                      : "inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
-                  }
+                  size="sm" className={confirmRefresh ? "koma-warning-action" : undefined}
                 >
                   <RefreshCw className="size-3" aria-hidden="true" />
                   <span>
@@ -1014,31 +984,29 @@ export function ChangelogView({
                       ? strings.changelog.confirmRefresh
                       : strings.changelog.refreshFromTasks}
                   </span>
-                </button>
+                </Button>
 
-                <button
-                  type="button"
+                <Button
                   disabled={!fullPreviewMarkdown}
                   onClick={() => void copyText(fullPreviewMarkdown, strings.changelog.copied)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+                  size="sm"
                 >
                   <Copy className="size-3" aria-hidden="true" />
                   <span>{strings.changelog.copy}</span>
-                </button>
+                </Button>
 
-                <button
-                  type="button"
+                <Button
                   disabled={!draftBody.trim()}
                   onClick={() => openWhatsNewPreview(effectiveTargetVersion, draftBody)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-input px-2 text-[11px] font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
+                  size="sm"
                 >
                   <Eye className="size-3" aria-hidden="true" />
                   <span>{strings.changelog.previewWhatsNew}</span>
-                </button>
+                </Button>
               </div>
 
               <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-fg-secondary">
+                <span className="text-xs font-medium text-fg-secondary">
                   {strings.changelog.sectionBodyLabel}
                 </span>
                 <MarkdownEditor
@@ -1055,24 +1023,15 @@ export function ChangelogView({
                     setConfirmCollapse(false)
                   }}
                 />
-                <span className="text-[11px] text-fg-muted">{strings.changelog.sectionBodyHint}</span>
+                <span className="text-xs text-fg-muted">{strings.changelog.sectionBodyHint}</span>
               </div>
 
               {collapsibleSections.length > 0 ? (
-                <div className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs">
-                  <AlertTriangle
-                    className="mt-0.5 size-3.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="font-semibold text-fg">
-                      {strings.changelog.collapseWarningTitle}
-                    </p>
-                    <p className="text-fg-secondary">
-                      {strings.changelog.collapseWarningBody(collapsibleSections, changelogPath)}
-                    </p>
-                  </div>
-                </div>
+                <StatusMessage
+                  tone="warning"
+                  title={strings.changelog.collapseWarningTitle}
+                  message={strings.changelog.collapseWarningBody(collapsibleSections, changelogPath)}
+                />
               ) : effectiveKind === "patch" && !draftBody.trim() ? (
                 <p className="rounded-lg border border-line bg-input/60 px-3 py-2 text-[11px] text-fg-muted">
                   {strings.changelog.internalPatchHint}
@@ -1081,41 +1040,35 @@ export function ChangelogView({
 
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {workspace?.draft ? (
-                  <button
-                    type="button"
+                  <Button
                     disabled={discardDraftMutation.isPending}
                     onClick={() => void handleDiscardDraft()}
-                    className="mr-auto inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-danger-border hover:text-danger disabled:opacity-50"
+                    className="mr-auto"
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                     <span>{strings.changelog.discardDraft}</span>
-                  </button>
+                  </Button>
                 ) : null}
 
                 {confirmCollapse ? (
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => setConfirmCollapse(false)}
-                    className="h-8 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary hover:text-fg"
                   >
                     {strings.changelog.cancel}
-                  </button>
+                  </Button>
                 ) : null}
 
-                <button
-                  type="button"
+                <Button
                   disabled={saveDraftMutation.isPending}
                   onClick={() => void handleSaveDraft()}
-                  className="h-8 rounded-lg border border-line bg-input px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg disabled:opacity-50"
                 >
                   {strings.changelog.saveDraft}
-                </button>
+                </Button>
 
-                <button
-                  type="button"
+                <Button
                   disabled={publishReleaseMutation.isPending}
                   onClick={() => void handlePublish()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-fill px-3 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
+                  variant="primary"
                 >
                   <Check className="size-3.5" aria-hidden="true" />
                   <span>
@@ -1123,7 +1076,7 @@ export function ChangelogView({
                       ? strings.changelog.confirmCollapsePublish
                       : strings.changelog.publishRelease}
                   </span>
-                </button>
+                </Button>
               </div>
             </section>
 

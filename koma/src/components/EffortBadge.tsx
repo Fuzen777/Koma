@@ -1,3 +1,4 @@
+import { Select } from "@fuzen/ui/react"
 import type { Effort } from "../bindings/Effort"
 import {
   EFFORT_NOT_ESTIMATED,
@@ -15,7 +16,7 @@ export function EffortBadge({ effort }: { effort: Effort | null | undefined }) {
   }
   return (
     <span
-      title={`${strings.effort.label} ${formatEffort(effort)}`}
+      data-tooltip={`${strings.effort.label} ${formatEffort(effort)}`}
       className="inline-flex h-5 items-center rounded border border-line bg-input px-1.5 font-mono text-[11px] font-medium text-fg-secondary"
     >
       {formatEffort(effort)}
@@ -31,20 +32,17 @@ interface EffortFilterSelectProps {
 /** Board and List filter: any effort, one size, or tasks not estimated yet. */
 export function EffortFilterSelect({ value, onChange }: EffortFilterSelectProps) {
   return (
-    <select
-      aria-label={strings.effort.label}
+    <Select
+      className="w-auto!"
+      ariaLabel={strings.effort.label}
       value={value ?? ""}
-      onChange={(event) => onChange(parseEffortFilter(event.target.value))}
-      className="h-8 rounded-lg border border-line bg-input px-2.5 text-xs text-fg-secondary"
-    >
-      <option value="">{strings.effort.anyEffort}</option>
-      {EFFORT_VALUES.map((effort) => (
-        <option key={effort} value={effort}>
-          {strings.effort.label} {formatEffort(effort)}
-        </option>
-      ))}
-      <option value={EFFORT_NOT_ESTIMATED}>{strings.effort.notEstimated}</option>
-    </select>
+      options={[
+        { value: "", label: strings.effort.anyEffort },
+        ...EFFORT_VALUES.map((effort) => ({ value: effort, label: `${strings.effort.label} ${formatEffort(effort)}` })),
+        { value: EFFORT_NOT_ESTIMATED, label: strings.effort.notEstimated },
+      ]}
+      onChange={(next) => onChange(parseEffortFilter(next))}
+    />
   )
 }
 
@@ -52,27 +50,24 @@ interface EffortSelectProps {
   value: Effort | null | undefined
   onChange: (value: Effort | null) => void
   ariaLabel: string
-  className?: string
+  size?: "md" | "sm"
 }
 
 /** Sets or clears a task's estimate (agents set it; this corrects a wrong one). */
-export function EffortSelect({ value, onChange, ariaLabel, className }: EffortSelectProps) {
+export function EffortSelect({ value, onChange, ariaLabel, size = "md" }: EffortSelectProps) {
   return (
-    <select
-      aria-label={ariaLabel}
+    <Select
+      ariaLabel={ariaLabel}
       value={value ?? ""}
-      onChange={(event) => {
-        const next = parseEffortFilter(event.target.value)
-        onChange(next === null || next === EFFORT_NOT_ESTIMATED ? null : next)
+      size={size}
+      options={[
+        { value: "", label: strings.effort.notEstimated },
+        ...EFFORT_VALUES.map((effort) => ({ value: effort, label: formatEffort(effort) })),
+      ]}
+      onChange={(next) => {
+        const effort = parseEffortFilter(next)
+        onChange(effort === null || effort === EFFORT_NOT_ESTIMATED ? null : effort)
       }}
-      className={className}
-    >
-      <option value="">{strings.effort.notEstimated}</option>
-      {EFFORT_VALUES.map((effort) => (
-        <option key={effort} value={effort}>
-          {formatEffort(effort)}
-        </option>
-      ))}
-    </select>
+    />
   )
 }

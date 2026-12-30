@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { useId, useEffect, useState } from "react"
+import { AnimatePresence } from "motion/react"
+import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { onTaskParked } from "../deferral"
-import { BACKDROP_MOTION, MODAL_PANEL_MOTION } from "../motion"
 import { useAddDeferralNote, useSettings } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { TaskId } from "./TaskReference"
+import { Dialog } from "./Dialog"
 
 /**
  * After the user parks a task anywhere in the app, asks why it was deferred and what would bring
@@ -44,6 +45,7 @@ export function DeferralPrompt() {
 }
 
 function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => void }) {
+  const formId = useId()
   const [whyDeferred, setWhyDeferred] = useState("")
   const [trigger, setTrigger] = useState("")
   const { data: settings } = useSettings()
@@ -88,42 +90,46 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [onDone])
 
-  const fieldClass =
-    "koma-scroll w-full resize-y rounded-lg border border-line bg-input p-2.5 text-xs leading-relaxed text-fg placeholder:text-fg-muted"
-
   return (
-    <motion.div
-      {...BACKDROP_MOTION}
-      role="presentation"
-      onClick={onDone}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-backdrop p-4"
+    <Dialog
+      title={strings.deferral.title}
+      subtitle={<><TaskId id={record.task.id} className="font-mono" /> {record.task.title}</>}
+      size="sm"
+      onClose={onDone}
+      closeOnEscape={false}
+      footer={
+        <>
+          <Button
+            onClick={onDone}
+            variant="boxless"
+          >
+            {strings.deferral.skip}
+          </Button>
+          <Button
+            type="submit"
+              form={formId}
+            disabled={!hasValue || addDeferralNote.isPending}
+            variant="primary"
+          >
+            {strings.deferral.save}
+          </Button>
+        </>
+      }
     >
-      <motion.form
-        {...MODAL_PANEL_MOTION}
-        role="dialog"
-        aria-modal="true"
-        aria-label={strings.deferral.title}
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => {
-          event.preventDefault()
-          save()
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      <form
+          id={formId}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault()
+              save()
+            }
+          }}
+          onSubmit={(event) => {
             event.preventDefault()
             save()
-          }
-        }}
-        className="flex w-full max-w-md flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl"
-      >
-        <header className="flex flex-col gap-1 border-b border-line px-5 py-4">
-          <h2 className="text-sm font-semibold text-fg">{strings.deferral.title}</h2>
-          <p className="truncate text-xs text-fg-secondary">
-            <TaskId id={record.task.id} className="font-mono" /> {record.task.title}
-          </p>
-        </header>
-
-        <div className="flex flex-col gap-3 px-5 py-4">
+          }}
+        >
+          <div className="flex flex-col gap-3 ">
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-secondary">
               {strings.deferral.whyDeferredLabel}
@@ -134,7 +140,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
               value={whyDeferred}
               onChange={(event) => setWhyDeferred(event.target.value)}
               placeholder={strings.deferral.whyDeferredPlaceholder}
-              className={fieldClass}
+              className="fui-textarea"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -146,28 +152,11 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
               value={trigger}
               onChange={(event) => setTrigger(event.target.value)}
               placeholder={strings.deferral.triggerPlaceholder}
-              className={fieldClass}
+              className="fui-textarea"
             />
           </label>
         </div>
-
-        <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
-          <button
-            type="button"
-            onClick={onDone}
-            className="h-8 rounded-lg px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-input hover:text-fg"
-          >
-            {strings.deferral.skip}
-          </button>
-          <button
-            type="submit"
-            disabled={!hasValue || addDeferralNote.isPending}
-            className="h-8 rounded-lg bg-accent-fill px-3.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-fill-hover disabled:opacity-50"
-          >
-            {strings.deferral.save}
-          </button>
-        </footer>
-      </motion.form>
-    </motion.div>
+        </form>
+    </Dialog>
   )
 }

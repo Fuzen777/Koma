@@ -80,9 +80,9 @@ export function TaskCard({
       }}
       className={`group flex flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-[border-color,background-color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-out)] ${
         isOverlay
-          ? "border-line-strong bg-bg/95 shadow-xl"
+          ? "fui-floating border-line bg-popup shadow-float"
           : isDragging
-            ? "border-accent-border opacity-35"
+            ? "border-accent-border opacity-45"
             : `border-line hover:border-line-strong ${actions ? "hover:bg-input" : ""}`
       } ${onSelect ? "cursor-pointer" : ""}`}
     >
@@ -90,7 +90,7 @@ export function TaskCard({
         <div className="flex min-w-0 items-center gap-1.5">
           <TaskId
             id={record.task.id}
-            className="font-mono text-[11px] font-medium text-fg-secondary"
+            className="font-mono text-xs font-medium text-fg-secondary"
           />
           {showStatusContext ? (
             <StatusPill
@@ -107,7 +107,7 @@ export function TaskCard({
         <div className="flex shrink-0 items-center gap-1.5">
           {record.task.github ? (
             <span
-              title={`${strings.github.cardMarker} #${record.task.github.number}`}
+              data-tooltip={`${strings.github.cardMarker} #${record.task.github.number}`}
               className="text-fg-muted"
             >
               <CircleDot className="size-3.5" aria-hidden="true" />
@@ -115,7 +115,7 @@ export function TaskCard({
             </span>
           ) : null}
           {needsTesting ? (
-            <span title={strings.checks.cardMarker} className="text-warning">
+            <span data-tooltip={strings.checks.cardMarker} className="text-warning">
               <FlaskConical className="size-3.5" aria-hidden="true" />
               <span className="sr-only">{strings.checks.cardMarker}</span>
             </span>
@@ -144,7 +144,7 @@ export function TaskCard({
             />
             {isBlocked ? (
               <span
-                title={strings.task.blocked}
+                data-tooltip={strings.task.blocked}
                 className="inline-flex h-5 items-center gap-1 rounded border border-danger-border bg-danger-soft px-1.5 text-[11px] font-medium text-danger"
               >
                 <Ban className="size-2.5 shrink-0" aria-hidden="true" />
@@ -162,7 +162,7 @@ export function TaskCard({
           </div>
 
           {record.task.comments.length > 0 ? (
-            <span className="tabular-nums inline-flex items-center gap-1 text-[11px] text-fg-muted">
+            <span className="tabular-nums inline-flex items-center gap-1 text-xs text-fg-muted">
               <MessageSquare className="size-3" aria-hidden="true" />
               <span>{record.task.comments.length}</span>
             </span>

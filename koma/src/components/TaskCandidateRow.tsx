@@ -25,9 +25,7 @@ export function TaskCandidateRow({ candidate, active, onPick, onHover }: TaskCan
         onPick(candidate)
       }}
       onMouseEnter={onHover}
-      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
-        active ? "bg-active text-fg" : "text-fg-secondary hover:bg-input"
-      }`}
+      className="fui-select-option items-center"
     >
       <div className="flex min-w-0 items-center gap-2">
         <TaskId
@@ -37,7 +35,7 @@ export function TaskCandidateRow({ candidate, active, onPick, onHover }: TaskCan
         <span className="truncate text-xs text-fg">{candidate.task.title}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className="rounded bg-card px-1.5 py-0.5 text-[10px] text-fg-muted">
+        <span className="rounded bg-card px-1.5 py-0.5 text-[11px] text-fg-muted">
           {candidate.project_name}
         </span>
         <PriorityBadge priority={candidate.task.priority} />

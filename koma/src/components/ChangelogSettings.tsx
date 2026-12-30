@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ScanSearch } from "lucide-react"
+import { Button } from "@fuzen/ui/react"
 import { detectVersionSource, formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { VersionSource } from "../bindings/VersionSource"
@@ -45,7 +46,7 @@ export function ChangelogSettings({
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold tracking-wide text-fg-secondary uppercase">
+      <h3 className="text-xs font-semibold text-fg-secondary">
         {strings.changelog.settingsHeading}
       </h3>
       <p className="text-xs text-fg-muted">{strings.changelog.settingsHint}</p>
@@ -62,7 +63,7 @@ export function ChangelogSettings({
                 version_source: path ? { path, pattern: source?.pattern } : undefined,
               })
             }
-            className="h-8 w-56 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:text-fg-muted"
+            wrapperClassName="w-56" className="font-mono"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -80,17 +81,15 @@ export function ChangelogSettings({
                   })
                 : undefined
             }
-            className="h-8 w-72 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:font-sans placeholder:text-fg-muted disabled:opacity-50"
+            wrapperClassName="w-72" className="font-mono"
           />
         </label>
-        <button
-          type="button"
+        <Button
           onClick={() => void detect()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-input px-2.5 text-xs font-medium text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
         >
           <ScanSearch className="size-3.5" aria-hidden="true" />
           <span>{strings.changelog.detect}</span>
-        </button>
+        </Button>
       </div>
       <div className="flex flex-col gap-1 pt-1">
         <label className="flex flex-col gap-1">
@@ -103,10 +102,10 @@ export function ChangelogSettings({
             onCommit={(nextPath) =>
               onSave({ changelog_path: nextPath.trim() || undefined })
             }
-            className="h-8 w-72 rounded-lg border border-line bg-input px-2.5 font-mono text-xs text-fg placeholder:text-fg-muted"
+            wrapperClassName="w-72" className="font-mono"
           />
         </label>
-        <p className="text-[11px] text-fg-muted">{strings.changelog.changelogPathHint}</p>
+        <p className="text-xs text-fg-muted">{strings.changelog.changelogPathHint}</p>
       </div>
       {source ? (
         <p className="text-xs text-fg-secondary">
