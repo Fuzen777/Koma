@@ -2,6 +2,29 @@
 
 All notable changes to Koma follow Semantic Versioning (`Major.Minor.Patch`).
 
+## 0.4.0 - 2026-12-30
+
+### Features
+
+- **Git Status and Sync** - **All Projects** shows each repository's branch, uncommitted files and commits to push or pull, with **Fetch**, **Pull**, **Push** and **Sync All**. Koma never forces, discards or merges anything: it tells you what's in the way instead. <!-- icon: git-branch -->
+- **Icons Without Choosing One** - A project without a chosen icon shows the one its folder has in Windows, and a subproject shows one that matches its name, such as a phone for Phone App. **Settings → Appearance** turns off the subproject ones. <!-- icon: folder -->
+- **Follow-Up From a Check** - Running a check can now open **New Task** with what failed already written down, then send the tasks back or mark them done once it's created. <!-- icon: corner-down-right -->
+- **Check Ticks Are Kept** - Leaving a check half done keeps your ticks, notes and summary until you record the run or reset it. Checks you've started say so in the list. <!-- icon: list-todo -->
+- **Sent Back Label** - Tasks you send back from a check or **Command Center** are labeled **Sent Back** until they return to Review or Done. <!-- icon: undo-2 -->
+
+### Improved
+
+- **New Look** - Koma now matches the other apps, with clearer buttons, fields and menus, larger text, and project tabs that no longer cover the search field. <!-- icon: palette -->
+- **Window Transparency** - **Settings → Appearance** adds Mica Alt and a strength slider, and remembers a separate choice for Dark and Light. <!-- icon: blend -->
+- **Clearer Drag and Drop** - A card you drag on the board opens a slot where it will land, and reorderable rows can be dragged from anywhere on the row. <!-- icon: move -->
+- **Label Icons and Clearer Ongoing Tasks** - Every built-in label has its own icon. Ongoing tasks no longer count as work to finish, sit in their own group at the bottom of each column, and ask before being marked done. <!-- icon: infinity -->
+- **Personal Addendum for Koma's Skills** - **Settings → Setup** has a box for your own instructions to Grill, Work and Cycle, which stay in place when Koma updates the skills. <!-- icon: file-pen-line -->
+- **Command Line Renamed to Koma-CLI** - The command-line tool has its own name and icon in Explorer and Task Manager, and new agent connections run as one program instead of two. The `koma` command and the connections you already set up keep working. <!-- icon: square-terminal -->
+
+### Fixed
+
+- **Updates Reach Your Agents** - Updating Koma now replaces the command line even while agents are using it, and tells you how many open sessions to restart. If the two are ever on different versions, Koma warns you and offers to fix it. <!-- icon: refresh-cw -->
+
 ## 0.3.0 - 2026-12-29
 
 ### Features
