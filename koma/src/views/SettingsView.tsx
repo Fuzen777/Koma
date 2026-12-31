@@ -13,6 +13,7 @@ import { BackupSettingsCard } from "../components/BackupSettingsCard"
 import { BundledSkillCard } from "../components/BundledSkillCard"
 import { CliPathRow } from "../components/CliPathRow"
 import { CommitTextInput } from "../components/CommitTextInput"
+import { IconOnlyLabelsSetting } from "../components/IconOnlyLabelsSetting"
 import { McpSetupCard } from "../components/McpSetupCard"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { SettingsTabBar } from "../components/SettingsTabBar"
@@ -230,6 +231,10 @@ function AppearanceTab({ settings }: { settings: AppSettings }) {
             onCommit={(next) => void savePreference({ card_title_lines: next })}
           />
         </div>
+        <IconOnlyLabelsSetting
+          settings={settings}
+          onChange={(next) => void savePreference({ icon_only_labels: next })}
+        />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ToggleSwitch
             className="min-w-0 flex-1"

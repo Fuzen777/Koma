@@ -1969,6 +1969,10 @@ pub struct AppSettings {
     /// Keeps ExpandingIconButton labels permanently visible across the app.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub always_show_button_labels: bool,
+    /// Global-only: built-in labels shown as icons in a task card's header, by label ID.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub icon_only_labels: Vec<String>,
     /// Custom Command Center sections; unset uses Koma's built-in layout (KOMA-022).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -2061,6 +2065,7 @@ impl Default for AppSettings {
             learned_icon_actions: Vec::new(),
             icon_action_uses: BTreeMap::new(),
             always_show_button_labels: false,
+            icon_only_labels: Vec::new(),
             command_center_sections: None,
             command_center_projects: Vec::new(),
             keybinds: BTreeMap::new(),
@@ -2421,6 +2426,7 @@ mod tests {
         assert!(settings.learned_icon_actions.is_empty());
         assert!(settings.icon_action_uses.is_empty());
         assert!(!settings.always_show_button_labels);
+        assert!(settings.icon_only_labels.is_empty());
         assert_eq!(settings.command_center_sections, None);
         assert!(settings.command_center_projects.is_empty());
         assert!(settings.keybinds.is_empty());

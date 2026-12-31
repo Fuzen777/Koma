@@ -197,6 +197,7 @@ export const strings = {
 
   task: {
     blocked: "Blocked",
+    commentCount: (count: number) => `${count} ${count === 1 ? "Comment" : "Comments"}`,
     quickWin: "Quick Win",
     priorityTooltipSuffix: "of 10",
     noDescription: "No description added yet.",
@@ -1725,6 +1726,9 @@ export const strings = {
     doneCutoffLimitHint: "Maximum Done cards shown on the Board before linking to Archive.",
     cardTitleLinesLabel: "Card Title Lines",
     cardTitleLinesHint: "Lines of a title shown on Board cards before it is cut off.",
+    iconOnlyLabelsHeading: "Icon-Only Labels",
+    iconOnlyLabelsHint:
+      "These labels show as icons in a card's header, on the board and in Parked. Your own labels keep their text.",
     commentAuthorNameLabel: "Your Comment Name",
     commentAuthorNameHint: "Shown as the author of comments you write. Leave empty to use Human.",
     preferencesSaveFailedTitle: "Could Not Save Preferences",

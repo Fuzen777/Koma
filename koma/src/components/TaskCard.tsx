@@ -1,13 +1,16 @@
-import type { CSSProperties, ReactNode } from "react"
+import { useRef, type CSSProperties, type ReactNode } from "react"
 import { Ban, CircleDot, FlaskConical, MessageSquare } from "lucide-react"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
+import { splitCardLabels } from "../cardLabels"
 import { acceptsPasses } from "../ongoing"
 import { useChecks, useSettings } from "../queries"
 import { strings } from "../strings"
 import { clampCardTitleLines, formatLabelName, formatStatusLabel } from "../taskUtils"
+import { useIconLabelsFit } from "../useIconLabelsFit"
 import { EffortBadge } from "./EffortBadge"
 import { LabelChip } from "./LabelChip"
+import { LabelIconMark } from "./LabelIconMark"
 import { OngoingPassRow } from "./OngoingPassRow"
 import { SubprojectBadge } from "./SubprojectControls"
 import { PriorityBadge } from "./PriorityBadge"
@@ -49,10 +52,16 @@ export function TaskCard({
     summary.outstanding_for.some((id) => id.toLowerCase() === record.task.id.toLowerCase()),
   )
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
+  const labels = splitCardLabels(record.task.labels, settings?.icon_only_labels)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const iconsFit = useIconLabelsFit(headerRef, labels.icons.length)
+  const headerIcons = iconsFit ? labels.icons : []
+  const footerIcons = iconsFit ? [] : labels.icons
+  const commentCount = record.task.comments.length
   const hasFooter =
-    record.task.labels.length > 0 ||
+    labels.text.length > 0 ||
+    footerIcons.length > 0 ||
     isBlocked ||
-    record.task.comments.length > 0 ||
     Boolean(record.task.subproject)
 
   return (
@@ -86,11 +95,11 @@ export function TaskCard({
             : `border-line hover:border-line-strong ${actions ? "hover:bg-input" : ""}`
       } ${onSelect ? "cursor-pointer" : ""}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div ref={headerRef} className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <TaskId
             id={record.task.id}
-            className="font-mono text-xs font-medium text-fg-secondary"
+            className="shrink-0 font-mono text-xs font-medium text-fg-secondary"
           />
           {showStatusContext ? (
             <StatusPill
@@ -98,9 +107,14 @@ export function TaskCard({
               group={record.status_group}
               statusId={record.task.status}
               projectConfig={projectConfig}
+              className="min-w-0"
             />
           ) : (
-            <TypeBadge typeId={record.task.type} projectConfig={projectConfig} />
+            <TypeBadge
+              typeId={record.task.type}
+              projectConfig={projectConfig}
+              className="min-w-0"
+            />
           )}
         </div>
 
@@ -120,6 +134,27 @@ export function TaskCard({
               <span className="sr-only">{strings.checks.cardMarker}</span>
             </span>
           ) : null}
+          {headerIcons.length > 0 ? (
+            <span data-label-icons className="inline-flex items-center gap-1.5">
+              {headerIcons.map((labelId) => (
+                <LabelIconMark
+                  key={labelId}
+                  labelId={labelId}
+                  projectConfig={projectConfig}
+                  look="plain"
+                />
+              ))}
+            </span>
+          ) : null}
+          {commentCount > 0 ? (
+            <span
+              data-tooltip={strings.task.commentCount(commentCount)}
+              className="tabular-nums inline-flex items-center gap-1 text-xs text-fg-muted"
+            >
+              <MessageSquare className="size-3" aria-hidden="true" />
+              <span>{commentCount}</span>
+            </span>
+          ) : null}
           <EffortBadge effort={record.task.effort} />
           <PriorityBadge priority={record.task.priority} />
         </div>
@@ -135,38 +170,37 @@ export function TaskCard({
       {note}
 
       {hasFooter ? (
-        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
-          <div className="flex flex-wrap items-center gap-1">
-            <SubprojectBadge
-              projectUid={record.project_uid}
-              config={projectConfig}
-              subprojectId={record.task.subproject}
-            />
-            {isBlocked ? (
-              <span
-                data-tooltip={strings.task.blocked}
-                data-tone="error" className="fui-badge"
-              >
-                <Ban className="size-2.5 shrink-0" aria-hidden="true" />
-                <span>{strings.task.blocked}</span>
-              </span>
-            ) : null}
-            {record.task.labels.map((labelId) => (
-              <LabelChip
-                key={labelId}
-                labelId={labelId}
-                labelText={formatLabelName(projectConfig, labelId)}
-                projectConfig={projectConfig}
-              />
-            ))}
-          </div>
-
-          {record.task.comments.length > 0 ? (
-            <span className="tabular-nums inline-flex items-center gap-1 text-xs text-fg-muted">
-              <MessageSquare className="size-3" aria-hidden="true" />
-              <span>{record.task.comments.length}</span>
+        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+          <SubprojectBadge
+            projectUid={record.project_uid}
+            config={projectConfig}
+            subprojectId={record.task.subproject}
+          />
+          {isBlocked ? (
+            <span
+              data-tooltip={strings.task.blocked}
+              data-tone="error" className="fui-badge"
+            >
+              <Ban className="size-2.5 shrink-0" aria-hidden="true" />
+              <span>{strings.task.blocked}</span>
             </span>
           ) : null}
+          {footerIcons.map((labelId) => (
+            <LabelIconMark
+              key={labelId}
+              labelId={labelId}
+              projectConfig={projectConfig}
+              look="square"
+            />
+          ))}
+          {labels.text.map((labelId) => (
+            <LabelChip
+              key={labelId}
+              labelId={labelId}
+              labelText={formatLabelName(projectConfig, labelId)}
+              projectConfig={projectConfig}
+            />
+          ))}
         </div>
       ) : null}
 

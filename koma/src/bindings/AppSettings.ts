@@ -264,6 +264,10 @@ icon_action_uses?: { [key in string]: number },
  */
 always_show_button_labels?: boolean, 
 /**
+ * Global-only: built-in labels shown as icons in a task card's header, by label ID.
+ */
+icon_only_labels?: Array<string>, 
+/**
  * Custom Command Center sections; unset uses Koma's built-in layout (KOMA-022).
  */
 command_center_sections?: Array<CommandCenterSection>, 
