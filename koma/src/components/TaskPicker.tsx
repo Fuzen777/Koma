@@ -20,6 +20,8 @@ interface TaskPickerProps {
   onClear?: () => void
   /** Limits matches to this project until the user turns on All Projects in the dropdown. */
   scopeProjectUid?: string | null
+  /** Subproject of the task being linked; its tasks are suggested first. */
+  subproject?: string | null
   className?: string
 }
 
@@ -35,6 +37,7 @@ export function TaskPicker({
   onPick,
   onClear,
   scopeProjectUid = null,
+  subproject = null,
   className = "",
 }: TaskPickerProps) {
   const [query, setQuery] = useState("")
@@ -52,8 +55,11 @@ export function TaskPicker({
     const pool = isScoped
       ? candidates.filter((rec) => rec.project_uid === scopeProjectUid)
       : candidates
-    return filterPickerCandidates(pool, query, MAX_PICKER_CANDIDATES, scopeProjectUid)
-  }, [candidates, isOpen, isScoped, query, scopeProjectUid])
+    return filterPickerCandidates(pool, query, MAX_PICKER_CANDIDATES, {
+      projectUid: scopeProjectUid,
+      subproject,
+    })
+  }, [candidates, isOpen, isScoped, query, scopeProjectUid, subproject])
   const selected = value
     ? candidates.find((rec) => rec.task.id.toLowerCase() === value.toLowerCase())
     : undefined

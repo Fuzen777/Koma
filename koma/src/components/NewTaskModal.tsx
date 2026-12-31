@@ -592,6 +592,7 @@ export function NewTaskModal({
                     value={draft.parent || null}
                     candidates={allTasks}
                     scopeProjectUid={selectedProject?.uid ?? null}
+                    subproject={draft.subproject || null}
                     placeholder={strings.newTaskModal.noParent}
                     ariaLabel={strings.newTaskModal.parentLabel}
                     onPick={(taskId) => setDraft((prev) => ({ ...prev, parent: taskId }))}
@@ -607,6 +608,7 @@ export function NewTaskModal({
                     value={null}
                     candidates={blockerCandidates}
                     scopeProjectUid={selectedProject?.uid ?? null}
+                    subproject={draft.subproject || null}
                     placeholder={strings.newTaskModal.addBlockerPlaceholder}
                     ariaLabel={strings.newTaskModal.blockedByLabel}
                     onPick={(taskId) =>
@@ -656,6 +658,7 @@ export function NewTaskModal({
                   value={null}
                   candidates={relatedCandidates}
                   scopeProjectUid={selectedProject?.uid ?? null}
+                  subproject={draft.subproject || null}
                   placeholder={strings.newTaskModal.addRelatedPlaceholder}
                   ariaLabel={strings.newTaskModal.relatedLabel}
                   onPick={(taskId) =>

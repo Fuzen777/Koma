@@ -863,6 +863,7 @@ function DrawerBody({
               value={task.parent}
               candidates={parentCandidates}
               scopeProjectUid={record.project_uid}
+              subproject={task.subproject ?? null}
               placeholder={strings.newTaskModal.noParent}
               ariaLabel={strings.taskDrawer.parentLabel}
               onPick={(taskId) => void saveField({ parent: taskId })}
@@ -881,6 +882,7 @@ function DrawerBody({
                   candidate.task.id !== task.id && !task.blocked_by.includes(candidate.task.id),
               )}
               scopeProjectUid={record.project_uid}
+              subproject={task.subproject ?? null}
               placeholder={strings.taskDrawer.addBlockerPlaceholder}
               ariaLabel={strings.taskDrawer.blockersHeading}
               onPick={(taskId) => {
@@ -924,6 +926,7 @@ function DrawerBody({
               value={null}
               candidates={relatedCandidates}
               scopeProjectUid={record.project_uid}
+              subproject={task.subproject ?? null}
               placeholder={strings.taskDrawer.addRelatedPlaceholder}
               ariaLabel={strings.taskDrawer.relatedHeading}
               onPick={(taskId) => void saveField({ related: [...ownRelated, taskId] })}

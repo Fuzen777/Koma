@@ -42,13 +42,30 @@ export function detectActiveMentionQuery(
   }
 }
 
+/** The subproject a task link is made from. Without one, nothing changes in the ranking. */
+export interface LinkOrigin {
+  projectUid: string | null
+  subproject: string | null
+}
+
+function isSameSubproject(record: TaskRecord, origin: LinkOrigin | undefined): boolean {
+  return Boolean(
+    origin?.projectUid &&
+      origin.subproject &&
+      record.project_uid === origin.projectUid &&
+      record.task.subproject === origin.subproject,
+  )
+}
+
 /**
  * Filters and ranks tasks across all projects by ID, aliases, prefix, project name, and title.
+ * With an `origin`, its subproject decides between equally good matches, before priority does.
  */
 export function filterMentionCandidates(
   tasks: ReadonlyArray<TaskRecord>,
   query: string,
   limit: number = MAX_DEFAULT_CANDIDATES,
+  origin?: LinkOrigin,
 ): TaskRecord[] {
   const needle = query.trim().toLowerCase()
   const scored: Array<{ rank: number; record: TaskRecord }> = []
@@ -88,6 +105,7 @@ export function filterMentionCandidates(
   scored.sort(
     (a, b) =>
       a.rank - b.rank ||
+      Number(isSameSubproject(b.record, origin)) - Number(isSameSubproject(a.record, origin)) ||
       b.record.task.priority - a.record.task.priority ||
       a.record.task.id.localeCompare(b.record.task.id),
   )
@@ -96,27 +114,33 @@ export function filterMentionCandidates(
 }
 
 /**
- * Task picker matches. With nothing typed, the most recently changed tasks come first, those of
- * `currentProjectUid` before the others. A search keeps the `@` mention ranking.
+ * Task picker matches. With nothing typed, the most recently changed tasks come first: those of the
+ * origin's subproject, then of its project, then the others. A search keeps the `@` mention ranking.
  */
 export function filterPickerCandidates(
   tasks: ReadonlyArray<TaskRecord>,
   query: string,
   limit: number,
-  currentProjectUid: string | null = null,
+  origin: LinkOrigin = { projectUid: null, subproject: null },
 ): TaskRecord[] {
   if (query.trim()) {
-    return filterMentionCandidates(tasks, query, limit)
+    return filterMentionCandidates(tasks, query, limit, origin)
+  }
+  const distance = (record: TaskRecord) => {
+    if (isSameSubproject(record, origin)) {
+      return 0
+    }
+    return origin.projectUid === null || record.project_uid === origin.projectUid ? 1 : 2
   }
   return tasks
     .map((record) => ({
       record,
-      isOther: currentProjectUid !== null && record.project_uid !== currentProjectUid ? 1 : 0,
+      distance: distance(record),
       activity: lastActivityMs(record),
     }))
     .sort(
       (a, b) =>
-        a.isOther - b.isOther ||
+        a.distance - b.distance ||
         b.activity - a.activity ||
         compareTaskIds(a.record.task.id, b.record.task.id),
     )

@@ -140,10 +140,11 @@ describe("filterPickerCandidates", () => {
     at(makeCandidate("KOMA-2", "Recent", "Koma", 1), "2026-12-20T10:00:00Z"),
     at(makeCandidate("TSUN-1", "Newest Elsewhere", "Tsundoku", 5), "2026-12-25T10:00:00Z"),
   ]
+  const koma = { projectUid: "proj-Koma", subproject: null }
   const ids = (records: TaskRecord[]) => records.map((record) => record.task.id)
 
   it("lists recent tasks first with nothing typed, this project's before the others", () => {
-    expect(ids(filterPickerCandidates(tasks, " ", 50, "proj-Koma"))).toEqual([
+    expect(ids(filterPickerCandidates(tasks, " ", 50, koma))).toEqual([
       "KOMA-2",
       "KOMA-1",
       "TSUN-1",
@@ -152,8 +153,50 @@ describe("filterPickerCandidates", () => {
   })
 
   it("keeps the mention ranking once something is typed", () => {
-    expect(filterPickerCandidates(tasks, "koma", 50, "proj-Koma")).toEqual(
+    expect(filterPickerCandidates(tasks, "koma", 50, koma)).toEqual(
       filterMentionCandidates(tasks, "koma", 50),
     )
+  })
+
+  const inSubproject = (record: TaskRecord, subproject: string): TaskRecord => ({
+    ...record,
+    task: { ...record.task, subproject },
+  })
+  const sidebar = { projectUid: "proj-Koma", subproject: "sidebar" }
+
+  it("puts the same subproject before the rest of the project, newest first in each", () => {
+    const mixed = [
+      ...tasks,
+      inSubproject(at(makeCandidate("KOMA-3", "Older Sidebar", "Koma", 1), "2026-12-01T10:00:00Z"), "sidebar"),
+      inSubproject(at(makeCandidate("KOMA-4", "Newer Sidebar", "Koma", 1), "2026-12-02T10:00:00Z"), "sidebar"),
+      // Another project may use the same subproject ID.
+      inSubproject(at(makeCandidate("TSUN-2", "Their Sidebar", "Tsundoku", 1), "2026-12-26T10:00:00Z"), "sidebar"),
+    ]
+    expect(ids(filterPickerCandidates(mixed, "", 50, sidebar))).toEqual([
+      "KOMA-4",
+      "KOMA-3",
+      "KOMA-2",
+      "KOMA-1",
+      "TSUN-2",
+      "TSUN-1",
+    ])
+  })
+
+  it("only breaks ties by subproject while typing, before priority", () => {
+    const mixed = [
+      makeCandidate("KOMA-10", "Queue Colors", "Koma", 9),
+      inSubproject(makeCandidate("KOMA-11", "Queue Icons", "Koma", 2), "sidebar"),
+      makeCandidate("QUEUE-1", "Best Match", "Queue", 1),
+    ]
+    expect(ids(filterPickerCandidates(mixed, "queue", 50, sidebar))).toEqual([
+      "QUEUE-1",
+      "KOMA-11",
+      "KOMA-10",
+    ])
+    expect(ids(filterPickerCandidates(mixed, "queue", 50, koma))).toEqual([
+      "QUEUE-1",
+      "KOMA-10",
+      "KOMA-11",
+    ])
   })
 })
