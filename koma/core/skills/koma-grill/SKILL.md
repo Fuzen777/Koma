@@ -32,10 +32,10 @@ Optional arguments may name a project or prefix, a subproject, or one or more ta
 
 ## Step 1: Gather Non-Agent-Ready Candidates
 
-1. Fetch open backlog tasks via `koma_list_tasks` for `group: "triage"` and `group: "pending"` with `include_descriptions: true` (and `subproject` if specified).
+1. Fetch open backlog tasks via `koma_list_tasks` for `group: "triage"` and `group: "pending"` (and `subproject` if specified), without `include_descriptions`: step 4 brings the descriptions.
 2. Exclude tasks whose `labels` already include `"agent-ready"` and exclude `type: "concern"`. Keep blocked tasks (`blocked_by` non-empty) in the list and note their blockers explicitly.
 3. If no candidates remain, report that all open `Triage` and `Pending` tasks in the project are already `agent-ready` and stop.
-4. Batch-fetch full details with `koma_get_task(ids: [...])` for every candidate that has `comment_count > 0`, `file_count > 0`, a `subproject`, or `@ID-###` mentions (or all candidates at once when there are 15 or fewer) so existing comments, attached files, blockers, and mentions are read before triaging.
+4. Batch-fetch details with `koma_get_task(ids: [...])` for every candidate so descriptions, existing comments, attached files, blockers, and mentions are read before triaging. Finished tasks among mentions and blockers come with older comments shortened; pass `full: true` (CLI: `koma show <ID> --json --full`) when you need them whole.
 
 ## Step 2: Ground & Order the Queue
 

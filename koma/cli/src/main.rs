@@ -18,7 +18,9 @@ use koma_core::db::StoredProject;
 use koma_core::engine::Engine;
 use koma_core::error::{KomaError, KomaResult};
 use koma_core::mcp_core::McpTaskSummary;
-use koma_core::mcp_replies::{DEFAULT_DUPLICATE_LIMIT, McpCheckSummary, McpDuplicatePairs};
+use koma_core::mcp_replies::{
+    DEFAULT_DUPLICATE_LIMIT, McpCheckSummary, McpDuplicatePairs, task_detail_reply,
+};
 use koma_core::model::{
     AddCommentInput, AddSubprojectInput, AddTaskFileInput, AuthorType, CreateTaskInput,
     DeferralNoteInput, DeleteSubprojectInput, DeleteSubprojectTasks, Effort, MoveTaskInput,
@@ -98,10 +100,13 @@ enum Command {
         full: bool,
     },
 
-    /// Show full task JSON, comments, blockers, and resolved `@ID-###` links.
+    /// Show a task with its comments, blockers, and resolved `@ID-###` links.
     Show {
         /// Task ID or historical alias (e.g. KOTO-001).
         id: String,
+        /// With `--json`, include every comment whole, check evidence and empty fields.
+        #[arg(long)]
+        full: bool,
     },
 
     /// Create a new task in Koma's SQLite database.
@@ -1531,11 +1536,11 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                 full,
             )
         }
-        Command::Show { id } => {
+        Command::Show { id, full } => {
             let (engine, cwd) = open_engine()?;
             let detail = resolve_task_detail(&engine, &cwd, project_flag, &id)?;
             let human = format_task_detail_human(&detail);
-            RenderedOutput::from_data(detail, human)
+            RenderedOutput::from_data(task_detail_reply(&detail, full)?, human)
         }
         Command::Create(args) => {
             let (engine, cwd) = open_engine()?;

@@ -15,7 +15,7 @@ use crate::error::{KomaError, KomaResult};
 use crate::mcp_replies::{
     DEFAULT_DUPLICATE_LIMIT, McpCheckConfirmation, McpCheckSummary, McpDuplicatePairs,
     McpSimilarTask, McpTaskConfirmation, changed_task_fields, created_task_fields, passed_fields,
-    release_workspace_reply,
+    release_workspace_reply, task_detail_reply,
 };
 use crate::model::{
     AddCommentInput, AddTaskFileInput, AuthorType, CreateTaskInput, DeferralNoteInput, Effort,
@@ -435,6 +435,8 @@ struct GetTaskArgs {
     ids: Option<Vec<String>>,
     #[serde(default)]
     project: Option<String>,
+    #[serde(default)]
+    full: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -979,14 +981,17 @@ fn dispatch_tool(
             match (args.id, args.ids) {
                 (Some(id), None) => {
                     let detail = engine.get_task_detail(&id, project_uid.as_deref())?;
-                    Ok(serde_json::to_value(detail)?)
+                    task_detail_reply(&detail, args.full)
                 }
                 (None, Some(ids)) => {
                     let details = ids
                         .iter()
-                        .map(|id| engine.get_task_detail(id, project_uid.as_deref()))
+                        .map(|id| {
+                            let detail = engine.get_task_detail(id, project_uid.as_deref())?;
+                            task_detail_reply(&detail, args.full)
+                        })
                         .collect::<KomaResult<Vec<_>>>()?;
-                    Ok(serde_json::to_value(details)?)
+                    Ok(Value::Array(details))
                 }
                 _ => Err(KomaError::Validation(
                     "Pass exactly one of id or ids".to_string(),
@@ -1625,13 +1630,14 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_get_task",
-            "description": "Get one task (id) or several (ids) in full: description, comments, blockers, linked checks, files and @ID-### previews. Returns {record: {project_uid, project_name, status_group, task: {id, title, description, type, status, priority, labels, comments, github?, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}, or an array of them for ids. The task fields are under record.task. checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review.",
+            "description": "Get one task (id) or several (ids): description, comments, blockers, linked checks, files and @ID-### previews. Returns {record: {project_uid, project_name, status_group, task: {id, title, description, type, status, priority, labels, comments, github?, github_comments?, ...}}, mentions, blockers, subproject?: {id, name, folder?, description?}, checks?: [{check_id, title, last_run, outstanding}], files?: [{path, title, comment_id?, absolute_path, exists}]}, or an array of them for ids. The task fields are under record.task; empty fields are left out. In Review and Done, agent comments but the newest are cut to a summary (shortened: true). checks are the manual checks linked to the task, outstanding while the task isn't Done and no person has passed the check since it entered Review.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "id": { "type": "string", "description": "Task ID or alias (an old ID), in any case." },
                     "ids": { "type": "array", "items": { "type": "string" }, "description": "Several task IDs or aliases, instead of id. Fails if any is not found." },
+                    "full": { "type": "boolean", "description": "Return every comment whole, and check evidence." },
                     "project": { "type": "string" }
                 },
                 "additionalProperties": false
@@ -3204,6 +3210,84 @@ mod tests {
         );
         assert_eq!(full[0]["runs"][0]["evidence"], json!(evidence.trim()));
         assert_eq!(full[0]["run_count"], 1);
+    }
+
+    #[test]
+    fn task_details_shorten_older_agent_comments_only_in_review_and_done() {
+        let dir = TempDir::new().expect("tempdir");
+        let proj = dir.path().join("Kotodama");
+        let engine = Engine::open_in_memory().expect("engine");
+        engine
+            .init_project(&proj, "Kotodama", "KOTO")
+            .expect("init");
+        let call = |name: &str, args: Value| tool_payload(&tool_call(&engine, &proj, name, args));
+        call("koma_create_task", json!({ "title": "Sort the queue" }));
+        let long = "## Shipped\n\nIt sorts now.\n\nMany details.";
+        for author_type in ["agent", "human", "agent"] {
+            call(
+                "koma_add_comment",
+                json!({ "id": "KOTO-001", "body": long, "author_type": author_type }),
+            );
+        }
+        call(
+            "koma_create_check",
+            json!({
+                "title": "Queue Order",
+                "tasks": ["KOTO-001"],
+                "run": { "result": "passed", "evidence": "Long evidence" }
+            }),
+        );
+        let bodies = |detail: &Value| -> Vec<String> {
+            detail["record"]["task"]["comments"]
+                .as_array()
+                .expect("comments")
+                .iter()
+                .map(|comment| comment["body"].as_str().expect("body").to_string())
+                .collect()
+        };
+        let short = "## Shipped\n\nIt sorts now.";
+
+        // The last status is a task sent back from Done: it is complete again.
+        for (status, is_shortened) in [
+            ("triage", false),
+            ("pending", false),
+            ("current", false),
+            ("parked", false),
+            ("review", true),
+            ("done", true),
+            ("current", false),
+        ] {
+            call(
+                "koma_update_task",
+                json!({ "id": "KOTO-001", "status": status }),
+            );
+            let detail = call("koma_get_task", json!({ "id": "KOTO-001" }));
+            let oldest = if is_shortened { short } else { long };
+            assert_eq!(bodies(&detail), [oldest, long, long], "{status}");
+            assert_eq!(
+                detail["record"]["task"]["comments"][0]
+                    .get("shortened")
+                    .is_some(),
+                is_shortened
+            );
+            assert_eq!(detail.get("shortened_comments").is_some(), is_shortened);
+
+            assert_eq!(detail["checks"][0]["last_run"]["result"], "passed");
+            assert!(detail["checks"][0]["last_run"].get("evidence").is_none());
+            assert!(detail["record"].get("internal_uid").is_none());
+            assert!(detail["record"]["task"].get("parent").is_none());
+            assert!(detail.get("blockers").is_none());
+
+            let full = call(
+                "koma_get_task",
+                json!({ "ids": ["KOTO-001"], "full": true }),
+            );
+            assert_eq!(bodies(&full[0]), [long, long, long]);
+            assert_eq!(
+                full[0]["checks"][0]["last_run"]["evidence"],
+                "Long evidence"
+            );
+        }
     }
 
     #[test]

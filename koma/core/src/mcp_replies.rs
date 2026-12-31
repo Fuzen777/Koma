@@ -7,9 +7,10 @@ use serde_json::{Map, Value, json};
 
 use crate::checks::{
     Check, CheckGroup, CheckItemStatus, CheckResult, CheckRun, CheckSections, CheckSummary,
+    TaskCheckStatus,
 };
 use crate::error::KomaResult;
-use crate::model::{AuthorType, ResolvedTaskFile, StatusGroup, Task, TaskRecord};
+use crate::model::{AuthorType, ResolvedTaskFile, StatusGroup, Task, TaskDetail, TaskRecord};
 use crate::releases::{ReleaseKind, ReleaseRecord, ReleaseStatus, ReleaseWorkspace};
 use crate::similar::{DuplicatePair, SimilarTask};
 
@@ -388,4 +389,198 @@ pub fn release_workspace_reply(
         value["published"] = serde_json::to_value(summaries)?;
     }
     Ok(value)
+}
+
+/// A task's view of one linked check, without the evidence of its last run.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct McpTaskCheck {
+    pub check_id: String,
+    pub title: String,
+    pub last_run: Option<McpCheckRun>,
+    pub outstanding: bool,
+}
+
+impl From<&TaskCheckStatus> for McpTaskCheck {
+    fn from(check: &TaskCheckStatus) -> Self {
+        Self {
+            check_id: check.check_id.clone(),
+            title: check.title.clone(),
+            last_run: check.last_run.as_ref().map(McpCheckRun::from),
+            outstanding: check.outstanding,
+        }
+    }
+}
+
+/// Task details for an agent, or the untouched record with `full`. Nothing an agent needs to do an
+/// open task is cut. On a task in Review or Done, comments by agents are reduced to their summary,
+/// except the newest one.
+pub fn task_detail_reply(detail: &TaskDetail, full: bool) -> KomaResult<Value> {
+    let mut value = serde_json::to_value(detail)?;
+    if full {
+        return Ok(value);
+    }
+
+    let checks: Vec<McpTaskCheck> = detail.checks.iter().map(McpTaskCheck::from).collect();
+    value["checks"] = serde_json::to_value(checks)?;
+    if let Some(record) = value["record"].as_object_mut() {
+        record.remove("internal_uid");
+    }
+    if let Some(task) = value["record"]["task"].as_object_mut() {
+        task.remove("schema_version");
+        task.remove("order");
+    }
+
+    let is_finished = matches!(
+        detail.record.status_group,
+        StatusGroup::Review | StatusGroup::Done
+    );
+    let comments = &detail.record.task.comments;
+    let mut shortened_count = 0;
+    if is_finished {
+        let older = comments.len().saturating_sub(1);
+        for (index, comment) in comments.iter().take(older).enumerate() {
+            if comment.author_type == AuthorType::Human {
+                continue;
+            }
+            if let Some(summary) = comment_summary(&comment.body) {
+                let reply = &mut value["record"]["task"]["comments"][index];
+                reply["body"] = json!(summary);
+                reply["shortened"] = json!(true);
+                shortened_count += 1;
+            }
+        }
+    }
+
+    drop_empty_fields(&mut value);
+    if shortened_count > 0 {
+        value["shortened_comments"] = json!(format!(
+            "{shortened_count} older comments are summaries; full returns them whole"
+        ));
+    }
+    Ok(value)
+}
+
+/// Removes `null`, empty text and empty lists from every object in `value`.
+fn drop_empty_fields(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            fields.retain(|_, field| {
+                drop_empty_fields(field);
+                match field {
+                    Value::Null => false,
+                    Value::String(text) => !text.is_empty(),
+                    Value::Array(items) => !items.is_empty(),
+                    _ => true,
+                }
+            });
+        }
+        Value::Array(items) => items.iter_mut().for_each(drop_empty_fields),
+        _ => {}
+    }
+}
+
+/// A comment's TL;DR callout, or its headings and first paragraph when it has none, after the
+/// headings above it. `None` when that is already the whole comment.
+fn comment_summary(body: &str) -> Option<String> {
+    let body = body.trim();
+    let lines: Vec<&str> = body.lines().collect();
+    let first_text = lines
+        .iter()
+        .position(|line| !line.trim().is_empty() && !is_heading_line(line))?;
+
+    let is_callout = |line: &str| line.trim_start().starts_with('>');
+    let (start, end) = match lines.iter().position(|line| is_tldr_title(line)) {
+        Some(start) => {
+            let length = lines[start..].iter().take_while(|l| is_callout(l)).count();
+            (start, start + length)
+        }
+        None => (first_text, paragraph_end(&lines, first_text)),
+    };
+
+    let headings = lines[..first_text.min(start)]
+        .iter()
+        .filter(|line| !line.trim().is_empty());
+    let mut summary: Vec<String> = headings.map(|line| line.trim_end().to_string()).collect();
+    summary.push(lines[start..end].join("\n"));
+    let summary = summary.join("\n\n");
+    (start > first_text || end < lines.len()).then_some(summary)
+}
+
+/// `## Title`, or a line holding only bold text such as `**Pass**`.
+fn is_heading_line(line: &str) -> bool {
+    let line = line.trim();
+    let is_markdown_heading =
+        line.trim_start_matches('#').starts_with(' ') && line.starts_with('#');
+    let is_bold_line = line
+        .strip_prefix("**")
+        .and_then(|rest| rest.strip_suffix("**"))
+        .is_some_and(|text| !text.is_empty() && !text.contains("**"));
+    is_markdown_heading || is_bold_line
+}
+
+fn is_tldr_title(line: &str) -> bool {
+    let line = line.trim_start().to_ascii_lowercase();
+    line.starts_with('>') && line.contains("[!") && line.contains("tl;dr")
+}
+
+/// Where the paragraph starting at `start` ends; blank lines inside a code block don't end it.
+fn paragraph_end(lines: &[&str], start: usize) -> usize {
+    let mut is_in_code = false;
+    for (index, line) in lines.iter().enumerate().skip(start) {
+        if line.trim_start().starts_with("```") {
+            is_in_code = !is_in_code;
+        }
+        if line.trim().is_empty() && !is_in_code {
+            return index;
+        }
+    }
+    lines.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_comment_is_cut_to_its_tldr_under_its_heading() {
+        let body = "## Design Decisions\n\n> [!abstract] TL;DR\n> Short version.\n\n1. **Look**: Plain.\n\n> [!tip] **Now:** Ready.";
+        assert_eq!(
+            comment_summary(body).as_deref(),
+            Some("## Design Decisions\n\n> [!abstract] TL;DR\n> Short version.")
+        );
+        let late = "Shipped.\n\n> [!abstract] TL;DR\n> Short version.";
+        assert_eq!(
+            comment_summary(late).as_deref(),
+            Some("> [!abstract] TL;DR\n> Short version.")
+        );
+    }
+
+    #[test]
+    fn a_comment_without_a_tldr_keeps_its_headings_and_first_paragraph() {
+        assert_eq!(
+            comment_summary("### Shipped\n\nIt works now.\nTested.\n\n- Details").as_deref(),
+            Some("### Shipped\n\nIt works now.\nTested.")
+        );
+        assert_eq!(
+            comment_summary("**Pass**\n\nChecked three pages.\n\nMore text.").as_deref(),
+            Some("**Pass**\n\nChecked three pages.")
+        );
+        assert_eq!(
+            comment_summary("```\none\n\ntwo\n```\n\nMore text.").as_deref(),
+            Some("```\none\n\ntwo\n```")
+        );
+    }
+
+    #[test]
+    fn a_comment_that_is_already_short_is_left_alone() {
+        for body in [
+            "",
+            "One line.",
+            "## Only a Heading",
+            "## Notes\n\n\nOne paragraph.\n",
+            "> [!abstract] TL;DR\n> Short version.",
+        ] {
+            assert_eq!(comment_summary(body), None, "{body:?}");
+        }
+    }
 }

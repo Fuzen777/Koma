@@ -2314,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "koma-cli"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "clap",
  "koma-core",
@@ -2327,7 +2327,7 @@ dependencies = [
 
 [[package]]
 name = "koma-core"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -2348,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "koma-desktop"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "fuzen-launch",
  "koma-core",
