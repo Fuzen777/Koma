@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { AnimatePresence } from "motion/react"
 import { RotateCcw, Trash2 } from "lucide-react"
-import { Button, Input, Select, ToggleSwitch } from "@fuzen/ui/react"
+import { Badge, Button, Input, Select, ToggleSwitch } from "@fuzen/ui/react"
 import {
   deleteSyncedTemplate,
   formatApiError,
@@ -44,7 +44,9 @@ export function SyncedTemplateEditorCard({
   template,
   source,
   projects,
+  templates,
   allTasks,
+  templateTasks,
   onSaved,
   onDeleted,
 }: {
@@ -52,7 +54,10 @@ export function SyncedTemplateEditorCard({
   /** The existing task a new template starts from. */
   source?: TaskRecord
   projects: ReadonlyArray<ProjectSummary>
+  /** Project templates, which can hold synced tasks too. */
+  templates: ReadonlyArray<ProjectSummary>
   allTasks: ReadonlyArray<TaskRecord>
+  templateTasks: ReadonlyArray<TaskRecord>
   onSaved: (saved: SyncedTemplate) => void
   onDeleted: () => void
 }) {
@@ -64,10 +69,11 @@ export function SyncedTemplateEditorCard({
   const [previews, setPreviews] = useState<SyncedLinkPreview[] | null>(null)
 
   const isNew = template.id === ""
-  const following = tasksFollowing(allTasks, template.id)
-  const openProjects = projects.filter((project) => !project.is_archived)
+  const everyTask = [...allTasks, ...templateTasks]
+  const following = tasksFollowing(everyTask, template.id)
+  const openProjects = [...projects.filter((project) => !project.is_archived), ...templates]
   const suggestionFor = (project: ProjectSummary) =>
-    suggestedTask(linkableTasks(allTasks, project.uid, settings), draft.title, project.name)
+    suggestedTask(linkableTasks(everyTask, project.uid, settings), draft.title, project.name)
 
   // Projects to add, each with the task to link, or none to create one.
   const initialAdded = (): Record<string, string> =>
@@ -222,7 +228,7 @@ export function SyncedTemplateEditorCard({
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-fg">{draft.name || template.name}</h2>
-          <p className="text-xs text-fg-muted">{copy.syncedTasks(following.length)}</p>
+          <p className="text-xs text-fg-muted">{copy.syncedTasks(tasksFollowing(allTasks, template.id).length)}</p>
         </div>
         <Button
           size="sm"
@@ -332,6 +338,9 @@ export function SyncedTemplateEditorCard({
                     <span className={`truncate ${isIncluded ? "text-fg" : "text-fg-muted"}`}>
                       {project.name}
                     </span>
+                    {project.config.is_template ? (
+                      <Badge>{strings.projectTemplates.badge}</Badge>
+                    ) : null}
                   </label>
                   {own ? (
                     <TaskReference
@@ -352,7 +361,7 @@ export function SyncedTemplateEditorCard({
                       value={addedTask}
                       options={[
                         { value: NEW_TASK, label: copy.newTask },
-                        ...linkableTasks(allTasks, project.uid, settings).map((record) => ({
+                        ...linkableTasks(everyTask, project.uid, settings).map((record) => ({
                           value: record.task.id,
                           label: record.task.id,
                           description: record.task.title,

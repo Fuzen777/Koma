@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
+use crate::db::StoredProject;
 use crate::engine::Engine;
 use crate::error::{KomaError, KomaResult};
 use crate::files::TASKS_DIR_NAME;
@@ -1106,6 +1107,24 @@ impl Engine {
             .map(|png| format_data_url("image/png", &png)))
     }
 
+    /// Where a project's file icon is, and whether Koma keeps it in its own folder.
+    pub(crate) fn icon_file_on_disk(
+        &self,
+        project: &StoredProject,
+        relative_path: &str,
+    ) -> (PathBuf, bool) {
+        let root = Path::new(&project.path);
+        let Some(file_name) = strip_owned_icon_file_name(relative_path) else {
+            return (root.join(relative_path), false);
+        };
+        let primary = owned_project_icons_dir(self.data_dir(), &project.uid, root).join(file_name);
+        if primary.is_file() {
+            (primary, true)
+        } else {
+            (root.join(relative_path), true)
+        }
+    }
+
     /// Resolves a stored `file:<relpath>` icon into a cached image data URL or a clean missing-file fallback.
     pub fn resolve_project_file_icon(
         &self,
@@ -1120,19 +1139,7 @@ impl Engine {
         };
         let project = self.require_project(project_uid)?;
         let root = Path::new(&project.path);
-        let (abs, is_managed_icon) =
-            if let Some(file_name) = strip_owned_icon_file_name(relative_path) {
-                let primary =
-                    owned_project_icons_dir(self.data_dir(), &project.uid, root).join(file_name);
-                if primary.is_file() {
-                    (primary, true)
-                } else {
-                    let legacy = root.join(relative_path);
-                    (legacy, true)
-                }
-            } else {
-                (root.join(relative_path), false)
-            };
+        let (abs, is_managed_icon) = self.icon_file_on_disk(&project, relative_path);
 
         let Ok(meta) = fs::metadata(&abs) else {
             return Ok(ResolvedFileIcon {

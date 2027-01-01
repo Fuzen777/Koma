@@ -859,10 +859,149 @@ export function standInSaveSettings(next: AppSettings): AppSettings {
 
 export function standInListProjects(): ProjectSummary[] {
   recalculateProjectCounts()
-  return structuredClone(store.projects)
+  return structuredClone(store.projects.filter((project) => !project.config.is_template))
 }
 
-export function standInInitProject(rootPath: string, name: string, prefix: string): ProjectSummary {
+export function standInListTemplateProjects(): ProjectSummary[] {
+  return structuredClone(store.projects.filter((project) => project.config.is_template))
+}
+
+/** Gives `target` the settings of `source`, and copies of the tasks in `taskIds` with their checks. */
+function standInCopyProject(
+  source: ProjectSummary,
+  target: ProjectSummary,
+  taskIds: ReadonlyArray<string>,
+): void {
+  target.config = {
+    ...structuredClone(source.config),
+    name: target.name,
+    prefix: target.prefix,
+    next_id: 1,
+    is_template: target.config.is_template,
+    github: undefined,
+    version_source: undefined,
+    changelog_path: undefined,
+    changelog_publishes: undefined,
+  }
+  target.inheritance = source.inheritance
+  standInCopyTasks(source, target, taskIds)
+}
+
+function standInCopyTasks(
+  source: ProjectSummary,
+  target: ProjectSummary,
+  taskIds: ReadonlyArray<string>,
+): string[] {
+  const rows = store.tasks.filter(
+    (row) => row.project_uid === source.uid && taskIds.includes(row.task.id),
+  )
+  const newIds = new Map(
+    rows.map((row, index) => [
+      row.task.id,
+      `${target.prefix}-${String(target.next_id + index).padStart(3, "0")}`,
+    ]),
+  )
+  const linked = (ids: ReadonlyArray<string>) => ids.flatMap((id) => newIds.get(id) ?? [])
+  const now = nowIso()
+  for (const row of rows) {
+    const status =
+      target.config.statuses.find((item) => item.id === row.task.status) ??
+      target.config.statuses.find((item) => item.group === row.status_group) ??
+      target.config.statuses[0]
+    let description = row.task.description
+    for (const [oldId, newId] of newIds) {
+      description = description.replaceAll(`@${oldId}`, `@${newId}`)
+    }
+    store.tasks.push({
+      internal_uid: `task-${crypto.randomUUID()}`,
+      project_uid: target.uid,
+      project_name: target.name,
+      project_prefix: target.prefix,
+      status_group: status.group,
+      task: {
+        ...structuredClone(row.task),
+        id: newIds.get(row.task.id) ?? row.task.id,
+        aliases: [],
+        description,
+        status: status.id,
+        labels: row.task.labels.filter((id) =>
+          target.config.labels.some((label) => label.id === id),
+        ),
+        parent: linked(row.task.parent ? [row.task.parent] : [])[0] ?? null,
+        blocked_by: linked(row.task.blocked_by),
+        related: linked(row.task.related ?? []),
+        subproject: target.config.subprojects?.find((sub) => sub.id === row.task.subproject)?.id,
+        comments: [],
+        github: undefined,
+        from_template: source.config.is_template
+          ? { template: source.uid, task: row.internal_uid }
+          : undefined,
+        created_at: now,
+        updated_at: now,
+        closed_at: status.group === "done" ? now : null,
+      },
+    })
+  }
+  target.next_id += rows.length
+  target.config.next_id = target.next_id
+  for (const check of standInCheckList(source.uid)) {
+    const tasks = linked(check.tasks)
+    if (tasks.length > 0) {
+      standInCheckList(target.uid).push({ ...structuredClone(check), tasks, runs: [] })
+    }
+  }
+  recalculateProjectCounts()
+  return [...newIds.values()]
+}
+
+function requireStandInProject(uid: string): ProjectSummary {
+  const project = store.projects.find((candidate) => candidate.uid === uid)
+  if (!project) {
+    throw new Error(`Project '${uid}' not found`)
+  }
+  return project
+}
+
+export function standInCreateTemplateProject(name: string): ProjectSummary {
+  const taken = store.projects.map((project) => project.prefix)
+  let number = 1
+  while (taken.includes(`TPL${number}`)) {
+    number += 1
+  }
+  const created = requireStandInProject(standInInitProject("", name, `TPL${number}`).uid)
+  created.config.is_template = true
+  created.last_branch = null
+  return structuredClone(created)
+}
+
+export function standInSaveAsTemplateProject(
+  projectUid: string,
+  name: string,
+  taskIds: ReadonlyArray<string>,
+): ProjectSummary {
+  const template = requireStandInProject(standInCreateTemplateProject(name).uid)
+  standInCopyProject(requireStandInProject(projectUid), template, taskIds)
+  return structuredClone(template)
+}
+
+export function standInAddTemplateTasks(
+  templateUid: string,
+  projectUid: string,
+  taskIds: ReadonlyArray<string>,
+): string[] {
+  return standInCopyTasks(
+    requireStandInProject(templateUid),
+    requireStandInProject(projectUid),
+    taskIds,
+  )
+}
+
+export function standInInitProject(
+  rootPath: string,
+  name: string,
+  prefix: string,
+  templateUid: string | null = null,
+): ProjectSummary {
   const cleanPrefix = prefix.trim().toUpperCase() || "TASK"
   const proj: ProjectSummary = {
     uid: `proj-${crypto.randomUUID()}`,
@@ -892,6 +1031,15 @@ export function standInInitProject(rootPath: string, name: string, prefix: strin
     review_last_activity: null,
   }
   store.projects.push(proj)
+  if (templateUid) {
+    standInCopyProject(
+      requireStandInProject(templateUid),
+      proj,
+      store.tasks
+        .filter((row) => row.project_uid === templateUid)
+        .map((row) => row.task.id),
+    )
+  }
   return structuredClone(proj)
 }
 
@@ -1587,7 +1735,11 @@ export function standInListTasks(filter: TaskFilter): TaskRecord[] {
   if (filter.project_uid) {
     rows = rows.filter((t) => t.project_uid === filter.project_uid)
   } else {
-    rows = rows.filter((t) => !isStandInProjectArchived(t.project_uid))
+    rows = rows.filter(
+      (t) =>
+        !isStandInProjectArchived(t.project_uid) &&
+        !requireStandInProject(t.project_uid).config.is_template,
+    )
   }
   if (filter.status) {
     rows = rows.filter((t) => t.task.status.toLowerCase() === filter.status?.toLowerCase())

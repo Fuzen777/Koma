@@ -2,15 +2,16 @@
 //! (`ProjectConfig`). A check made from one keeps its ID and follows it: saving the template
 //! rewrites the name and list of every check made from it. Recorded runs keep their own copy.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::checks::{Check, CheckSections, normalize_sections, slugify};
+use crate::db::StoredProject;
 use crate::engine::{Engine, now_rfc3339};
 use crate::error::{KomaError, KomaResult};
-use crate::model::Template;
+use crate::model::{ProjectConfig, Template};
 
 /// A reusable checklist. IDs are unique across the global templates and every project's own, so an
 /// ID alone says which template a check follows.
@@ -76,8 +77,15 @@ impl Engine {
 
     /// How many checks follow each template, across all projects; unused ones are left out.
     pub fn check_template_usage(&self) -> KomaResult<BTreeMap<String, u32>> {
+        self.check_template_usage_in(self.db().list_projects()?)
+    }
+
+    fn check_template_usage_in(
+        &self,
+        projects: Vec<StoredProject>,
+    ) -> KomaResult<BTreeMap<String, u32>> {
         let mut usage = BTreeMap::new();
-        for project in self.db().list_projects()? {
+        for project in projects {
             for check in self.db().list_project_checks(&project.uid)? {
                 if let Some(id) = check.template {
                     *usage.entry(id).or_insert(0) += 1;
@@ -103,7 +111,7 @@ impl Engine {
         let given_id = template.id.trim();
         let saved = CheckTemplate {
             id: if given_id.is_empty() {
-                self.new_check_template_id(&name)?
+                unused_id(&name, &self.taken_check_template_ids()?)
             } else {
                 given_id.to_string()
             },
@@ -158,7 +166,7 @@ impl Engine {
             id = settings.check_templates.remove(index).id;
             forget_in_task_templates(&mut settings.global_templates, &id);
             self.db().save_settings(&settings)?;
-            for project in self.db().list_projects()? {
+            for project in self.db().list_projects_and_templates()? {
                 let mut config = project.config;
                 if forget_in_task_templates(&mut config.templates, &id) {
                     self.update_project_config(&project.uid, config)?;
@@ -179,7 +187,7 @@ impl Engine {
             Some(uid) => vec![self.require_project(uid)?.uid],
             None => self
                 .db()
-                .list_projects()?
+                .list_projects_and_templates()?
                 .into_iter()
                 .map(|project| project.uid)
                 .collect(),
@@ -200,29 +208,61 @@ impl Engine {
         Ok(())
     }
 
-    /// An ID no template has, in any project. IDs that checks or task templates still mention are
-    /// left alone too, so a new template never takes over what followed another one.
-    fn new_check_template_id(&self, name: &str) -> KomaResult<String> {
+    /// Gives a copied project's own check templates IDs of their own. Returns the new ID of each
+    /// old one, for the checks copied with them.
+    pub(crate) fn renew_check_template_ids(
+        &self,
+        config: &mut ProjectConfig,
+    ) -> KomaResult<HashMap<String, String>> {
+        let mut taken = self.taken_check_template_ids()?;
+        let mut renewed = HashMap::new();
+        for template in &mut config.check_templates {
+            let id = unused_id(&template.name, &taken);
+            taken.insert(id.clone());
+            renewed.insert(template.id.to_lowercase(), id.clone());
+            template.id = id;
+        }
+        for template in &mut config.templates {
+            for check in &mut template.checks {
+                if let Some(id) = renewed.get(&check.to_lowercase()) {
+                    *check = id.clone();
+                }
+            }
+        }
+        Ok(renewed)
+    }
+
+    /// The ID of every template, in any project, in lowercase. IDs that checks or task templates
+    /// still mention count too, so a new template never takes over what followed another one.
+    fn taken_check_template_ids(&self) -> KomaResult<HashSet<String>> {
         let settings = self.db().load_settings()?;
-        let mut taken: HashSet<String> = self.check_template_usage()?.into_keys().collect();
+        let projects = self.db().list_projects_and_templates()?;
+        let mut taken: HashSet<String> = self
+            .check_template_usage_in(projects.clone())?
+            .into_keys()
+            .collect();
         let mut add = |check_templates: Vec<CheckTemplate>, templates: Vec<Template>| {
             taken.extend(check_templates.into_iter().map(|template| template.id));
             taken.extend(templates.into_iter().flat_map(|template| template.checks));
         };
         add(settings.check_templates, settings.global_templates);
-        for project in self.db().list_projects()? {
+        for project in projects {
             add(project.config.check_templates, project.config.templates);
         }
-        let taken: HashSet<String> = taken.iter().map(|id| id.to_lowercase()).collect();
-        let base = slugify(name);
-        let mut id = base.clone();
-        let mut suffix = 2;
-        while taken.contains(&id) {
-            id = format!("{base}-{suffix}");
-            suffix += 1;
-        }
-        Ok(id)
+        Ok(taken.iter().map(|id| id.to_lowercase()).collect())
     }
+}
+
+/// An ID made from `name` that isn't `taken`.
+fn unused_id(name: &str, taken: &HashSet<String>) -> String {
+    let base = slugify(name);
+    let mut id = base.clone();
+    let mut suffix = 2;
+    while taken.contains(&id) {
+        id = format!("{base}-{suffix}");
+        suffix += 1;
+    }
+    id
 }
 
 #[cfg(test)]

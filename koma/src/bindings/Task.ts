@@ -4,6 +4,7 @@ import type { Effort } from "./Effort";
 import type { GithubComment } from "./GithubComment";
 import type { GithubLink } from "./GithubLink";
 import type { TaskFile } from "./TaskFile";
+import type { TemplateOrigin } from "./TemplateOrigin";
 
 /**
  * Task record serialized to `<project>/.tasks/<ID>.json`.
@@ -35,6 +36,10 @@ synced?: string,
  * Notes for This Task: what only concerns this one among the synced tasks, in Markdown.
  */
 notes?: string, 
+/**
+ * The project template's task this one was copied from.
+ */
+from_template?: TemplateOrigin, 
 /**
  * Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
  */

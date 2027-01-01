@@ -135,6 +135,41 @@ pub fn is_in_task_folder(path: &str, task_id: &str) -> bool {
     strip_owned_task_file_suffix(path, task_id).is_some()
 }
 
+/// Copies the files linked to a task into the folder of its copy `new_id`, which then owns them,
+/// even those that were elsewhere in the source project. Files missing from disk, and those of a
+/// comment, are left out.
+pub(crate) fn copy_task_files(
+    data_dir: Option<&Path>,
+    files: &[TaskFile],
+    source: &StoredProject,
+    target: &StoredProject,
+    old_id: &str,
+    new_id: &str,
+) -> KomaResult<Vec<TaskFile>> {
+    let source_root = Path::new(&source.path);
+    let target_dir = owned_task_files_dir(data_dir, &target.uid, Path::new(&target.path), new_id);
+    let mut copied = Vec::new();
+    for file in files.iter().filter(|file| file.comment_id.is_none()) {
+        let (on_disk, _) =
+            resolve_file_on_disk(data_dir, &source.uid, source_root, old_id, &file.path);
+        if !on_disk.is_file() {
+            continue;
+        }
+        let Some(name) = on_disk.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        fs::create_dir_all(&target_dir)?;
+        let name = unused_file_name(&target_dir, name);
+        fs::copy(&on_disk, target_dir.join(&name))?;
+        copied.push(TaskFile {
+            path: format!("{}/{name}", task_files_folder(new_id)),
+            title: file.title.clone(),
+            comment_id: None,
+        });
+    }
+    Ok(copied)
+}
+
 fn resolve_file_on_disk(
     data_dir: Option<&Path>,
     project_uid: &str,

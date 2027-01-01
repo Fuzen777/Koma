@@ -330,7 +330,19 @@ pub(crate) fn slugify(title: &str) -> String {
     }
 }
 
-fn same_id(a: &str, b: &str) -> bool {
+/// An ID for a check titled `title` that none of `existing` has.
+pub(crate) fn unused_check_id(title: &str, existing: &[Check]) -> String {
+    let base = slugify(title);
+    let mut id = base.clone();
+    let mut n = 2;
+    while existing.iter().any(|check| check.id == id) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
+pub(crate) fn same_id(a: &str, b: &str) -> bool {
     match (normalize_lookup_key(a), normalize_lookup_key(b)) {
         (Ok(x), Ok(y)) => x == y,
         _ => a.eq_ignore_ascii_case(b),
@@ -598,7 +610,7 @@ pub fn read_legacy_checks_from_disk(project_root: &Path) -> Vec<Check> {
 }
 
 /// Whether the check is linked to the task, under its current ID or a previous one.
-fn is_linked_to(check: &Check, record: &TaskRecord) -> bool {
+pub(crate) fn is_linked_to(check: &Check, record: &TaskRecord) -> bool {
     check.tasks.iter().any(|linked| {
         std::iter::once(&record.task.id)
             .chain(&record.task.aliases)
@@ -839,14 +851,7 @@ impl Engine {
             ));
         }
         let existing = self.db().list_project_checks(project_uid)?;
-        let taken: HashSet<&str> = existing.iter().map(|check| check.id.as_str()).collect();
-        let base = slugify(&title);
-        let mut id = base.clone();
-        let mut n = 2;
-        while taken.contains(id.as_str()) {
-            id = format!("{base}-{n}");
-            n += 1;
-        }
+        let id = unused_check_id(&title, &existing);
         let now = now_rfc3339();
         let mut tasks = Vec::new();
         for task_id in input.tasks.unwrap_or_default() {

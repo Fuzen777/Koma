@@ -44,6 +44,8 @@ export function ProjectConfigEditor({
   onDeleteSubproject: (subproject: SubprojectDef) => void
 }) {
   const config = project.config
+  // A template has no repository, and Koma picks its prefix.
+  const isTemplate = Boolean(config.is_template)
 
   const updateConfig = useUpdateProjectConfig()
   const { data: settings } = useSettings()
@@ -167,7 +169,7 @@ export function ProjectConfigEditor({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">
-            {strings.settings.projectNameLabel}
+            {isTemplate ? strings.projectTemplates.nameLabel : strings.settings.projectNameLabel}
           </span>
           <CommitTextInput
             value={config.name}
@@ -177,18 +179,20 @@ export function ProjectConfigEditor({
           />
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-fg-secondary">
-            {strings.settings.projectPrefixLabel}
-          </span>
-          <CommitTextInput
-            value={config.prefix}
-            allowEmpty={false}
-            onCommit={(prefix) => patch({ prefix })}
-            className="font-mono"
-          />
-          <span className="text-xs text-fg-muted">{strings.settings.prefixHint}</span>
-        </label>
+        {isTemplate ? null : (
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-fg-secondary">
+              {strings.settings.projectPrefixLabel}
+            </span>
+            <CommitTextInput
+              value={config.prefix}
+              allowEmpty={false}
+              onCommit={(prefix) => patch({ prefix })}
+              className="font-mono"
+            />
+            <span className="text-xs text-fg-muted">{strings.settings.prefixHint}</span>
+          </label>
+        )}
 
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">
@@ -243,12 +247,16 @@ export function ProjectConfigEditor({
         <TaxonomyEditor rows={taxonomy.rows} hidden={taxonomy.hidden} actions={taxonomyActions} />
       )}
 
-      <GithubSettings project={project} onSave={(github) => patch({ github })} />
+      {isTemplate ? null : (
+        <>
+          <GithubSettings project={project} onSave={(github) => patch({ github })} />
 
-      <ChangelogSettings
-        project={project}
-        onSave={(changelogPatch) => patch(changelogPatch)}
-      />
+          <ChangelogSettings
+            project={project}
+            onSave={(changelogPatch) => patch(changelogPatch)}
+          />
+        </>
+      )}
 
       <div className="flex flex-col gap-2">
         <AgentNotesEditor
@@ -269,9 +277,11 @@ export function ProjectConfigEditor({
           </span>
         </label>
         {/* The project's AGENTS.md state: a notes change shows here as out of date, ready to write. */}
-        <ul>
-          <AgentsMdRow project={project} />
-        </ul>
+        {isTemplate ? null : (
+          <ul>
+            <AgentsMdRow project={project} />
+          </ul>
+        )}
       </div>
 
       <SubprojectsEditor

@@ -24,6 +24,7 @@ pub mod model;
 pub mod order;
 pub mod prime;
 pub mod project_icons;
+pub mod project_templates;
 pub mod releases;
 pub mod signals;
 pub mod similar;

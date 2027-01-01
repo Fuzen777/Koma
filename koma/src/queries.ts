@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { ChangelogRange } from "./bindings/ChangelogRange"
@@ -46,6 +46,7 @@ import {
   similarTasks,
   addDeferralNote,
   addWatchedRoot,
+  listTemplateProjects,
   createTask,
   checkTemplateUsage,
   deleteGlobalTemplate,
@@ -122,6 +123,8 @@ export const queryKeys = {
   settings: ["settings"] as const,
   gitRepositories: ["gitRepositories"] as const,
   projects: ["projects"] as const,
+  // Under "projects", so whatever refreshes those refreshes the templates too.
+  templateProjects: ["projects", "templates"] as const,
   tasks: (filter?: Partial<TaskFilter>) => ["tasks", filter ?? {}] as const,
   readyTasks: (projectUid: string | null = null) => ["readyTasks", projectUid] as const,
   taskDetail: (idOrAlias: string, projectUid: string | null = null) =>
@@ -182,6 +185,61 @@ export function useProjects() {
   return useQuery({
     queryKey: queryKeys.projects,
     queryFn: listProjectsSummary,
+  })
+}
+
+/** Project templates, which `useProjects` leaves out. */
+export function useTemplateProjects() {
+  return useQuery({
+    queryKey: queryKeys.templateProjects,
+    queryFn: listTemplateProjects,
+  })
+}
+
+/** Everything with a board: the projects, then the project templates. For looking one up by UID. */
+export function useBoards(): ProjectSummary[] {
+  const { data: projects } = useProjects()
+  const { data: templates } = useTemplateProjects()
+  return useMemo(() => [...(projects ?? []), ...(templates ?? [])], [projects, templates])
+}
+
+/**
+ * The tasks that one on this board can link to or mention: every project's or, on a project
+ * template, only its own.
+ */
+export function useLinkableTasks(projectUid: string | null, enabled = true) {
+  const { data: templates } = useTemplateProjects()
+  const isTemplate = templates?.some((template) => template.uid === projectUid) ?? false
+  return useTasks(
+    isTemplate && projectUid
+      ? { project_uid: projectUid, include_archived: true }
+      : { include_archived: true },
+    enabled,
+  )
+}
+
+/** The tasks of every project template. */
+export function useTemplateProjectTasks(): TaskRecord[] {
+  const { data: templates = [] } = useTemplateProjects()
+  return useQueries({
+    queries: templates.map((template) => {
+      const filter = { project_uid: template.uid, include_archived: true }
+      return { queryKey: queryKeys.tasks(filter), queryFn: () => listTasks(filter) }
+    }),
+    combine: joinTasks,
+  })
+}
+
+function joinTasks(results: ReadonlyArray<{ data?: TaskRecord[] }>): TaskRecord[] {
+  return results.flatMap((result) => result.data ?? [])
+}
+
+/** Making, filling or deleting a project template changes projects, tasks and check templates. */
+export function useTemplateProjectMutation() {
+  const onSuccess = useInvalidateSynced()
+  return useMutation({
+    mutationFn: (args: { run: () => Promise<unknown> }) => args.run(),
+    onSuccess,
   })
 }
 
@@ -628,10 +686,15 @@ export function useScanWatchedRoots() {
 export function useInitProject() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (args: { rootPath: string; name: string; prefix: string }) =>
-      initProject(args.rootPath, args.name, args.prefix),
+    mutationFn: (args: {
+      rootPath: string
+      name: string
+      prefix: string
+      templateUid?: string | null
+    }) => initProject(args.rootPath, args.name, args.prefix, args.templateUid),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects })
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] })
     },
   })
 }
@@ -862,13 +925,13 @@ export function useUpdateProjectConfig() {
 /** The check templates a project can use, global ones first; without a project, only those. */
 export function useCheckTemplates(projectUid?: string): CheckTemplate[] {
   const { data: settings } = useSettings()
-  const { data: projects } = useProjects()
+  const boards = useBoards()
   return useMemo(
     () => [
       ...(settings?.check_templates ?? []),
-      ...(projects?.find((project) => project.uid === projectUid)?.config.check_templates ?? []),
+      ...(boards.find((project) => project.uid === projectUid)?.config.check_templates ?? []),
     ],
-    [settings, projects, projectUid],
+    [settings, boards, projectUid],
   )
 }
 

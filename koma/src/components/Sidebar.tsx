@@ -17,6 +17,8 @@ import {
   ChevronsUpDown,
   Copy,
   ImageUp,
+  LayoutTemplate,
+  ListPlus,
   FileText,
   FolderOpen,
   Globe,
@@ -137,6 +139,10 @@ interface SidebarProps {
   onOpenProjectSettings: (projectUid: string, section?: ProjectSettingsSection) => void
   onArchiveSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
   onDeleteSubproject: (project: ProjectSummary, subproject: SubprojectDef) => void
+  onAddTemplateTasks: (project: ProjectSummary) => void
+  onSaveAsTemplate: (project: ProjectSummary) => void
+  /** A project template's board or settings is open: they belong to Templates. */
+  isTemplateOpen: boolean
 }
 
 type MenuPoint = { x: number; y: number }
@@ -484,6 +490,9 @@ export function Sidebar({
   onOpenProjectSettings,
   onArchiveSubproject,
   onDeleteSubproject,
+  onAddTemplateTasks,
+  onSaveAsTemplate,
+  isTemplateOpen,
 }: SidebarProps) {
   const [projectMenu, setProjectMenu] = useState<{
     project: ProjectSummary
@@ -571,6 +580,18 @@ export function Sidebar({
           label: strings.projectMenu.newSubproject,
           icon: <PackagePlus className="size-3.5" aria-hidden="true" />,
           onSelect: () => setSubprojectDialog({ project, subproject: null }),
+        },
+        {
+          id: "add-template-tasks",
+          label: strings.projectTemplates.addTasks,
+          icon: <ListPlus className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onAddTemplateTasks(project),
+        },
+        {
+          id: "save-as-template",
+          label: strings.projectTemplates.saveAs,
+          icon: <LayoutTemplate className="size-3.5" aria-hidden="true" />,
+          onSelect: () => onSaveAsTemplate(project),
         },
       ],
     },
@@ -893,9 +914,9 @@ export function Sidebar({
   }
 
   const isCommandCenter = route.kind === "command-center"
-  const isTemplates = route.kind === "templates"
+  const isTemplates = route.kind === "templates" || isTemplateOpen
   const isSettings = route.kind === "settings"
-  const isProjectsPage = isProjectsSectionActive(route)
+  const isProjectsPage = isProjectsSectionActive(route) && !isTemplateOpen
 
   return (
     <aside

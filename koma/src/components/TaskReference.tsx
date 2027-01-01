@@ -33,7 +33,7 @@ import {
   type TaskHoverTarget,
 } from "../taskHover"
 import { getProjectColor, splitTaskId } from "../projectColor"
-import { useProjects } from "../queries"
+import { useBoards } from "../queries"
 import { toTaskPreview } from "../taskUtils"
 import { HoverPreviewCard } from "./HoverPreviewCard"
 
@@ -284,10 +284,10 @@ export function TaskId({
   tintPrefix = false,
 }: TaskIdProps) {
   const insideReference = useContext(TaskReferenceScopeContext)
-  const { data: projects } = useProjects()
+  const boards = useBoards()
   const ownerUid = record?.project_uid ?? projectUid
   const tint = tintPrefix
-    ? getProjectColor(projects?.find((project) => project.uid === ownerUid)?.config)
+    ? getProjectColor(boards.find((project) => project.uid === ownerUid)?.config)
     : null
   const { prefix, rest } = splitTaskId(id)
   const content = tint ? (

@@ -307,6 +307,12 @@ impl Engine {
     /// Resolves this PC's effective path for `project`, honoring `<data_dir>/machine.json` overrides.
     pub(crate) fn hydrate_local_project_path(&self, mut project: StoredProject) -> StoredProject {
         if let Some(data_dir) = self.data_dir.as_deref() {
+            if project.config.is_template {
+                project.path = crate::project_templates::template_folder(data_dir, &project.uid)
+                    .to_string_lossy()
+                    .to_string();
+                return project;
+            }
             let machine = load_machine_config(data_dir);
             if let Some(override_path) = machine.local_project_paths.get(&project.uid)
                 && !override_path.trim().is_empty()

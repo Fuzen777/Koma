@@ -57,6 +57,7 @@ import {
   useTaskDetail,
   useTaskFileMutation,
   useUpdateTask,
+  useTasks,
 } from "../queries"
 import { strings } from "../strings"
 import { activeSubprojects, findSubproject } from "../subprojects"
@@ -165,7 +166,16 @@ function DrawerBody({
 
   const { data: settings } = useSettings()
   const syncedTemplate = syncedTemplateOf(settings, task)
-  const syncedTasks = syncedTemplate ? tasksFollowing(allTasks, syncedTemplate.id) : []
+  // On a project template, `allTasks` holds only its own.
+  const { data: everyProjectTask = [] } = useTasks({ include_archived: true })
+  const syncedTasks = syncedTemplate
+    ? tasksFollowing(
+        everyProjectTask.some((row) => row.internal_uid === record.internal_uid)
+          ? everyProjectTask
+          : [record, ...everyProjectTask],
+        syncedTemplate.id,
+      )
+    : []
   const [editingShared, setEditingShared] = useState(false)
   const isShared = (field: SharedField) => sharesField(syncedTemplate, field)
   const isLocked = (field: SharedField) => isShared(field) && !editingShared
@@ -243,7 +253,7 @@ function DrawerBody({
   const descriptionOffTemplate =
     structuredTemplate !== null && isOffTemplate(structuredTemplate, descState.localText)
   const otherProjects = useMemo(
-    () => projects.filter((p) => p.uid !== record.project_uid),
+    () => projects.filter((p) => p.uid !== record.project_uid && !p.config.is_template),
     [projects, record.project_uid],
   )
   const parentCandidates = useMemo(
@@ -784,7 +794,7 @@ function DrawerBody({
             actionId="moveToProject"
             label={strings.taskDrawer.moveToProject}
             size="sm"
-            disabled={otherProjects.length === 0}
+            disabled={otherProjects.length === 0 || Boolean(project?.config.is_template)}
             onClick={() => setMoveOpen((prev) => !prev)}
           />
 

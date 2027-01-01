@@ -231,6 +231,15 @@ fn lines_missing_from(text: &str, other: &str) -> String {
     out.join("\n")
 }
 
+/// Brings a copied task up to date with the template it still follows, in its new project.
+pub(crate) fn apply_to_copy(
+    template: &SyncedTemplate,
+    config: &ProjectConfig,
+    task: &mut Task,
+) -> KomaResult<()> {
+    apply(template, config, task, false)
+}
+
 /// Turns a synced task into a normal one, its notes moved to the end of its description.
 fn detach(task: &mut Task) {
     task.synced = None;
@@ -269,7 +278,7 @@ impl Engine {
     }
 
     /// Every task that follows the template, in any project.
-    fn tasks_following(&self, template_id: &str) -> KomaResult<Vec<StoredTask>> {
+    pub(crate) fn tasks_following(&self, template_id: &str) -> KomaResult<Vec<StoredTask>> {
         Ok(self
             .db()
             .list_all_tasks()?

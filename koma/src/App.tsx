@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { AlertTriangle, ChevronRight, Link2 } from "lucide-react"
+import { AlertTriangle, ChevronRight, FolderPlus, Link2, Settings2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import {
   parseChangelog,
@@ -43,6 +43,10 @@ import { BackupConflictBanner } from "./components/BackupConflictBanner"
 import { NewTaskModal } from "./components/NewTaskModal"
 import { OnboardingWizard } from "./components/OnboardingWizard"
 import { Sidebar } from "./components/Sidebar"
+import {
+  AddTemplateTasksDialog,
+  SaveAsTemplateDialog,
+} from "./components/ProjectTemplateDialogs"
 import { TaskDrawer } from "./components/TaskDrawer"
 import { ProjectIcon, SubprojectIcon } from "./components/ProjectIcon"
 import { TaskHoverProvider } from "./components/TaskReference"
@@ -71,6 +75,9 @@ import {
   selectTopLevelRoute,
   type NavigationState,
   type ProjectViewTab,
+  forgetProjectTemplate,
+  newFromTemplateRoute,
+  selectProjectTemplateRoute,
 } from "./navigation"
 import {
   useAppChangelog,
@@ -88,6 +95,7 @@ import {
   usePatchSettings,
   useUpdateProjectConfig,
   useUpdateTask,
+  useTemplateProjects,
 } from "./queries"
 import {
   NewTaskLauncherContext,
@@ -160,6 +168,9 @@ import { SyncedActionsContext, type SyncedActions } from "./syncedActions"
 import { CheckRunnerHost } from "./components/CheckRunnerHost"
 import { TemplatesView } from "./views/TemplatesView"
 
+/** One list for every render, so that what depends on it isn't recomputed. */
+const NO_TASKS: TaskRecord[] = []
+
 function projectTabLabel(tab: ProjectViewTab): string {
   switch (tab) {
     case "board":
@@ -190,6 +201,7 @@ function ProjectWorkspace({
   onReturnToParent,
   onSelectTab,
   onSelectTask,
+  onNewProjectFrom,
   onNewTaskInStatus,
   onOpenProjectSettings,
   subprojectFilter,
@@ -209,8 +221,10 @@ function ProjectWorkspace({
   onSelectTask: (record: TaskRecord) => void
   onNewTaskInStatus: (statusId: string | null, typeId?: string) => void
   onOpenProjectSettings: (projectUid: string) => void
+  onNewProjectFrom: (templateUid: string) => void
 }) {
   const { pushToast } = useToast()
+  const isTemplate = Boolean(project.config.is_template)
   const relinkProjectPath = useRelinkProjectPath()
   const { data: tasks = [] } = useTasks({
     project_uid: project.uid,
@@ -276,9 +290,9 @@ function ProjectWorkspace({
               <span
                 style={tintedBadgeStyle(projectColor)}
                 data-tone={projectColor ? undefined : "neutral"}
-                className="fui-badge font-mono!"
+                className={`fui-badge ${isTemplate ? "" : "font-mono!"}`}
               >
-                {project.prefix}
+                {isTemplate ? strings.projectTemplates.badge : project.prefix}
               </span>
               {project.last_branch ? (
                 <span data-tone="neutral" className="fui-badge font-mono!">
@@ -286,14 +300,29 @@ function ProjectWorkspace({
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 truncate font-mono text-xs text-fg-muted">
-              {activeSubproject?.folder
-                ? `${project.path} · ${activeSubproject.folder}`
-                : project.path}
+            <p
+              className={`mt-1 truncate text-xs text-fg-muted ${isTemplate ? "" : "font-mono"}`}
+            >
+              {isTemplate
+                ? strings.projectTemplates.boardHint
+                : activeSubproject?.folder
+                  ? `${project.path} · ${activeSubproject.folder}`
+                  : project.path}
             </p>
           </div>
 
-          {!project.path_exists ? (
+          {isTemplate ? (
+            <div className="flex items-center gap-2">
+              <Button onClick={() => onOpenProjectSettings(project.uid)}>
+                <Settings2 className="size-3.5" aria-hidden="true" />
+                <span>{strings.projectTemplates.templateSettings}</span>
+              </Button>
+              <Button onClick={() => onNewProjectFrom(project.uid)}>
+                <FolderPlus className="size-3.5" aria-hidden="true" />
+                <span>{strings.projectTemplates.newProject}</span>
+              </Button>
+            </div>
+          ) : !project.path_exists ? (
             <div className="flex items-center gap-2">
               <span
                 data-tooltip={strings.projectsPage.missingFolderHint}
@@ -523,6 +552,10 @@ function KomaShell({
     clearHistory: clearNotifHistory,
   } = useToast()
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
+  const [templateDialog, setTemplateDialog] = useState<{
+    kind: "add" | "save"
+    project: ProjectSummary
+  } | null>(null)
 
   const { data: unorderedProjects = [], isSuccess: projectsLoaded } = useProjects()
   useGithubAutoSync(unorderedProjects)
@@ -550,6 +583,9 @@ function KomaShell({
     () => orderProjects(unorderedProjects, settings?.project_order),
     [unorderedProjects, settings?.project_order],
   )
+  const { data: templateProjects = [] } = useTemplateProjects()
+  /** Every board that a route can be on: project templates are in no list of projects. */
+  const boards = useMemo(() => [...projects, ...templateProjects], [projects, templateProjects])
   const projectsRef = useRef(projects)
   useEffect(() => {
     projectsRef.current = projects
@@ -563,7 +599,7 @@ function KomaShell({
     let next = rawNav
     if (next.route.kind === "project" && next.route.subproject) {
       const currentRoute = next.route
-      const proj = projects.find((p) => p.uid === currentRoute.projectUid)
+      const proj = boards.find((p) => p.uid === currentRoute.projectUid)
       if (
         proj &&
         currentRoute.subproject &&
@@ -577,14 +613,14 @@ function KomaShell({
         if (!subId || subId.toLowerCase() === "none") {
           continue
         }
-        const proj = projects.find((p) => p.uid === uid)
+        const proj = boards.find((p) => p.uid === uid)
         if (proj && !findActiveSubproject(proj.config, subId)) {
           next = clearDeletedSubproject(next, proj.uid, subId)
         }
       }
     }
     return next
-  }, [rawNav, projectsLoaded, projects])
+  }, [rawNav, projectsLoaded, boards])
   const reorderProjects = useReorderProjects()
   // The sidebar and the Projects page follow the chosen sort, with pinned projects on top;
   // pickers and search keep the manual order.
@@ -979,7 +1015,18 @@ function KomaShell({
       releases: allReleases,
     })
   }, [allReleases, appMeta, initialLastRun, settings])
-  const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const { data: everyProjectTask = [] } = useTasks({ include_archived: true })
+  const routeProjectUid =
+    nav.route.kind === "project" || nav.route.kind === "project-settings"
+      ? nav.route.projectUid
+      : null
+  const openTemplate = templateProjects.find((template) => template.uid === routeProjectUid)
+  const { data: openTemplateTasks = NO_TASKS } = useTasks(
+    { project_uid: openTemplate?.uid, include_archived: true },
+    Boolean(openTemplate),
+  )
+  // On a template's board, links, mentions and shortcuts only know the template's own tasks.
+  const allTasks = openTemplate ? openTemplateTasks : everyProjectTask
   const allTasksRef = useRef(allTasks)
   useEffect(() => {
     allTasksRef.current = allTasks
@@ -1033,14 +1080,14 @@ function KomaShell({
     }
     const { projectUid, subproject } = nav.route
     if (subproject) {
-      const proj = projects.find((candidate) => candidate.uid === projectUid)
+      const proj = boards.find((candidate) => candidate.uid === projectUid)
       const matched = findActiveSubproject(proj?.config, subproject)
       if (matched) {
         return matched.id
       }
     }
     return activeSubprojectForNewTask(nav.subprojectByProject?.[projectUid])
-  }, [nav.route, nav.subprojectByProject, projects])
+  }, [nav.route, nav.subprojectByProject, boards])
 
   const openNewTaskWithStatus = useCallback(
     (statusOverride: string | null, typeOverride?: string) => {
@@ -1074,7 +1121,7 @@ function KomaShell({
   const newTaskLauncher = useMemo(
     () => {
       const inheritedForRecord = (record: TaskRecord) => {
-        const project = projects.find((candidate) => candidate.uid === record.project_uid)
+        const project = boards.find((candidate) => candidate.uid === record.project_uid)
         const routeProjectUid = nav.route.kind === "project" ? nav.route.projectUid : null
         return {
           project,
@@ -1118,7 +1165,7 @@ function KomaShell({
           }))
         },
         openCheckFollowUp: (request: CheckFollowUpRequest) => {
-          const project = projects.find((candidate) => candidate.uid === request.projectUid)
+          const project = boards.find((candidate) => candidate.uid === request.projectUid)
           const wanted = new Set(request.taskIds.map((id) => id.toLowerCase()))
           const records = allTasks.filter(
             (record) =>
@@ -1143,7 +1190,7 @@ function KomaShell({
         },
       }
     },
-    [allTasks, projects, followUpTemplateSetting, nav.route, currentRouteSubproject],
+    [allTasks, boards, followUpTemplateSetting, nav.route, currentRouteSubproject],
   )
 
   const focusSearch = useCallback(() => {
@@ -1208,6 +1255,10 @@ function KomaShell({
     }
   }, [nav.route])
 
+  const templateUids = useMemo(
+    () => templateProjects.map((template) => template.uid),
+    [templateProjects],
+  )
   const openProjectTab = useCallback(
     (tab: ProjectViewTab) => {
       setNav((prev) => {
@@ -1225,10 +1276,13 @@ function KomaShell({
           prev.route.kind === "project" && prev.route.projectUid === targetUid
             ? prev
             : selectProjectRoute(prev, targetUid)
-        return selectProjectView(next, tab)
+        return selectProjectView(
+          next,
+          tab === "changelog" && templateUids.includes(targetUid) ? "board" : tab,
+        )
       })
     },
-    [setNav, visibleArrangedProjects],
+    [setNav, visibleArrangedProjects, templateUids],
   )
 
   const openProjectAtSlot = useCallback(
@@ -1243,7 +1297,7 @@ function KomaShell({
   )
 
   const shortcutHandlers = useMemo<ShortcutHandlers>(() => {
-    const projectByUid = new Map(projects.map((p) => [p.uid, p]))
+    const projectByUid = new Map(boards.map((p) => [p.uid, p]))
     const currentCard = () => getActiveTaskTarget(allTasks)
 
     return {
@@ -1338,7 +1392,7 @@ function KomaShell({
     openNewTask,
     openProjectAtSlot,
     openProjectTab,
-    projects,
+    boards,
     pushToast,
     setNav,
     updateTask,
@@ -1476,7 +1530,7 @@ function KomaShell({
         : route.kind
   const selectedProject =
     route.kind === "project"
-      ? projects.find((proj) => proj.uid === route.projectUid) ?? null
+      ? boards.find((proj) => proj.uid === route.projectUid) ?? null
       : null
 
   const { data: selectedProjectTasks = [] } = useTasks(
@@ -1509,13 +1563,17 @@ function KomaShell({
 
   const settingsProject =
     route.kind === "project-settings"
-      ? projects.find((proj) => proj.uid === route.projectUid) ?? null
+      ? boards.find((proj) => proj.uid === route.projectUid) ?? null
       : null
 
   const projectHeaderLabel = selectedProject
-    ? activeSubproject
-      ? `${selectedProject.name} / ${activeSubproject.name}`
-      : selectedProject.name
+    ? [
+        selectedProject.config.is_template ? strings.views.templatesTitle : null,
+        selectedProject.name,
+        activeSubproject?.name,
+      ]
+        .filter(Boolean)
+        .join(" / ")
     : null
 
   const contextTitle =
@@ -1748,7 +1806,7 @@ function KomaShell({
   }, [handleNotificationTarget, recordMissed])
 
   return (
-    <TaskHoverProvider tasks={allTasks} projects={projects}>
+    <TaskHoverProvider tasks={allTasks} projects={boards}>
       <UpdaterContext value={updaterContextValue}>
       <DoneGateHost />
       <CliHealthNotice />
@@ -1768,7 +1826,10 @@ function KomaShell({
               ? {
                   label: projectHeaderLabel ?? selectedProject.name,
                   accentColor: getProjectColor(selectedProject.config),
-                  tabs: PROJECT_VIEW_TABS.map((tab) => ({
+                  tabs: PROJECT_VIEW_TABS.filter(
+                    // A template has no versions.
+                    (tab) => tab !== "changelog" || !selectedProject.config.is_template,
+                  ).map((tab) => ({
                     id: tab,
                     label: projectTabLabel(tab),
                     badge:
@@ -1877,6 +1938,9 @@ function KomaShell({
             onDeleteSubproject={(project, subproject) =>
               setDeleteSubprojectTarget({ project, subproject })
             }
+            onAddTemplateTasks={(project) => setTemplateDialog({ kind: "add", project })}
+            onSaveAsTemplate={(project) => setTemplateDialog({ kind: "save", project })}
+            isTemplateOpen={openTemplate !== undefined}
           />
 
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-tl-xl border-t border-l border-line koma-content">
@@ -1906,6 +1970,7 @@ function KomaShell({
                   onOpenProjectSettings={(uid) =>
                     setNav((prev) => selectProjectSettingsRoute(prev, uid))
                   }
+                  onNewProjectFrom={(uid) => setNav((prev) => newFromTemplateRoute(prev, uid))}
                   subprojectFilter={nav.subprojectByProject?.[selectedProject.uid] ?? null}
                   onSubprojectFilterChange={(subId) =>
                     setNav((prev) => setSubprojectFilter(prev, selectedProject.uid, subId))
@@ -1914,9 +1979,23 @@ function KomaShell({
               ) : route.kind === "templates" ? (
                 <TemplatesView
                   key={
-                    route.syncedTemplateId ?? route.checkTemplateId ?? route.shareTask?.taskId ?? "templates"
+                    route.projectTemplateUid ??
+                    route.syncedTemplateId ??
+                    route.checkTemplateId ??
+                    route.shareTask?.taskId ??
+                    "templates"
                   }
                   projects={projects}
+                  initialProjectTemplateUid={route.projectTemplateUid}
+                  onOpenBoard={(uid) => setNav((prev) => selectProjectRoute(prev, uid))}
+                  onOpenProjectSettings={(uid) =>
+                    setNav((prev) => selectProjectSettingsRoute(prev, uid))
+                  }
+                  onNewProjectFrom={(uid) => setNav((prev) => newFromTemplateRoute(prev, uid))}
+                  onSaveAsTemplate={(project) => setTemplateDialog({ kind: "save", project })}
+                  onProjectTemplateDeleted={(uid) =>
+                    setNavState((prev) => forgetProjectTemplate(prev, uid))
+                  }
                   initialCheckTemplateId={route.checkTemplateId}
                   initialSyncedTemplateId={route.syncedTemplateId}
                   shareTask={route.shareTask}
@@ -1931,6 +2010,8 @@ function KomaShell({
                 />
               ) : route.kind === "projects" ? (
                 <ProjectsView
+                  key={route.fromTemplate ?? "projects"}
+                  fromTemplate={route.fromTemplate}
                   projects={arrangedProjects}
                   pinnedProjectUids={pinnedProjectUids}
                   projectSort={projectSort}
@@ -1955,7 +2036,13 @@ function KomaShell({
                 <ProjectSettingsView
                   project={settingsProject}
                   section={route.section}
-                  onBack={() => setNav((prev) => selectTopLevelRoute(prev, "projects"))}
+                  onBack={() =>
+                    setNav((prev) =>
+                      settingsProject?.config.is_template
+                        ? selectProjectTemplateRoute(prev, settingsProject.uid)
+                        : selectTopLevelRoute(prev, "projects"),
+                    )
+                  }
                   onSetSubprojectArchived={(project, subproject, archived) =>
                     handleSetSubprojectArchived(
                       project.uid,
@@ -1986,7 +2073,7 @@ function KomaShell({
             <CommandPalette
               key={paletteSession}
               projects={visibleProjects}
-              allTasks={allTasks}
+              allTasks={everyProjectTask}
               newTaskShortcut={resolvedKeybinds["new-task"] || resolvedKeybinds["new-task-quick"]}
               onClose={() => setPaletteSession(null)}
               onNewTask={openNewTask}
@@ -2008,7 +2095,7 @@ function KomaShell({
           {modalSession !== null ? (
             <NewTaskModal
               key={modalSession.id}
-              projects={visibleProjects}
+              projects={openTemplate ? [openTemplate] : visibleProjects}
               statusOverride={modalSession.statusOverride}
               typeOverride={modalSession.typeOverride}
               initialParent={modalSession.parent ?? null}
@@ -2049,7 +2136,7 @@ function KomaShell({
 
         <CardQuickActionHost
           popover={cardPopover}
-          projects={projects}
+          projects={boards}
           onClose={() => setCardPopover(null)}
         />
 
@@ -2104,6 +2191,30 @@ function KomaShell({
         )}
 
         <AnimatePresence>
+          {templateDialog?.kind === "add" ? (
+            <AddTemplateTasksDialog
+              key={`add:${templateDialog.project.uid}`}
+              project={templateDialog.project}
+              onClose={() => setTemplateDialog(null)}
+              onOpenTemplates={() => {
+                setTemplateDialog(null)
+                setNav((prev) => selectTopLevelRoute(prev, "templates"))
+              }}
+            />
+          ) : templateDialog ? (
+            <SaveAsTemplateDialog
+              key={`save:${templateDialog.project.uid}`}
+              project={templateDialog.project}
+              onClose={() => setTemplateDialog(null)}
+              onSaved={(template) => {
+                setTemplateDialog(null)
+                setNav((prev) => selectProjectTemplateRoute(prev, template.uid))
+              }}
+            />
+          ) : null}
+        </AnimatePresence>
+
+        <AnimatePresence>
           {deleteSubprojectTarget ? (
             <DeleteSubprojectDialog
               key={`delete-sub:${deleteSubprojectTarget.project.uid}:${deleteSubprojectTarget.subproject.id}`}
@@ -2138,7 +2249,7 @@ function KomaShell({
               isCovered={modalSession !== null}
               taskId={drawerTarget.idOrAlias}
               projectUid={drawerTarget.projectUid}
-              projects={projects}
+              projects={boards}
               allTasks={allTasks}
               onClose={() => setDrawerTarget(null)}
               onOpenTask={handleOpenTaskById}

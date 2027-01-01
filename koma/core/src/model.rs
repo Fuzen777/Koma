@@ -615,6 +615,11 @@ pub struct ProjectConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub overrides: Option<ProjectOverrides>,
+    /// A project template: a board that new projects are copied from, kept out of every listing of
+    /// projects and tasks (see `project_templates`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub is_template: bool,
 }
 
 /// Named hues of the shared app palette a project color may use (besides a `#rrggbb` hex).
@@ -671,6 +676,7 @@ impl ProjectConfig {
             agent_notes: None,
             skip_global_agent_notes: false,
             overrides: None,
+            is_template: false,
         };
         config.validate()?;
         Ok(config)
@@ -1136,6 +1142,10 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub notes: Option<String>,
+    /// The project template's task this one was copied from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_template: Option<crate::project_templates::TemplateOrigin>,
     /// Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
@@ -1204,6 +1214,7 @@ impl Default for Task {
             subproject: None,
             synced: None,
             notes: None,
+            from_template: None,
             not_duplicates: Vec::new(),
             created_version: None,
             done_version: None,

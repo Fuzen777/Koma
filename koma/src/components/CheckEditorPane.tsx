@@ -10,7 +10,7 @@ import {
   hasStructuredItems,
   normalizeCheckSections,
 } from "../checkStructure"
-import { useCheckMutation, useCheckTemplates, useTasks } from "../queries"
+import { useCheckMutation, useCheckTemplates, useLinkableTasks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { CheckItemsView } from "./CheckDetailsBody"
@@ -108,7 +108,7 @@ function CheckForm({
   onCancel,
 }: CheckEditorPaneProps) {
   const mutation = useCheckMutation()
-  const { data: tasks = [] } = useTasks({ include_archived: true })
+  const { data: tasks = [] } = useLinkableTasks(projectUid)
   const { pushToast } = useToast()
   const isLegacy = mode === "edit" && Boolean(check && !hasStructuredItems(check.sections))
   const [title, setTitle] = useState(check?.title ?? "")

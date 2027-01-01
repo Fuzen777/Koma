@@ -314,10 +314,15 @@ pub async fn init_project(
     root_path: String,
     name: String,
     prefix: String,
+    template_uid: Option<String>,
 ) -> Result<ProjectSummary, CommandError> {
-    let summary = state
-        .engine
-        .init_project(&PathBuf::from(root_path), &name, &prefix)?;
+    let root = PathBuf::from(root_path);
+    let summary = match template_uid {
+        Some(uid) => state
+            .engine
+            .init_project_from_template(&root, &name, &prefix, &uid)?,
+        None => state.engine.init_project(&root, &name, &prefix)?,
+    };
     state.refresh_watches();
     crate::tray::refresh_tray_status(&app);
     Ok(summary)
@@ -1280,6 +1285,63 @@ pub async fn delete_check_template(
     state
         .engine
         .delete_check_template(project_uid.as_deref(), &template_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn list_template_projects(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, CommandError> {
+    state.engine.list_template_projects().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn create_template_project(
+    state: State<'_, AppState>,
+    name: String,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .create_template_project(&name)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_as_template_project(
+    state: State<'_, AppState>,
+    project_uid: String,
+    name: String,
+    task_ids: Vec<String>,
+) -> Result<ProjectSummary, CommandError> {
+    state
+        .engine
+        .save_as_template_project(&project_uid, &name, &task_ids)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn add_template_tasks(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    template_uid: String,
+    project_uid: String,
+    task_ids: Vec<String>,
+) -> Result<Vec<String>, CommandError> {
+    let added = state
+        .engine
+        .add_template_tasks(&template_uid, &project_uid, &task_ids)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(added)
+}
+
+#[tauri::command]
+pub async fn delete_template_project(
+    state: State<'_, AppState>,
+    template_uid: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .delete_template_project(&template_uid)
         .map_err(Into::into)
 }
 

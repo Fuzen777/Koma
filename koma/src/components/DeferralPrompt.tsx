@@ -4,7 +4,7 @@ import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { onTaskParked } from "../deferral"
-import { useAddDeferralNote, useSettings, useTasks } from "../queries"
+import { useAddDeferralNote, useSettings, useLinkableTasks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { TaskId } from "./TaskReference"
@@ -49,7 +49,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
   const [whyDeferred, setWhyDeferred] = useState("")
   const [trigger, setTrigger] = useState("")
   const { data: settings } = useSettings()
-  const { data: tasks = [] } = useTasks({ include_archived: true })
+  const { data: tasks = [] } = useLinkableTasks(record.project_uid)
   const addDeferralNote = useAddDeferralNote()
   const { pushToast } = useToast()
   const hasValue = whyDeferred.trim().length > 0 || trigger.trim().length > 0

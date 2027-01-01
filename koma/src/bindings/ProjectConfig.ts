@@ -73,4 +73,9 @@ skip_global_agent_notes?: boolean,
  * How this project follows the global configuration (KOMA-061). Absent until the project is
  * reviewed; then `statuses`, `types` and `labels` above are a generated snapshot.
  */
-overrides?: ProjectOverrides, };
+overrides?: ProjectOverrides, 
+/**
+ * A project template: a board that new projects are copied from, kept out of every listing of
+ * projects and tasks (see `project_templates`).
+ */
+is_template?: boolean, };

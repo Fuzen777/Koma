@@ -18,7 +18,7 @@ import {
 import {
   useCreateTask,
   useSettings,
-  useTasks,
+  useLinkableTasks,
   useUpdateProjectConfig,
   useUpdateTask,
 } from "../queries"
@@ -51,7 +51,7 @@ export function ConcernsView({
   const updateTask = useUpdateTask()
   const updateConfig = useUpdateProjectConfig()
   const { data: settings } = useSettings()
-  const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const { data: allTasks = [] } = useLinkableTasks(project.uid)
   const { pushToast } = useToast()
   const config = project.config
   const typeReady = hasConcernType(config)

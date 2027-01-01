@@ -14,7 +14,7 @@ import {
   type OtherOutstandingChecks,
 } from "../checkRunActions"
 import { useNewTaskLauncher } from "../newTaskLauncher"
-import { useCheckMutation, useProjects, useSettings, useTasks, useUpdateTask } from "../queries"
+import { useCheckMutation, useBoards, useSettings, useLinkableTasks, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
@@ -95,10 +95,10 @@ export function CheckRunForm({
   const mutation = useCheckMutation()
   const updateTask = useUpdateTask()
   const { data: settings } = useSettings()
-  const { data: projects = [] } = useProjects()
-  const { data: tasks = [] } = useTasks({ include_archived: true })
+  const boards = useBoards()
+  const { data: tasks = [] } = useLinkableTasks(projectUid)
   const { pushToast } = useToast()
-  const config = projects.find((project) => project.uid === projectUid)?.config
+  const config = boards.find((project) => project.uid === projectUid)?.config
   const author = settings?.comment_author_name ?? ""
   const result = controlledResult ?? internalResult
   const setResult = onResultChange ?? setInternalResult

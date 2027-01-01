@@ -119,7 +119,11 @@ import {
   standInGetSettings,
   standInGetTask,
   standInGetTaskDetail,
+  standInAddTemplateTasks,
+  standInCreateTemplateProject,
   standInInitProject,
+  standInListTemplateProjects,
+  standInSaveAsTemplateProject,
   standInListProjects,
   standInListTasks,
   standInCheckTemplateUsage,
@@ -319,11 +323,61 @@ export async function initProject(
   rootPath: string,
   name: string,
   prefix: string,
+  /** Project template the new project starts as a copy of. */
+  templateUid: string | null = null,
 ): Promise<ProjectSummary> {
   if (!isTauri()) {
-    return standInInitProject(rootPath, name, prefix)
+    return standInInitProject(rootPath, name, prefix, templateUid)
   }
-  return invoke<ProjectSummary>("init_project", { rootPath, name, prefix })
+  return invoke<ProjectSummary>("init_project", { rootPath, name, prefix, templateUid })
+}
+
+/** Project templates: boards that new projects are copied from, in no other listing. */
+export async function listTemplateProjects(): Promise<ProjectSummary[]> {
+  if (!isTauri()) {
+    return standInListTemplateProjects()
+  }
+  return invoke<ProjectSummary[]>("list_template_projects")
+}
+
+export async function createTemplateProject(name: string): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInCreateTemplateProject(name)
+  }
+  return invoke<ProjectSummary>("create_template_project", { name })
+}
+
+/** Makes a template from a project's settings and the tasks named in `taskIds`. */
+export async function saveAsTemplateProject(
+  projectUid: string,
+  name: string,
+  taskIds: string[],
+): Promise<ProjectSummary> {
+  if (!isTauri()) {
+    return standInSaveAsTemplateProject(projectUid, name, taskIds)
+  }
+  return invoke<ProjectSummary>("save_as_template_project", { projectUid, name, taskIds })
+}
+
+/** Copies tasks of a template into a project. Returns the IDs of the copies. */
+export async function addTemplateTasks(
+  templateUid: string,
+  projectUid: string,
+  taskIds: string[],
+): Promise<string[]> {
+  if (!isTauri()) {
+    return standInAddTemplateTasks(templateUid, projectUid, taskIds)
+  }
+  return invoke<string[]>("add_template_tasks", { templateUid, projectUid, taskIds })
+}
+
+/** Deletes a template with its tasks and files. Projects made from it keep everything. */
+export async function deleteTemplateProject(templateUid: string): Promise<void> {
+  if (!isTauri()) {
+    standInRemoveProject(templateUid)
+    return
+  }
+  await invoke<void>("delete_template_project", { templateUid })
 }
 
 export async function addWatchedRoot(rootPath: string): Promise<ProjectSummary[]> {

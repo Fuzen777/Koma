@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useTasks } from "../queries"
+import { useLinkableTasks } from "../queries"
 import { strings } from "../strings"
 import { MarkdownEditor } from "./MarkdownEditor"
 
@@ -23,7 +23,7 @@ export function AgentNotesEditor({
   /** The project the notes belong to, whose tasks `@` then suggests. */
   projectUid?: string | null
 }) {
-  const { data: tasks = [] } = useTasks({ include_archived: true }, projectUid !== null)
+  const { data: tasks = [] } = useLinkableTasks(projectUid, projectUid !== null)
   const [draft, setDraft] = useState(value)
   const [syncedValue, setSyncedValue] = useState(value)
   if (syncedValue !== value) {

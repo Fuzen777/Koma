@@ -59,6 +59,8 @@ interface ProjectsViewProps {
   onReorderProjects: (activeUid: string, overUid: string) => void
   onSetArchived: (project: ProjectSummary, archived: boolean) => void
   onOpenGlobal: () => void
+  /** Opens Add Project on this project template. */
+  fromTemplate?: string
   pinnedProjectUids: ReadonlyArray<string>
   projectSort: ProjectSort
   excludePinnedFromSort: boolean
@@ -440,6 +442,7 @@ export function ProjectsView({
   onReorderProjects,
   onSetArchived,
   onOpenGlobal,
+  fromTemplate,
   pinnedProjectUids,
   projectSort,
   excludePinnedFromSort,
@@ -535,6 +538,7 @@ export function ProjectsView({
         <p className="mt-1 text-sm text-fg-secondary">{strings.projectsPage.subtitle}</p>
       </div>
       <ProjectSourceActions
+          fromTemplate={fromTemplate}
           showWatchedFolder={false}
           onOpenSmartRelink={() => setRelinkModalOpen(true)}
           leading={

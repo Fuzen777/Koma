@@ -111,7 +111,7 @@ impl Engine {
         if !upgrade_settings(&mut settings) {
             return Ok(());
         }
-        for stored in self.db.list_projects()? {
+        for stored in self.db.list_projects_and_templates()? {
             let mut config = stored.config.clone();
             if upgrade_project_config(&mut config) {
                 self.update_project_config(&stored.uid, config)?;
@@ -119,7 +119,7 @@ impl Engine {
         }
         // Tasks in a retired parked status move to Parked, keeping the reason as a label.
         for (old_status, reason) in RETIRED_STATUSES {
-            let parked = self.list_tasks(TaskFilter {
+            let parked = self.list_tasks_and_template_tasks(&TaskFilter {
                 status: Some((*old_status).to_string()),
                 include_archived: Some(true),
                 ..Default::default()
@@ -137,7 +137,7 @@ impl Engine {
             }
         }
         for (old_label, new_label) in RETIRED_LABELS {
-            let labelled = self.list_tasks(TaskFilter {
+            let labelled = self.list_tasks_and_template_tasks(&TaskFilter {
                 label: Some((*old_label).to_string()),
                 include_archived: Some(true),
                 ..Default::default()
@@ -331,7 +331,7 @@ impl Engine {
     /// Refreshes the generated taxonomy snapshot of every following project in SQLite.
     fn refresh_following_projects(&self) -> KomaResult<()> {
         let settings = self.db.load_settings()?;
-        for stored in self.db.list_projects()? {
+        for stored in self.db.list_projects_and_templates()? {
             let state = inheritance_state(
                 &stored.config,
                 &settings.global_taxonomy,
@@ -379,7 +379,19 @@ impl Engine {
         name: &str,
         prefix: &str,
     ) -> KomaResult<ProjectSummary> {
+        self.init_project_with(root_path, ProjectConfig::default_for(name, prefix)?, true)
+    }
+
+    /// Registers a new project that starts from `config`. Without `import_legacy`, a folder that
+    /// already has Koma tasks is refused instead of imported.
+    pub(crate) fn init_project_with(
+        &self,
+        root_path: &Path,
+        config: ProjectConfig,
+        import_legacy: bool,
+    ) -> KomaResult<ProjectSummary> {
         self.check_sandbox(root_path)?;
+        self.refuse_template_prefix(&config.prefix)?;
         let _guard = self.lock_io()?;
         fs::create_dir_all(root_path)?;
         let canonical_root = canonicalize_root(root_path);
@@ -410,14 +422,20 @@ impl Engine {
         // If the selected folder still has an unimported legacy `.tasks/project.json`, import it
         // seamlessly while honoring any custom name/prefix override if the legacy config fails.
         let tasks_dir = canonical_root.join(TASKS_DIR_NAME);
-        if project_config_path(&tasks_dir).is_file()
-            && let Ok(imported) =
+        if project_config_path(&tasks_dir).is_file() {
+            if !import_legacy {
+                return Err(KomaError::Conflict(
+                    "This folder already has Koma tasks, so it can't start from a template. Add it without one, then use Add Template Tasks on it."
+                        .to_string(),
+                ));
+            }
+            if let Ok(imported) =
                 self.import_or_register_legacy_project_folder(&canonical_root, false)
-        {
-            return self.build_project_summary(&imported);
+            {
+                return self.build_project_summary(&imported);
+            }
         }
 
-        let config = ProjectConfig::default_for(name, prefix)?;
         let uid = crate::tracker::read_project_tracker(&canonical_root)
             .map(|t| t.uid)
             .unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -966,6 +984,10 @@ impl Engine {
 
         let mut stored = self.require_project(project_uid)?;
         let previous_config = stored.config.clone();
+        new_config.is_template = previous_config.is_template;
+        if !new_config.is_template && new_config.prefix != previous_config.prefix {
+            self.refuse_template_prefix(&new_config.prefix)?;
+        }
         // Preserve monotonic next_id >= highest already issued.
         if new_config.next_id < stored.next_id {
             new_config.next_id = stored.next_id;
@@ -1523,9 +1545,13 @@ impl Engine {
         explicit_selector: Option<&str>,
     ) -> KomaResult<StoredProject> {
         if let Some(selector) = explicit_selector {
-            let stored = self.db.find_project(selector)?.ok_or_else(|| {
-                KomaError::ProjectNotFound(format!("No project matching '{selector}'"))
-            })?;
+            let stored = self
+                .db
+                .find_project(selector)?
+                .filter(|project| !project.config.is_template)
+                .ok_or_else(|| {
+                    KomaError::ProjectNotFound(format!("No project matching '{selector}'"))
+                })?;
             return Ok(self.hydrate_local_project_path(stored));
         }
 
@@ -1830,6 +1856,7 @@ impl Engine {
             subproject,
             synced: None,
             notes: None,
+            from_template: None,
             files: Vec::new(),
             github: None,
             github_comments: Vec::new(),
@@ -1927,14 +1954,14 @@ impl Engine {
 
         let mut mentions = Vec::new();
         for mention_id in mention_ids {
-            if let Ok(Some(target)) = self.db.find_task_by_id_or_alias(&mention_id, None) {
+            if let Ok(Some(target)) = self.find_linked_task(&mention_id, &record.project_uid) {
                 mentions.push(self.build_preview(&target)?);
             }
         }
 
         let mut blockers = Vec::new();
         for blocker_id in &record.task.blocked_by {
-            if let Ok(Some(target)) = self.db.find_task_by_id_or_alias(blocker_id, None) {
+            if let Ok(Some(target)) = self.find_linked_task(blocker_id, &record.project_uid) {
                 blockers.push(self.build_preview(&target)?);
             }
         }
@@ -1967,6 +1994,18 @@ impl Engine {
             checks,
             files,
         })
+    }
+
+    /// Tasks matching `filter` in every project and every project template.
+    fn list_tasks_and_template_tasks(&self, filter: &TaskFilter) -> KomaResult<Vec<TaskRecord>> {
+        let mut found = self.list_tasks(filter.clone())?;
+        for template in self.db.list_template_projects()? {
+            found.extend(self.list_tasks(TaskFilter {
+                project_uid: Some(template.uid),
+                ..filter.clone()
+            })?);
+        }
+        Ok(found)
     }
 
     /// Queries tasks matching `filter` using SQLite and FTS5.
@@ -2061,7 +2100,7 @@ impl Engine {
             if is_ongoing(&row.task) {
                 continue;
             }
-            if !self.has_unresolved_blocker(&row.task)? {
+            if !self.has_unresolved_blocker(&row)? {
                 ready.push(row.into_record());
             }
         }
@@ -2470,6 +2509,11 @@ impl Engine {
             .ok_or_else(|| KomaError::NotFound(format!("Task '{}' not found", input.task_id)))?;
         let source_project = self.require_project(&row.project_uid)?;
         let target_project = self.require_project(&input.target_project_uid)?;
+        if target_project.config.is_template {
+            return Err(KomaError::Validation(
+                "A task can't be moved into a project template".to_string(),
+            ));
+        }
 
         if source_project.uid == target_project.uid {
             return Err(KomaError::Validation(
@@ -2716,7 +2760,7 @@ impl Engine {
         Ok(resolve_template_for_type(config, &settings, type_id).map(|template| template.id))
     }
 
-    fn resolve_template(
+    pub(crate) fn resolve_template(
         &self,
         config: &ProjectConfig,
         template_id: Option<&str>,
@@ -2804,9 +2848,18 @@ impl Engine {
         Ok(rewritten)
     }
 
-    fn has_unresolved_blocker(&self, task: &Task) -> KomaResult<bool> {
-        for blocker_id in &task.blocked_by {
-            if let Some(blocker) = self.db.find_task_by_id_or_alias(blocker_id, None)?
+    /// The task that one in `project_uid` links to or mentions: in any project or, from a project
+    /// template, in that template first.
+    fn find_linked_task(&self, id: &str, project_uid: &str) -> KomaResult<Option<StoredTask>> {
+        match self.db.find_task_by_id_or_alias(id, None)? {
+            Some(found) => Ok(Some(found)),
+            None => self.db.find_task_by_id_or_alias(id, Some(project_uid)),
+        }
+    }
+
+    fn has_unresolved_blocker(&self, row: &StoredTask) -> KomaResult<bool> {
+        for blocker_id in &row.task.blocked_by {
+            if let Some(blocker) = self.find_linked_task(blocker_id, &row.project_uid)?
                 && !matches!(
                     blocker.status_group,
                     StatusGroup::Done | StatusGroup::Parked
@@ -2824,7 +2877,7 @@ impl Engine {
     }
 
     fn build_preview(&self, row: &StoredTask) -> KomaResult<TaskPreview> {
-        let is_blocked = self.has_unresolved_blocker(&row.task)?;
+        let is_blocked = self.has_unresolved_blocker(row)?;
         let excerpt: String = row
             .task
             .description
@@ -2912,7 +2965,7 @@ impl Engine {
             if !is_concern && !is_ongoing(&row.task) {
                 let is_actionable =
                     matches!(row.status_group, StatusGroup::Triage | StatusGroup::Pending)
-                        && !self.has_unresolved_blocker(&row.task)?;
+                        && !self.has_unresolved_blocker(row)?;
                 let is_agent_ready = is_actionable
                     && row
                         .task
@@ -3123,7 +3176,7 @@ pub(crate) fn resolve_status_def(
         })
 }
 
-fn map_status_for_target(
+pub(crate) fn map_status_for_target(
     target: &ProjectConfig,
     source_status_id: &str,
     source_group: StatusGroup,

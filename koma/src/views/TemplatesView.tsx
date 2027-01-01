@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { AnimatePresence } from "motion/react"
 import {
   Copy,
   FileText,
@@ -26,6 +27,8 @@ import { ContextMenu } from "../components/ContextMenu"
 import { LabelIcon } from "../components/LabelIcon"
 import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
+import { ProjectTemplateCard } from "../components/ProjectTemplateCard"
+import { NewProjectTemplateDialog } from "../components/ProjectTemplateDialogs"
 import { PrioritySlider } from "../components/PrioritySlider"
 import { SyncedTemplateEditorCard } from "../components/SyncedTemplateEditorCard"
 import { clampPriority } from "../draftState"
@@ -38,6 +41,8 @@ import {
   useSaveSettings,
   useSettings,
   useTasks,
+  useTemplateProjects,
+  useTemplateProjectTasks,
   useUpdateProjectConfig,
   useUpsertGlobalTemplate,
   useUpsertProjectTemplate,
@@ -51,7 +56,9 @@ import { moveItemById } from "../listOrder"
 import { moveTemplate } from "../templateOrder"
 import {
   loadFoldedSections,
+  loadLastTemplate,
   saveFoldedSections,
+  saveLastTemplate,
   type TemplateSectionId,
 } from "../templatesViewState"
 import { newTaskDefaults } from "../newTaskDefaults"
@@ -130,6 +137,13 @@ interface TemplatesViewProps {
   initialSyncedTemplateId?: string
   /** Starts a synced template from this task. */
   shareTask?: { taskId: string; projectUid: string }
+  /** Opens on this project template. */
+  initialProjectTemplateUid?: string
+  onOpenBoard: (projectUid: string) => void
+  onOpenProjectSettings: (projectUid: string) => void
+  onNewProjectFrom: (templateUid: string) => void
+  onSaveAsTemplate: (project: ProjectSummary) => void
+  onProjectTemplateDeleted: (templateUid: string) => void
 }
 
 /** A synced template being edited, with the task a new one starts from. */
@@ -625,13 +639,39 @@ export function TemplatesView({
   initialCheckTemplateId,
   initialSyncedTemplateId,
   shareTask,
+  initialProjectTemplateUid,
+  onOpenBoard,
+  onOpenProjectSettings,
+  onNewProjectFrom,
+  onSaveAsTemplate,
+  onProjectTemplateDeleted,
 }: TemplatesViewProps) {
   const { data: settings } = useSettings()
   const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const { data: templateProjects = [] } = useTemplateProjects()
+  const templateProjectTasks = useTemplateProjectTasks()
+  // The template last open, unless the page was opened on one.
+  const [last] = useState(() =>
+    initialCheckTemplateId || initialSyncedTemplateId || shareTask || initialProjectTemplateUid
+      ? null
+      : loadLastTemplate(),
+  )
+  const [projectTemplateUid, setProjectTemplateUid] = useState(
+    initialProjectTemplateUid ?? (last?.section === "projects" ? last.id : null),
+  )
+  const openProjectTemplate = templateProjects.find(
+    (template) => template.uid === projectTemplateUid,
+  )
+  const [isNamingTemplate, setIsNamingTemplate] = useState(false)
+  useEffect(() => {
+    if (projectTemplateUid) {
+      saveLastTemplate({ section: "projects", id: projectTemplateUid })
+    }
+  }, [projectTemplateUid])
   const syncedTemplates = settings?.synced_templates ?? []
   const [syncedSelection, setSyncedSelection] = useState<SelectedSyncedTemplate | null>(() => {
     const source = shareTask
-      ? allTasks.find(
+      ? [...allTasks, ...templateProjectTasks].find(
           (record) =>
             record.project_uid === shareTask.projectUid && record.task.id === shareTask.taskId,
         )
@@ -639,7 +679,10 @@ export function TemplatesView({
     if (source) {
       return { template: syncedTemplateFrom(source), source }
     }
-    const template = syncedTemplates.find((item) => item.id === initialSyncedTemplateId)
+    const template = syncedTemplates.find(
+      (item) =>
+        item.id === (initialSyncedTemplateId ?? (last?.section === "synced" ? last.id : undefined)),
+    )
     return template ? { template } : null
   })
   const updateProjectConfig = useUpdateProjectConfig()
@@ -648,7 +691,8 @@ export function TemplatesView({
 
   const { data: usage = {} } = useCheckTemplateUsage()
   const [checkSelection, setCheckSelection] = useState<SelectedCheckTemplate | null>(() => {
-    const isInitial = (template: CheckTemplate) => template.id === initialCheckTemplateId
+    const wantedId = initialCheckTemplateId ?? (last?.section === "checks" ? last.id : undefined)
+    const isInitial = (template: CheckTemplate) => template.id === wantedId
     const shared = settings?.check_templates?.find(isInitial)
     if (shared) {
       return { projectUid: null, template: shared }
@@ -664,9 +708,20 @@ export function TemplatesView({
     y: number
   } | null>(null)
   const [selectedProjectUid, setSelectedProjectUid] = useState<string>(
-    () => checkSelection?.projectUid ?? projects[0]?.uid ?? "",
+    () => checkSelection?.projectUid ?? last?.projectUid ?? projects[0]?.uid ?? "",
   )
   const [selection, setSelection] = useState<SelectedTarget | null>(() => {
+    if (last?.section === "tasks") {
+      const owner = projects.find((project) => project.uid === last.projectUid)
+      const template = (owner?.config.templates ?? settings?.global_templates)?.find(
+        (item) => item.id === last.id,
+      )
+      if (template) {
+        return owner
+          ? { scope: "project", projectUid: owner.uid, templateId: template.id, template }
+          : { scope: "global", templateId: template.id, template }
+      }
+    }
     const firstGlobal = settings?.global_templates[0]
     return firstGlobal
       ? { scope: "global", templateId: firstGlobal.id, template: firstGlobal }
@@ -680,17 +735,29 @@ export function TemplatesView({
   const globalCheckTemplates = settings?.check_templates ?? []
   const projectCheckTemplates = activeProject?.config.check_templates ?? []
 
+  const remember = (section: TemplateSectionId, id: string | null, projectUid?: string | null) => {
+    if (id) {
+      saveLastTemplate({ section, id, ...(projectUid ? { projectUid } : {}) })
+    }
+  }
+
   const selectCheckTemplate = (next: SelectedCheckTemplate) => {
+    remember("checks", next.template.id, next.projectUid)
+    setProjectTemplateUid(null)
     setSyncedSelection(null)
     setCheckSelection(next)
   }
 
   const selectSyncedTemplate = (next: SelectedSyncedTemplate) => {
+    remember("synced", next.template.id)
+    setProjectTemplateUid(null)
     setCheckSelection(null)
     setSyncedSelection(next)
   }
 
   const selectTaskTemplate = (next: SelectedTarget) => {
+    remember("tasks", next.templateId, next.scope === "project" ? next.projectUid : null)
+    setProjectTemplateUid(null)
     setCheckSelection(null)
     setSyncedSelection(null)
     setSelection(next)
@@ -935,7 +1002,9 @@ export function TemplatesView({
       </span>
     ) : null
   const isActiveCheck = (projectUid: string | null, template: CheckTemplate) =>
-    checkSelection?.projectUid === projectUid && checkSelection.template.id === template.id
+    !openProjectTemplate &&
+    checkSelection?.projectUid === projectUid &&
+    checkSelection.template.id === template.id
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-6">
@@ -967,6 +1036,7 @@ export function TemplatesView({
                 items: globalTemplates,
                 onReorder: handleReorderGlobal,
                 isActive: (template) =>
+                  !openProjectTemplate &&
                   !checkSelection &&
                   !syncedSelection &&
                   selection?.scope === "global" &&
@@ -980,6 +1050,7 @@ export function TemplatesView({
                     items: projectTemplates,
                     onReorder: handleReorderProject,
                     isActive: (template) =>
+                      !openProjectTemplate &&
                       !checkSelection &&
                       !syncedSelection &&
                   !syncedSelection &&
@@ -1011,7 +1082,8 @@ export function TemplatesView({
             renderGroup({
               items: syncedTemplates,
               onReorder: handleReorderSynced,
-              isActive: (template) => syncedSelection?.template.id === template.id,
+              isActive: (template) =>
+                !openProjectTemplate && syncedSelection?.template.id === template.id,
               onSelect: (template) => selectSyncedTemplate({ template }),
               trailing: (template) => (
                 <span className="text-xs text-fg-muted tabular-nums">
@@ -1047,15 +1119,62 @@ export function TemplatesView({
                 : null}
             </>,
           )}
+
+          {renderSection(
+            "projects",
+            templateProjects.length,
+            strings.projectTemplates.newTemplate,
+            templateProjects.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-fg-muted">
+                {strings.templatesView.noTemplatesInGroup}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {templateProjects.map((template) => (
+                  <ListRow
+                    key={template.uid}
+                    role="button"
+                    // In line with the rows above, which have a grip.
+                    className="pl-[calc(var(--fui-row-pad-x)+8px)]!"
+                    selected={openProjectTemplate?.uid === template.uid}
+                    title={template.name}
+                    meta={
+                      <span className="text-xs text-fg-muted tabular-nums">
+                        {strings.synced.taskCount(
+                          templateProjectTasks.filter((row) => row.project_uid === template.uid)
+                            .length,
+                        )}
+                      </span>
+                    }
+                    onClick={() => setProjectTemplateUid(template.uid)}
+                  />
+                ))}
+              </div>
+            ),
+          )}
         </aside>
 
-        {syncedSelection ? (
+        {openProjectTemplate ? (
+          <ProjectTemplateCard
+            key={openProjectTemplate.uid}
+            template={openProjectTemplate}
+            onOpenBoard={() => onOpenBoard(openProjectTemplate.uid)}
+            onOpenSettings={() => onOpenProjectSettings(openProjectTemplate.uid)}
+            onNewProject={() => onNewProjectFrom(openProjectTemplate.uid)}
+            onDeleted={() => {
+              setProjectTemplateUid(null)
+              onProjectTemplateDeleted(openProjectTemplate.uid)
+            }}
+          />
+        ) : syncedSelection ? (
           <SyncedTemplateEditorCard
             key={`synced:${syncedSelection.template.id || (syncedSelection.source?.internal_uid ?? "new")}`}
             template={syncedSelection.template}
             source={syncedSelection.source}
             projects={projects}
+            templates={templateProjects}
             allTasks={allTasks}
+            templateTasks={templateProjectTasks}
             onSaved={(template) => setSyncedSelection({ template })}
             onDeleted={() => setSyncedSelection(null)}
           />
@@ -1119,7 +1238,28 @@ export function TemplatesView({
           x={addMenu.x}
           y={addMenu.y}
           onClose={() => setAddMenu(null)}
-          groups={[
+          groups={addMenu.section === "projects" ? [
+            {
+              id: "project-template",
+              items: [
+                {
+                  id: "blank",
+                  label: strings.projectTemplates.newBlank,
+                  onSelect: () => setIsNamingTemplate(true),
+                },
+                {
+                  id: "from-project",
+                  label: strings.projectTemplates.fromProject,
+                  disabled: projects.length === 0,
+                  submenu: projects.map((project) => ({
+                    id: project.uid,
+                    label: project.name,
+                    onSelect: () => onSaveAsTemplate(project),
+                  })),
+                },
+              ],
+            },
+          ] : [
             {
               id: "scope",
               items: [
@@ -1146,6 +1286,18 @@ export function TemplatesView({
           ]}
         />
       ) : null}
+
+      <AnimatePresence>
+        {isNamingTemplate ? (
+          <NewProjectTemplateDialog
+            onClose={() => setIsNamingTemplate(false)}
+            onCreated={(template) => {
+              remember("projects", template.uid)
+              onOpenBoard(template.uid)
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { AlertTriangle, ArrowLeft, Link2 } from "lucide-react"
-import { Button } from "@fuzen/ui/react"
+import { Badge, Button } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import type { CustomBoardColumn } from "../bindings/CustomBoardColumn"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -64,7 +64,11 @@ export function ProjectSettingsView({
       size="sm"
     >
       <ArrowLeft className="size-3.5" aria-hidden="true" />
-      <span>{strings.projectsPage.backToProjects}</span>
+      <span>
+        {project?.config.is_template
+          ? strings.projectTemplates.backToTemplates
+          : strings.projectsPage.backToProjects}
+      </span>
     </Button>
   )
 
@@ -77,6 +81,7 @@ export function ProjectSettingsView({
     )
   }
 
+  const isTemplate = Boolean(project.config.is_template)
   const projectPrefs = boardViewPrefsOf(settings, project.uid)
   const ownLayout = settings?.board_views?.[project.uid]?.custom_layout ?? null
   const triageMode: "global" | "hide" | "show" =
@@ -190,11 +195,19 @@ export function ProjectSettingsView({
         <div className="flex items-center gap-2.5">
           <ProjectIcon config={project.config} projectUid={project.uid} className="size-5" />
           <h1 className="truncate text-xl font-semibold text-fg">{project.name}</h1>
-          <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
-            {project.prefix}
-          </span>
+          {isTemplate ? (
+            <Badge>{strings.projectTemplates.badge}</Badge>
+          ) : (
+            <span className="rounded bg-input px-1.5 py-0.5 font-mono text-xs text-fg-secondary">
+              {project.prefix}
+            </span>
+          )}
         </div>
-        <p className="text-sm text-fg-secondary">{strings.projectsPage.settingsSubtitle}</p>
+        <p className="text-sm text-fg-secondary">
+          {isTemplate
+            ? strings.projectTemplates.settingsSubtitle
+            : strings.projectsPage.settingsSubtitle}
+        </p>
       </div>
 
       <section className="rounded-xl border border-line bg-card p-5">
@@ -232,29 +245,31 @@ export function ProjectSettingsView({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
-        <h2 className="text-sm font-semibold text-fg">
-          {strings.notifications.projectWorkCompleteHeading}
-        </h2>
-        <div className="flex flex-col gap-1.5">
-          <SegmentedControl<"global" | "notify" | "mute">
-            label={strings.notifications.projectWorkCompleteLabel}
-            options={[
-              { value: "global", label: strings.notifications.projectWorkCompleteModes.global },
-              { value: "notify", label: strings.notifications.projectWorkCompleteModes.notify },
-              { value: "mute", label: strings.notifications.projectWorkCompleteModes.mute },
-            ]}
-            value={workCompleteMode}
-            onChange={saveWorkCompleteMode}
-          />
-          <p className="text-xs text-fg-muted">
-            {strings.notifications.projectWorkCompleteHint}{" "}
-            {strings.notifications.workCompleteGlobalDefaultSummary(
-              settings?.notify_work_complete ?? true,
-            )}
-          </p>
-        </div>
-      </section>
+      {isTemplate ? null : (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+          <h2 className="text-sm font-semibold text-fg">
+            {strings.notifications.projectWorkCompleteHeading}
+          </h2>
+          <div className="flex flex-col gap-1.5">
+            <SegmentedControl<"global" | "notify" | "mute">
+              label={strings.notifications.projectWorkCompleteLabel}
+              options={[
+                { value: "global", label: strings.notifications.projectWorkCompleteModes.global },
+                { value: "notify", label: strings.notifications.projectWorkCompleteModes.notify },
+                { value: "mute", label: strings.notifications.projectWorkCompleteModes.mute },
+              ]}
+              value={workCompleteMode}
+              onChange={saveWorkCompleteMode}
+            />
+            <p className="text-xs text-fg-muted">
+              {strings.notifications.projectWorkCompleteHint}{" "}
+              {strings.notifications.workCompleteGlobalDefaultSummary(
+                settings?.notify_work_complete ?? true,
+              )}
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
         <h2 className="text-sm font-semibold text-fg">{strings.customLayout.heading}</h2>
@@ -282,46 +297,48 @@ export function ProjectSettingsView({
         ) : null}
       </section>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
+      {isTemplate ? null : (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-fg">{strings.projectsPage.folderHeading}</h2>
+                {!project.path_exists ? (
+                  <span data-tone="warning" className="fui-badge">
+                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    <span>{strings.projectsPage.missingFolderBadge}</span>
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 truncate font-mono text-xs text-fg-secondary">{project.path}</p>
               {!project.path_exists ? (
-                <span data-tone="warning" className="fui-badge">
-                  <AlertTriangle className="size-3" aria-hidden="true" />
-                  <span>{strings.projectsPage.missingFolderBadge}</span>
-                </span>
+                <p className="mt-1 text-xs text-warning">{strings.projectsPage.missingFolderHint}</p>
               ) : null}
             </div>
-            <p className="mt-1 truncate font-mono text-xs text-fg-secondary">{project.path}</p>
-            {!project.path_exists ? (
-              <p className="mt-1 text-xs text-warning">{strings.projectsPage.missingFolderHint}</p>
-            ) : null}
+            <Button
+              disabled={relinkProjectPath.isPending}
+              onClick={() => void handleRelinkFolder()}
+              className="shrink-0"
+            >
+              <Link2 className="size-3.5" aria-hidden="true" />
+              <span>{strings.projectsPage.relinkFolder}</span>
+            </Button>
           </div>
-          <Button
-            disabled={relinkProjectPath.isPending}
-            onClick={() => void handleRelinkFolder()}
-            className="shrink-0"
-          >
-            <Link2 className="size-3.5" aria-hidden="true" />
-            <span>{strings.projectsPage.relinkFolder}</span>
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-          <p className="text-xs text-fg-muted">{strings.settings.unregisterNote}</p>
-          <Button
-            onClick={() => void handleUnregister()}
-            onBlur={() => setConfirmingUnregister(false)}
-            disabled={removeProject.isPending}
-            className="shrink-0" variant={confirmingUnregister ? "danger" : "secondary"}
-          >
-            {confirmingUnregister
-              ? strings.settings.confirmUnregister
-              : strings.settings.unregisterProject}
-          </Button>
-        </div>
-      </section>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+            <p className="text-xs text-fg-muted">{strings.settings.unregisterNote}</p>
+            <Button
+              onClick={() => void handleUnregister()}
+              onBlur={() => setConfirmingUnregister(false)}
+              disabled={removeProject.isPending}
+              className="shrink-0" variant={confirmingUnregister ? "danger" : "secondary"}
+            >
+              {confirmingUnregister
+                ? strings.settings.confirmUnregister
+                : strings.settings.unregisterProject}
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

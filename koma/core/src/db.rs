@@ -22,6 +22,10 @@ pub struct DbSyncState {
     pub last_mutation_at: Option<String>,
 }
 
+/// Starts the stored path of a project template, which has no folder of its own (see
+/// `project_templates`). Queries across projects leave those rows out by it.
+pub(crate) const TEMPLATE_PATH_PREFIX: &str = "koma-template:";
+
 /// Stored project row hydrated from SQLite `projects`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredProject {
@@ -290,6 +294,12 @@ impl Database {
         let mut conn = self.lock_conn()?;
         let config_json = serde_json::to_string(&project.config)?;
         let pinned_int = i32::from(project.is_pinned);
+        // Callers may hold a template with the folder it has on this PC.
+        let path = if project.config.is_template {
+            format!("{TEMPLATE_PATH_PREFIX}{}", project.uid)
+        } else {
+            project.path.clone()
+        };
         let tx = conn.transaction()?;
         struct ExistingProjectColumns {
             path: String,
@@ -321,7 +331,7 @@ impl Database {
             .optional()?;
 
         if let Some(prev) = existing
-            && prev.path == project.path
+            && prev.path == path
             && prev.name == project.name
             && prev.prefix == project.prefix
             && prev.next_id == project.next_id
@@ -352,7 +362,7 @@ impl Database {
                updated_at = excluded.updated_at",
             params![
                 project.uid,
-                project.path,
+                path,
                 project.name,
                 project.prefix,
                 project.next_id,
@@ -367,8 +377,22 @@ impl Database {
         Ok(())
     }
 
-    /// Lists all registered projects ordered alphabetically by name.
+    /// Lists all registered projects ordered alphabetically by name, without project templates.
     pub fn list_projects(&self) -> KomaResult<Vec<StoredProject>> {
+        let mut projects = self.list_projects_and_templates()?;
+        projects.retain(|project| !project.config.is_template);
+        Ok(projects)
+    }
+
+    /// Lists the project templates alone, ordered alphabetically by name.
+    pub fn list_template_projects(&self) -> KomaResult<Vec<StoredProject>> {
+        let mut projects = self.list_projects_and_templates()?;
+        projects.retain(|project| project.config.is_template);
+        Ok(projects)
+    }
+
+    /// Everything stored as a project, for changes that templates follow too.
+    pub fn list_projects_and_templates(&self) -> KomaResult<Vec<StoredProject>> {
         let conn = self.lock_conn()?;
         let mut stmt = conn.prepare(
             "SELECT uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at
@@ -379,15 +403,17 @@ impl Database {
     }
 
     /// Finds a project by UID, exact name (case-insensitive), or prefix (case-insensitive).
+    /// A project template is only found by its UID.
     pub fn find_project(&self, selector: &str) -> KomaResult<Option<StoredProject>> {
         let conn = self.lock_conn()?;
         let trimmed = selector.trim();
         conn.query_row(
             "SELECT uid, path, name, prefix, next_id, config_json, is_pinned, last_branch, updated_at
              FROM projects
-             WHERE uid = ?1 OR lower(name) = lower(?1) OR lower(prefix) = lower(?1)
+             WHERE uid = ?1
+                OR (path NOT LIKE ?2 AND (lower(name) = lower(?1) OR lower(prefix) = lower(?1)))
              LIMIT 1",
-            [trimmed],
+            [trimmed, &format!("{TEMPLATE_PATH_PREFIX}%")],
             map_project_row,
         )
         .optional()
@@ -690,6 +716,7 @@ impl Database {
     }
 
     /// Resolves a task by current ID or historical alias, optionally scoped to `project_uid`.
+    /// A project template's tasks are only found in their template.
     pub fn find_task_by_id_or_alias(
         &self,
         id_or_alias: &str,
@@ -723,10 +750,13 @@ impl Database {
             .optional()
             .map_err(KomaError::from)
         } else {
+            let not_template = format!("{TEMPLATE_PATH_PREFIX}%");
             if let Some(direct) = conn
                 .query_row(
-                    &format!("{TASK_SELECT} WHERE t.lookup_key = ?1 LIMIT 1"),
-                    [&key],
+                    &format!(
+                        "{TASK_SELECT} WHERE t.lookup_key = ?1 AND p.path NOT LIKE ?2 LIMIT 1"
+                    ),
+                    [&key, &not_template],
                     map_task_row,
                 )
                 .optional()?
@@ -737,10 +767,10 @@ impl Database {
                 &format!(
                     "{TASK_SELECT}
                      JOIN task_aliases a ON a.internal_uid = t.internal_uid
-                     WHERE a.alias_key = ?1
+                     WHERE a.alias_key = ?1 AND p.path NOT LIKE ?2
                      LIMIT 1"
                 ),
-                [&key],
+                [&key, &not_template],
                 map_task_row,
             )
             .optional()
@@ -758,7 +788,7 @@ impl Database {
         collect_rows(rows)
     }
 
-    /// Lists all tasks across every registered project.
+    /// Lists all tasks across every registered project, those of project templates included.
     pub fn list_all_tasks(&self) -> KomaResult<Vec<StoredTask>> {
         let conn = self.lock_conn()?;
         let mut stmt = conn.prepare(&format!(
@@ -768,7 +798,8 @@ impl Database {
         collect_rows(rows)
     }
 
-    /// Queries tasks using structured filters and sanitized FTS5 full-text search.
+    /// Queries tasks using structured filters and sanitized FTS5 full-text search. Without a
+    /// project, those of project templates are left out.
     pub fn query_tasks(&self, filter: &TaskFilter) -> KomaResult<Vec<StoredTask>> {
         let conn = self.lock_conn()?;
         let mut sql = String::from(TASK_SELECT);
@@ -786,6 +817,9 @@ impl Database {
         if let Some(project_uid) = &filter.project_uid {
             args.push(Box::new(project_uid.clone()));
             conditions.push(format!("t.project_uid = ?{}", args.len()));
+        } else {
+            args.push(Box::new(format!("{TEMPLATE_PATH_PREFIX}%")));
+            conditions.push(format!("p.path NOT LIKE ?{}", args.len()));
         }
         if let Some(status) = &filter.status {
             args.push(Box::new(status.trim().to_string()));
@@ -867,11 +901,14 @@ impl Database {
         let mut stmt = conn.prepare(&format!(
             "{TASK_SELECT}
              JOIN tasks_fts f ON f.internal_uid = t.internal_uid
-             WHERE tasks_fts MATCH ?1
+             WHERE tasks_fts MATCH ?1 AND p.path NOT LIKE ?3
              ORDER BY bm25(tasks_fts, 0.0, 0.0, 10.0, 2.0, 0.0, 0.0)
              LIMIT ?2"
         ))?;
-        let rows = stmt.query_map(params![expression, limit], map_task_row)?;
+        let rows = stmt.query_map(
+            params![expression, limit, format!("{TEMPLATE_PATH_PREFIX}%")],
+            map_task_row,
+        )?;
         collect_rows(rows)
     }
 

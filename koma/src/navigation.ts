@@ -24,13 +24,16 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number]
 export type Route =
   | { kind: "command-center" }
   | { kind: "project"; projectUid: string; tab: ProjectViewTab; subproject?: string }
-  | { kind: "projects" }
+  /** `fromTemplate` opens Add Project on that project template. */
+  | { kind: "projects"; fromTemplate?: string }
   | { kind: "global-settings" }
   | { kind: "project-settings"; projectUid: string; section?: ProjectSettingsSection }
   | {
       kind: "templates"
       checkTemplateId?: string
       syncedTemplateId?: string
+      /** UID of a project template. */
+      projectTemplateUid?: string
       /** Starts a synced template from this task. */
       shareTask?: { taskId: string; projectUid: string }
     }
@@ -224,6 +227,35 @@ export function selectSyncedTemplateRoute(
   target: { syncedTemplateId: string } | { shareTask: { taskId: string; projectUid: string } },
 ): NavigationState {
   return { ...state, route: { kind: "templates", ...target } }
+}
+
+/** Opens the Templates tab on a project template. */
+export function selectProjectTemplateRoute(
+  state: NavigationState,
+  projectTemplateUid: string,
+): NavigationState {
+  return { ...state, route: { kind: "templates", projectTemplateUid } }
+}
+
+/** Opens Add Project on the Projects page, starting from a project template. */
+export function newFromTemplateRoute(state: NavigationState, fromTemplate: string): NavigationState {
+  return { ...state, route: { kind: "projects", fromTemplate } }
+}
+
+/** Leaves the pages of a project template that was deleted, Back and Forward included. */
+export function forgetProjectTemplate(state: NavigationState, uid: string): NavigationState {
+  const isGone = (route: Route) =>
+    ((route.kind === "project" || route.kind === "project-settings") && route.projectUid === uid) ||
+    (route.kind === "projects" && route.fromTemplate === uid) ||
+    (route.kind === "templates" && route.projectTemplateUid === uid)
+  return {
+    ...state,
+    route: isGone(state.route) ? { kind: "templates" } : state.route,
+    history: state.history && {
+      back: state.history.back.filter((route) => !isGone(route)),
+      forward: state.history.forward.filter((route) => !isGone(route)),
+    },
+  }
 }
 
 /** Opens Settings on `tab`, or on the tab last used. */

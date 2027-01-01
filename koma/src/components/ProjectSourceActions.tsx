@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react"
 import { FolderOpen, FolderPlus, FolderSearch } from "lucide-react"
-import { Button, Input } from "@fuzen/ui/react"
+import { Button, Input, Select } from "@fuzen/ui/react"
 import { formatApiError, pickDirectory } from "../api"
 import { useProjectSources } from "../projectSources"
-import { useInitProject } from "../queries"
+import { templateContents } from "../projectTemplates"
+import { useChecks, useInitProject, useTasks, useTemplateProjects } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { projectNotificationTarget } from "../notificationTargets"
@@ -16,16 +17,27 @@ export function ProjectSourceActions({
   leading,
   showWatchedFolder = true,
   onOpenSmartRelink,
+  fromTemplate,
 }: {
   /** Extra buttons placed first in the row (e.g. Rescan). */
   leading?: ReactNode
   showWatchedFolder?: boolean
   onOpenSmartRelink?: () => void
+  /** Starts with Add Project open on this project template. */
+  fromTemplate?: string
 }) {
   const { addWatchedFolder } = useProjectSources()
   const initProject = useInitProject()
   const { pushToast } = useToast()
-  const [initOpen, setInitOpen] = useState(false)
+  const { data: templates = [] } = useTemplateProjects()
+  const [initOpen, setInitOpen] = useState(fromTemplate !== undefined)
+  const [templateUid, setTemplateUid] = useState(fromTemplate ?? "")
+  const template = templates.find((candidate) => candidate.uid === templateUid)
+  const { data: templateTasks = [] } = useTasks(
+    { project_uid: template?.uid, include_archived: true },
+    Boolean(template),
+  )
+  const { data: templateChecks = [] } = useChecks(template?.uid ?? "", Boolean(template))
   const [initPath, setInitPath] = useState("")
   const [initName, setInitName] = useState("")
   const [initPrefix, setInitPrefix] = useState("")
@@ -54,7 +66,9 @@ export function ProjectSourceActions({
         rootPath: initPath.trim(),
         name: initName.trim(),
         prefix: initPrefix.trim(),
+        templateUid: template?.uid,
       })
+      setTemplateUid("")
       setInitOpen(false)
       setInitPath("")
       setInitName("")
@@ -143,6 +157,30 @@ export function ProjectSourceActions({
               />
             </label>
           </div>
+
+          {templates.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-fg-secondary">
+                {strings.projectTemplates.startFrom}
+              </span>
+              <Select
+                ariaLabel={strings.projectTemplates.startFrom}
+                value={template?.uid ?? ""}
+                options={[
+                  { value: "", label: strings.projectTemplates.startBlank },
+                  ...templates.map((candidate) => ({ value: candidate.uid, label: candidate.name })),
+                ]}
+                onChange={setTemplateUid}
+              />
+              {template ? (
+                <p className="text-xs text-fg-muted">
+                  {strings.projectTemplates.startAdds(
+                    templateContents(template, templateTasks.length, templateChecks.length),
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="flex justify-end gap-2">
             <Button
