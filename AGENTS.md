@@ -57,7 +57,7 @@ title: AGENTS
 | `Scripts\Koma Dev - Copy-Boards.cmd` | Copies every tracked board into Koma Dev, never the other way |
 | `Scripts\Build.cmd` | Builds the release app and per-user NSIS installer into Cargo's configured target directory |
 | `Scripts\Koma - Build-Portable.cmd` | Builds and publishes release `Koma.exe` and standalone `cli\Koma-CLI.exe` to `D:\Apps\Fuzen\Koma` via `..\Publish-Portable.ps1`, swapping the `cli` files in place even while MCP servers are running |
-| `Scripts\Prune-Build.ps1` | Removes stale incremental artifacts for Koma's own crates from the build folder |
+| `Scripts\Prune-Build.ps1` | Deletes old builds of Koma's own crates from the build folder: see Build Folders and Worktrees. `-WhatIf` only lists |
 | `Scripts\Remove-Worktree.ps1 <worktree>` | Removes a worktree whose work is on main, with its build folder: see Build Folders and Worktrees |
 
 - On this PC, the git-ignored root `.cargo/config.toml` redirects Cargo's `target-dir` to `D:\Dev\koma\target` so build artifacts stay out of Google Drive.
@@ -70,7 +70,8 @@ title: AGENTS
 - A worktree's build folder outlives it unless something deletes it: the three worktrees of the 2026-12-05 batch (`D:\Dev\koma\wt\A`, `B`, `D`) left 69 GB in `D:\Dev\koma\target-a`, `target-d` and `target-wtB` after their work was merged.
 - A thread working in a worktree lets it build into its own `koma\target` (no `.cargo\config.toml` in it) rather than making a new `D:\Dev\koma\target-*` folder.
 - Once its work is on main, the thread runs `Scripts\Remove-Worktree.ps1 <worktree>` (copied from Tsundoku's). It refuses the main checkout, a worktree whose HEAD isn't in main and one with uncommitted changes. Otherwise it removes the links in it (only the links), deletes its build folder when that's inside it or a `target-*` folder beside the checkout's that no other worktree builds into (never the checkout's own), then runs `git worktree remove` and `git worktree prune`.
-- A weekly scheduled task, Cap Build Folders (`PowerShell\Build Folders` in the Coding folder), cleans any build folder under `D:\Dev` that is over 40 GB while no build holds its lock, third-party crates included.
+- `Check.cmd` ends with `Prune-Build.ps1` (copied from Tsundoku's), and the daily Cap Build Folders task runs it too. In the build folder (cargo metadata's `target_directory`), it deletes old builds of our crates: the workspace's and those used from a folder (Fuzen-Kit's). Since Cargo 1.101 (2026-12-30 on this PC), a build is a folder `build\<package>\<hash>\`, and for each package and kind of build (library, tests, build script...) the builds more than an hour older than that kind's newest go. Entries of the older layout (`<crate>-<hash>` in `deps`, `.fingerprint` and `build`) and our `incremental` caches go when they are more than an hour older than the crate's newest. Third-party crates and the files at the top of `debug\` are never touched. A profile whose Cargo lock a build holds is left alone.
+- A daily scheduled task, Cap Build Folders (`PowerShell\Build Folders` in the Coding folder), first runs every app's `Scripts\Prune-Build.ps1`, then cleans any build folder under `D:\Dev` that is still over 40 GB while no build holds its lock, third-party crates included.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)
