@@ -768,6 +768,18 @@ function KomaShell({
     onReview: () => setNav((prev) => selectSettingsRoute(prev, "setup")),
   })
 
+  // Catch Up starts from the first launch that has it: older work isn't news.
+  const { mutate: patchSettingsOnce } = patchSettings
+  const catchUpNeedsStart = settings !== undefined && !settings.command_center_seen_at
+  const catchUpStartTriedRef = useRef(false)
+  useEffect(() => {
+    // Once per launch, so that a save that fails isn't repeated forever.
+    if (catchUpNeedsStart && !catchUpStartTriedRef.current) {
+      catchUpStartTriedRef.current = true
+      patchSettingsOnce({ command_center_seen_at: new Date().toISOString() })
+    }
+  }, [catchUpNeedsStart, patchSettingsOnce])
+
   const markWhatsNewSeen = useCallback(() => {
     if (!appMeta || !settings || settings.whats_new_seen_version === appMeta.version) {
       return

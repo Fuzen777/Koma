@@ -7,7 +7,6 @@ import {
   Layers,
   MessageSquare,
   Plus,
-  RotateCcw,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -23,28 +22,49 @@ import {
   COMMAND_CENTER_PRESETS,
   DEFAULT_SECTION_LIMIT,
   collectDistinctTaxonomyOptions,
-  computeCommandCenterSummary,
   createCustomSection,
   createSectionFromPreset,
   reorderSections,
   resolveCommandCenterSections,
   sanitizeSelectedProjects,
   selectSectionTasks,
-  toggleSelectedProject,
   type CommandCenterPresetId,
 } from "../commandCenter"
+import {
+  countCatchUp,
+  countWaiting,
+  loadCommandCenterViewState,
+  markCatchUpSeen,
+  buildTaskLookup,
+  saveCommandCenterViewState,
+  selectCatchUp,
+  selectStartWork,
+  selectWaiting,
+  COMMAND_CENTER_TABS,
+  type CommandCenterTab,
+  type CommandCenterViewState,
+  type WaitingCheck,
+} from "../commandCenterTabs"
+import { CommandCenterCheckRunner } from "../components/CommandCenterCheckRunner"
+import { CommandCenterProjectFilter } from "../components/CommandCenterProjectFilter"
 import { CommandCenterSectionEditor } from "../components/CommandCenterSectionEditor"
+import {
+  CatchUpPanel,
+  StartWorkPanel,
+  WaitingOnYouPanel,
+} from "../components/CommandCenterTabPanels"
 import { CommitTextInput } from "../components/CommitTextInput"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
 import { LabelChip } from "../components/LabelChip"
 import { NeedsTestingBucket } from "../components/NeedsTestingBucket"
 import { PriorityBadge } from "../components/PriorityBadge"
+import { SegmentedControl } from "../components/SegmentedControl"
 import { SortableList } from "../components/SortableList"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadge } from "../components/TypeBadge"
 import { AnimatedCount } from "../components/AnimatedCount"
 import { SENT_BACK_LABEL } from "../ephemeralLabels"
-import { usePatchSettings, useSettings, useUpdateTask } from "../queries"
+import { useOutstandingChecks, usePatchSettings, useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { tintedBadgeStyle } from "../taxonomyColors"
 import {
@@ -179,6 +199,8 @@ export function CommandCenterView({
   const [search, setSearch] = useState("")
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [customizing, setCustomizing] = useState(false)
+  const [viewState, setViewState] = useState(loadCommandCenterViewState)
+  const [runningCheck, setRunningCheck] = useState<WaitingCheck | null>(null)
   const [expandedEditors, setExpandedEditors] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -224,9 +246,33 @@ export function CommandCenterView({
 
   const taxonomyOptions = useMemo(() => collectDistinctTaxonomyOptions(projects), [projects])
 
-  const summary = useMemo(
-    () => computeCommandCenterSummary(visibleTasks, selectedProjects),
-    [visibleTasks, selectedProjects],
+  const { data: outstanding } = useOutstandingChecks()
+  const lookup = useMemo(() => buildTaskLookup(tasks), [tasks])
+  const scope = useMemo(
+    () => ({ projectUids: selectedProjectSet, search }),
+    [selectedProjectSet, search],
+  )
+  const waiting = useMemo(
+    () =>
+      selectWaiting(
+        (outstanding ?? []).filter((item) => visibleProjectSet.has(item.project_uid)),
+        visibleTasks,
+        lookup,
+        scope,
+      ),
+    [outstanding, visibleProjectSet, visibleTasks, lookup, scope],
+  )
+  const startWork = useMemo(() => selectStartWork(projects, scope), [projects, scope])
+  const readyCount = startWork.reduce((total, project) => total + project.agent_ready_count, 0)
+  const seenAt = settings?.command_center_seen_at
+  const seenProjects = settings?.command_center_seen_projects
+  const seen = useMemo(
+    () => ({ command_center_seen_at: seenAt, command_center_seen_projects: seenProjects }),
+    [seenAt, seenProjects],
+  )
+  const catchUp = useMemo(
+    () => selectCatchUp(visibleTasks, seen, scope),
+    [visibleTasks, seen, scope],
   )
 
   const filteredBaseTasks = useMemo(() => {
@@ -247,6 +293,65 @@ export function CommandCenterView({
       title: strings.commandCenter.saveFailedTitle,
       message: formatApiError(error),
     })
+  }
+
+  const changeViewState = (next: CommandCenterViewState) => {
+    setViewState(next)
+    saveCommandCenterViewState(next)
+  }
+
+  const toggleGroup = (groupId: string) => {
+    const { foldedGroups } = viewState
+    changeViewState({
+      ...viewState,
+      foldedGroups: foldedGroups.includes(groupId)
+        ? foldedGroups.filter((folded) => folded !== groupId)
+        : [...foldedGroups, groupId],
+    })
+  }
+
+  const copyCommand = (text: string, copiedTitle: string) => {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => pushToast({ tone: "success", title: copiedTitle, message: text }))
+      .catch((error: unknown) =>
+        pushToast({
+          tone: "error",
+          title: strings.projectMenu.copyFailedTitle,
+          message: formatApiError(error),
+        }),
+      )
+  }
+
+  const markSeen = () => {
+    patchSettings.mutate(markCatchUpSeen(catchUp, seen, selectedProjectSet), {
+      onError: reportSaveError,
+      onSuccess: () =>
+        pushToast({
+          tone: "success",
+          title: strings.commandCenter.markedAsSeenTitle,
+          action: {
+            label: strings.actions.undo,
+            onClick: () => patchSettings.mutate(seen, { onError: reportSaveError }),
+          },
+        }),
+    })
+  }
+
+  const removeAllSections = () => {
+    const previous = settings?.command_center_sections
+    patchSettings.mutate(
+      { command_center_sections: undefined },
+      {
+        onError: reportSaveError,
+        onSuccess: () =>
+          pushToast({
+            tone: "success",
+            title: strings.commandCenter.sectionsRemovedTitle,
+            action: { label: strings.actions.undo, onClick: () => saveSections(previous) },
+          }),
+      },
+    )
   }
 
   const saveSections = (next: CommandCenterSection[] | undefined) => {
@@ -586,120 +691,23 @@ export function CommandCenterView({
         ? "grid gap-4 xl:grid-cols-2"
         : "grid gap-4 xl:grid-cols-3"
 
-  const summaryItems: Array<{ label: string; count: number; color: string | null }> = [
-    {
-      label: strings.commandCenter.summaryTriage,
-      count: summary.triage,
-      color: STATUS_GROUP_COLOR.triage,
-    },
-    {
-      label: strings.commandCenter.summaryPending,
-      count: summary.pending,
-      color: STATUS_GROUP_COLOR.pending,
-    },
-    {
-      label: strings.commandCenter.summaryActive,
-      count: summary.active,
-      color: STATUS_GROUP_COLOR.active,
-    },
-    {
-      label: strings.commandCenter.summaryReview,
-      count: summary.review,
-      color: STATUS_GROUP_COLOR.review,
-    },
-    {
-      label: strings.commandCenter.summaryDoneThisWeek,
-      count: summary.doneThisWeek,
-      color: STATUS_GROUP_COLOR.done,
-    },
-  ]
+  const isSearching = search.trim() !== ""
+  const panel = {
+    configs: projectConfigMap,
+    isSearching,
+    foldedGroups: viewState.foldedGroups,
+    onToggleGroup: toggleGroup,
+    onSelectTask,
+  }
+  const tabCounts: Record<CommandCenterTab, number> = {
+    waiting: countWaiting(waiting),
+    start: readyCount,
+    catchUp: countCatchUp(catchUp),
+  }
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-fg">{strings.views.commandCenterTitle}</h1>
-          <p className="mt-1 text-sm text-fg-secondary">{strings.views.commandCenterSubtitle}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-              ref={searchInputRef}
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={strings.commandCenter.filterPlaceholder}
-              wrapperClassName="w-56" leading={<Search className="size-3.5" aria-hidden="true" />}
-            />
-
-          <ExpandingIconButton
-            actionId="quickWin"
-            label={strings.commandCenter.quickWinsOnly}
-            tone={quickWinOnly ? "accent" : "default"}
-            pressed={quickWinOnly}
-            onClick={() => setQuickWinOnly((prev) => !prev)}
-          />
-
-          <Button
-            onClick={() => setCustomizing((prev) => !prev)}
-            active={customizing}
-          >
-            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            <span>
-              {customizing ? strings.commandCenter.doneCustomizing : strings.commandCenter.customize}
-            </span>
-          </Button>
-        </div>
-      </div>
-
-      {projects.length > 0 ? (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {summaryItems.map((entry) => (
-              <div
-                key={entry.label}
-                style={tintedBadgeStyle(entry.color)}
-                className="fui-badge h-7! gap-2! rounded-md! px-2.5! text-xs!"
-              >
-                <span>{entry.label}</span>
-                <span className="tabular-nums font-semibold">
-                  <AnimatedCount value={entry.count} />
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              onClick={() => saveSelectedProjects([])}
-              size="sm"
-              active={selectedProjects.length === 0}
-            >
-              {strings.commandCenter.allProjects}
-            </Button>
-            {projects.map((proj) => {
-              const active = selectedProjectSet.has(proj.uid)
-              return (
-                <Button
-                  key={proj.uid}
-                  onClick={() =>
-                    saveSelectedProjects(toggleSelectedProject(selectedProjects, proj.uid))
-                  }
-                  size="sm"
-                  active={active}
-                >
-                  <span>{proj.name}</span>
-                  {proj.review_count > 0 ? (
-                    <span className="tabular-nums rounded-full bg-accent-fill px-1.5 py-0.5 text-[11px] leading-none text-on-accent">
-                      <AnimatedCount value={proj.review_count} />
-                    </span>
-                  ) : null}
-                </Button>
-              )
-            })}
-          </div>
-        </>
-      ) : null}
+      <h1 className="text-xl font-semibold text-fg">{strings.views.commandCenterTitle}</h1>
 
       {projects.length === 0 ? (
         <EmptyState
@@ -707,7 +715,80 @@ export function CommandCenterView({
           title={strings.views.commandCenterEmptyTitle}
           description={strings.views.commandCenterEmptyBody}
         />
-      ) : customizing ? (
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label={strings.commandCenter.viewLabel}
+              hideLabel
+              value={viewState.tab}
+              options={COMMAND_CENTER_TABS.map((tab) => ({
+                value: tab,
+                label: `${strings.commandCenter.tabs[tab]} ${tabCounts[tab]}`,
+              }))}
+              onChange={(tab) => changeViewState({ ...viewState, tab })}
+            />
+            <CommandCenterProjectFilter
+              projects={projects}
+              selected={selectedProjects}
+              onChange={saveSelectedProjects}
+            />
+            <Input
+              ref={searchInputRef}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={strings.commandCenter.filterPlaceholder}
+              wrapperClassName="ml-auto w-56"
+              leading={<Search className="size-3.5" aria-hidden="true" />}
+            />
+          </div>
+
+          {viewState.tab === "waiting" ? (
+            <WaitingOnYouPanel
+              groups={waiting}
+              renderReviewActions={renderRowActions}
+              onRunCheck={setRunningCheck}
+              onCopy={copyCommand}
+              {...panel}
+            />
+          ) : viewState.tab === "start" ? (
+            <StartWorkPanel
+              projects={startWork}
+              isSearching={isSearching}
+              onSelectProject={onSelectProject}
+              onCopy={copyCommand}
+            />
+          ) : (
+            <CatchUpPanel groups={catchUp} onMarkSeen={markSeen} {...panel} />
+          )}
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-fg">{strings.commandCenter.yourSections}</h2>
+            <div className="flex items-center gap-2">
+              {sections.length > 0 && !customizing ? (
+                <ExpandingIconButton
+                  actionId="quickWin"
+                  label={strings.commandCenter.quickWinsOnly}
+                  tone={quickWinOnly ? "accent" : "default"}
+                  pressed={quickWinOnly}
+                  onClick={() => setQuickWinOnly((prev) => !prev)}
+                />
+              ) : null}
+              <Button onClick={() => setCustomizing((prev) => !prev)} active={customizing}>
+                <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                <span>
+                  {customizing
+                    ? strings.commandCenter.doneCustomizing
+                    : strings.commandCenter.customize}
+                </span>
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {projects.length === 0 ? null : customizing ? (
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-3 rounded-xl border border-line bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -724,12 +805,12 @@ export function CommandCenterView({
                   <span>{strings.commandCenter.addCustomSection}</span>
                 </Button>
                 <Button
-                  disabled={settings?.command_center_sections === undefined}
-                  onClick={() => saveSections(undefined)}
+                  disabled={sections.length === 0}
+                  onClick={removeAllSections}
                   size="sm"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden="true" />
-                  <span>{strings.commandCenter.resetDefaults}</span>
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <span>{strings.commandCenter.removeAllSections}</span>
                 </Button>
               </div>
             </div>
@@ -801,7 +882,7 @@ export function CommandCenterView({
           )}
         </div>
       ) : sections.length === 0 ? (
-        <EmptyState title={strings.commandCenter.emptyCustomLayout} />
+        <p className="-mt-3 text-xs text-fg-muted">{strings.commandCenter.yourSectionsHint}</p>
       ) : (
         <div className={gridClass}>
           {sections.map((section) =>
@@ -820,6 +901,18 @@ export function CommandCenterView({
           )}
         </div>
       )}
+
+      {runningCheck ? (
+        <CommandCenterCheckRunner
+          check={runningCheck}
+          lookup={lookup}
+          onOpenTask={(record) => {
+            setRunningCheck(null)
+            onSelectTask(record)
+          }}
+          onClose={() => setRunningCheck(null)}
+        />
+      ) : null}
     </div>
   )
 }

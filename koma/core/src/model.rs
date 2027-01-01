@@ -1981,6 +1981,15 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub command_center_projects: Vec<String>,
+    /// Global-only: what happened up to this moment is left out of the Command Center's Catch Up. Set at the
+    /// first launch that has it, then by Mark as Seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub command_center_seen_at: Option<String>,
+    /// Later Mark as Seen moments of single projects, by project UID, when only some were shown.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(optional, as = "Option<BTreeMap<String, String>>")]
+    pub command_center_seen_projects: BTreeMap<String, String>,
     /// Custom keyboard shortcuts keyed by action ID; empty string unbinds, omitted uses default (KOMA-023).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[ts(optional, as = "Option<BTreeMap<String, String>>")]
@@ -2068,6 +2077,8 @@ impl Default for AppSettings {
             icon_only_labels: Vec::new(),
             command_center_sections: None,
             command_center_projects: Vec::new(),
+            command_center_seen_at: None,
+            command_center_seen_projects: BTreeMap::new(),
             keybinds: BTreeMap::new(),
         }
     }
@@ -2479,6 +2490,7 @@ mod tests {
         let encoded_empty = serde_json::to_string(&empty).expect("serialize empty settings");
         assert!(!encoded_empty.contains("command_center_sections"));
         assert!(!encoded_empty.contains("command_center_projects"));
+        assert!(!encoded_empty.contains("command_center_seen"));
 
         let custom = AppSettings {
             command_center_sections: Some(vec![
@@ -2519,6 +2531,11 @@ mod tests {
                 },
             ]),
             command_center_projects: vec!["proj-1".to_string(), "proj-2".to_string()],
+            command_center_seen_at: Some("2027-01-01T08:00:00Z".to_string()),
+            command_center_seen_projects: BTreeMap::from([(
+                "proj-1".to_string(),
+                "2027-01-01T09:00:00Z".to_string(),
+            )]),
             ..Default::default()
         };
         let encoded = serde_json::to_string(&custom).expect("serialize custom command center");
@@ -2530,6 +2547,14 @@ mod tests {
         assert_eq!(
             decoded.command_center_projects,
             custom.command_center_projects
+        );
+        assert_eq!(
+            decoded.command_center_seen_at,
+            custom.command_center_seen_at
+        );
+        assert_eq!(
+            decoded.command_center_seen_projects,
+            custom.command_center_seen_projects
         );
     }
 

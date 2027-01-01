@@ -122,6 +122,10 @@ export function resolveListFiltersForOnlyUids(
   return filters
 }
 
+export function hasAgentReady(labels: ReadonlyArray<string>): boolean {
+  return labels.some((label) => label.toLowerCase() === "agent-ready")
+}
+
 export function hasActiveQuickWin(labels: ReadonlyArray<string>): boolean {
   return labels.some((label) => label.toLowerCase() === QUICK_WIN_LABEL)
 }
@@ -463,7 +467,7 @@ export function canCopySkillTaskCommand(record: TaskRecord, skill: BundledSkillI
     return false
   }
   if (skill === "koma-work") {
-    return record.task.labels.some((label) => label.toLowerCase() === "agent-ready")
+    return hasAgentReady(record.task.labels)
   }
   return true
 }

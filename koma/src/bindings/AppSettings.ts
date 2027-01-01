@@ -276,6 +276,15 @@ command_center_sections?: Array<CommandCenterSection>,
  */
 command_center_projects?: Array<string>, 
 /**
+ * Global-only: what happened up to this moment is left out of the Command Center's Catch Up. Set at the
+ * first launch that has it, then by Mark as Seen.
+ */
+command_center_seen_at?: string, 
+/**
+ * Later Mark as Seen moments of single projects, by project UID, when only some were shown.
+ */
+command_center_seen_projects?: { [key in string]: string }, 
+/**
  * Custom keyboard shortcuts keyed by action ID; empty string unbinds, omitted uses default (KOMA-023).
  */
 keybinds?: { [key in string]: string }, };

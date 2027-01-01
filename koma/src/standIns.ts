@@ -219,6 +219,7 @@ function initialSettings(): AppSettings {
     auto_refresh_skills: false,
     last_run_version: "",
     whats_new_seen_version: "",
+    command_center_seen_at: "2026-11-01T00:00:00Z",
     whats_new_auto_open: true,
     update_mode: "notify",
     hide_empty_triage_column: true,

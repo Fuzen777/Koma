@@ -47,7 +47,7 @@ Everything here differs from the shared DESIGN.md on purpose.
 - Buttons, fields, selects, switches, number steppers, segmented controls, tabs, shortcut fields, status messages, list rows, badges, popover panels, collapsible sections, the task drawer and rendered Markdown are Fuzen-Kit's, used directly.
 - Thin adapters keep Koma's own props: `ContextMenu` (groups), `SegmentedControl` (visible label, success, warning and error tones), `Dialog` (mounted while open), `EmptyState`, `AnimatedCount`, `CommandPalette` (Koma's own search), `HoverPreviewCard` (a task's details), `ExpandingIconButton` (the shared learned button, counting clicks per action in `AppSettings.icon_action_uses`).
 - Badges are squared. Those written with several parts are a plain `span` or `button` with the `fui-badge` class and a `data-tone`.
-- Board sub-groups and check groups use the collapsible section's bar, since many short rows follow. Settings use its line.
+- Board sub-groups, check groups and the Command Center's groups use the collapsible section's bar, since many short rows follow. Settings use its line.
 - The parts of the task drawer have an `id` from `koma/src/taskSections.ts`, which its shortcuts scroll to.
 - `DialogShell` gives the same scrim, card and animation to dialogs that lay themselves out: New Task, Run Check and File Preview.
 - Every multi-line field is `MarkdownEditor`. Long texts (descriptions, comments, notes for agents, concerns) have its full toolbar. Short ones use `toolbar="selection"`: Fuzen-Kit's text field look, and a few buttons over the selected text (`SelectionToolbar`, above it, or under it near the title bar). It stays in Koma because it depends on Koma's editor, and moves to Fuzen-Kit if another app wants it. Titles, names, paths and check steps stay plain.
@@ -114,7 +114,7 @@ Everything here differs from the shared DESIGN.md on purpose.
 4. **Small Interactions**:
    - `.koma-pressable` applies the shared press dip (`scale(0.955)`) on action buttons and chips (excluding native Windows caption controls), with gentle checkbox scale feedback (`scale(0.92)`).
    - The title-bar project tabs share a sliding wash (`layoutId`), as Fuzen-Kit's segmented control does.
-   - `AnimatedCount` rolls the digits that change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center summary strip).
+   - `AnimatedCount` rolls the digits that change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center groups).
    - Existing `PrioritySlider` (`@KOMA-050`), and `ExpandingIconButton` (`@KOMA-045`) use the shared `--motion-*` tokens.
    - **Manual Check Pass**: Marking a manual check as passed plays a blur-rotate micro-spring pop with a stroke-drawn Semantic Green checkmark (`260 ms` `stroke-dashoffset`).
 

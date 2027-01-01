@@ -174,13 +174,6 @@ export const COMMAND_CENTER_PRESETS: ReadonlyArray<CommandCenterPreset> = [
   },
 ]
 
-const DEFAULT_PRESET_ORDER: ReadonlyArray<CommandCenterPresetId> = [
-  "needs-review",
-  "active",
-  "needs-triage",
-  "needs-testing",
-]
-
 function uniqueSectionId(base: string, existingIds: Iterable<string>): string {
   const taken = new Set(Array.from(existingIds, (id) => id.toLowerCase()))
   if (!taken.has(base.toLowerCase())) {
@@ -193,20 +186,11 @@ function uniqueSectionId(base: string, existingIds: Iterable<string>): string {
   return `${base}-${suffix}`
 }
 
-export function defaultCommandCenterSections(): CommandCenterSection[] {
-  return DEFAULT_PRESET_ORDER.map((presetId) => {
-    const preset = COMMAND_CENTER_PRESETS.find((candidate) => candidate.presetId === presetId)!
-    return preset.build(presetId)
-  })
-}
-
+/** The person's own sections. There are none until they add one: the tabs above cover the rest. */
 export function resolveCommandCenterSections(
   saved: ReadonlyArray<CommandCenterSection> | undefined,
 ): CommandCenterSection[] {
-  if (saved === undefined) {
-    return defaultCommandCenterSections()
-  }
-  return saved.map((section) => ({
+  return (saved ?? []).map((section) => ({
     ...section,
     kind: section.kind ?? "tasks",
     status_groups: section.status_groups ? [...section.status_groups] : undefined,
@@ -269,64 +253,6 @@ export function toggleSelectedProject(
   return selected.includes(projectUid)
     ? selected.filter((uid) => uid !== projectUid)
     : [...selected, projectUid]
-}
-
-export interface CommandCenterSummaryCounts {
-  triage: number
-  pending: number
-  active: number
-  review: number
-  doneThisWeek: number
-}
-
-export function computeCommandCenterSummary(
-  visibleTasks: ReadonlyArray<TaskRecord>,
-  selectedProjectUids: ReadonlyArray<string>,
-  nowMs: number = Date.now(),
-): CommandCenterSummaryCounts {
-  const projectSet = selectedProjectUids.length > 0 ? new Set(selectedProjectUids) : null
-  const weekCutoffMs = DEFAULT_RECENT_DONE_DAYS * MS_PER_DAY
-  const counts: CommandCenterSummaryCounts = {
-    triage: 0,
-    pending: 0,
-    active: 0,
-    review: 0,
-    doneThisWeek: 0,
-  }
-
-  for (const rec of visibleTasks) {
-    if (projectSet && !projectSet.has(rec.project_uid)) {
-      continue
-    }
-    // An ongoing task is never finished, so only closing it counts.
-    if (rec.status_group !== "done" && isOngoing(rec.task.labels)) {
-      continue
-    }
-    switch (rec.status_group) {
-      case "triage":
-        counts.triage += 1
-        break
-      case "pending":
-        counts.pending += 1
-        break
-      case "active":
-        counts.active += 1
-        break
-      case "review":
-        counts.review += 1
-        break
-      case "done": {
-        const closedMs = parseTimestampMs(rec.task.closed_at ?? rec.task.updated_at)
-        if (closedMs > 0 && nowMs - closedMs <= weekCutoffMs) {
-          counts.doneThisWeek += 1
-        }
-        break
-      }
-      case "parked":
-        break
-    }
-  }
-  return counts
 }
 
 export function selectSectionTasks(
