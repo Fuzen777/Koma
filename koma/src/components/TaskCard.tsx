@@ -48,7 +48,7 @@ export function TaskCard({
 }: TaskCardProps) {
   const { data: settings } = useSettings()
   const { data: checks } = useChecks(record.project_uid)
-  const needsTesting = (checks ?? []).some((summary) =>
+  const waitingChecks = (checks ?? []).filter((summary) =>
     summary.outstanding_for.some((id) => id.toLowerCase() === record.task.id.toLowerCase()),
   )
   const titleLines = clampCardTitleLines(settings?.card_title_lines)
@@ -128,7 +128,7 @@ export function TaskCard({
               <span className="sr-only">{strings.github.cardMarker}</span>
             </span>
           ) : null}
-          {needsTesting ? (
+          {waitingChecks.length > 0 ? (
             <span data-tooltip={strings.checks.cardMarker} className="text-warning">
               <FlaskConical className="size-3.5" aria-hidden="true" />
               <span className="sr-only">{strings.checks.cardMarker}</span>
@@ -204,7 +204,9 @@ export function TaskCard({
         </div>
       ) : null}
 
-      {acceptsPasses(record) ? <OngoingPassRow record={record} /> : null}
+      {acceptsPasses(record) ? (
+        <OngoingPassRow record={record} waitingCheckId={waitingChecks[0]?.check.id} />
+      ) : null}
 
       {actions ? (
         <div

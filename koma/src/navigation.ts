@@ -27,7 +27,7 @@ export type Route =
   | { kind: "projects" }
   | { kind: "global-settings" }
   | { kind: "project-settings"; projectUid: string; section?: ProjectSettingsSection }
-  | { kind: "templates" }
+  | { kind: "templates"; checkTemplateId?: string }
   | { kind: "settings" }
 
 export const PROJECT_VIEW_TABS: ReadonlyArray<ProjectViewTab> = [
@@ -202,6 +202,14 @@ export function selectTopLevelRoute(
     ...state,
     route: { kind },
   }
+}
+
+/** Opens the Templates tab on a check template. */
+export function selectCheckTemplateRoute(
+  state: NavigationState,
+  checkTemplateId: string,
+): NavigationState {
+  return { ...state, route: { kind: "templates", checkTemplateId } }
 }
 
 /** Opens Settings on `tab`, or on the tab last used. */

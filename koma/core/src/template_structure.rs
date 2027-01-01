@@ -207,6 +207,7 @@ mod tests {
             enforce_structure: true,
             allow_empty_headers,
             default_subproject: None,
+            checks: Vec::new(),
         }
     }
 

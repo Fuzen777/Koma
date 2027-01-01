@@ -54,6 +54,26 @@ pub const LABEL_MILESTONE: &str = "milestone";
 /// The task's goal keeps moving, so it is worked on in passes and never finished. Kept out of the
 /// ready queue; a pass is a comment starting with `**Pass**` (`koma/src/ongoing.ts`).
 pub const LABEL_ONGOING: &str = "ongoing";
+/// First line of a comment that records a pass.
+const PASS_COMMENT_HEADING: &str = "**Pass**";
+
+/// True for a task worked on in passes, which is never finished.
+pub(crate) fn is_ongoing(task: &Task) -> bool {
+    task.labels
+        .iter()
+        .any(|label| label.eq_ignore_ascii_case(LABEL_ONGOING))
+}
+
+/// When the latest pass was logged on a task.
+pub(crate) fn last_pass_at(task: &Task) -> Option<&str> {
+    task.comments
+        .iter()
+        .filter(|comment| {
+            comment.body.trim_start().lines().next().map(str::trim) == Some(PASS_COMMENT_HEADING)
+        })
+        .map(|comment| comment.created_at.as_str())
+        .max()
+}
 /// Set by Send Back and dropped when the task returns to Review or is Done. Never offered in label
 /// lists: it only shows on a task that has it.
 pub const LABEL_SENT_BACK: &str = "sent-back";
@@ -516,6 +536,10 @@ pub struct Template {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub default_subproject: Option<String>,
+    /// Check templates each task created from this one starts with a check from, by ID.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub checks: Vec<String>,
 }
 
 /// Project configuration persisted at `<project>/.tasks/project.json`.
@@ -546,6 +570,10 @@ pub struct ProjectConfig {
     pub labels: Vec<LabelDef>,
     #[serde(default)]
     pub templates: Vec<Template>,
+    /// Reusable checklists only this project uses (see `check_templates`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<crate::check_templates::CheckTemplate>>")]
+    pub check_templates: Vec<crate::check_templates::CheckTemplate>,
     /// Parts of the project a task can belong to; omitted from the file when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<SubprojectDef>>")]
@@ -632,6 +660,7 @@ impl ProjectConfig {
             statuses: default_statuses(),
             labels: default_labels(),
             templates: Vec::new(),
+            check_templates: Vec::new(),
             subprojects: Vec::new(),
             icon: None,
             color: None,
@@ -1763,6 +1792,10 @@ pub struct AppSettings {
     pub watched_roots: Vec<String>,
     pub pinned_projects: Vec<String>,
     pub global_templates: Vec<Template>,
+    /// Reusable checklists for every project (see `check_templates`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<crate::check_templates::CheckTemplate>>")]
+    pub check_templates: Vec<crate::check_templates::CheckTemplate>,
     /// Which set of Koma's built-in defaults this PC's configuration has been brought up to; older
     /// configurations are upgraded once (see `builtin_defaults`). Missing means before any.
     #[serde(default)]
@@ -2012,6 +2045,7 @@ impl Default for AppSettings {
             watched_roots: Vec::new(),
             pinned_projects: Vec::new(),
             global_templates: crate::builtin_defaults::default_global_templates(),
+            check_templates: Vec::new(),
             builtin_defaults_version: crate::builtin_defaults::BUILTIN_DEFAULTS_VERSION,
             done_board_days: DEFAULT_DONE_BOARD_DAYS,
             done_board_limit: DEFAULT_DONE_BOARD_LIMIT,

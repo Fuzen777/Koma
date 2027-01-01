@@ -60,6 +60,7 @@ import type { TaskDetail } from "./bindings/TaskDetail"
 import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import type { CheckTemplate } from "./bindings/CheckTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateMode } from "./bindings/UpdateMode"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
@@ -118,6 +119,9 @@ import {
   standInInitProject,
   standInListProjects,
   standInListTasks,
+  standInCheckTemplateUsage,
+  standInDeleteCheckTemplate,
+  standInSaveCheckTemplate,
   standInListTemplates,
   standInMoveTask,
   standInPinProject,
@@ -1093,6 +1097,36 @@ export async function listTemplates(projectUid: string | null = null): Promise<T
     return standInListTemplates(projectUid)
   }
   return invoke<Template[]>("list_templates", { projectUid })
+}
+
+/** How many checks follow each check template, by template ID; unused ones are left out. */
+export async function checkTemplateUsage(): Promise<Record<string, number>> {
+  if (!isTauri()) {
+    return standInCheckTemplateUsage()
+  }
+  return invoke<Record<string, number>>("check_template_usage")
+}
+
+/** Creates (empty ID) or saves a check template; `projectUid` null is for every project. */
+export async function saveCheckTemplate(
+  projectUid: string | null,
+  template: CheckTemplate,
+): Promise<CheckTemplate> {
+  if (!isTauri()) {
+    return standInSaveCheckTemplate(projectUid, template)
+  }
+  return invoke<CheckTemplate>("save_check_template", { projectUid, template })
+}
+
+export async function deleteCheckTemplate(
+  projectUid: string | null,
+  templateId: string,
+): Promise<void> {
+  if (!isTauri()) {
+    standInDeleteCheckTemplate(projectUid, templateId)
+    return
+  }
+  await invoke<void>("delete_check_template", { projectUid, templateId })
 }
 
 export async function upsertGlobalTemplate(template: Template): Promise<Template[]> {

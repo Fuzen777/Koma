@@ -4,6 +4,7 @@ pub mod agents_md;
 pub mod backup;
 pub mod builtin_defaults;
 pub mod changelog;
+pub mod check_templates;
 pub mod checks;
 pub mod cli_path;
 pub mod cli_version;

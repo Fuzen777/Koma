@@ -19,6 +19,10 @@ steps: string,
  */
 expected: string, 
 /**
+ * Check template this check follows: its title and sections are then the template's.
+ */
+template?: string, 
+/**
  * Task IDs that need this check before Done.
  */
 tasks: Array<string>, 

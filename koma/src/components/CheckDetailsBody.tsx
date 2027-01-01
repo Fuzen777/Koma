@@ -1,5 +1,6 @@
 import { type ReactNode } from "react"
 import type { Check } from "../bindings/Check"
+import type { CheckSections } from "../bindings/CheckSections"
 import { hasStructuredItems, latestAgentRun } from "../checkStructure"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
@@ -12,6 +13,57 @@ interface CheckDetailsBodyProps {
   linkedTasksSlot?: ReactNode
   showLatestAgentRun?: boolean
   onOpenTask?: (idOrAlias: string) => void
+}
+
+/** The items of a check, read-only. */
+export function CheckItemsView({ sections }: { sections: CheckSections }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {(["main", "sub"] as const).map((tier) => {
+        const groups = sections[tier]
+        if (groups.length === 0) {
+          return null
+        }
+        const isMain = tier === "main"
+        return (
+          <div
+            key={tier}
+            className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-2.5"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
+              <span className={isMain ? "text-accent" : "text-fg-muted"}>
+                <TierIcon tier={tier} className="size-3" />
+              </span>
+              <span>
+                {isMain ? strings.checks.mainTierHeading : strings.checks.subTierHeading}
+              </span>
+            </div>
+            {groups.map((group, groupIndex) => (
+              <div key={`${tier}-${groupIndex}`} className="flex flex-col gap-1">
+                {group.header ? (
+                  <span className="text-xs font-medium text-fg-muted">
+                    {group.header}
+                  </span>
+                ) : null}
+                <ul className="flex flex-col gap-1 pl-1">
+                  {group.items.map((item) => (
+                    <li key={item.id} className="text-xs text-fg">
+                      <span>• {item.text}</span>
+                      {item.expected ? (
+                        <span className="ml-1.5 text-xs text-fg-secondary">
+                          — {item.expected}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 /**
@@ -31,51 +83,7 @@ export function CheckDetailsBody({
   return (
     <div className="flex flex-col gap-3">
       {isStructured && check.sections ? (
-        <div className="flex flex-col gap-2">
-          {(["main", "sub"] as const).map((tier) => {
-            const groups = check.sections![tier]
-            if (groups.length === 0) {
-              return null
-            }
-            const isMain = tier === "main"
-            return (
-              <div
-                key={tier}
-                className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-2.5"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
-                  <span className={isMain ? "text-accent" : "text-fg-muted"}>
-                    <TierIcon tier={tier} className="size-3" />
-                  </span>
-                  <span>
-                    {isMain ? strings.checks.mainTierHeading : strings.checks.subTierHeading}
-                  </span>
-                </div>
-                {groups.map((group, groupIndex) => (
-                  <div key={`${tier}-${groupIndex}`} className="flex flex-col gap-1">
-                    {group.header ? (
-                      <span className="text-xs font-medium text-fg-muted">
-                        {group.header}
-                      </span>
-                    ) : null}
-                    <ul className="flex flex-col gap-1 pl-1">
-                      {group.items.map((item) => (
-                        <li key={item.id} className="text-xs text-fg">
-                          <span>• {item.text}</span>
-                          {item.expected ? (
-                            <span className="ml-1.5 text-xs text-fg-secondary">
-                              — {item.expected}
-                            </span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )
-          })}
-        </div>
+        <CheckItemsView sections={check.sections} />
       ) : check.steps.trim() ? (
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-muted">{strings.checks.stepsLabel}</span>

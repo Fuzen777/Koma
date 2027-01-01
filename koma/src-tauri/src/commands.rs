@@ -12,6 +12,7 @@ use koma_core::backup::{
     RestoreBackupReport, RestoreInspection, UpdateBackupSettingsInput,
 };
 use koma_core::changelog::{ChangelogPreview, ChangelogRange, DetectedVersion};
+use koma_core::check_templates::CheckTemplate;
 use koma_core::checks::{
     Check, CheckSummary, CreateCheckInput, ImportChecksResult, OutstandingCheck, RecordRunInput,
     UpdateCheckInput,
@@ -1247,6 +1248,37 @@ pub async fn list_templates(
     state
         .engine
         .list_templates(project_uid.as_deref())
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn check_template_usage(
+    state: State<'_, AppState>,
+) -> Result<std::collections::BTreeMap<String, u32>, CommandError> {
+    state.engine.check_template_usage().map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_check_template(
+    state: State<'_, AppState>,
+    project_uid: Option<String>,
+    template: CheckTemplate,
+) -> Result<CheckTemplate, CommandError> {
+    state
+        .engine
+        .save_check_template(project_uid.as_deref(), template)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_check_template(
+    state: State<'_, AppState>,
+    project_uid: Option<String>,
+    template_id: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .delete_check_template(project_uid.as_deref(), &template_id)
         .map_err(Into::into)
 }
 

@@ -65,6 +65,7 @@ import {
   setSubprojectFilter,
   selectProjectSettingsRoute,
   selectProjectView,
+  selectCheckTemplateRoute,
   selectSettingsRoute,
   selectTopLevelRoute,
   type NavigationState,
@@ -153,6 +154,8 @@ import { ConcernsView } from "./views/ConcernsView"
 import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
 import { SettingsView } from "./views/SettingsView"
+import { CheckActionsContext, type CheckActions } from "./checkActions"
+import { CheckRunnerHost } from "./components/CheckRunnerHost"
 import { TemplatesView } from "./views/TemplatesView"
 
 function projectTabLabel(tab: ProjectViewTab): string {
@@ -1149,6 +1152,22 @@ function KomaShell({
     setDrawerTarget({ idOrAlias: record.task.id, projectUid: record.project_uid })
   }, [])
 
+  const [runningCheck, setRunningCheck] = useState<{
+    projectUid: string
+    checkId: string
+  } | null>(null)
+  const checkActions = useMemo<CheckActions>(
+    () => ({
+      runCheck: (projectUid, checkId) => setRunningCheck({ projectUid, checkId }),
+      editCheckTemplate: (templateId) => {
+        setRunningCheck(null)
+        setDrawerTarget(null)
+        setNav((prev) => selectCheckTemplateRoute(prev, templateId))
+      },
+    }),
+    [setNav],
+  )
+
   const handleOpenTaskById = useCallback(
     (idOrAlias: string, projectUid: string | null) => {
       setDrawerTarget({ idOrAlias, projectUid })
@@ -1714,6 +1733,7 @@ function KomaShell({
       <DoneGateHost />
       <CliHealthNotice />
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
+      <CheckActionsContext.Provider value={checkActions}>
       <div className="flex h-full flex-col">
         <WindowTitleBar
           contextTitle={
@@ -1871,7 +1891,7 @@ function KomaShell({
                   }
                 />
               ) : route.kind === "templates" ? (
-                <TemplatesView projects={projects} />
+                <TemplatesView projects={projects} initialCheckTemplateId={route.checkTemplateId} />
               ) : route.kind === "settings" ? (
                 <SettingsView
                   activeTab={rawNav.settingsTab}
@@ -1987,6 +2007,16 @@ function KomaShell({
         </AnimatePresence>
 
         <DeferralPrompt />
+
+        {runningCheck ? (
+          <CheckRunnerHost
+            key={`${runningCheck.projectUid}:${runningCheck.checkId}`}
+            {...runningCheck}
+            tasks={allTasks}
+            onOpenTask={handleSelectTask}
+            onClose={() => setRunningCheck(null)}
+          />
+        ) : null}
 
         <CardQuickActionHost
           popover={cardPopover}
@@ -2107,6 +2137,7 @@ function KomaShell({
           />
         ) : null}
       </div>
+      </CheckActionsContext.Provider>
       </NewTaskLauncherContext.Provider>
       </UpdaterContext>
     </TaskHoverProvider>

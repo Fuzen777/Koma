@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import {
   Copy,
   FileText,
@@ -7,10 +7,20 @@ import {
   Star,
   Trash2,
 } from "lucide-react"
-import { Button, Select, Input, ListRow } from "@fuzen/ui/react"
+import {
+  Button,
+  CollapsibleSection,
+  Input,
+  ListRow,
+  MultiComboBox,
+  Select,
+} from "@fuzen/ui/react"
 import { formatApiError } from "../api"
+import type { CheckTemplate } from "../bindings/CheckTemplate"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { Template } from "../bindings/Template"
+import { CheckTemplateEditorCard } from "../components/CheckTemplateEditorCard"
+import { ContextMenu } from "../components/ContextMenu"
 import { LabelIcon } from "../components/LabelIcon"
 import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
@@ -18,6 +28,8 @@ import { PrioritySlider } from "../components/PrioritySlider"
 import { clampPriority } from "../draftState"
 import { isOfferedLabel } from "../ephemeralLabels"
 import {
+  useCheckTemplates,
+  useCheckTemplateUsage,
   useDeleteGlobalTemplate,
   useDeleteProjectTemplate,
   useSaveSettings,
@@ -30,7 +42,13 @@ import { SubprojectSelect } from "../components/SubprojectControls"
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
+import { moveItemById } from "../listOrder"
 import { moveTemplate } from "../templateOrder"
+import {
+  loadFoldedSections,
+  saveFoldedSections,
+  type TemplateSectionId,
+} from "../templatesViewState"
 import { newTaskDefaults } from "../newTaskDefaults"
 import { useToast } from "../toast"
 import { useSortableRow } from "../useSortableRow"
@@ -41,9 +59,9 @@ function SortableTemplateButton({
   trailing,
   onSelect,
 }: {
-  template: Template
+  template: { id: string; name: string }
   active: boolean
-  trailing: ReactNode
+  trailing?: ReactNode
   onSelect: () => void
 }) {
   const { rowProps, handleProps, isDragging } = useSortableRow(template.id)
@@ -93,8 +111,16 @@ function TemplateOptionCheckbox({
   )
 }
 
+/** A check template being edited; `projectUid` null is for every project. */
+interface SelectedCheckTemplate {
+  projectUid: string | null
+  template: CheckTemplate
+}
+
 interface TemplatesViewProps {
   projects: ProjectSummary[]
+  /** Opens on this check template. */
+  initialCheckTemplateId?: string
 }
 
 function slugifyTemplateId(name: string): string {
@@ -242,6 +268,9 @@ function TemplateEditorCard({
   }
 
   // A global template offers the global configuration's statuses, types and labels.
+  const checkTemplates = useCheckTemplates(
+    selection.scope === "project" ? selection.projectUid : undefined,
+  )
   const { data: settings } = useSettings()
   const global = settings?.global_taxonomy
   const availableTypes = project?.config.types ?? global?.types ?? []
@@ -261,7 +290,7 @@ function TemplateEditorCard({
   const isQuickWin = hasActiveQuickWin(draft.default_labels)
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-card">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-line bg-card">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-fg">{draft.name || draft.id}</h2>
@@ -481,6 +510,28 @@ function TemplateEditorCard({
 
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-fg-secondary">
+            {strings.templatesView.taskChecks}
+          </span>
+          <MultiComboBox
+            ariaLabel={strings.templatesView.taskChecks}
+            placeholder={strings.templatesView.taskChecksPlaceholder}
+            emptyMessage={strings.templatesView.taskChecksNone}
+            options={checkTemplates.map((template) => ({
+              value: template.id,
+              label: template.name,
+            }))}
+            values={(draft.checks ?? []).filter((id) =>
+              checkTemplates.some((template) => template.id === id),
+            )}
+            onChange={(checks) =>
+              setDraft((prev) => ({ ...prev, checks: checks.length > 0 ? checks : undefined }))
+            }
+          />
+          <p className="text-xs text-fg-muted">{strings.templatesView.taskChecksHint}</p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-fg-secondary">
             {strings.templatesView.bodyTemplate}
           </span>
           <MarkdownEditor
@@ -554,14 +605,31 @@ function TemplateEditorCard({
   )
 }
 
-export function TemplatesView({ projects }: TemplatesViewProps) {
+export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesViewProps) {
   const { data: settings } = useSettings()
   const updateProjectConfig = useUpdateProjectConfig()
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
 
+  const { data: usage = {} } = useCheckTemplateUsage()
+  const [checkSelection, setCheckSelection] = useState<SelectedCheckTemplate | null>(() => {
+    const isInitial = (template: CheckTemplate) => template.id === initialCheckTemplateId
+    const shared = settings?.check_templates?.find(isInitial)
+    if (shared) {
+      return { projectUid: null, template: shared }
+    }
+    const owner = projects.find((project) => project.config.check_templates?.some(isInitial))
+    const own = owner?.config.check_templates?.find(isInitial)
+    return owner && own ? { projectUid: owner.uid, template: own } : null
+  })
+  const [foldedSections, setFoldedSections] = useState(loadFoldedSections)
+  const [addMenu, setAddMenu] = useState<{
+    section: TemplateSectionId
+    x: number
+    y: number
+  } | null>(null)
   const [selectedProjectUid, setSelectedProjectUid] = useState<string>(
-    () => projects[0]?.uid ?? "",
+    () => checkSelection?.projectUid ?? projects[0]?.uid ?? "",
   )
   const [selection, setSelection] = useState<SelectedTarget | null>(() => {
     const firstGlobal = settings?.global_templates[0]
@@ -570,23 +638,39 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
       : null
   })
 
-  const activeProject = useMemo(
-    () => projects.find((p) => p.uid === selectedProjectUid) ?? projects[0],
-    [projects, selectedProjectUid],
-  )
+  const activeProject =
+    projects.find((project) => project.uid === selectedProjectUid) ?? projects[0]
+  const globalTemplates = settings?.global_templates ?? []
+  const projectTemplates = activeProject?.config.templates ?? []
+  const globalCheckTemplates = settings?.check_templates ?? []
+  const projectCheckTemplates = activeProject?.config.check_templates ?? []
 
-  const globalTemplates = useMemo(
-    () => settings?.global_templates ?? [],
-    [settings?.global_templates],
-  )
-  const projectTemplates = useMemo(
-    () => activeProject?.config.templates ?? [],
-    [activeProject?.config.templates],
-  )
+  const selectTaskTemplate = (next: SelectedTarget) => {
+    setCheckSelection(null)
+    setSelection(next)
+  }
+
+  const createCheckTemplate = (projectUid: string | null) =>
+    setCheckSelection({
+      projectUid,
+      template: {
+        id: "",
+        name: strings.templatesView.newCheckTemplateName,
+        sections: { main: [{ items: [{ id: "m-1", text: "" }] }], sub: [] },
+      },
+    })
+
+  const toggleSection = (section: TemplateSectionId) => {
+    const next = foldedSections.includes(section)
+      ? foldedSections.filter((id) => id !== section)
+      : [...foldedSections, section]
+    setFoldedSections(next)
+    saveFoldedSections(next)
+  }
 
   const handleCreateGlobal = () => {
     const template = makeBlankTemplate(globalTemplates.length + 1)
-    setSelection({ scope: "global", templateId: null, template })
+    selectTaskTemplate({ scope: "global", templateId: null, template })
   }
 
   const handleCreateProject = () => {
@@ -594,7 +678,7 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
       return
     }
     const template = makeBlankTemplate(projectTemplates.length + 1)
-    setSelection({
+    selectTaskTemplate({
       scope: "project",
       projectUid: activeProject.uid,
       templateId: null,
@@ -651,6 +735,27 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
     }
   }
 
+  const handleReorderGlobalChecks = (activeId: string, overId: string) => {
+    const reordered = moveItemById(globalCheckTemplates, activeId, overId)
+    if (settings && reordered) {
+      saveSettings
+        .mutateAsync({ ...settings, check_templates: reordered })
+        .catch(reportReorderFailure)
+    }
+  }
+
+  const handleReorderProjectChecks = (activeId: string, overId: string) => {
+    const reordered = moveItemById(projectCheckTemplates, activeId, overId)
+    if (activeProject && reordered) {
+      updateProjectConfig
+        .mutateAsync({
+          projectUid: activeProject.uid,
+          config: { ...activeProject.config, check_templates: reordered },
+        })
+        .catch(reportReorderFailure)
+    }
+  }
+
   const handleToggleProjectDefault = async () => {
     if (!activeProject || !selection || selection.scope !== "project" || !selection.templateId) {
       return
@@ -683,6 +788,93 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
     ? `${selection.scope}:${selection.scope === "project" ? selection.projectUid : "global"}:${selection.templateId ?? "new"}:${selection.template.id}`
     : "none"
 
+  const checkEditorKey = checkSelection
+    ? `check:${checkSelection.projectUid ?? "all"}:${checkSelection.template.id || checkSelection.template.name}`
+    : "none"
+
+  const renderGroup = <Item extends { id: string; name: string }>({
+    heading,
+    items,
+    onReorder,
+    isActive,
+    onSelect,
+    trailing,
+  }: {
+    heading: string
+    items: ReadonlyArray<Item>
+    onReorder: (activeId: string, overId: string) => void
+    isActive: (item: Item) => boolean
+    onSelect: (item: Item) => void
+    trailing?: (item: Item) => ReactNode
+  }) => (
+    <div className="flex flex-col gap-0.5">
+      <h3 className="px-2 pt-1.5 pb-0.5 text-xs font-medium text-fg-muted">{heading}</h3>
+      {items.length === 0 ? (
+        <p className="px-2 py-1 text-xs text-fg-muted">
+          {strings.templatesView.noTemplatesInGroup}
+        </p>
+      ) : (
+        <SortableList
+          itemIds={items.map((item) => item.id)}
+          withKeyboard
+          wholeRow
+          onReorder={onReorder}
+        >
+          {items.map((item) => (
+            <SortableTemplateButton
+              key={item.id}
+              template={item}
+              active={isActive(item)}
+              onSelect={() => onSelect(item)}
+              trailing={trailing?.(item)}
+            />
+          ))}
+        </SortableList>
+      )}
+    </div>
+  )
+
+  const renderSection = (
+    section: TemplateSectionId,
+    count: number,
+    addLabel: string,
+    groups: ReactNode,
+  ) => (
+    <CollapsibleSection
+      look="bar"
+      title={strings.templatesView.sections[section]}
+      count={count}
+      open={!foldedSections.includes(section)}
+      onOpenChange={() => toggleSection(section)}
+      actions={
+        <Button
+          aria-label={addLabel}
+          tooltip={addLabel}
+          aria-haspopup="menu"
+          variant="ghost"
+          size="icon-sm"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            setAddMenu({ section, x: rect.left, y: rect.bottom + 4 })
+          }}
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-1 pb-2">{groups}</div>
+    </CollapsibleSection>
+  )
+
+  const usageLabel = (template: CheckTemplate) =>
+    usage[template.id] ? (
+      <span className="text-xs text-fg-muted tabular-nums">
+        {strings.templatesView.inUse(usage[template.id])}
+      </span>
+    ) : null
+  const isActiveCheck = (projectUid: string | null, template: CheckTemplate) =>
+    checkSelection?.projectUid === projectUid && checkSelection.template.id === template.id
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-6">
       <div>
@@ -691,122 +883,116 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
       </div>
 
       <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">
-        <aside className="koma-scroll flex w-72 shrink-0 flex-col gap-5 overflow-y-auto rounded-xl border border-line bg-card p-3.5">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-fg-muted">
-                {strings.templatesView.globalTemplatesHeading}
-              </h2>
-              <Button
-                aria-label={strings.templatesView.addGlobalTemplate}
-                tooltip={strings.templatesView.addGlobalTemplate}
-                onClick={handleCreateGlobal}
-                variant="ghost"
-                size="icon-sm"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </Button>
-            </div>
-
-            {globalTemplates.length === 0 ? (
-              <p className="px-1 py-1 text-xs text-fg-muted">
-                {strings.templatesView.noTemplatesInGroup}
-              </p>
-            ) : (
-              <SortableList
-                itemIds={globalTemplates.map((tmpl) => tmpl.id)}
-                withKeyboard
-                wholeRow
-                onReorder={handleReorderGlobal}
-              >
-                {globalTemplates.map((tmpl) => (
-                  <SortableTemplateButton
-                    key={tmpl.id}
-                    template={tmpl}
-                    active={selection?.scope === "global" && selection.templateId === tmpl.id}
-                    onSelect={() =>
-                      setSelection({ scope: "global", templateId: tmpl.id, template: tmpl })
-                    }
-                    trailing={
-                      <span className="font-mono text-xs text-fg-muted">{tmpl.id}</span>
-                    }
-                  />
-                ))}
-              </SortableList>
-            )}
-          </div>
-
-          {projects.length > 0 && activeProject ? (
-            <div className="flex flex-col gap-2 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold text-fg-muted">
-                  {strings.templatesView.projectTemplatesHeading}
-                </h2>
-                <Button
-                  aria-label={strings.templatesView.addProjectTemplate}
-                  tooltip={strings.templatesView.addProjectTemplate}
-                  onClick={handleCreateProject}
-                  variant="ghost"
-                  size="icon-sm"
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <Select
-                ariaLabel={strings.newTaskModal.projectLabel}
-                value={activeProject.uid}
-                size="sm"
-                options={[
-                  ...projects.map((proj) => ({ value: proj.uid, label: proj.name })),
-                ]}
-                onChange={(next) => setSelectedProjectUid(next)}
-              />
-
-              {projectTemplates.length === 0 ? (
-                <p className="px-1 py-1 text-xs text-fg-muted">
-                  {strings.templatesView.noTemplatesInGroup}
-                </p>
-              ) : (
-                <SortableList
-                  itemIds={projectTemplates.map((tmpl) => tmpl.id)}
-                  withKeyboard
-                  wholeRow
-                  onReorder={handleReorderProject}
-                >
-                  {projectTemplates.map((tmpl) => (
-                    <SortableTemplateButton
-                      key={tmpl.id}
-                      template={tmpl}
-                      active={
-                        selection?.scope === "project" &&
-                        selection.projectUid === activeProject.uid &&
-                        selection.templateId === tmpl.id
-                      }
-                      onSelect={() =>
-                        setSelection({
-                          scope: "project",
-                          projectUid: activeProject.uid,
-                          templateId: tmpl.id,
-                          template: tmpl,
-                        })
-                      }
-                      trailing={
-                        activeProject.config.default_template === tmpl.id ? (
-                          <span data-tone="signature" className="fui-badge">
-                            {strings.templatesView.defaultBadge}
-                          </span>
-                        ) : null
-                      }
-                    />
-                  ))}
-                </SortableList>
-              )}
-            </div>
+        <aside className="koma-scroll flex w-72 shrink-0 flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-card p-3.5">
+          {activeProject ? (
+            <Select
+              ariaLabel={strings.newTaskModal.projectLabel}
+              value={activeProject.uid}
+              size="sm"
+              className="w-full shrink-0"
+              options={projects.map((project) => ({ value: project.uid, label: project.name }))}
+              onChange={setSelectedProjectUid}
+            />
           ) : null}
+
+          {renderSection(
+            "tasks",
+            globalTemplates.length + projectTemplates.length,
+            strings.templatesView.newTaskTemplate,
+            <>
+              {renderGroup({
+                heading: strings.templatesView.allProjectsHeading,
+                items: globalTemplates,
+                onReorder: handleReorderGlobal,
+                isActive: (template) =>
+                  !checkSelection &&
+                  selection?.scope === "global" &&
+                  selection.templateId === template.id,
+                onSelect: (template) =>
+                  selectTaskTemplate({ scope: "global", templateId: template.id, template }),
+              })}
+              {activeProject
+                ? renderGroup({
+                    heading: strings.templatesView.onlyInHeading(activeProject.name),
+                    items: projectTemplates,
+                    onReorder: handleReorderProject,
+                    isActive: (template) =>
+                      !checkSelection &&
+                      selection?.scope === "project" &&
+                      selection.projectUid === activeProject.uid &&
+                      selection.templateId === template.id,
+                    onSelect: (template) =>
+                      selectTaskTemplate({
+                        scope: "project",
+                        projectUid: activeProject.uid,
+                        templateId: template.id,
+                        template,
+                      }),
+                    trailing: (template) =>
+                      activeProject.config.default_template === template.id ? (
+                        <span data-tone="signature" className="fui-badge">
+                          {strings.templatesView.defaultBadge}
+                        </span>
+                      ) : null,
+                  })
+                : null}
+            </>,
+          )}
+
+          {renderSection(
+            "checks",
+            globalCheckTemplates.length + projectCheckTemplates.length,
+            strings.templatesView.newCheckTemplate,
+            <>
+              {renderGroup({
+                heading: strings.templatesView.allProjectsHeading,
+                items: globalCheckTemplates,
+                onReorder: handleReorderGlobalChecks,
+                isActive: (template) => isActiveCheck(null, template),
+                onSelect: (template) => setCheckSelection({ projectUid: null, template }),
+                trailing: usageLabel,
+              })}
+              {activeProject
+                ? renderGroup({
+                    heading: strings.templatesView.onlyInHeading(activeProject.name),
+                    items: projectCheckTemplates,
+                    onReorder: handleReorderProjectChecks,
+                    isActive: (template) => isActiveCheck(activeProject.uid, template),
+                    onSelect: (template) =>
+                      setCheckSelection({ projectUid: activeProject.uid, template }),
+                    trailing: usageLabel,
+                  })
+                : null}
+            </>,
+          )}
         </aside>
 
-        {selection ? (
+        {checkSelection ? (
+          <CheckTemplateEditorCard
+            key={checkEditorKey}
+            template={checkSelection.template}
+            projectUid={checkSelection.projectUid}
+            scopeName={
+              checkSelection.projectUid === null
+                ? strings.templatesView.allProjectsHeading
+                : strings.templatesView.onlyInHeading(
+                    projects.find((project) => project.uid === checkSelection.projectUid)?.name ??
+                      "",
+                  )
+            }
+            usageCount={usage[checkSelection.template.id] ?? 0}
+            onSaved={(template) =>
+              setCheckSelection({ projectUid: checkSelection.projectUid, template })
+            }
+            onDeleted={() => setCheckSelection(null)}
+            onDuplicate={(draft) =>
+              setCheckSelection({
+                projectUid: checkSelection.projectUid,
+                template: { ...structuredClone(draft), id: "", name: `${draft.name} Copy` },
+              })
+            }
+          />
+        ) : selection ? (
           <TemplateEditorCard
             key={editorKey}
             selection={selection}
@@ -835,6 +1021,39 @@ export function TemplatesView({ projects }: TemplatesViewProps) {
           </div>
         )}
       </div>
+
+      {addMenu ? (
+        <ContextMenu
+          x={addMenu.x}
+          y={addMenu.y}
+          onClose={() => setAddMenu(null)}
+          groups={[
+            {
+              id: "scope",
+              items: [
+                {
+                  id: "all",
+                  label: strings.templatesView.newForAllProjects,
+                  onSelect: () =>
+                    addMenu.section === "tasks" ? handleCreateGlobal() : createCheckTemplate(null),
+                },
+                ...(activeProject
+                  ? [
+                      {
+                        id: "project",
+                        label: strings.templatesView.onlyInHeading(activeProject.name),
+                        onSelect: () =>
+                          addMenu.section === "tasks"
+                            ? handleCreateProject()
+                            : createCheckTemplate(activeProject.uid),
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ]}
+        />
+      ) : null}
     </div>
   )
 }

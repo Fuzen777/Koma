@@ -15,11 +15,13 @@ import {
   type WaitingGroups,
 } from "../commandCenterTabs"
 import { showCutTextAsTooltip } from "../cutText"
+import { calendarDaysBetween, isOngoing, lastPassAt } from "../ongoing"
 import { strings } from "../strings"
 import { tintedBadgeStyle } from "../taxonomyColors"
 import {
   formatGrillProjectCommand,
   formatGrillTaskCommand,
+  formatShortDate,
   formatSkillProjectCommand,
   formatStatusLabel,
   parseTimestampMs,
@@ -157,6 +159,20 @@ function TaskRow({
   )
 }
 
+/** Which pass a check comes back for, when an ongoing task asks for it. */
+function passDetail(records: ReadonlyArray<TaskRecord>): string | null {
+  const passedAt = records
+    .filter((record) => isOngoing(record.task.labels))
+    .map((record) => lastPassAt(record.task.comments))
+    .find((at) => at !== null)
+  if (!passedAt) {
+    return null
+  }
+  return calendarDaysBetween(parseTimestampMs(passedAt), Date.now()) === 0
+    ? strings.checks.afterPassToday
+    : strings.checks.afterPassOn(formatShortDate(passedAt))
+}
+
 function CheckRow({
   check,
   configs,
@@ -177,10 +193,13 @@ function CheckRow({
         type="button"
         onClick={() => onRunCheck(check)}
         onMouseOver={showCutTextAsTooltip}
-        className="min-w-0 flex-1 truncate text-left"
+        className="min-w-0 truncate text-left"
       >
         {item.title}
       </button>
+      <span className="mr-auto shrink-0 text-xs text-fg-muted tabular-nums">
+        {passDetail(records)}
+      </span>
       {records.map((record) => (
         <TaskReference
           key={record.internal_uid}

@@ -1,10 +1,10 @@
 import { useState } from "react"
-import { ChevronDown, ChevronRight, FlaskConical, Play, X } from "lucide-react"
-import { Button, Select, SectionHeading } from "@fuzen/ui/react"
-import { formatApiError, linkCheck } from "../api"
+import { ChevronDown, ChevronRight, FileText, FlaskConical, Play, X } from "lucide-react"
+import { Badge, Button, ComboBox, SectionHeading } from "@fuzen/ui/react"
+import { createCheck, formatApiError, linkCheck } from "../api"
 import type { TaskCheckStatus } from "../bindings/TaskCheckStatus"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { checkDraftKey, isCheckStarted, useCheckDrafts } from "../checkDrafts"
+import { checkDraftKey, currentCheckDraft, isCheckStarted, useCheckDrafts } from "../checkDrafts"
 import { otherOutstandingChecksFromTaskChecks } from "../checkRunActions"
 import {
   computeCheckCoverage,
@@ -14,7 +14,9 @@ import {
   latestHumanRun,
   latestHumanRunWithItems,
 } from "../checkStructure"
-import { useCheckMutation, useChecks } from "../queries"
+import { gatedTaskOf } from "../gatedTasks"
+import { isOngoing } from "../ongoing"
+import { useCheckMutation, useChecks, useCheckTemplates } from "../queries"
 import { strings } from "../strings"
 import { TASK_SECTION_IDS } from "../taskSections"
 import { formatShortDate } from "../taskUtils"
@@ -49,6 +51,17 @@ export function TaskChecksSection({
     (summary) => !checks.some((linked) => linked.check_id === summary.check.id),
   )
 
+  // A task has one check per template, which then comes back with each pass.
+  const templates = useCheckTemplates(record.project_uid).filter(
+    (template) =>
+      !library.some(
+        (summary) =>
+          summary.check.template === template.id &&
+          checks.some((linked) => linked.check_id === summary.check.id),
+      ),
+  )
+  const isOngoingTask = isOngoing(record.task.labels)
+
   const toggleExpanded = (checkId: string) => {
     setExpandedIds((prev) => {
       const next = new Set(prev)
@@ -61,9 +74,9 @@ export function TaskChecksSection({
     })
   }
 
-  const setLinked = (checkId: string, linked: boolean) =>
+  const change = (run: () => Promise<unknown>) =>
     void mutation
-      .mutateAsync({ run: () => linkCheck(record.project_uid, checkId, record.task.id, linked) })
+      .mutateAsync({ run })
       .catch((error) =>
         pushToast({
           tone: "error",
@@ -72,7 +85,35 @@ export function TaskChecksSection({
         }),
       )
 
-  if (checks.length === 0 && linkable.length === 0) {
+  const setLinked = (checkId: string, linked: boolean) =>
+    change(() => linkCheck(record.project_uid, checkId, record.task.id, linked))
+
+  /** Picks come as `template:<id>` or `check:<id>`. */
+  const addCheck = (picked: string) => {
+    const separator = picked.indexOf(":")
+    const id = picked.slice(separator + 1)
+    if (picked.slice(0, separator) === "template") {
+      change(() =>
+        createCheck(record.project_uid, { title: "", template: id, tasks: [record.task.id] }),
+      )
+    } else {
+      setLinked(id, true)
+    }
+  }
+  const addOptions = [
+    ...templates.map((template) => ({
+      value: `template:${template.id}`,
+      label: template.name,
+      group: strings.checks.fromTemplateGroup,
+    })),
+    ...linkable.map((summary) => ({
+      value: `check:${summary.check.id}`,
+      label: summary.check.title,
+      group: strings.checks.projectChecksGroup(record.project_name),
+    })),
+  ]
+
+  if (checks.length === 0 && addOptions.length === 0) {
     return null
   }
 
@@ -87,17 +128,20 @@ export function TaskChecksSection({
     <section id={TASK_SECTION_IDS.checks} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <SectionHeading level={2} title={strings.checks.heading} count={checks.length || undefined} className="min-w-0 flex-1" />
-        {linkable.length > 0 ? (
-          <Select
-            ariaLabel={strings.checks.linkCheck}
-            value=""
-            size="sm"
-            options={[
-              { value: "", label: strings.checks.linkCheck },
-              ...linkable.map((summary) => ({ value: summary.check.id, label: summary.check.title })),
-            ]}
-            onChange={(next) => next && setLinked(next, true)}
-          />
+        {addOptions.length > 0 ? (
+          <div className="w-52 shrink-0">
+            <ComboBox
+              // Starts empty again once a check was added.
+              key={checks.length}
+              ariaLabel={strings.checks.addCheck}
+              placeholder={strings.checks.addCheck}
+              emptyMessage={strings.checks.addCheckNoMatch}
+              value={null}
+              size="sm"
+              options={addOptions}
+              onChange={addCheck}
+            />
+          </div>
         ) : null}
       </div>
       {checks.length > 0 ? (
@@ -110,7 +154,8 @@ export function TaskChecksSection({
             const lastHumanItems = model ? latestHumanRunWithItems(model) : null
             const lastHuman = model ? latestHumanRun(model) : null
             const lastAgent = model ? latestAgentRun(model) : null
-            const coverage = lastHumanItems
+            // On an ongoing task, the last run was for an earlier pass.
+            const coverage = lastHumanItems && !(isOngoingTask && check.outstanding)
               ? computeRunCoverage(lastHumanItems)
               : effective
                 ? computeCheckCoverage(effective.sections, {})
@@ -136,13 +181,21 @@ export function TaskChecksSection({
                       }`}
                       aria-hidden="true"
                     />
-                    <span className="min-w-0 flex-1 truncate text-xs text-fg">{check.title}</span>
+                    <span className="min-w-0 truncate text-xs text-fg">{check.title}</span>
+                    {model?.template ? (
+                      <Badge icon={<FileText className="size-2.5" aria-hidden="true" />}>
+                        {strings.checks.templateBadge}
+                      </Badge>
+                    ) : null}
                   </button>
 
                   {model &&
                   effective &&
                   isCheckStarted(
-                    drafts[checkDraftKey(record.project_uid, model.id)],
+                    currentCheckDraft(
+                      drafts[checkDraftKey(record.project_uid, model.id)],
+                      summary?.pass_at,
+                    ),
                     effective.sections,
                   ) ? (
                     <StartedCheckPill />
@@ -225,18 +278,7 @@ export function TaskChecksSection({
           key={runningSummary.check.id}
           projectUid={record.project_uid}
           summary={runningSummary}
-          gatedTaskIds={runningLinked.outstanding ? [record.task.id] : []}
-          gatedTasks={
-            runningLinked.outstanding
-              ? [
-                  {
-                    id: record.task.id,
-                    title: record.task.title,
-                    reviewSince: record.task.review_since,
-                  },
-                ]
-              : []
-          }
+          gatedTasks={runningLinked.outstanding ? [gatedTaskOf(record.task.id, record)] : []}
           otherOutstanding={
             runningLinked.outstanding
               ? otherOutstandingChecksFromTaskChecks(

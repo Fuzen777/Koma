@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { CheckSections } from "./bindings/CheckSections"
 import {
   EMPTY_CHECK_DRAFT,
+  currentCheckDraft,
   isCheckStarted,
   isDraftOutdated,
   withCheckDraft,
@@ -19,6 +20,13 @@ const ticked = (id: string) => (previous: CheckDraft): CheckDraft => ({
 })
 
 describe("check drafts", () => {
+  it("start over once a pass is logged after their last change", () => {
+    const draft = withCheckDraft({}, "p/one", ticked("a"), NOW)["p/one"]
+    expect(currentCheckDraft(draft, undefined)).toBe(draft)
+    expect(currentCheckDraft(draft, "2026-12-29T09:59:59Z")).toBe(draft)
+    expect(currentCheckDraft(draft, "2026-12-29T10:00:01Z")).toBeUndefined()
+  })
+
   it("keeps each check's ticks apart and drops a draft once it is blank", () => {
     const one = withCheckDraft({}, "p/one", ticked("a"), NOW)
     const both = withCheckDraft(one, "p/two", ticked("b"), NOW)

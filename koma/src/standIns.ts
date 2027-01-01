@@ -1,5 +1,5 @@
 import { SENT_BACK_LABEL } from "./ephemeralLabels"
-import { isOngoing } from "./ongoing"
+import { isOngoing, lastPassAt } from "./ongoing"
 import type { GitAction } from "./bindings/GitAction"
 import type { GitRepository } from "./bindings/GitRepository"
 import type { GitStatus } from "./bindings/GitStatus"
@@ -89,6 +89,7 @@ import type { TaskDetail } from "./bindings/TaskDetail"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskPreview } from "./bindings/TaskPreview"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import type { CheckTemplate } from "./bindings/CheckTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { ApplySmartRelinkItem } from "./bindings/ApplySmartRelinkItem"
@@ -1707,8 +1708,9 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
       check_id: check.id,
       title: check.title,
       last_run: check.runs[check.runs.length - 1] ?? null,
-      outstanding:
-        record.status_group !== "done" && !humanPassedSince(check, record.task.review_since),
+      outstanding: isOngoing(record.task.labels)
+        ? asksForCheck(check, record)
+        : record.status_group !== "done" && !humanPassedSince(check, record.task.review_since),
     }))
   return {
     record: structuredClone(record),
@@ -1730,7 +1732,12 @@ export function standInGetTaskDetail(idOrAlias: string, projectUid: string | nul
 function standInTemplateDescription(
   proj: ProjectSummary,
   input: CreateTaskInput,
-): { description: string; templateId: string | undefined; defaultSubproject: string | undefined } {
+): {
+  description: string
+  templateId: string | undefined
+  defaultSubproject: string | undefined
+  checks: string[]
+} {
   const allTemplates = [...proj.config.templates, ...store.settings.global_templates]
   const byId = (id: string | null | undefined) =>
     id ? allTemplates.find((candidate) => candidate.id.toLowerCase() === id.toLowerCase()) : undefined
@@ -1763,11 +1770,12 @@ function standInTemplateDescription(
   const description = input.description ?? template?.body ?? ""
   const defaultSubproject = template?.default_subproject ?? undefined
   if (template?.discard_untouched_body && description.trim() === template.body.trim()) {
-    return { description: "", templateId: template.id, defaultSubproject }
+    return { description: "", templateId: template.id, defaultSubproject, checks: template.checks ?? [] }
   }
   return {
     description: template ? dropEmptySections(template, description) : description,
     templateId: template?.id,
+    checks: template?.checks ?? [],
     defaultSubproject,
   }
 }
@@ -1829,6 +1837,11 @@ export function standInCreateTask(input: CreateTaskInput): TaskRecord {
     },
   }
   store.tasks.push(record)
+  for (const id of fromTemplate.checks) {
+    if (standInCheckTemplates(proj.uid).some((template) => template.id === id)) {
+      standInCreateCheck(proj.uid, { title: "", template: id, tasks: [record.task.id] })
+    }
+  }
   recalculateProjectCounts()
   return structuredClone(record)
 }
@@ -2827,16 +2840,44 @@ function humanPassedSince(check: Check, since: string | undefined): boolean {
   )
 }
 
+/** The latest pass of an ongoing task while it is open, after which its checks are asked again. */
+function openPassAt(record: TaskRecord): string | undefined {
+  return isOngoing(record.task.labels) &&
+    record.status_group !== "done" &&
+    record.status_group !== "parked"
+    ? (lastPassAt(record.task.comments) ?? undefined)
+    : undefined
+}
+
+function asksForCheck(check: Check, record: TaskRecord): boolean {
+  const since = openPassAt(record)
+  return (
+    (since !== undefined || record.status_group === "review") &&
+    !humanPassedSince(check, since ?? record.task.review_since)
+  )
+}
+
+function standInLinkedTasks(projectUid: string, check: Check): TaskRecord[] {
+  return check.tasks.flatMap(
+    (id) =>
+      store.tasks.find(
+        (row) =>
+          row.project_uid === projectUid && row.task.id.toLowerCase() === id.toLowerCase(),
+      ) ?? [],
+  )
+}
+
 export function standInListChecks(projectUid: string): CheckSummary[] {
   return standInCheckList(projectUid).map((check) => ({
     check: structuredClone(check),
     last_run: check.runs[check.runs.length - 1] ?? null,
-    outstanding_for: check.tasks.filter((id) => {
-      const row = store.tasks.find(
-        (t) => t.project_uid === projectUid && t.task.id.toLowerCase() === id.toLowerCase(),
-      )
-      return row?.status_group === "review" && !humanPassedSince(check, row.task.review_since)
-    }),
+    outstanding_for: standInLinkedTasks(projectUid, check)
+      .filter((record) => asksForCheck(check, record))
+      .map((record) => record.task.id),
+    pass_at: standInLinkedTasks(projectUid, check)
+      .flatMap((record) => openPassAt(record) ?? [])
+      .sort()
+      .at(-1),
   }))
 }
 
@@ -2855,23 +2896,114 @@ export function standInOutstandingChecks(): OutstandingCheck[] {
   )
 }
 
-export function standInCreateCheck(projectUid: string, input: CreateCheckInput): Check {
-  const list = standInCheckList(projectUid)
+function standInCheckTemplates(projectUid: string): CheckTemplate[] {
+  const project = store.projects.find((candidate) => candidate.uid === projectUid)
+  return [...(store.settings.check_templates ?? []), ...(project?.config.check_templates ?? [])]
+}
+
+function standInSlug(name: string, isTaken: (id: string) => boolean): string {
   const base =
-    input.title
+    name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "check"
   let id = base
-  for (let n = 2; list.some((c) => c.id === id); n += 1) {
+  for (let n = 2; isTaken(id); n += 1) {
     id = `${base}-${n}`
   }
+  return id
+}
+
+/** Where a scope's check templates are kept: the settings, or a project's own configuration. */
+function standInCheckTemplateHolder(projectUid: string | null) {
+  if (projectUid === null) {
+    return store.settings
+  }
+  const project = store.projects.find((candidate) => candidate.uid === projectUid)
+  if (!project) {
+    throw new Error(`Project '${projectUid}' not found`)
+  }
+  return project.config
+}
+
+function standInChecksFollowing(templateId: string): Check[] {
+  return store.projects
+    .flatMap((project) => standInCheckList(project.uid))
+    .filter((check) => check.template === templateId)
+}
+
+export function standInCheckTemplateUsage(): Record<string, number> {
+  const usage: Record<string, number> = {}
+  for (const check of store.projects.flatMap((project) => standInCheckList(project.uid))) {
+    if (check.template) {
+      usage[check.template] = (usage[check.template] ?? 0) + 1
+    }
+  }
+  return usage
+}
+
+export function standInSaveCheckTemplate(
+  projectUid: string | null,
+  template: CheckTemplate,
+): CheckTemplate {
+  const holder = standInCheckTemplateHolder(projectUid)
+  const taken = new Set(
+    [store.settings, ...store.projects.map((project) => project.config)].flatMap((owner) =>
+      (owner.check_templates ?? []).map((existing) => existing.id),
+    ),
+  )
+  const saved: CheckTemplate = {
+    id: template.id || standInSlug(template.name, (id) => taken.has(id)),
+    name: template.name.trim(),
+    sections: normalizeCheckSections(template.sections),
+  }
+  const templates = holder.check_templates ?? []
+  holder.check_templates = templates.some((existing) => existing.id === saved.id)
+    ? templates.map((existing) => (existing.id === saved.id ? saved : existing))
+    : [...templates, saved]
+  for (const check of standInChecksFollowing(saved.id)) {
+    check.title = saved.name
+    check.sections = structuredClone(saved.sections)
+  }
+  return structuredClone(saved)
+}
+
+export function standInDeleteCheckTemplate(projectUid: string | null, templateId: string): void {
+  const holder = standInCheckTemplateHolder(projectUid)
+  holder.check_templates = holder.check_templates?.filter((template) => template.id !== templateId)
+  for (const check of standInChecksFollowing(templateId)) {
+    check.template = undefined
+  }
+  const taskTemplates = [
+    ...store.settings.global_templates,
+    ...store.projects.flatMap((project) => project.config.templates),
+  ]
+  for (const template of taskTemplates) {
+    template.checks = template.checks?.filter((id) => id !== templateId)
+  }
+}
+
+export function standInCreateCheck(projectUid: string, input: CreateCheckInput): Check {
+  const list = standInCheckList(projectUid)
+  const template = input.template
+    ? standInCheckTemplates(projectUid).find((candidate) => candidate.id === input.template)
+    : undefined
+  if (input.template && !template) {
+    throw new Error(`Check template '${input.template}' not found`)
+  }
+  const title = template?.name ?? input.title.trim()
+  const id = standInSlug(title, (candidate) => list.some((check) => check.id === candidate))
   const now = nowIso()
   const check: Check = {
     schema_version: 1,
     id,
-    title: input.title.trim(),
-    sections: input.sections ? normalizeCheckSections(input.sections) : undefined,
+    title,
+    sections: template
+      ? structuredClone(template.sections)
+      : input.sections
+        ? normalizeCheckSections(input.sections)
+        : undefined,
+    template: template?.id,
     steps: input.steps ?? "",
     expected: input.expected ?? "",
     tasks: input.tasks ?? [],
@@ -2889,6 +3021,9 @@ export function standInUpdateCheck(
   input: UpdateCheckInput,
 ): Check {
   const check = standInFindCheck(projectUid, checkId)
+  if (input.unlink_template) {
+    check.template = undefined
+  }
   if (input.title !== undefined && input.title.trim().length > 0) {
     check.title = input.title.trim()
   }

@@ -3,8 +3,8 @@ import { FlaskConical, X } from "lucide-react"
 import { Button } from "@fuzen/ui/react"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { OtherOutstandingChecks } from "../checkRunActions"
+import { gatedSinceLabel, type RunCheckGatedTask } from "../gatedTasks"
 import { strings } from "../strings"
-import { formatShortDate } from "../taskUtils"
 import { CheckEditorPane } from "./CheckEditorPane"
 import { CheckHistoryList } from "./CheckHistoryList"
 import { CheckRunnerPane } from "./CheckRunnerPane"
@@ -12,19 +12,13 @@ import { TaskId, TaskReference } from "./TaskReference"
 import { SegmentedControl } from "./SegmentedControl"
 import { DialogShell } from "./Dialog"
 
-export interface RunCheckGatedTask {
-  id: string
-  title?: string
-  reviewSince?: string | null
-}
-
 type ModalTab = "run" | "history" | "edit"
 
 interface RunCheckModalProps {
   projectUid: string
   summary: CheckSummary
-  gatedTaskIds: ReadonlyArray<string>
-  gatedTasks?: ReadonlyArray<RunCheckGatedTask>
+  /** The tasks that ask for this check now. */
+  gatedTasks: ReadonlyArray<RunCheckGatedTask>
   otherOutstanding?: OtherOutstandingChecks
   onOpenTask?: (idOrAlias: string) => void
   onClose: () => void
@@ -37,8 +31,7 @@ interface RunCheckModalProps {
 export function RunCheckModal({
   projectUid,
   summary,
-  gatedTaskIds,
-  gatedTasks = [],
+  gatedTasks,
   otherOutstanding,
   onOpenTask,
   onClose,
@@ -48,7 +41,8 @@ export function RunCheckModal({
   const [busy, setBusy] = useState(false)
   // Out of the way while New Task is open for a follow-up; kept mounted to finish the run after it.
   const [followUpOpen, setFollowUpOpen] = useState(false)
-  const isOutstanding = gatedTaskIds.length > 0
+  const isOutstanding = gatedTasks.length > 0
+  const finishableIds = gatedTasks.filter((task) => !task.isOngoing).map((task) => task.id)
 
   useEffect(() => {
     if (followUpOpen) {
@@ -111,11 +105,9 @@ export function RunCheckModal({
                     >
                       <TaskId id={task.id} />
                     </TaskReference>
-                    {task.reviewSince ? (
-                      <span className="tabular-nums text-xs text-fg-muted">
-                        {strings.checks.inReviewSince} {formatShortDate(task.reviewSince)}
-                      </span>
-                    ) : null}
+                    <span className="tabular-nums text-xs text-fg-muted">
+                      {gatedSinceLabel(task)}
+                    </span>
                   </span>
                 ))}
               </div>
@@ -154,7 +146,7 @@ export function RunCheckModal({
             key={check.id}
             projectUid={projectUid}
             summary={summary}
-            gatedTaskIds={gatedTaskIds}
+            gatedTaskIds={finishableIds}
             otherOutstanding={otherOutstanding}
             reviewSince={gatedTasks.map((task) => task.reviewSince)}
             onBusyChange={setBusy}

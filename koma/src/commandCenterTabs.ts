@@ -4,7 +4,7 @@ import type { ProjectSummary } from "./bindings/ProjectSummary"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import { isConcern } from "./concerns"
 import { parseDeferralComment } from "./deferral"
-import { isOngoing } from "./ongoing"
+import { isOngoing, lastPassAt } from "./ongoing"
 import {
   comparePriorityOrderCreated,
   hasAgentReady,
@@ -83,6 +83,12 @@ function reviewEntryMs(record: TaskRecord): number {
   return parseTimestampMs(record.task.review_since ?? record.task.updated_at)
 }
 
+/** Since when a task asks for its checks: its latest pass when ongoing, else its entry in Review. */
+function askedSinceMs(record: TaskRecord): number {
+  const passedAt = isOngoing(record.task.labels) ? lastPassAt(record.task.comments) : null
+  return passedAt ? parseTimestampMs(passedAt) : reviewEntryMs(record)
+}
+
 function openBlockers(record: TaskRecord, lookup: TaskLookup): TaskRecord[] {
   return record.task.blocked_by.flatMap((id) => {
     const blocker = lookup.find(id)
@@ -121,7 +127,7 @@ export function selectWaiting(
       checks.push({ item, records })
     }
   }
-  const newestMs = (check: WaitingCheck) => Math.max(0, ...check.records.map(reviewEntryMs))
+  const newestMs = (check: WaitingCheck) => Math.max(0, ...check.records.map(askedSinceMs))
   checks.sort((a, b) => newestMs(b) - newestMs(a) || a.item.title.localeCompare(b.item.title))
 
   const reviews = matching

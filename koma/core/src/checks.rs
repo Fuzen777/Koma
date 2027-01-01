@@ -1,7 +1,7 @@
 //! Manual checks library: repeatable checks that need a person or a real environment, one JSON
 //! file per check under `.tasks/checks/`, with their run history. Tasks link to the checks they
 //! need before Done; a check is outstanding for a task until a human Passed run is recorded after
-//! the task entered Review.
+//! the task entered Review. On an ongoing task, each pass asks for its checks again.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -17,7 +17,7 @@ use crate::files::TASKS_DIR_NAME;
 use crate::id::normalize_lookup_key;
 use crate::model::{
     AuthorType, CheckReturnComment, CheckReturnItem, Comment, LABEL_AGENT_READY, LABEL_SENT_BACK,
-    StatusGroup, TaskRecord, new_task_defaults,
+    StatusGroup, Task, TaskRecord, is_ongoing, last_pass_at, new_task_defaults,
 };
 
 /// Folder under `.tasks/` holding one JSON file per check.
@@ -168,6 +168,10 @@ pub struct Check {
     /// Legacy or shared expected outcome Markdown.
     #[serde(default)]
     pub expected: String,
+    /// Check template this check follows: its title and sections are then the template's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub template: Option<String>,
     /// Task IDs that need this check before Done.
     #[serde(default)]
     pub tasks: Vec<String>,
@@ -184,8 +188,14 @@ pub struct Check {
 pub struct CheckSummary {
     pub check: Check,
     pub last_run: Option<CheckRun>,
-    /// Linked tasks in Review for which this check has no human Passed run since they entered it.
+    /// Linked tasks that ask for this check now: those in Review without a human Passed run since
+    /// they entered it, and ongoing ones without any since their latest pass.
     pub outstanding_for: Vec<String>,
+    /// Latest pass logged on a linked ongoing task: the check starts over from there, so an
+    /// unrecorded run begun before it no longer counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pass_at: Option<String>,
 }
 
 /// A task's view of one linked check.
@@ -224,7 +234,12 @@ pub struct OutstandingCheck {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct CreateCheckInput {
+    #[serde(default)]
     pub title: String,
+    /// Check template to make it from, instead of a title, sections, steps and expected.
+    #[serde(default)]
+    #[ts(optional)]
+    pub template: Option<String>,
     #[serde(default)]
     #[ts(optional)]
     pub sections: Option<CheckSections>,
@@ -255,6 +270,10 @@ pub struct UpdateCheckInput {
     #[serde(default)]
     #[ts(optional)]
     pub expected: Option<String>,
+    /// Stops following the check template, before the other changes.
+    #[serde(default)]
+    #[ts(optional)]
+    pub unlink_template: Option<bool>,
 }
 
 /// A run to record.
@@ -293,7 +312,7 @@ fn checks_dir(project_root: &Path) -> PathBuf {
     project_root.join(TASKS_DIR_NAME).join(CHECKS_DIR_NAME)
 }
 
-fn slugify(title: &str) -> String {
+pub(crate) fn slugify(title: &str) -> String {
     let mut out = String::new();
     for ch in title.trim().chars() {
         if ch.is_ascii_alphanumeric() {
@@ -587,11 +606,70 @@ fn is_linked_to(check: &Check, record: &TaskRecord) -> bool {
     })
 }
 
-/// A task's own view of a linked check: it isn't Done, and no human Passed run came since it
-/// entered Review (or ever, before that).
+/// The latest pass of an ongoing task, while it is open: each one asks for its checks again.
+fn open_pass_at(task: &Task, group: StatusGroup) -> Option<&str> {
+    if !is_ongoing(task) || matches!(group, StatusGroup::Done | StatusGroup::Parked) {
+        return None;
+    }
+    last_pass_at(task)
+}
+
+/// Since when a task asks for a human Passed run of its checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Asks {
+    No,
+    /// `None` when that moment is unknown: any run counts.
+    Since(Option<String>),
+}
+
+impl Asks {
+    /// What an ongoing task asks for, or `None` when it has no pass yet or isn't ongoing.
+    fn after_pass(task: &Task, group: StatusGroup) -> Option<Self> {
+        let pass = open_pass_at(task, group)?;
+        let review_since = task
+            .review_since
+            .as_deref()
+            .filter(|_| group == StatusGroup::Review);
+        Some(Self::Since(Some(
+            review_since.unwrap_or(pass).max(pass).to_string(),
+        )))
+    }
+
+    /// For listings across tasks: only what waits on a person right now.
+    fn now(task: &Task, group: StatusGroup) -> Self {
+        Self::after_pass(task, group).unwrap_or_else(|| {
+            if group == StatusGroup::Review {
+                Self::Since(task.review_since.clone())
+            } else {
+                Self::No
+            }
+        })
+    }
+
+    /// In the task's own details, where a check is also outstanding before Review. An ongoing task
+    /// has no such moment: its checks wait for the first pass.
+    fn in_details(task: &Task, group: StatusGroup) -> Self {
+        if is_ongoing(task) {
+            return Self::now(task, group);
+        }
+        if group == StatusGroup::Done {
+            Self::No
+        } else {
+            Self::Since(task.review_since.clone())
+        }
+    }
+
+    fn for_check(&self, check: &Check) -> bool {
+        match self {
+            Self::No => false,
+            Self::Since(since) => !human_passed_since(check, since.as_deref()),
+        }
+    }
+}
+
+/// A task's own view of a linked check (see `Asks::in_details`).
 fn is_outstanding_for(check: &Check, record: &TaskRecord) -> bool {
-    record.status_group != StatusGroup::Done
-        && !human_passed_since(check, record.task.review_since.as_deref())
+    Asks::in_details(&record.task, record.status_group).for_check(check)
 }
 
 /// Whether a human Passed run happened after `since` (or ever, when `since` is unknown).
@@ -615,56 +693,46 @@ impl Engine {
             .ok_or_else(|| KomaError::NotFound(format!("Check '{check_id}' not found")))
     }
 
-    /// Open tasks of the project by lookup key, with their status group and Review entry time.
-    fn open_task_states(
-        &self,
-        project_uid: &str,
-    ) -> KomaResult<HashMap<String, (StatusGroup, Option<String>)>> {
-        let mut states = HashMap::new();
-        for row in self.db().list_project_tasks(project_uid)? {
-            let state = (row.status_group, row.task.review_since.clone());
-            if let Ok(key) = normalize_lookup_key(&row.task.id) {
-                states.insert(key, state.clone());
-            }
-            for alias in &row.task.aliases {
-                if let Ok(key) = normalize_lookup_key(alias) {
-                    states.insert(key, state.clone());
-                }
-            }
-        }
-        Ok(states)
-    }
-
-    fn outstanding_tasks(
-        check: &Check,
-        states: &HashMap<String, (StatusGroup, Option<String>)>,
-    ) -> Vec<String> {
-        check
-            .tasks
-            .iter()
-            .filter(|id| {
-                let Some((group, since)) =
-                    normalize_lookup_key(id).ok().and_then(|k| states.get(&k))
-                else {
-                    return false;
-                };
-                *group == StatusGroup::Review && !human_passed_since(check, since.as_deref())
-            })
-            .cloned()
-            .collect()
-    }
-
     /// The project's checks with their last run and the tasks still waiting on them.
     pub fn list_checks(&self, project_uid: &str) -> KomaResult<Vec<CheckSummary>> {
         let _ = self.require_project(project_uid)?;
-        let states = self.open_task_states(project_uid)?;
+        let tasks = self.db().list_project_tasks(project_uid)?;
+        let mut rows_by_id = HashMap::new();
+        for row in &tasks {
+            for id in std::iter::once(&row.task.id).chain(&row.task.aliases) {
+                if let Ok(key) = normalize_lookup_key(id) {
+                    rows_by_id.insert(key, row);
+                }
+            }
+        }
+        let find = |id: &String| {
+            normalize_lookup_key(id)
+                .ok()
+                .and_then(|key| rows_by_id.get(&key).copied())
+        };
         Ok(self
             .db()
             .list_project_checks(project_uid)?
             .into_iter()
             .map(|check| CheckSummary {
                 last_run: check.runs.last().cloned(),
-                outstanding_for: Self::outstanding_tasks(&check, &states),
+                outstanding_for: check
+                    .tasks
+                    .iter()
+                    .filter(|id| {
+                        find(id).is_some_and(|row| {
+                            Asks::now(&row.task, row.status_group).for_check(&check)
+                        })
+                    })
+                    .cloned()
+                    .collect(),
+                pass_at: check
+                    .tasks
+                    .iter()
+                    .filter_map(find)
+                    .filter_map(|row| open_pass_at(&row.task, row.status_group))
+                    .max()
+                    .map(str::to_string),
                 check,
             })
             .collect())
@@ -672,7 +740,7 @@ impl Engine {
 
     /// The project's checks that match `filter`. Filtered by task, `outstanding_for` holds that task
     /// when the check is outstanding in its details (see `task_checks`); otherwise it lists the
-    /// tasks in Review still waiting, as in `list_checks`.
+    /// tasks that wait on a person now, as in `list_checks`.
     pub fn find_checks(
         &self,
         project_uid: &str,
@@ -738,22 +806,44 @@ impl Engine {
     /// Creates a check (ID from its title, made unique) and links any given tasks.
     pub fn create_check(&self, project_uid: &str, input: CreateCheckInput) -> KomaResult<Check> {
         let _ = self.require_project(project_uid)?;
-        let title = input.title.trim().to_string();
+        let template_id = input
+            .template
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty());
+        let template =
+            match template_id {
+                Some(id) => Some(self.find_check_template(project_uid, id)?.ok_or_else(|| {
+                    KomaError::NotFound(format!("Check template '{id}' not found"))
+                })?),
+                None => None,
+            };
+        if template.is_some()
+            && (!input.title.trim().is_empty()
+                || input.sections.is_some()
+                || input.steps.is_some()
+                || input.expected.is_some())
+        {
+            return Err(KomaError::Validation(
+                "A check made from a template takes its title and items from it: pass only the template and tasks"
+                    .to_string(),
+            ));
+        }
+        let title = template
+            .as_ref()
+            .map_or(input.title.trim(), |template| &template.name)
+            .to_string();
         if title.is_empty() {
             return Err(KomaError::Validation(
                 "Check title cannot be empty".to_string(),
             ));
         }
-        let taken: HashSet<String> = self
-            .db()
-            .list_project_checks(project_uid)?
-            .into_iter()
-            .map(|c| c.id)
-            .collect();
+        let existing = self.db().list_project_checks(project_uid)?;
+        let taken: HashSet<&str> = existing.iter().map(|check| check.id.as_str()).collect();
         let base = slugify(&title);
         let mut id = base.clone();
         let mut n = 2;
-        while taken.contains(&id) {
+        while taken.contains(id.as_str()) {
             id = format!("{base}-{n}");
             n += 1;
         }
@@ -761,11 +851,24 @@ impl Engine {
         let mut tasks = Vec::new();
         for task_id in input.tasks.unwrap_or_default() {
             let record = self.get_task(&task_id, Some(project_uid))?;
+            if let Some(template) = &template
+                && existing.iter().any(|check| {
+                    check.template.as_ref() == Some(&template.id) && is_linked_to(check, &record)
+                })
+            {
+                return Err(KomaError::Validation(format!(
+                    "{} already has a check made from '{}'",
+                    record.task.id, template.name
+                )));
+            }
             if !tasks.iter().any(|t: &String| same_id(t, &record.task.id)) {
                 tasks.push(record.task.id);
             }
         }
-        let sections = input.sections.map(normalize_sections).transpose()?;
+        let sections = match &template {
+            Some(template) => Some(template.sections.clone()),
+            None => input.sections.map(normalize_sections).transpose()?,
+        };
         let check = Check {
             schema_version: CHECK_SCHEMA_VERSION,
             id,
@@ -773,6 +876,7 @@ impl Engine {
             sections,
             steps: input.steps.unwrap_or_default(),
             expected: input.expected.unwrap_or_default(),
+            template: template.map(|template| template.id),
             tasks,
             runs: Vec::new(),
             created_at: now.clone(),
@@ -789,6 +893,22 @@ impl Engine {
         input: UpdateCheckInput,
     ) -> KomaResult<Check> {
         let mut check = self.load_check(project_uid, check_id)?;
+        if input.unlink_template.unwrap_or(false) {
+            check.template = None;
+        }
+        // One whose template is gone, as after loading an older backup, is a check of its own.
+        if let Some(template_id) = &check.template {
+            match self.find_check_template(project_uid, template_id)? {
+                Some(template) => {
+                    return Err(KomaError::Validation(format!(
+                        "This check follows the check template '{}', so its title and items can't be changed here. \
+                         The user can edit the template or unlink the check in Koma.",
+                        template.name
+                    )));
+                }
+                None => check.template = None,
+            }
+        }
         if let Some(title) = input
             .title
             .map(|t| t.trim().to_string())
@@ -1077,6 +1197,7 @@ impl Engine {
                 project_uid,
                 CreateCheckInput {
                     title: area.to_string(),
+                    template: None,
                     sections: None,
                     steps: Some(steps.to_string()),
                     expected: None,
@@ -1142,6 +1263,123 @@ mod tests {
 
     use super::*;
     use crate::model::{CreateTaskInput, MoveTaskInput, UpdateTaskInput};
+
+    #[test]
+    fn an_ongoing_task_asks_for_its_checks_again_after_each_pass() {
+        let temp = TempDir::new().unwrap();
+        let engine = Engine::open_in_memory().unwrap();
+        let uid = engine
+            .init_project(&temp.path().join("Kotodama"), "Kotodama", "KOTO")
+            .unwrap()
+            .uid;
+        let task_id = engine
+            .create_task(CreateTaskInput {
+                project_uid: uid.clone(),
+                title: "Audit".to_string(),
+                labels: Some(vec!["ongoing".to_string()]),
+                ..Default::default()
+            })
+            .unwrap()
+            .task
+            .id;
+        let check_id = engine
+            .create_check(
+                &uid,
+                CreateCheckInput {
+                    title: "After a pass".to_string(),
+                    steps: Some("Look.".to_string()),
+                    tasks: Some(vec![task_id.clone()]),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .id;
+        // Koma records whole seconds, so the test sets the times itself.
+        let log_pass = |at: &str| {
+            let row = engine
+                .db()
+                .find_task_by_id_or_alias(&task_id, Some(&uid))
+                .unwrap()
+                .unwrap();
+            let mut task = row.task.clone();
+            task.comments.push(Comment {
+                id: Uuid::new_v4().to_string(),
+                author: "Claude".to_string(),
+                author_type: AuthorType::Agent,
+                body: "**Pass**\n\nThree pages.".to_string(),
+                created_at: at.to_string(),
+                updated_at: at.to_string(),
+                github_comment_id: None,
+                reasoning_effort: None,
+                check_return: None,
+            });
+            let project = engine.require_project(&uid).unwrap();
+            engine
+                .persist_task_mutation(&project, &row, &task, row.status_group)
+                .unwrap();
+        };
+        let run = |at: &str, result: CheckResult, author_type: AuthorType| {
+            let mut check = engine.load_check(&uid, &check_id).unwrap();
+            check.runs.push(CheckRun {
+                id: Uuid::new_v4().to_string(),
+                result,
+                evidence: String::new(),
+                author: String::new(),
+                author_type,
+                ran_at: at.to_string(),
+                item_results: Vec::new(),
+                quick_validated: false,
+            });
+            engine.db().upsert_project_check(&uid, &check).unwrap();
+        };
+        let waits = || {
+            let listed = !engine.outstanding_checks().unwrap().is_empty();
+            let record = engine.get_task(&task_id, Some(&uid)).unwrap();
+            assert_eq!(engine.task_checks(&record).unwrap()[0].outstanding, listed);
+            listed
+        };
+
+        assert!(!waits(), "nothing to check before the first pass");
+        log_pass("2026-01-01T10:00:00Z");
+        assert!(waits());
+        run(
+            "2026-01-01T11:00:00Z",
+            CheckResult::Passed,
+            AuthorType::Agent,
+        );
+        run(
+            "2026-01-01T12:00:00Z",
+            CheckResult::Partial,
+            AuthorType::Human,
+        );
+        assert!(waits(), "only a human Passed run clears it");
+        run(
+            "2026-01-01T13:00:00Z",
+            CheckResult::Passed,
+            AuthorType::Human,
+        );
+        assert!(!waits());
+        log_pass("2026-01-08T10:00:00Z");
+        assert!(waits());
+        assert_eq!(
+            engine.list_checks(&uid).unwrap()[0].pass_at.as_deref(),
+            Some("2026-01-08T10:00:00Z")
+        );
+
+        for status in ["parked", "done"] {
+            engine
+                .update_task(
+                    &task_id,
+                    Some(&uid),
+                    UpdateTaskInput {
+                        status: Some(status.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            assert!(!waits(), "{status}");
+        }
+    }
 
     #[test]
     fn checks_are_outstanding_until_a_human_passes_them_after_review() {

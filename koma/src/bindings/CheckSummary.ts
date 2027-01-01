@@ -7,6 +7,12 @@ import type { CheckRun } from "./CheckRun";
  */
 export type CheckSummary = { check: Check, last_run: CheckRun | null, 
 /**
- * Linked tasks in Review for which this check has no human Passed run since they entered it.
+ * Linked tasks that ask for this check now: those in Review without a human Passed run since
+ * they entered it, and ongoing ones without any since their latest pass.
  */
-outstanding_for: Array<string>, };
+outstanding_for: Array<string>, 
+/**
+ * Latest pass logged on a linked ongoing task: the check starts over from there, so an
+ * unrecorded run begun before it no longer counts.
+ */
+pass_at?: string, };

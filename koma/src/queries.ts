@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { BundledSkillId } from "./bindings/BundledSkillId"
 import type { ProjectSummary } from "./bindings/ProjectSummary"
@@ -19,6 +19,7 @@ import type { ProjectConfig } from "./bindings/ProjectConfig"
 import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
+import type { CheckTemplate } from "./bindings/CheckTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
@@ -45,6 +46,7 @@ import {
   addDeferralNote,
   addWatchedRoot,
   createTask,
+  checkTemplateUsage,
   deleteGlobalTemplate,
   deleteProjectTemplate,
   deleteSubproject,
@@ -850,6 +852,46 @@ export function useUpdateProjectConfig() {
       void queryClient.invalidateQueries({ queryKey: ["templates"] })
       // Agent notes are part of the AGENTS.md section.
       void queryClient.invalidateQueries({ queryKey: ["agentsMd"] })
+    },
+  })
+}
+
+/** The check templates a project can use, global ones first; without a project, only those. */
+export function useCheckTemplates(projectUid?: string): CheckTemplate[] {
+  const { data: settings } = useSettings()
+  const { data: projects } = useProjects()
+  return useMemo(
+    () => [
+      ...(settings?.check_templates ?? []),
+      ...(projects?.find((project) => project.uid === projectUid)?.config.check_templates ?? []),
+    ],
+    [settings, projects, projectUid],
+  )
+}
+
+/** Keyed under "tasks", as the checks are, since linking or deleting one changes the counts. */
+export function useCheckTemplateUsage() {
+  return useQuery({
+    queryKey: ["tasks", "checkTemplateUsage"] as const,
+    queryFn: () => checkTemplateUsage(),
+  })
+}
+
+/** Saving or deleting a check template also changes the checks made from it and the task templates. */
+export function useCheckTemplateMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { run: () => Promise<unknown> }) => args.run(),
+    onSuccess: () => {
+      for (const queryKey of [
+        queryKeys.settings,
+        queryKeys.projects,
+        ["templates"],
+        ["tasks"],
+        ["taskDetail"],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
     },
   })
 }

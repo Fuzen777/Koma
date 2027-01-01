@@ -215,6 +215,9 @@ pub struct McpCheckDetails {
 pub struct McpCheckSummary {
     pub id: String,
     pub title: String,
+    /// Check template it follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
     pub tasks: Vec<String>,
     pub outstanding_for: Vec<String>,
     pub last_run: Option<McpCheckRun>,
@@ -231,6 +234,7 @@ impl McpCheckSummary {
             run_count: check.runs.len(),
             id: check.id,
             title: check.title,
+            template: check.template,
             tasks: check.tasks,
             outstanding_for: summary.outstanding_for,
             details: include_details.then_some(McpCheckDetails {

@@ -71,6 +71,19 @@ export function withCheckDraft(
   return isBlank(next) ? others : { ...others, [key]: { ...next, updatedAt: now } }
 }
 
+/**
+ * The unrecorded run of a check, unless a pass was logged on an ongoing task since: the check then
+ * starts over (`CheckSummary.pass_at`).
+ */
+export function currentCheckDraft(
+  draft: CheckDraft | undefined,
+  passAt: string | undefined,
+): CheckDraft | undefined {
+  return draft?.updatedAt && passAt && Date.parse(passAt) > Date.parse(draft.updatedAt)
+    ? undefined
+    : draft
+}
+
 /** True when a task went back to Review after the draft's last change, so its ticks may be outdated. */
 export function isDraftOutdated(
   draft: CheckDraft,

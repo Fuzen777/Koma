@@ -20,4 +20,8 @@ allow_empty_headers?: boolean,
 /**
  * Subproject ID set on tasks created from this template (project templates only).
  */
-default_subproject?: string, };
+default_subproject?: string, 
+/**
+ * Check templates each task created from this one starts with a check from, by ID.
+ */
+checks?: Array<string>, };

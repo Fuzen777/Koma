@@ -78,6 +78,7 @@ pub fn default_global_templates() -> Vec<Template> {
             enforce_structure: !headings.is_empty(),
             allow_empty_headers: matches!(id, "bug" | "improvement" | "concern"),
             default_subproject: None,
+            checks: Vec::new(),
         })
         .collect()
 }

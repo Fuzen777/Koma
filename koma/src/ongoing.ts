@@ -28,11 +28,30 @@ function isPassComment(body: string): boolean {
 }
 
 /** When the latest pass was logged, or null when there is none. */
-export function lastPassMs(comments: ReadonlyArray<Comment>): number | null {
-  const passes = comments
+export function lastPassAt(comments: ReadonlyArray<Comment>): string | null {
+  return comments
     .filter((comment) => isPassComment(comment.body))
-    .map((comment) => parseTimestampMs(comment.created_at))
-  return passes.length > 0 ? Math.max(...passes) : null
+    .reduce<string | null>(
+      (latest, { created_at }) =>
+        latest === null || parseTimestampMs(created_at) > parseTimestampMs(latest)
+          ? created_at
+          : latest,
+      null,
+    )
+}
+
+/** `lastPassAt` as a time in milliseconds. */
+export function lastPassMs(comments: ReadonlyArray<Comment>): number | null {
+  const passedAt = lastPassAt(comments)
+  return passedAt === null ? null : parseTimestampMs(passedAt)
+}
+
+/** Those of `ids` whose task can be marked Done or sent back: an ongoing one only gets passes. */
+export function finishableTaskIds(
+  ids: ReadonlyArray<string>,
+  find: (id: string) => TaskRecord | undefined,
+): string[] {
+  return ids.filter((id) => !isOngoing(find(id)?.task.labels ?? []))
 }
 
 /** Whole calendar days between two moments, in local time. */

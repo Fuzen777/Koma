@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 import type { Comment } from "./bindings/Comment"
-import { buildPassComment, calendarDaysBetween, isOngoing, lastPassMs } from "./ongoing"
+import type { TaskRecord } from "./bindings/TaskRecord"
+import {
+  buildPassComment,
+  calendarDaysBetween,
+  finishableTaskIds,
+  isOngoing,
+  lastPassMs,
+} from "./ongoing"
 
 function comment(body: string, created_at: string): Comment {
   return { id: created_at, author: "agent", author_type: "agent", body, created_at, updated_at: created_at }
@@ -20,6 +27,13 @@ describe("ongoing tasks", () => {
     ]
     expect(lastPassMs(comments)).toBe(Date.parse("2026-12-10T10:00:00Z"))
     expect(lastPassMs([comments[2]])).toBeNull()
+  })
+
+  it("are never marked Done or sent back by a check run", () => {
+    const labels: Record<string, string[]> = { "KOMA-1": ["ongoing"], "KOMA-2": ["design"] }
+    const find = (id: string) =>
+      labels[id] ? ({ task: { id, labels: labels[id] } } as TaskRecord) : undefined
+    expect(finishableTaskIds(["KOMA-1", "KOMA-2", "KOMA-3"], find)).toEqual(["KOMA-2", "KOMA-3"])
   })
 
   it("count calendar days, not spans of 24 hours", () => {

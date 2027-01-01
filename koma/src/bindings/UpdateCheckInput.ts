@@ -4,4 +4,8 @@ import type { CheckSections } from "./CheckSections";
 /**
  * Partial update of a check's text or structure; omitted fields stay.
  */
-export type UpdateCheckInput = { title?: string, sections?: CheckSections, steps?: string, expected?: string, };
+export type UpdateCheckInput = { title?: string, sections?: CheckSections, steps?: string, expected?: string, 
+/**
+ * Stops following the check template, before the other changes.
+ */
+unlink_template?: boolean, };

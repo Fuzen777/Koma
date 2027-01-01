@@ -615,10 +615,16 @@ enum CheckAction {
         #[arg(long)]
         full: bool,
     },
-    /// Add a check.
+    /// List the check templates this project can use.
+    Templates,
+    /// Add a check, either new or from a check template.
     Add {
         /// Short Title Case name.
-        title: String,
+        #[arg(required_unless_present = "template")]
+        title: Option<String>,
+        /// Check template ID to make it from, instead of a title and items.
+        #[arg(long)]
+        template: Option<String>,
         /// Legacy freeform Markdown steps.
         #[arg(long)]
         steps: Option<String>,
@@ -1955,8 +1961,18 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                         .collect();
                     RenderedOutput::from_data(listed, human)
                 }
+                CheckAction::Templates => {
+                    let templates = engine.list_check_templates(Some(&project))?;
+                    let human = templates
+                        .iter()
+                        .map(|template| format!("{} — {}", template.id, template.name))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    RenderedOutput::from_data(templates, human)
+                }
                 CheckAction::Add {
                     title,
+                    template,
                     steps,
                     expected,
                     sections_json,
@@ -1968,7 +1984,8 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     let check = engine.create_check(
                         &project,
                         CreateCheckInput {
-                            title,
+                            title: title.unwrap_or_default(),
+                            template,
                             sections,
                             steps,
                             expected,
@@ -1996,6 +2013,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                             sections,
                             steps,
                             expected,
+                            unlink_template: None,
                         },
                     )?;
                     let human = format!("Updated check {} — {}", check.id, check.title);

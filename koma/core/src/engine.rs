@@ -15,6 +15,7 @@ use crate::agents_md::{
 use crate::builtin_defaults::{
     RETIRED_LABELS, RETIRED_STATUSES, upgrade_project_config, upgrade_settings,
 };
+use crate::checks::CreateCheckInput;
 use crate::config::{DevSandbox, IS_DEV_BUILD};
 use crate::db::{Database, StoredProject, StoredTask, UpsertTaskParams};
 use crate::error::{KomaError, KomaResult};
@@ -33,8 +34,8 @@ use crate::model::{
     MoveTaskResult, PARKED_STATUS_ID, ProjectConfig, ProjectSummary, ReorderTaskInput,
     SUBPROJECT_NONE, StatusGroup, SubprojectCounts, SubprojectDef, SubprojectDeletePreview,
     SubprojectTaskHandling, SyncState, Task, TaskDetail, TaskFilter, TaskPreview, TaskRecord,
-    Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, normalize_reasoning_effort,
-    subproject_id_from_name, validate_priority,
+    Template, UpdateProjectInput, UpdateProjectResult, UpdateTaskInput, is_ongoing,
+    normalize_reasoning_effort, subproject_id_from_name, validate_priority,
 };
 use crate::order::{append_order, between_order, prepend_order, rebalance_orders};
 use crate::project_icons::{CachedIconEntry, cleanup_unused_imported_icons};
@@ -1760,6 +1761,10 @@ impl Engine {
             description = template_structure::drop_empty_sections(tmpl, &description);
         }
         let template_ref = template.as_ref().map(|t| t.id.clone());
+        let template_checks = template
+            .as_ref()
+            .map(|t| t.checks.clone())
+            .unwrap_or_default();
 
         let (fallback_status, fallback_type) = crate::model::new_task_defaults(&config, &settings);
         let raw_type = explicit_type
@@ -1865,6 +1870,23 @@ impl Engine {
             disk_path: None,
             sync_state: SyncState::Synced,
         })?;
+
+        for check_template_id in &template_checks {
+            // A template may name one that this project can't use, or that is gone.
+            if self
+                .find_check_template(&project.uid, check_template_id)?
+                .is_some()
+            {
+                self.create_check(
+                    &project.uid,
+                    CreateCheckInput {
+                        template: Some(check_template_id.clone()),
+                        tasks: Some(vec![task.id.clone()]),
+                        ..Default::default()
+                    },
+                )?;
+            }
+        }
 
         self.get_task(&task.id, Some(&project.uid))
     }
@@ -3119,13 +3141,6 @@ pub(crate) fn canonicalize_root(path: &Path) -> PathBuf {
     }
 }
 
-/// True for a task worked on in passes, which never counts as ready to pick up.
-fn is_ongoing(task: &Task) -> bool {
-    task.labels
-        .iter()
-        .any(|label| label.eq_ignore_ascii_case(crate::model::LABEL_ONGOING))
-}
-
 /// First line of a deferral comment; the app reads the latest such comment back on the Parked view.
 pub const DEFERRAL_COMMENT_HEADING: &str = "**Deferred**";
 
@@ -3419,6 +3434,7 @@ mod tests {
             enforce_structure: false,
             allow_empty_headers: false,
             default_subproject: None,
+            checks: Vec::new(),
             body: String::new(),
         };
         engine
@@ -3469,6 +3485,7 @@ mod tests {
                 enforce_structure: false,
                 allow_empty_headers: false,
                 default_subproject: None,
+                checks: Vec::new(),
                 body: "## Context\n\n## Goal\n".to_string(),
             })
             .unwrap();
@@ -3510,6 +3527,7 @@ mod tests {
                 enforce_structure: true,
                 allow_empty_headers: true,
                 default_subproject: None,
+                checks: Vec::new(),
                 body: "## Steps\n1. \n\n## Expected\n".to_string(),
             })
             .unwrap();
@@ -3622,6 +3640,7 @@ mod tests {
             enforce_structure: false,
             allow_empty_headers: false,
             default_subproject: None,
+            checks: Vec::new(),
             body: "## Steps\n1. ".to_string(),
         };
         p1 = engine
@@ -3878,6 +3897,7 @@ mod tests {
             id: "android-bug".to_string(),
             name: "Android Bug".to_string(),
             default_subproject: Some("android".to_string()),
+            checks: Vec::new(),
             ..Default::default()
         }];
         engine
@@ -4391,6 +4411,7 @@ mod tests {
             enforce_structure: false,
             allow_empty_headers: false,
             default_subproject: Some("audio-engine".to_string()),
+            checks: Vec::new(),
         });
         engine.update_project_config(&proj.uid, cfg).unwrap();
 
@@ -4681,6 +4702,7 @@ mod tests {
             enforce_structure: false,
             allow_empty_headers: false,
             default_subproject: Some("audio".to_string()),
+            checks: Vec::new(),
         });
         engine.update_project_config(&proj.uid, cfg).unwrap();
 

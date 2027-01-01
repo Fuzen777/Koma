@@ -74,6 +74,22 @@ const EVERYTHING = { projectUids: new Set<string>(), search: "" }
 const ids = (records: TaskRecord[]) => records.map((record) => record.task.id)
 
 describe("Waiting on You", () => {
+  it("lists the check of an ongoing task by its last pass", () => {
+    const reviewed = makeTask("ALPH-1", "review", { review_since: "2026-12-10T10:00:00Z" })
+    const ongoing = makeTask("ALPH-2", "active", {
+      labels: ["ongoing"],
+      comments: [makeComment("**Pass**", "2026-12-20T10:00:00Z")],
+    })
+    const tasks = [reviewed, ongoing]
+    const { checks } = selectWaiting(
+      [makeCheck("a", ["ALPH-1"]), makeCheck("b", ["ALPH-2"])],
+      tasks,
+      buildTaskLookup(tasks),
+      EVERYTHING,
+    )
+    expect(checks.map((check) => check.item.check_id)).toEqual(["b", "a"])
+  })
+
   const tasks = [
     makeTask("A-1", "review", { review_since: "2026-12-10T10:00:00Z", aliases: ["OLD-1"] }),
     makeTask("A-2", "review", { review_since: "2026-12-11T10:00:00Z" }),

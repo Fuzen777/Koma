@@ -18,6 +18,7 @@ import {
   changeCheckDraft,
   checkDraftKey,
   clearCheckDraft,
+  currentCheckDraft,
   isCheckStarted,
   isDraftOutdated,
   useCheckDrafts,
@@ -77,6 +78,7 @@ export function CheckRunnerPane({
 }: {
   projectUid: string
   summary: CheckSummary
+  /** The tasks a run can mark Done or send back. */
   gatedTaskIds: ReadonlyArray<string>
   otherOutstanding?: OtherOutstandingChecks
   /** When each gated task last entered Review, to tell ticks made before the latest work. */
@@ -95,7 +97,14 @@ export function CheckRunnerPane({
   const { pushToast } = useToast()
 
   const draftKey = checkDraftKey(projectUid, check.id)
-  const draft = useCheckDrafts()[draftKey] ?? EMPTY_CHECK_DRAFT
+  const storedDraft = useCheckDrafts()[draftKey]
+  const draft = currentCheckDraft(storedDraft, summary.pass_at) ?? EMPTY_CHECK_DRAFT
+  const startsOver = storedDraft !== undefined && draft === EMPTY_CHECK_DRAFT
+  useEffect(() => {
+    if (startsOver) {
+      clearCheckDraft(draftKey)
+    }
+  }, [draftKey, startsOver])
   const { states: itemStates, notes: itemNotes, resultOverride } = draft
   const outdated = isCheckStarted(draft, sections) && isDraftOutdated(draft, reviewSince)
   const [subExpanded, setSubExpanded] = useState(false)

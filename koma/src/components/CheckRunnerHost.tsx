@@ -1,24 +1,29 @@
-import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
+import { useMemo } from "react"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import type { TaskLookup, WaitingCheck } from "../commandCenterTabs"
+import { otherOutstandingChecksFromSummaries } from "../checkRunActions"
+import { buildTaskLookup } from "../commandCenterTabs"
+import { gatedTaskOf } from "../gatedTasks"
+import { finishableTaskIds } from "../ongoing"
 import { useChecks } from "../queries"
 import { RunCheckModal } from "./RunCheckModal"
 
-/** Runs a check picked from the Command Center, for every task it holds. */
-export function CommandCenterCheckRunner({
-  check,
-  lookup,
+/** Runs a check picked outside its project's library, for every task that asks for it. */
+export function CheckRunnerHost({
+  projectUid,
+  checkId,
+  tasks,
   onOpenTask,
   onClose,
 }: {
-  check: WaitingCheck
-  lookup: TaskLookup
+  projectUid: string
+  checkId: string
+  tasks: ReadonlyArray<TaskRecord>
   onOpenTask: (record: TaskRecord) => void
   onClose: () => void
 }) {
-  const projectUid = check.item.project_uid
+  const lookup = useMemo(() => buildTaskLookup(tasks), [tasks])
   const { data: library = [] } = useChecks(projectUid)
-  const summary = library.find((candidate) => candidate.check.id === check.item.check_id)
+  const summary = library.find((candidate) => candidate.check.id === checkId)
   if (!summary) {
     return null
   }
@@ -27,14 +32,10 @@ export function CommandCenterCheckRunner({
     <RunCheckModal
       projectUid={projectUid}
       summary={summary}
-      gatedTaskIds={summary.outstanding_for}
-      gatedTasks={summary.outstanding_for.map((id) => {
-        const task = find(id)?.task
-        return { id: task?.id ?? id, title: task?.title, reviewSince: task?.review_since }
-      })}
+      gatedTasks={summary.outstanding_for.map((id) => gatedTaskOf(id, find(id)))}
       otherOutstanding={otherOutstandingChecksFromSummaries(
         summary.check.id,
-        summary.outstanding_for,
+        finishableTaskIds(summary.outstanding_for, find),
         library,
         (id) => find(id)?.task.id ?? id,
       )}

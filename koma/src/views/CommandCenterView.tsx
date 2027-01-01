@@ -44,9 +44,8 @@ import {
   COMMAND_CENTER_TABS,
   type CommandCenterTab,
   type CommandCenterViewState,
-  type WaitingCheck,
 } from "../commandCenterTabs"
-import { CommandCenterCheckRunner } from "../components/CommandCenterCheckRunner"
+import { useCheckActions } from "../checkActions"
 import { CommandCenterProjectFilter } from "../components/CommandCenterProjectFilter"
 import { CommandCenterSectionEditor } from "../components/CommandCenterSectionEditor"
 import {
@@ -201,7 +200,7 @@ export function CommandCenterView({
   const [quickWinOnly, setQuickWinOnly] = useState(false)
   const [customizing, setCustomizing] = useState(false)
   const [viewState, setViewState] = useState(loadCommandCenterViewState)
-  const [runningCheck, setRunningCheck] = useState<WaitingCheck | null>(null)
+  const checkActions = useCheckActions()
   const [expandedEditors, setExpandedEditors] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -800,7 +799,7 @@ export function CommandCenterView({
             <WaitingOnYouPanel
               groups={waiting}
               renderReviewActions={renderRowActions}
-              onRunCheck={setRunningCheck}
+              onRunCheck={({ item }) => checkActions?.runCheck(item.project_uid, item.check_id)}
               onCopy={copyCommand}
               {...panel}
             />
@@ -954,17 +953,6 @@ export function CommandCenterView({
         </div>
       )}
 
-      {runningCheck ? (
-        <CommandCenterCheckRunner
-          check={runningCheck}
-          lookup={lookup}
-          onOpenTask={(record) => {
-            setRunningCheck(null)
-            onSelectTask(record)
-          }}
-          onClose={() => setRunningCheck(null)}
-        />
-      ) : null}
     </div>
   )
 }

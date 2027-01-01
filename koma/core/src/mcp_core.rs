@@ -591,7 +591,10 @@ struct InitialCheckRunArgs {
 
 #[derive(Debug, Deserialize)]
 struct CreateCheckArgs {
+    #[serde(default)]
     title: String,
+    #[serde(default)]
+    template: Option<String>,
     #[serde(default)]
     project: Option<String>,
     #[serde(default)]
@@ -772,10 +775,20 @@ struct FindDuplicatesArgs {
     limit: Option<usize>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum TemplateKind {
+    #[default]
+    Task,
+    Check,
+}
+
 #[derive(Debug, Deserialize)]
-struct OptionalProjectArgs {
+struct ListTemplatesArgs {
     #[serde(default)]
     project: Option<String>,
+    #[serde(default)]
+    kind: TemplateKind,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1235,6 +1248,7 @@ fn dispatch_tool(
                 &project,
                 CreateCheckInput {
                     title: args.title,
+                    template: args.template,
                     sections: args.sections,
                     steps: args.steps,
                     expected: args.expected,
@@ -1260,7 +1274,9 @@ fn dispatch_tool(
             };
             let changed = passed_fields(
                 &arguments,
-                &["title", "sections", "steps", "expected", "tasks"],
+                &[
+                    "title", "template", "sections", "steps", "expected", "tasks",
+                ],
             );
             Ok(serde_json::to_value(
                 McpCheckConfirmation::new(&check, &changed)
@@ -1279,6 +1295,7 @@ fn dispatch_tool(
                     sections: args.sections,
                     steps: args.steps,
                     expected: args.expected,
+                    unlink_template: None,
                 },
             )?;
             let changed = passed_fields(&arguments, &["title", "sections", "steps", "expected"]);
@@ -1412,9 +1429,14 @@ fn dispatch_tool(
             Ok(json!({ "id": record.task.id, "files": files }))
         }
         "koma_list_templates" => {
-            let args: OptionalProjectArgs = parse_tool_args(arguments)?;
+            let args: ListTemplatesArgs = parse_tool_args(arguments)?;
             let project_uid =
                 resolve_query_project_uid(engine, default_cwd, args.project.as_deref())?;
+            if matches!(args.kind, TemplateKind::Check) {
+                return Ok(serde_json::to_value(
+                    engine.list_check_templates(project_uid.as_deref())?,
+                )?);
+            }
             let templates: Vec<Value> = engine
                 .list_templates(project_uid.as_deref())?
                 .into_iter()
@@ -1771,7 +1793,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_checks",
-            "description": "List the project's manual checks (things a person verifies in the real app) as {id, title, tasks, outstanding_for, last_run: {result, author_type, ran_at} or null, run_count}. Prefer filtering by task or check: a mature project has hundreds. outstanding_for without task lists the linked tasks in Review still waiting for a human Passed run; with task it holds that task whenever it isn't Done and no person has passed the check since it entered Review (as outstanding in koma_get_task). include_details adds sections, steps, expected and every run with its evidence and item_results: fetch one check that way before changing its sections.",
+            "description": "List the project's manual checks (things a person verifies in the real app) as {id, title, tasks, outstanding_for, last_run: {result, author_type, ran_at} or null, run_count}. Prefer filtering by task or check: a mature project has hundreds. outstanding_for without task lists the linked tasks in Review still waiting for a human Passed run, and ongoing ones without any since their last pass; with task it holds that task whenever it isn't Done and no person has passed the check since it entered Review (as outstanding in koma_get_task). include_details adds sections, steps, expected and every run with its evidence and item_results: fetch one check that way before changing its sections.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
@@ -1787,13 +1809,13 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_create_check",
-            "description": "Add a repeatable manual check (something a person verifies in the real app) to the project's library, optionally linked to the tasks that need it before Done and with a first agent run. Prefer sections (main: core flow, sub: optional edge cases), checked off item by item, over legacy steps/expected. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}, recorded_run?, item_results?}; item_ids keep the order given and are what item_results refer to.",
+            "description": "Add a repeatable manual check (something a person verifies in the real app) to the project's library, optionally linked to the tasks that need it before Done and with a first agent run. Prefer sections (main: core flow, sub: optional edge cases), checked off item by item, over legacy steps/expected. Or pass template instead of both. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}, recorded_run?, item_results?}; item_ids keep the order given and are what item_results refer to.",
             "annotations": local_write_annotations(false),
             "inputSchema": {
                 "type": "object",
-                "required": ["title"],
                 "properties": {
                     "title": { "type": "string", "description": "Short Title Case name, e.g. Browser Drop From Firefox." },
+                    "template": { "type": "string", "description": "Check template ID (koma_list_templates, kind: check); the check then follows it." },
                     "sections": {
                         "type": "object",
                         "properties": {
@@ -1883,7 +1905,7 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_update_check",
-            "description": "Update a manual check's title, sections or legacy steps/expected; past runs keep their own snapshots. Omitted fields stay unchanged, but sections replaces all of them: first read the check with koma_list_checks (check, include_details: true) and send back every item you keep. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
+            "description": "Update a manual check's title, sections or legacy steps/expected; past runs keep their own snapshots. A check with a template follows it and can't be changed here. Omitted fields stay unchanged, but sections replaces all of them: first read the check with koma_list_checks (check, include_details: true) and send back every item you keep. Returns {id, updated_at, run_count, changed, item_ids?: {main, sub}}.",
             "annotations": local_write_annotations(true),
             "inputSchema": {
                 "type": "object",
@@ -2115,12 +2137,13 @@ pub fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "koma_list_templates",
-            "description": "List global and project task templates. One with enforce_structure lists its sections: write the description under those Markdown headings, plus an optional Notes heading; with allow_empty_headers, empty sections are dropped.",
+            "description": "List global and project task templates. One with enforce_structure lists its sections: write the description under those Markdown headings, plus an optional Notes heading; with allow_empty_headers, empty sections are dropped. kind: check lists check templates instead, {id, name, sections}; a task template's checks names those its tasks start with.",
             "annotations": read_only_annotations(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string" }
+                    "project": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["task", "check"] }
                 },
                 "additionalProperties": false
             }

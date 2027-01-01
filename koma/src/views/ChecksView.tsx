@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react"
-import { CollapsibleSection, Button, Select, Input } from "@fuzen/ui/react"
+import { Badge, CollapsibleSection, Button, Select, Input } from "@fuzen/ui/react"
 import { deleteCheck, formatApiError, importTestingMd } from "../api"
 import type { CheckSummary } from "../bindings/CheckSummary"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
@@ -18,6 +18,7 @@ import type { TaskRecord } from "../bindings/TaskRecord"
 import {
   checkDraftKey,
   clearCheckDraft,
+  currentCheckDraft,
   isCheckStarted,
   useCheckDrafts,
 } from "../checkDrafts"
@@ -63,6 +64,8 @@ import { CheckHistoryList } from "../components/CheckHistoryList"
 import { CheckRunnerPane } from "../components/CheckRunnerPane"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { TaskId, TaskReference } from "../components/TaskReference"
+import { gatedSinceLabel, gatedTaskOf } from "../gatedTasks"
+import { finishableTaskIds } from "../ongoing"
 import { useCheckMutation, useChecks, usePatchSettings, useSettings } from "../queries"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
@@ -280,7 +283,10 @@ export function ChecksView({
     const isWaiting = summary.outstanding_for.length > 0
     const isSelected = !composing && activeSummary?.check.id === check.id
     const effective = getEffectiveSections(check)
-    const draft = drafts[checkDraftKey(project.uid, check.id)]
+    const draft = currentCheckDraft(
+      drafts[checkDraftKey(project.uid, check.id)],
+      summary.pass_at,
+    )
     const liveTicks = draft?.states
     const hasLiveTicks =
       liveTicks && Object.values(liveTicks).some((status) => status !== "untested")
@@ -645,6 +651,14 @@ export function ChecksView({
                       <span>{strings.checks.verifiedBadge}</span>
                     </span>
                   )}
+                  {activeSummary.check.template ? (
+                    <Badge
+                      icon={<FileText className="size-3" aria-hidden="true" />}
+                      className="shrink-0"
+                    >
+                      {strings.checks.templateBadge}
+                    </Badge>
+                  ) : null}
                   {activeIsLegacy ? (
                     <span data-tone="neutral" className="fui-badge shrink-0">
                       <FileText className="size-3 shrink-0" aria-hidden="true" />
@@ -676,10 +690,9 @@ export function ChecksView({
                               {record.task.title}
                             </span>
                           ) : null}
-                          {isGated && record?.task.review_since ? (
+                          {isGated ? (
                             <span className="tabular-nums text-xs text-fg-muted">
-                              {strings.checks.inReviewSince}{" "}
-                              {formatShortDate(record.task.review_since)}
+                              {gatedSinceLabel(gatedTaskOf(id, record))}
                             </span>
                           ) : null}
                         </span>
@@ -719,10 +732,10 @@ export function ChecksView({
                 key={activeSummary.check.id}
                 projectUid={project.uid}
                 summary={activeSummary}
-                gatedTaskIds={activeSummary.outstanding_for}
+                gatedTaskIds={finishableTaskIds(activeSummary.outstanding_for, taskRecord)}
                 otherOutstanding={otherOutstandingChecksFromSummaries(
                   activeSummary.check.id,
-                  activeSummary.outstanding_for,
+                  finishableTaskIds(activeSummary.outstanding_for, taskRecord),
                   checks,
                   (id) => taskRecord(id)?.task.id ?? id,
                 )}

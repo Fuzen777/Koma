@@ -4,4 +4,8 @@ import type { CheckSections } from "./CheckSections";
 /**
  * Fields for a new check.
  */
-export type CreateCheckInput = { title: string, sections?: CheckSections, steps?: string, expected?: string, tasks?: Array<string>, };
+export type CreateCheckInput = { title: string, 
+/**
+ * Check template to make it from, instead of a title, sections, steps and expected.
+ */
+template?: string, sections?: CheckSections, steps?: string, expected?: string, tasks?: Array<string>, };
