@@ -207,6 +207,13 @@ describe("changelogView helpers", () => {
     expect(bumpSemver("1.2.3", "major")).toBe("2.0.0")
     expect(bumpSemver("v1.2", "patch")).toBe("1.2.1")
     expect(bumpSemver("nightly", "minor")).toBeNull()
+    for (const published of ["0.4.1", "0.5.0-beta.3"]) {
+      expect(suggestTargetVersion("0.5.0-beta.3", published, "minor")).toBe("0.5.0")
+      expect(suggestTargetVersion("0.5.0-beta.3", published, "major")).toBe("1.0.0")
+    }
+    expect(bumpSemver("0.4.2-beta.1", "minor")).toBe("0.5.0")
+    expect(pickLatestSemver(["0.5.0-beta.10", "0.5.0-beta.9", "0.4.9"])).toBe("0.5.0-beta.10")
+    expect(pickLatestSemver(["0.5.0-beta.10", "0.5.0"])).toBe("0.5.0")
 
     expect(pickLatestSemver([null, "0.1.9", "v0.1.12", "invalid"])).toBe("0.1.12")
 

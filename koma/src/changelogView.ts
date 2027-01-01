@@ -280,11 +280,9 @@ export function parseSemverTriple(version: string): [number, number, number] | n
   return [major, minor, patch]
 }
 
-function compareSemverTriples(
-  a: [number, number, number],
-  b: [number, number, number],
-): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+/** Whether `version` comes before its stable version, as `0.5.0-beta.1` does before `0.5.0`. */
+function isPreRelease(version: string): boolean {
+  return /^\d+(\.\d+)+-[a-z]/i.test(normalizeVersionText(version))
 }
 
 /** Infers `patch` / `minor` / `major` from a SemVer string (defaults to `patch`). */
@@ -299,13 +297,20 @@ export function classifyReleaseKind(version: string): ReleaseKind {
   return "major"
 }
 
-/** Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`). */
+/**
+ * Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`). From a beta, that is the stable
+ * version it leads to, unless `kind` is a bigger step.
+ */
 export function bumpSemver(version: string, kind: ReleaseKind): string | null {
   const parsed = parseSemverTriple(version)
   if (!parsed) {
     return null
   }
   const [major, minor, patch] = parsed
+  const isEnough = kind === "patch" || (patch === 0 && (kind === "minor" || minor === 0))
+  if (isPreRelease(version) && isEnough) {
+    return `${major}.${minor}.${patch}`
+  }
   switch (kind) {
     case "major":
       return `${major + 1}.0.0`
@@ -320,20 +325,13 @@ export function bumpSemver(version: string, kind: ReleaseKind): string | null {
 export function pickLatestSemver(
   versions: ReadonlyArray<string | null | undefined>,
 ): string | null {
-  let best: { text: string; triple: [number, number, number] } | null = null
+  let best: string | null = null
   for (const raw of versions) {
-    if (!raw) {
-      continue
-    }
-    const triple = parseSemverTriple(raw)
-    if (!triple) {
-      continue
-    }
-    if (!best || compareSemverTriples(triple, best.triple) > 0) {
-      best = { text: normalizeVersionText(raw), triple }
+    if (raw && parseSemverTriple(raw) && (!best || compareVersions(raw, best) > 0)) {
+      best = normalizeVersionText(raw)
     }
   }
-  return best?.text ?? null
+  return best
 }
 
 /**
@@ -349,13 +347,11 @@ export function suggestTargetVersion(
   if (!cur) {
     return null
   }
-  const curTriple = parseSemverTriple(cur)
-  if (!curTriple) {
+  if (!parseSemverTriple(cur)) {
     return cur
   }
   const pub = latestPublished?.trim()
-  const pubTriple = pub ? parseSemverTriple(pub) : null
-  if (pub && pubTriple && compareSemverTriples(curTriple, pubTriple) > 0) {
+  if (!isPreRelease(cur) && pub && parseSemverTriple(pub) && compareVersions(cur, pub) > 0) {
     if (classifyReleaseKind(cur) === kind) {
       return normalizeVersionText(cur)
     }

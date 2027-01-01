@@ -13,8 +13,8 @@ use ts_rs::TS;
 
 use crate::changelog::{
     ChangelogItem, changelog_display_path, compare_versions, find_collapsible_patch_sections,
-    list_changelog_sections, normalize_version, parse_semver_triple, project_version,
-    render_section_body, resolve_changelog_path, upsert_changelog_section,
+    is_pre_release, list_changelog_sections, normalize_version, parse_semver_triple,
+    project_version, render_section_body, resolve_changelog_path, upsert_changelog_section,
 };
 use crate::db::StoredTask;
 use crate::engine::{Engine, now_rfc3339};
@@ -162,9 +162,18 @@ pub fn classify_release_kind(version: &str) -> ReleaseKind {
     }
 }
 
-/// Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`).
+/// Computes the next standard SemVer version for `kind` from `version` (`X.Y.Z`). From a beta, that is the stable
+/// version it leads to, unless `kind` is a bigger step.
 pub fn bump_semver(version: &str, kind: ReleaseKind) -> Option<String> {
     let (major, minor, patch) = parse_semver_triple(version)?;
+    let is_enough = match kind {
+        ReleaseKind::Major => minor == 0 && patch == 0,
+        ReleaseKind::Minor => patch == 0,
+        ReleaseKind::Patch => true,
+    };
+    if is_pre_release(version) && is_enough {
+        return Some(format!("{major}.{minor}.{patch}"));
+    }
     Some(match kind {
         ReleaseKind::Major => format!("{}.0.0", major + 1),
         ReleaseKind::Minor => format!("{}.{}.0", major, minor + 1),
@@ -182,6 +191,9 @@ pub fn suggest_target_version(
     let cur = current_version.map(str::trim).filter(|v| !v.is_empty())?;
     if parse_semver_triple(cur).is_none() {
         return Some(cur.to_string());
+    }
+    if is_pre_release(cur) {
+        return bump_semver(cur, kind);
     }
     if let Some(published) = latest_published
         .map(str::trim)
@@ -487,45 +499,34 @@ fn latest_timestamp(a: Option<String>, b: Option<String>) -> Option<String> {
     }
 }
 
-fn cutoff_for_kind(
+/// When the last release that counts for `target_version` was published. A beta starts after the last release of any
+/// kind, while a stable version starts again from the last stable one, so it also holds what its betas brought.
+fn cutoff_for_release(
     config: &ProjectConfig,
     published: &[ReleaseRecord],
+    target_version: &str,
     kind: ReleaseKind,
 ) -> Option<String> {
-    match kind {
-        ReleaseKind::Patch => {
-            let from_config = config
-                .changelog_publishes
-                .last()
-                .map(|p| p.published_at.clone());
-            let from_releases = published
-                .iter()
-                .filter_map(|r| r.published_at.clone())
-                .max();
-            latest_timestamp(from_config, from_releases)
-        }
-        ReleaseKind::Minor | ReleaseKind::Major => {
-            let from_releases = published
-                .iter()
-                .filter(|r| matches!(r.kind, ReleaseKind::Minor | ReleaseKind::Major))
-                .filter_map(|r| r.published_at.clone())
-                .max();
-            let from_config = config
-                .changelog_publishes
-                .iter()
-                .filter(|p| {
-                    p.version.as_deref().is_some_and(|v| {
-                        matches!(
-                            classify_release_kind(v),
-                            ReleaseKind::Minor | ReleaseKind::Major
-                        )
-                    })
-                })
-                .map(|p| p.published_at.clone())
-                .max();
-            latest_timestamp(from_config, from_releases)
-        }
-    }
+    let counts = |version: &str, released: ReleaseKind| {
+        is_pre_release(target_version)
+            || (!is_pre_release(version)
+                && (kind == ReleaseKind::Patch || released != ReleaseKind::Patch))
+    };
+    let from_releases = published
+        .iter()
+        .filter(|r| counts(&r.version, r.kind))
+        .filter_map(|r| r.published_at.clone())
+        .max();
+    let from_config = config
+        .changelog_publishes
+        .iter()
+        .filter(|p| match p.version.as_deref() {
+            Some(version) => counts(version, classify_release_kind(version)),
+            None => kind == ReleaseKind::Patch || is_pre_release(target_version),
+        })
+        .map(|p| p.published_at.clone())
+        .max();
+    latest_timestamp(from_config, from_releases)
 }
 
 fn superseding_patches(
@@ -533,7 +534,7 @@ fn superseding_patches(
     target_version: &str,
     kind: ReleaseKind,
 ) -> Vec<String> {
-    if kind == ReleaseKind::Patch {
+    if is_pre_release(target_version) {
         return Vec::new();
     }
     let mut versions = Vec::new();
@@ -541,7 +542,9 @@ fn superseding_patches(
         if compare_versions(&record.version, target_version) != Ordering::Less {
             continue;
         }
-        if record.kind == ReleaseKind::Patch {
+        let is_replaced = is_pre_release(&record.version)
+            || (record.kind == ReleaseKind::Patch && kind != ReleaseKind::Patch);
+        if is_replaced {
             if record.superseded_by.is_none() {
                 versions.push(record.version.clone());
             }
@@ -626,7 +629,7 @@ impl Engine {
             })
             .unwrap_or_else(|| "Unreleased".to_string());
 
-        let cutoff = cutoff_for_kind(config, &published, effective_kind);
+        let cutoff = cutoff_for_release(config, &published, &effective_version, effective_kind);
         let superseding_release_versions =
             superseding_patches(&published, &effective_version, effective_kind);
         let superseded_task_ids: HashSet<String> = published
@@ -663,11 +666,8 @@ impl Engine {
 
         let seeded_markdown = render_section_body(config, &unreleased_tasks);
         let clusters = detect_merge_clusters(&unreleased_tasks, &all_rows, config);
-        let collapsible_patch_sections = if effective_kind == ReleaseKind::Patch {
-            Vec::new()
-        } else {
-            find_collapsible_patch_sections(&existing_changelog, &effective_version)
-        };
+        let collapsible_patch_sections =
+            find_collapsible_patch_sections(&existing_changelog, &effective_version);
 
         Ok(ReleaseWorkspace {
             current_version,
@@ -772,11 +772,7 @@ impl Engine {
 
         let changelog_file = resolve_changelog_path(root, &project.config)?;
         let existing_changelog = fs::read_to_string(&changelog_file).unwrap_or_default();
-        let collapsed_sections = if kind == ReleaseKind::Patch {
-            Vec::new()
-        } else {
-            find_collapsible_patch_sections(&existing_changelog, &version)
-        };
+        let collapsed_sections = find_collapsible_patch_sections(&existing_changelog, &version);
         let superseded_releases = superseding_patches(&ws.published, &version, kind);
 
         let now = now_rfc3339();
@@ -1088,6 +1084,66 @@ mod tests {
     }
 
     #[test]
+    fn a_stable_release_gathers_what_its_betas_brought() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("App");
+        let engine = Engine::open_in_memory().unwrap();
+        let project = engine.init_project(&root, "App", "APP").unwrap();
+        let finish = |title: &str| {
+            // Times are kept to the second, and a task counts when it ended after the last release.
+            std::thread::sleep(std::time::Duration::from_millis(1100));
+            engine
+                .create_task(CreateTaskInput {
+                    project_uid: project.uid.clone(),
+                    title: title.to_string(),
+                    task_type: Some("feature".to_string()),
+                    status: Some("done".to_string()),
+                    changelog_entry: Some(format!("**{title}** - New.")),
+                    include_in_changelog: Some(true),
+                    ..Default::default()
+                })
+                .unwrap();
+        };
+        let publish = |version: &str| {
+            engine
+                .publish_release(
+                    &project.uid,
+                    PublishReleaseInput {
+                        version: Some(version.to_string()),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+        };
+        let sections = || {
+            list_changelog_sections(&fs::read_to_string(root.join("CHANGELOG.md")).unwrap())
+                .into_iter()
+                .map(|section| section.version)
+                .collect::<Vec<_>>()
+        };
+        finish("Tabs");
+        publish("0.1.0");
+        finish("Search");
+        assert!(publish("0.2.0-beta.1").collapsed_sections.is_empty());
+        finish("Filters");
+        publish("0.2.0-beta.2");
+        assert_eq!(sections(), ["0.2.0-beta.2", "0.2.0-beta.1", "0.1.0"]);
+
+        let workspace = engine
+            .release_workspace(&project.uid, Some("0.2.0"), None)
+            .unwrap();
+        let mut entries: Vec<_> = workspace
+            .unreleased_tasks
+            .iter()
+            .map(|task| task.title.as_str())
+            .collect();
+        entries.sort_unstable();
+        assert_eq!(entries, ["Filters", "Search"]);
+        publish("0.2.0");
+        assert_eq!(sections(), ["0.2.0", "0.1.0"]);
+    }
+
+    #[test]
     fn semver_bump_and_smart_suggestion_avoid_double_bumping() {
         assert_eq!(
             bump_semver("1.2.3", ReleaseKind::Patch).as_deref(),
@@ -1106,6 +1162,21 @@ mod tests {
             Some("1.2.1")
         );
         assert_eq!(bump_semver("nightly", ReleaseKind::Minor), None);
+        for (version, kind, next) in [
+            ("0.5.0-beta.3", ReleaseKind::Patch, "0.5.0"),
+            ("0.5.0-beta.3", ReleaseKind::Minor, "0.5.0"),
+            ("0.5.0-beta.3", ReleaseKind::Major, "1.0.0"),
+            ("0.4.2-beta.1", ReleaseKind::Minor, "0.5.0"),
+            ("1.0.0-beta.1", ReleaseKind::Major, "1.0.0"),
+        ] {
+            assert_eq!(bump_semver(version, kind).as_deref(), Some(next));
+            for published in ["0.4.1", version] {
+                assert_eq!(
+                    suggest_target_version(Some(version), Some(published), kind).as_deref(),
+                    Some(next)
+                );
+            }
+        }
 
         // No prior publish or equal to latest publish bumps current_version directly.
         assert_eq!(

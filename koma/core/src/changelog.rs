@@ -296,20 +296,46 @@ pub fn parse_semver_triple(version: &str) -> Option<(u64, u64, u64)> {
     Some((major, minor, patch))
 }
 
-/// Compares versions number by number (`0.1.10` after `0.1.9`), falling back to text.
+/// Splits `0.5.0-beta.1` into `0.5.0` and `beta.1`. Only letters start a pre-release, so a date (`2026-10-13`) has none.
+fn split_pre_release(version: &str) -> (&str, Option<&str>) {
+    match normalize_version(version).split_once('-') {
+        Some((core, pre)) if pre.starts_with(|c: char| c.is_ascii_alphabetic()) => {
+            (core, Some(pre))
+        }
+        _ => (normalize_version(version), None),
+    }
+}
+
+/// Whether `version` comes before its stable version, as `0.5.0-beta.1` does before `0.5.0`.
+pub fn is_pre_release(version: &str) -> bool {
+    split_pre_release(version).1.is_some()
+}
+
+/// Compares versions number by number (`0.1.10` after `0.1.9`, `0.5.0-beta.10` after `0.5.0-beta.9`, and `0.5.0` after
+/// all its betas), falling back to text.
 pub fn compare_versions(a: &str, b: &str) -> Ordering {
-    let parts = |v: &str| -> Vec<u64> {
-        normalize_version(v)
-            .split(|c: char| !c.is_ascii_digit())
+    let numbers = |text: &str| -> Vec<u64> {
+        text.split(|c: char| !c.is_ascii_digit())
             .filter(|p| !p.is_empty())
             .filter_map(|p| p.parse().ok())
             .collect()
     };
-    let (pa, pb) = (parts(a), parts(b));
+    let ((core_a, pre_a), (core_b, pre_b)) = (split_pre_release(a), split_pre_release(b));
+    let (pa, pb) = (numbers(core_a), numbers(core_b));
     if pa.is_empty() || pb.is_empty() {
         return a.cmp(b);
     }
-    pa.cmp(&pb)
+    pa.cmp(&pb).then_with(|| match (pre_a, pre_b) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(x), Some(y)) => {
+            let name = |pre: &str| pre.split('.').next().unwrap_or("").to_owned();
+            name(x)
+                .cmp(&name(y))
+                .then_with(|| numbers(x).cmp(&numbers(y)))
+        }
+    })
 }
 
 /// Returns `true` when the item carries the `breaking-change` label (case-insensitive).
@@ -603,14 +629,13 @@ pub fn list_changelog_sections(content: &str) -> Vec<ChangelogSectionSpan> {
     spans
 }
 
-/// For a `Minor` (`X.Y.0`) or `Major` (`X.0.0`) target version, returns the existing intermediate
-/// patch (`patch > 0`) sections strictly between `target_version` and the previous Minor/Major
-/// section in `content`. Returns an empty list for Patch target versions.
+/// Returns the sections a stable `target_version` replaces: its own betas, and for a `Minor` (`X.Y.0`) or `Major`
+/// (`X.0.0`) also the patches since the previous Minor/Major section. A beta replaces nothing.
 pub fn find_collapsible_patch_sections(content: &str, target_version: &str) -> Vec<String> {
     let Some((_, _, target_patch)) = parse_semver_triple(target_version) else {
         return Vec::new();
     };
-    if target_patch > 0 {
+    if is_pre_release(target_version) {
         return Vec::new();
     }
 
@@ -622,10 +647,10 @@ pub fn find_collapsible_patch_sections(content: &str, target_version: &str) -> V
         let Some((_, _, patch)) = parse_semver_triple(&span.version) else {
             continue;
         };
-        if patch > 0 {
+        if is_pre_release(&span.version) || (patch > 0 && target_patch == 0) {
             collapsible.push(span.version);
         } else {
-            // Reached the previous Minor/Major boundary.
+            // Reached the previous stable version, or the previous Minor/Major one.
             break;
         }
     }
@@ -933,6 +958,41 @@ mod tests {
         assert_eq!(compare_versions("0.1.10", "0.1.9"), Ordering::Greater);
         assert_eq!(compare_versions("v1.2.0", "1.2.0"), Ordering::Equal);
         assert_eq!(parse_semver_triple("v1.3"), Some((1, 3, 0)));
+        let ordered = [
+            "0.4.9",
+            "0.5.0-beta.1",
+            "0.5.0-beta.9",
+            "0.5.0-beta.10",
+            "0.5.0",
+            "0.5.1-beta.1",
+        ];
+        for pair in ordered.windows(2) {
+            assert_eq!(
+                compare_versions(pair[0], pair[1]),
+                Ordering::Less,
+                "{pair:?}"
+            );
+        }
+        assert_eq!(
+            compare_versions("2026-10-13", "2026-10-12"),
+            Ordering::Greater
+        );
+        assert!(is_pre_release("v0.5.0-beta.1") && !is_pre_release("2026-10-13"));
+    }
+
+    #[test]
+    fn a_stable_version_replaces_its_betas() {
+        let content = "# Changelog\n\n## 0.5.0-beta.2 - 2027-01-03\n\nB2\n\n## 0.5.0-beta.1 - 2027-01-02\n\nB1\n\n## 0.4.1 - 2027-01-01\n\nP\n\n## 0.4.0 - 2026-12-30\n\nM\n";
+        assert_eq!(
+            find_collapsible_patch_sections(content, "0.5.0"),
+            vec!["0.5.0-beta.2", "0.5.0-beta.1", "0.4.1"]
+        );
+        assert!(find_collapsible_patch_sections(content, "0.5.0-beta.3").is_empty());
+        let patch = content.replace("0.5.0-beta", "0.4.2-beta");
+        assert_eq!(
+            find_collapsible_patch_sections(&patch, "0.4.2"),
+            vec!["0.4.2-beta.2", "0.4.2-beta.1"]
+        );
         let existing = "# Changelog\n\nIntro.\n\n## 0.1.0 - 2026-01-01\n\n- Old\n";
         let updated = insert_section(existing, "## 0.2.0 - 2026-02-01\n\n- New\n");
         assert!(updated.find("0.2.0").unwrap() < updated.find("0.1.0").unwrap());
