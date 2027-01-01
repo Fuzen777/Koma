@@ -975,6 +975,11 @@ export const strings = {
     filterPlaceholder: "Filter Tasks Across Projects…",
     emptyBucket: "No tasks in this bucket right now.",
     openProjectTitle: "Open Project",
+    summaryTriage: "Triage",
+    summaryPending: "Pending",
+    summaryActive: "Active",
+    summaryReview: "Review",
+    summaryDoneThisWeek: "Done This Week",
     viewLabel: "Command Center View",
     tabs: { waiting: "Waiting on You", start: "Start Work", catchUp: "Catch Up" },
     groups: {

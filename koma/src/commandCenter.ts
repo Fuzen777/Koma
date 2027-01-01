@@ -255,6 +255,64 @@ export function toggleSelectedProject(
     : [...selected, projectUid]
 }
 
+export interface CommandCenterSummaryCounts {
+  triage: number
+  pending: number
+  active: number
+  review: number
+  doneThisWeek: number
+}
+
+export function computeCommandCenterSummary(
+  visibleTasks: ReadonlyArray<TaskRecord>,
+  selectedProjectUids: ReadonlyArray<string>,
+  nowMs: number = Date.now(),
+): CommandCenterSummaryCounts {
+  const projectSet = selectedProjectUids.length > 0 ? new Set(selectedProjectUids) : null
+  const weekCutoffMs = DEFAULT_RECENT_DONE_DAYS * MS_PER_DAY
+  const counts: CommandCenterSummaryCounts = {
+    triage: 0,
+    pending: 0,
+    active: 0,
+    review: 0,
+    doneThisWeek: 0,
+  }
+
+  for (const rec of visibleTasks) {
+    if (projectSet && !projectSet.has(rec.project_uid)) {
+      continue
+    }
+    // An ongoing task is never finished, so only closing it counts.
+    if (rec.status_group !== "done" && isOngoing(rec.task.labels)) {
+      continue
+    }
+    switch (rec.status_group) {
+      case "triage":
+        counts.triage += 1
+        break
+      case "pending":
+        counts.pending += 1
+        break
+      case "active":
+        counts.active += 1
+        break
+      case "review":
+        counts.review += 1
+        break
+      case "done": {
+        const closedMs = parseTimestampMs(rec.task.closed_at ?? rec.task.updated_at)
+        if (closedMs > 0 && nowMs - closedMs <= weekCutoffMs) {
+          counts.doneThisWeek += 1
+        }
+        break
+      }
+      case "parked":
+        break
+    }
+  }
+  return counts
+}
+
 export function selectSectionTasks(
   section: CommandCenterSection,
   baseTasks: ReadonlyArray<TaskRecord>,

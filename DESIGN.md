@@ -114,7 +114,7 @@ Everything here differs from the shared DESIGN.md on purpose.
 4. **Small Interactions**:
    - `.koma-pressable` applies the shared press dip (`scale(0.955)`) on action buttons and chips (excluding native Windows caption controls), with gentle checkbox scale feedback (`scale(0.92)`).
    - The title-bar project tabs share a sliding wash (`layoutId`), as Fuzen-Kit's segmented control does.
-   - `AnimatedCount` rolls the digits that change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center groups).
+   - `AnimatedCount` rolls the digits that change (board column/sub-group totals, sidebar badges, waiting checks badge, Command Center totals and groups).
    - Existing `PrioritySlider` (`@KOMA-050`), and `ExpandingIconButton` (`@KOMA-045`) use the shared `--motion-*` tokens.
    - **Manual Check Pass**: Marking a manual check as passed plays a blur-rotate micro-spring pop with a stroke-drawn Semantic Green checkmark (`260 ms` `stroke-dashoffset`).
 

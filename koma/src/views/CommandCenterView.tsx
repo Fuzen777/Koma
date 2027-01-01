@@ -22,6 +22,7 @@ import {
   COMMAND_CENTER_PRESETS,
   DEFAULT_SECTION_LIMIT,
   collectDistinctTaxonomyOptions,
+  computeCommandCenterSummary,
   createCustomSection,
   createSectionFromPreset,
   reorderSections,
@@ -245,6 +246,11 @@ export function CommandCenterView({
   )
 
   const taxonomyOptions = useMemo(() => collectDistinctTaxonomyOptions(projects), [projects])
+
+  const summary = useMemo(
+    () => computeCommandCenterSummary(visibleTasks, selectedProjects),
+    [visibleTasks, selectedProjects],
+  )
 
   const { data: outstanding } = useOutstandingChecks()
   const lookup = useMemo(() => buildTaskLookup(tasks), [tasks])
@@ -691,6 +697,34 @@ export function CommandCenterView({
         ? "grid gap-4 xl:grid-cols-2"
         : "grid gap-4 xl:grid-cols-3"
 
+  const summaryItems: Array<{ label: string; count: number; color: string | null }> = [
+    {
+      label: strings.commandCenter.summaryTriage,
+      count: summary.triage,
+      color: STATUS_GROUP_COLOR.triage,
+    },
+    {
+      label: strings.commandCenter.summaryPending,
+      count: summary.pending,
+      color: STATUS_GROUP_COLOR.pending,
+    },
+    {
+      label: strings.commandCenter.summaryActive,
+      count: summary.active,
+      color: STATUS_GROUP_COLOR.active,
+    },
+    {
+      label: strings.commandCenter.summaryReview,
+      count: summary.review,
+      color: STATUS_GROUP_COLOR.review,
+    },
+    {
+      label: strings.commandCenter.summaryDoneThisWeek,
+      count: summary.doneThisWeek,
+      color: STATUS_GROUP_COLOR.done,
+    },
+  ]
+
   const isSearching = search.trim() !== ""
   const panel = {
     configs: projectConfigMap,
@@ -707,7 +741,25 @@ export function CommandCenterView({
 
   return (
     <div className="koma-scroll flex h-full flex-col gap-5 overflow-y-auto p-6">
-      <h1 className="text-xl font-semibold text-fg">{strings.views.commandCenterTitle}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-xl font-semibold text-fg">{strings.views.commandCenterTitle}</h1>
+        {projects.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {summaryItems.map((entry) => (
+              <div
+                key={entry.label}
+                style={tintedBadgeStyle(entry.color)}
+                className="fui-badge h-7! gap-2! rounded-md! px-2.5! text-xs!"
+              >
+                <span>{entry.label}</span>
+                <span className="tabular-nums font-semibold">
+                  <AnimatedCount value={entry.count} />
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       {projects.length === 0 ? (
         <EmptyState
