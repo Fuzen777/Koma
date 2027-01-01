@@ -559,7 +559,7 @@ export function CheckRunnerPane({
             <span className="text-xs font-medium text-fg-muted">
               {strings.checks.expectedLabel}
             </span>
-            <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
+            <MarkdownBody content={check.expected} compact className="text-xs text-fg-secondary" />
           </div>
         ) : null}
 
@@ -577,9 +577,7 @@ export function CheckRunnerPane({
               </span>
             </div>
             {agentRun.evidence ? (
-              <p className="text-xs leading-relaxed text-fg-secondary select-text">
-                {agentRun.evidence}
-              </p>
+              <MarkdownBody content={agentRun.evidence} compact className="text-xs text-fg-secondary" />
             ) : null}
           </div>
         ) : null}

@@ -12,6 +12,7 @@ import {
   TierIcon,
   UntestedCountPill,
 } from "./CheckBadges"
+import { MarkdownBody } from "./MarkdownBody"
 
 function resultLabel(result: CheckRun["result"]): string {
   if (result === "passed") {
@@ -30,9 +31,11 @@ function resultLabel(result: CheckRun["result"]): string {
 export function CheckHistoryList({
   check,
   defaultExpandLatestHuman = true,
+  onOpenTask,
 }: {
   check: CheckModel
   defaultExpandLatestHuman?: boolean
+  onOpenTask?: (idOrAlias: string) => void
 }) {
   const reversed = [...check.runs].reverse()
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => {
@@ -160,7 +163,12 @@ export function CheckHistoryList({
             )}
 
             {run.evidence ? (
-              <p className="text-xs leading-relaxed text-fg-secondary select-text">{run.evidence}</p>
+              <MarkdownBody
+                content={run.evidence}
+                onOpenTask={onOpenTask}
+                compact
+                className="text-xs text-fg-secondary"
+              />
             ) : null}
 
             {isExpanded ? (

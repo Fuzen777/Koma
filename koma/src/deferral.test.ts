@@ -16,7 +16,10 @@ function comment(body: string): Comment {
 describe("deferral", () => {
   it("builds the same body as the core", () => {
     expect(buildDeferralComment("Transient failures\nare rare", "Logged failures rise")).toBe(
-      "**Deferred**\n\n- **Why Deferred:** Transient failures are rare\n- **Trigger:** Logged failures rise",
+      "**Deferred**\n\n- **Why Deferred:** Transient failures\n  are rare\n- **Trigger:** Logged failures rise",
+    )
+    expect(buildDeferralComment("- Rare\n- Slow", null)).toBe(
+      "**Deferred**\n\n- **Why Deferred:**\n  - Rare\n  - Slow",
     )
     expect(buildDeferralComment(" ", null)).toBeNull()
   })
@@ -27,6 +30,15 @@ describe("deferral", () => {
       trigger: "Users ask",
     })
     expect(parseDeferralComment("A normal comment")).toBeNull()
+  })
+
+  it("reads paragraphs and lists back as they were written", () => {
+    const why = "First paragraph\n\nThen:\n- **one**\n  - nested\n- two"
+    const trigger = "1. Users ask\n2. It breaks"
+    expect(parseDeferralComment(buildDeferralComment(why, trigger) ?? "")).toEqual({
+      whyDeferred: why,
+      trigger,
+    })
   })
 
   it("uses the latest deferral comment", () => {

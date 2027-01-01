@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { Button } from "@fuzen/ui/react"
-import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { formatApiError, openAgentsMdBackup } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import {
   useAgentsMdPreview,
   useLinkClaudeMd,
   useRestoreAgentsMdBackup,
+  useTasks,
   useWriteAgentsMd,
 } from "../queries"
 import { strings } from "../strings"
@@ -14,6 +14,7 @@ import { useToast } from "../toast"
 import { isAgentsMdOutdated } from "../agentsMdStatus"
 import { withEditedAgentNotes } from "../lineDiff"
 import { LineDiffView } from "./LineDiffView"
+import { MarkdownEditor } from "./MarkdownEditor"
 import { ProjectIcon } from "./ProjectIcon"
 
 /**
@@ -22,6 +23,7 @@ import { ProjectIcon } from "./ProjectIcon"
  */
 export function AgentsMdRow({ project }: { project: ProjectSummary }) {
   const { data: preview } = useAgentsMdPreview(project.uid)
+  const { data: tasks = [] } = useTasks({ include_archived: true })
   const writeAgentsMd = useWriteAgentsMd()
   const restoreBackup = useRestoreAgentsMdBackup()
   const linkClaudeMd = useLinkClaudeMd()
@@ -134,16 +136,18 @@ export function AgentsMdRow({ project }: { project: ProjectSummary }) {
         </div>
       ) : null}
       {showSection && hasCustomLines && !upToDate ? (
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-secondary">{strings.agentNotes.heading}</span>
           <span className="text-xs text-fg-muted">{strings.onboarding.customLinesBody}</span>
-          <AutoGrowTextarea
+          <MarkdownEditor
+            ariaLabel={strings.agentNotes.heading}
             rows={Math.min(8, notes.split("\n").length + 1)}
             value={notes}
-            onChange={(event) => setNotesDraft(event.target.value)}
-            className="fui-textarea koma-mono-field"
+            onChange={setNotesDraft}
+            allTasks={tasks}
+            currentProjectUid={project.uid}
           />
-        </label>
+        </div>
       ) : null}
       {showSection && preview ? (
         <div className="flex flex-col gap-1.5">

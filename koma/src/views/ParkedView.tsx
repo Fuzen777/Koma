@@ -6,6 +6,7 @@ import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { ExpandingIconButton } from "../components/ExpandingIconButton"
+import { MarkdownBody } from "../components/MarkdownBody"
 import { TaskCard } from "../components/TaskCard"
 import { TaskContextMenu, type TaskMenuTarget } from "../components/TaskContextMenu"
 import { useUpdateTask } from "../queries"
@@ -41,13 +42,17 @@ function DeferralSummary({ record }: { record: TaskRecord }) {
       {note.whyDeferred ? (
         <div className="flex gap-1">
           <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.whyDeferredLabel}:</dt>
-          <dd className="min-w-0 text-fg-muted">{note.whyDeferred}</dd>
+          <dd className="min-w-0 text-fg-muted">
+            <MarkdownBody content={note.whyDeferred} compact className="text-xs text-fg-muted" />
+          </dd>
         </div>
       ) : null}
       {note.trigger ? (
         <div className="flex gap-1">
           <dt className="shrink-0 font-medium text-fg-secondary">{strings.deferral.triggerLabel}:</dt>
-          <dd className="min-w-0 text-fg-muted">{note.trigger}</dd>
+          <dd className="min-w-0 text-fg-muted">
+            <MarkdownBody content={note.trigger} compact className="text-xs text-fg-muted" />
+          </dd>
         </div>
       ) : null}
     </dl>

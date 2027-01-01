@@ -50,6 +50,8 @@ Everything here differs from the shared DESIGN.md on purpose.
 - Board sub-groups and check groups use the collapsible section's bar, since many short rows follow. Settings use its line.
 - The parts of the task drawer have an `id` from `koma/src/taskSections.ts`, which its shortcuts scroll to.
 - `DialogShell` gives the same scrim, card and animation to dialogs that lay themselves out: New Task, Run Check and File Preview.
+- Every multi-line field is `MarkdownEditor`. Long texts (descriptions, comments, notes for agents, concerns) have its full toolbar. Short ones use `toolbar="selection"`: Fuzen-Kit's text field look, and a few buttons over the selected text (`SelectionToolbar`, above it, or under it near the title bar). It stays in Koma because it depends on Koma's editor, and moves to Fuzen-Kit if another app wants it. Titles, names, paths and check steps stay plain.
+- Notes inside cards and lists are `MarkdownBody` with `compact` (`12 px`, in the surrounding text color).
 - Hover texts are `data-tooltip` (or a Fuzen-Kit control's `tooltip`), never `title`.
 - Mark Done on review cards is the soft green `success` button; New Task stays the one `primary` of the window.
 - The title bar's search field moves to an icon at the right while the project tabs would reach it.

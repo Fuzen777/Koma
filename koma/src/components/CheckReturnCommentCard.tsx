@@ -3,6 +3,7 @@ import { Button } from "@fuzen/ui/react"
 import type { ResolvedCheckReturn } from "../checkReturnComment"
 import { strings } from "../strings"
 import { TierIcon } from "./CheckBadges"
+import { MarkdownBody } from "./MarkdownBody"
 
 /**
  * Option A structured card for `Sent Back by Check` comments in the Task Drawer.
@@ -72,9 +73,11 @@ export function CheckReturnCommentCard({
       </div>
 
       {data.evidence ? (
-        <p className="rounded-lg border border-line bg-input/60 px-2.5 py-1.5 text-xs leading-relaxed whitespace-pre-wrap text-fg-secondary select-text">
-          {data.evidence}
-        </p>
+        <MarkdownBody
+          content={data.evidence}
+          compact
+          className="rounded-lg border border-line bg-input/60 px-2.5 py-1.5 text-xs text-fg-secondary"
+        />
       ) : null}
 
       {data.failedItems.length > 0 ? (

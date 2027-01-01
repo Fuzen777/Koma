@@ -252,6 +252,7 @@ export function ProjectConfigEditor({
 
       <div className="flex flex-col gap-2">
         <AgentNotesEditor
+          projectUid={project.uid}
           value={config.agent_notes ?? ""}
           onSave={(notes) => patch({ agent_notes: notes || undefined })}
         />

@@ -1,6 +1,7 @@
 import { useState } from "react"
+import { useTasks } from "../queries"
 import { strings } from "../strings"
-import { AutoGrowTextarea } from "./AutoGrowTextarea"
+import { MarkdownEditor } from "./MarkdownEditor"
 
 /** Settings field for the agent notes Koma writes into AGENTS.md sections. */
 export function AgentNotesEditor({
@@ -10,6 +11,7 @@ export function AgentNotesEditor({
   hint = strings.agentNotes.hint,
   placeholder = strings.agentNotes.placeholder,
   rows = 4,
+  projectUid = null,
 }: {
   value: string
   /** Called with the trimmed notes when the field loses focus, if they changed. */
@@ -18,7 +20,10 @@ export function AgentNotesEditor({
   hint?: string
   placeholder?: string
   rows?: number
+  /** The project the notes belong to, whose tasks `@` then suggests. */
+  projectUid?: string | null
 }) {
+  const { data: tasks = [] } = useTasks({ include_archived: true }, projectUid !== null)
   const [draft, setDraft] = useState(value)
   const [syncedValue, setSyncedValue] = useState(value)
   if (syncedValue !== value) {
@@ -40,21 +45,26 @@ export function AgentNotesEditor({
         {heading}
       </h3>
       <p className="text-xs text-fg-muted">{hint}</p>
-      <AutoGrowTextarea
-        aria-label={heading}
-        rows={rows}
-        value={draft}
-        placeholder={placeholder}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault()
-            setDraft(value)
+      {/* A table's cells take the focus from the text without leaving the field. */}
+      <div
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            commit()
           }
         }}
-        className="fui-textarea koma-mono-field"
-      />
+      >
+        <MarkdownEditor
+          ariaLabel={heading}
+          rows={rows}
+          value={draft}
+          placeholder={placeholder}
+          onChange={setDraft}
+          onEscape={() => setDraft(value)}
+          allTasks={tasks}
+          currentProjectUid={projectUid}
+          disableMentions={projectUid === null}
+        />
+      </div>
     </div>
   )
 }

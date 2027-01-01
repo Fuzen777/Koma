@@ -10,6 +10,8 @@ import {
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
+  isInlineWrapped,
+  lineBreakFolds,
   normalizeExternalHref,
   parseCalloutBlock,
   parseMarkdownTable,
@@ -45,6 +47,30 @@ describe("markdownEditing inline and line transforms", () => {
 
     const collapsed = toggleInlineWrap("hello ", 6, 6, "*")
     expect(collapsed).toEqual({ text: "hello **", from: 7, to: 7 })
+  })
+
+  it("tells bold from italic, alone and combined", () => {
+    expect(isInlineWrapped("**bold**", 2, 6, "**")).toBe(true)
+    expect(isInlineWrapped("**bold**", 2, 6, "*")).toBe(false)
+    expect(isInlineWrapped("**bold**", 0, 8, "*")).toBe(false)
+    expect(isInlineWrapped("***both***", 3, 7, "**")).toBe(true)
+    expect(isInlineWrapped("***both***", 3, 7, "*")).toBe(true)
+    expect(isInlineWrapped("a `code` b", 3, 7, "`")).toBe(true)
+    expect(isInlineWrapped("plain", 0, 5, "**")).toBe(false)
+
+    const both = toggleInlineWrap("**bold**", 2, 6, "*")
+    expect(both).toEqual({ text: "***bold***", from: 3, to: 7 })
+    expect(toggleInlineWrap(both.text, both.from, both.to, "**").text).toBe("*bold*")
+  })
+
+  it("folds line breaks and the spaces around them into one space", () => {
+    const text = "One \n\n  two\nthree"
+    let folded = text
+    for (const { from, to, insert } of lineBreakFolds(text).reverse()) {
+      folded = folded.slice(0, from) + insert + folded.slice(to)
+    }
+    expect(folded).toBe("One two three")
+    expect(lineBreakFolds("one line")).toEqual([])
   })
 
   it("toggles line prefixes and replaces heading levels cleanly", () => {

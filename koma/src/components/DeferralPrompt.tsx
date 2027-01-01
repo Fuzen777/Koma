@@ -4,12 +4,12 @@ import { Button } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { onTaskParked } from "../deferral"
-import { useAddDeferralNote, useSettings } from "../queries"
+import { useAddDeferralNote, useSettings, useTasks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
-import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { TaskId } from "./TaskReference"
 import { Dialog } from "./Dialog"
+import { MarkdownEditor } from "./MarkdownEditor"
 
 /**
  * After the user parks a task anywhere in the app, asks why it was deferred and what would bring
@@ -49,6 +49,7 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
   const [whyDeferred, setWhyDeferred] = useState("")
   const [trigger, setTrigger] = useState("")
   const { data: settings } = useSettings()
+  const { data: tasks = [] } = useTasks({ include_archived: true })
   const addDeferralNote = useAddDeferralNote()
   const { pushToast } = useToast()
   const hasValue = whyDeferred.trim().length > 0 || trigger.trim().length > 0
@@ -118,43 +119,45 @@ function DeferralForm({ record, onDone }: { record: TaskRecord; onDone: () => vo
     >
       <form
           id={formId}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault()
-              save()
-            }
-          }}
           onSubmit={(event) => {
             event.preventDefault()
             save()
           }}
         >
           <div className="flex flex-col gap-3 ">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-secondary">
               {strings.deferral.whyDeferredLabel}
             </span>
-            <AutoGrowTextarea
+            <MarkdownEditor
               autoFocus
+              toolbar="selection"
+              ariaLabel={strings.deferral.whyDeferredLabel}
               rows={2}
               value={whyDeferred}
-              onChange={(event) => setWhyDeferred(event.target.value)}
+              onChange={setWhyDeferred}
+              onSubmitShortcut={save}
+              allTasks={tasks}
+              currentProjectUid={record.project_uid}
               placeholder={strings.deferral.whyDeferredPlaceholder}
-              className="fui-textarea"
             />
-          </label>
-          <label className="flex flex-col gap-1">
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-secondary">
               {strings.deferral.triggerLabel}
             </span>
-            <AutoGrowTextarea
+            <MarkdownEditor
+              toolbar="selection"
+              ariaLabel={strings.deferral.triggerLabel}
               rows={2}
               value={trigger}
-              onChange={(event) => setTrigger(event.target.value)}
+              onChange={setTrigger}
+              onSubmitShortcut={save}
+              allTasks={tasks}
+              currentProjectUid={record.project_uid}
               placeholder={strings.deferral.triggerPlaceholder}
-              className="fui-textarea"
             />
-          </label>
+          </div>
         </div>
         </form>
     </Dialog>

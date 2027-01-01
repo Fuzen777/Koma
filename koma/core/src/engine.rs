@@ -3130,26 +3130,41 @@ fn is_ongoing(task: &Task) -> bool {
 pub const DEFERRAL_COMMENT_HEADING: &str = "**Deferred**";
 
 /// Builds the structured deferral comment, or `None` when both values are blank.
-/// Line breaks inside a value are folded into spaces so each value stays on its own list line.
+/// A value's other lines are indented under its list item, so paragraphs and lists stay with it.
+/// `koma/src/deferral.ts` reads them back.
 pub fn deferral_comment_body(why_deferred: Option<&str>, trigger: Option<&str>) -> Option<String> {
-    let clean = |value: Option<&str>| {
-        value
-            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
-            .filter(|text| !text.is_empty())
-    };
-    let why_deferred = clean(why_deferred);
-    let trigger = clean(trigger);
-    if why_deferred.is_none() && trigger.is_none() {
-        return None;
+    let mut items = String::new();
+    for (label, value) in [("Why Deferred", why_deferred), ("Trigger", trigger)] {
+        let text = value.unwrap_or_default().trim();
+        if text.is_empty() {
+            continue;
+        }
+        items.push_str(&format!("\n- **{label}:**"));
+        for (index, line) in text.lines().map(str::trim_end).enumerate() {
+            if index == 0 && !starts_markdown_block(line) {
+                items.push(' ');
+            } else {
+                items.push('\n');
+                if !line.is_empty() {
+                    items.push_str("  ");
+                }
+            }
+            items.push_str(line);
+        }
     }
-    let mut body = format!("{DEFERRAL_COMMENT_HEADING}\n");
-    if let Some(why) = why_deferred {
-        body.push_str(&format!("\n- **Why Deferred:** {why}"));
-    }
-    if let Some(trigger) = trigger {
-        body.push_str(&format!("\n- **Trigger:** {trigger}"));
-    }
-    Some(body)
+    (!items.is_empty()).then(|| format!("{DEFERRAL_COMMENT_HEADING}\n{items}"))
+}
+
+/// Whether a line opens a list, quote, heading, table or code fence, which only work at its start.
+fn starts_markdown_block(line: &str) -> bool {
+    let after_digits = line.trim_start_matches(|c: char| c.is_ascii_digit());
+    let after_hashes = line.trim_start_matches('#');
+    ["- ", "* ", "+ ", ">", "|", "```", "~~~"]
+        .iter()
+        .any(|marker| line.starts_with(marker))
+        || (after_digits.len() < line.len()
+            && (after_digits.starts_with(". ") || after_digits.starts_with(") ")))
+        || ((1..=6).contains(&(line.len() - after_hashes.len())) && after_hashes.starts_with(' '))
 }
 
 /// Records when a task enters the Review group, so manual checks know which runs are recent enough.
@@ -3581,7 +3596,11 @@ mod tests {
             .unwrap();
         assert_eq!(
             noted.task.comments.last().unwrap().body,
-            "**Deferred**\n\n- **Why Deferred:** Transient failures are rare\n- **Trigger:** Logged failures rise"
+            "**Deferred**\n\n- **Why Deferred:** Transient failures\n  are rare\n- **Trigger:** Logged failures rise"
+        );
+        assert_eq!(
+            deferral_comment_body(Some("- Rare\n\n- Slow"), Some("Then:\n1. ask")).unwrap(),
+            "**Deferred**\n\n- **Why Deferred:**\n  - Rare\n\n  - Slow\n- **Trigger:** Then:\n  1. ask"
         );
     }
 

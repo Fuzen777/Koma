@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { createPortal } from "react-dom"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
 import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state"
@@ -31,6 +32,8 @@ import {
   insertCodeBlock,
   insertLink,
   insertTableTemplate,
+  isInlineWrapped,
+  lineBreakFolds,
   normalizeExternalHref,
   setChangelogLineIcon,
   toggleInlineWrap,
@@ -46,6 +49,7 @@ import {
 import { strings } from "../strings"
 import { IconPicker } from "./IconPicker"
 import { MarkdownMentionScope } from "./MarkdownBody"
+import { SelectionToolbar, type EditorSelection } from "./SelectionToolbar"
 import { TaskCandidateRow } from "./TaskCandidateRow"
 import { livePreviewField } from "./livePreviewExtension"
 
@@ -59,9 +63,13 @@ interface MarkdownEditorProps {
   rows?: number
   /** When true, grows with document height with no max-height cap (used in Task Drawer). */
   autoHeight?: boolean
-  /** Toolbar and behavior preset; `"changelog"` uses a slim toolbar and disables `@` mentions. */
-  preset?: "default" | "changelog"
-  /** Explicitly disables `@` task-mention autocomplete (defaults to `true` for `"changelog"`). */
+  /**
+   * Toolbar and behavior preset. `"changelog"` uses a slim toolbar and disables `@` mentions.
+   * `"line"` holds one line of inline formatting: Enter leaves the field and line breaks become
+   * spaces.
+   */
+  preset?: "default" | "changelog" | "line"
+  /** Explicitly disables `@` task-mention autocomplete (defaults to `true` outside `"default"`). */
   disableMentions?: boolean
   /** Optional CSS min-height override (e.g. `"clamp(180px, 28vh, 300px)"`). */
   minHeight?: string
@@ -69,10 +77,14 @@ interface MarkdownEditorProps {
   maxHeight?: string
   ariaLabel?: string
   disabled?: boolean
-  showToolbar?: boolean
+  /** `"selection"`, for short fields, shows a few buttons over the selected text instead. */
+  toolbar?: "full" | "selection"
+  autoFocus?: boolean
   onFocus?: () => void
   onBlur?: () => void
   onSubmitShortcut?: () => void
+  /** Takes Escape before the surface around the field, once no suggestion list is open. */
+  onEscape?: () => void
   className?: string
 }
 
@@ -247,6 +259,81 @@ const CHANGELOG_TOOLBAR_ITEMS = [
   },
 ] as const
 
+const SHORT_TOOLBAR_IDS: ReadonlyArray<string> = [
+  "bold",
+  "italic",
+  "code",
+  "bullet",
+  "checklist",
+  "link",
+]
+const LINE_TOOLBAR_IDS: ReadonlyArray<string> = ["bold", "italic", "code", "link"]
+const SHORT_TOOLBAR_ITEMS = TOOLBAR_ITEMS.filter((item) => SHORT_TOOLBAR_IDS.includes(item.id))
+const LINE_TOOLBAR_ITEMS = TOOLBAR_ITEMS.filter((item) => LINE_TOOLBAR_IDS.includes(item.id))
+
+/** Buttons that show as on when the selected text already has their formatting. */
+const INLINE_MARKERS = [
+  { id: "bold", marker: "**" },
+  { id: "italic", marker: "*" },
+  { id: "code", marker: "`" },
+] as const
+
+/** Markdown blocks a single line can't hold, so `- ` or `# ` stays plain text there. */
+const BLOCK_PARSERS = [
+  "ATXHeading",
+  "SetextHeading",
+  "BulletList",
+  "OrderedList",
+  "TaskList",
+  "Blockquote",
+  "FencedCode",
+  "IndentedCode",
+  "HorizontalRule",
+  "HTMLBlock",
+  "LinkReference",
+  "Table",
+]
+
+/** Keeps a field on one line while the user edits it; text saved with several is left as it is. */
+const singleLineFilter = EditorState.transactionFilter.of((transaction) => {
+  if (
+    !transaction.docChanged ||
+    transaction.annotation(Transaction.addToHistory) === false ||
+    transaction.newDoc.lines <= transaction.startState.doc.lines
+  ) {
+    return transaction
+  }
+  return [transaction, { changes: lineBreakFolds(transaction.newDoc.toString()), sequential: true }]
+})
+
+/** The selected text's place in the window, or null when none of it shows. */
+function locateSelection(view: EditorView, host: HTMLElement): EditorSelection | null {
+  const { from, to, empty } = view.state.selection.main
+  if (empty || !view.hasFocus) {
+    return null
+  }
+  const start = view.coordsAtPos(from, 1)
+  const end = view.coordsAtPos(to, -1)
+  if (!start || !end) {
+    return null
+  }
+  const field = host.getBoundingClientRect()
+  if (end.bottom < field.top || start.top > field.bottom) {
+    return null
+  }
+  const oneLine = Math.abs(start.top - end.top) < 2
+  const text = view.state.doc.toString()
+  return {
+    left: oneLine ? start.left : field.left,
+    right: oneLine ? end.right : field.right,
+    top: Math.max(start.top, field.top),
+    bottom: Math.min(end.bottom, field.bottom),
+    activeIds: INLINE_MARKERS.filter(({ marker }) => isInlineWrapped(text, from, to, marker)).map(
+      ({ id }) => id,
+    ),
+  }
+}
+
 const CHANGELOG_CATEGORY_BUTTONS = [
   { id: "features", label: strings.markdown.toolbar.categoryFeatures, heading: "Features" },
   { id: "improved", label: strings.markdown.toolbar.categoryImproved, heading: "Improved" },
@@ -268,15 +355,28 @@ export function MarkdownEditor({
   maxHeight,
   ariaLabel,
   disabled = false,
-  showToolbar = true,
+  toolbar = "full",
+  autoFocus = false,
   onFocus,
   onBlur,
   onSubmitShortcut,
+  onEscape,
   className = "",
 }: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const mentionListRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const initialConfigRef = useRef({ value, disabled, placeholder, ariaLabel })
+  const initialConfigRef = useRef({
+    value,
+    disabled,
+    placeholder,
+    ariaLabel,
+    singleLine: preset === "line",
+    floatingToolbar: toolbar === "selection",
+    autoFocus,
+  })
+  const [selection, setSelection] = useState<EditorSelection | null>(null)
   const [focused, setFocused] = useState(false)
   const [caretIndex, setCaretIndex] = useState(0)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
@@ -290,6 +390,7 @@ export function MarkdownEditor({
   const onFocusRef = useRef(onFocus)
   const onBlurRef = useRef(onBlur)
   const onSubmitRef = useRef(onSubmitShortcut)
+  const onEscapeRef = useRef(onEscape)
   const candidatesRef = useRef<TaskRecord[]>([])
   const clampedHighlightRef = useRef(0)
   const activeMatchRef = useRef<ActiveMentionMatch | null>(null)
@@ -303,9 +404,10 @@ export function MarkdownEditor({
     onFocusRef.current = onFocus
     onBlurRef.current = onBlur
     onSubmitRef.current = onSubmitShortcut
-  }, [onChange, onFocus, onBlur, onSubmitShortcut])
+    onEscapeRef.current = onEscape
+  }, [onChange, onFocus, onBlur, onSubmitShortcut, onEscape])
 
-  const mentionsEnabled = !disableMentions && preset !== "changelog" && allTasks.length > 0
+  const mentionsEnabled = !disableMentions && preset === "default" && allTasks.length > 0
   const activeMatch = useMemo(
     () => (mentionsEnabled ? detectActiveMentionQuery(value, caretIndex) : null),
     [mentionsEnabled, value, caretIndex],
@@ -330,6 +432,32 @@ export function MarkdownEditor({
     candidatesRef.current = candidates
     clampedHighlightRef.current = clampedHighlight
   }, [activeMatch, isPopupOpen, candidates, clampedHighlight])
+
+  // Short fields sit in dialogs and footers that would cut the list off, so there it floats over
+  // the window, above the field when there is no room below.
+  const mentionsFloat = toolbar === "selection"
+  useLayoutEffect(() => {
+    const field = rootRef.current
+    const list = mentionListRef.current
+    if (!mentionsFloat || !isPopupOpen || !field || !list) {
+      return
+    }
+    const place = () => {
+      const box = field.getBoundingClientRect()
+      const below = box.bottom + 4
+      const fitsBelow = below + list.offsetHeight <= window.innerHeight - 8
+      list.style.left = `${box.left}px`
+      list.style.width = `${box.width}px`
+      list.style.top = `${fitsBelow ? below : Math.max(8, box.top - list.offsetHeight - 4)}px`
+    }
+    place()
+    window.addEventListener("scroll", place, true)
+    window.addEventListener("resize", place)
+    return () => {
+      window.removeEventListener("scroll", place, true)
+      window.removeEventListener("resize", place)
+    }
+  }, [mentionsFloat, isPopupOpen, candidates.length, value])
 
   const applyTransform = useCallback(
     (transform: (text: string, from: number, to: number) => TextTransformResult) => {
@@ -388,6 +516,20 @@ export function MarkdownEditor({
     }
 
     const initial = initialConfigRef.current
+    // While the pointer is still selecting, the toolbar would sit in its way.
+    let selecting = false
+    const measureKey = {}
+    const measureSelection = (target: EditorView) => {
+      if (!initial.floatingToolbar) {
+        return
+      }
+      target.requestMeasure({
+        key: measureKey,
+        read: () => (selecting ? null : locateSelection(target, parent)),
+        write: (next) => setSelection(next),
+      })
+    }
+
     const state = EditorState.create({
       doc: initial.value,
       extensions: [
@@ -395,6 +537,7 @@ export function MarkdownEditor({
         Prec.highest(
           EditorView.domEventHandlers({
             mousedown(event) {
+              selecting = event.button === 0
               if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) {
                 return false
               }
@@ -458,6 +601,24 @@ export function MarkdownEditor({
                 }
               }
 
+              if (event.key === "Escape" && onEscapeRef.current) {
+                event.preventDefault()
+                event.stopPropagation()
+                onEscapeRef.current()
+                return true
+              }
+              if (
+                initial.singleLine &&
+                event.key === "Enter" &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.isComposing
+              ) {
+                event.preventDefault()
+                viewRef.current?.contentDOM.blur()
+                return true
+              }
+
               // Guard Ctrl chords for BÉPO azerty-ctrl using physical VK codes while skipping AltGr/Meta.
               if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
                 if (event.code === "Enter" || event.code === "NumpadEnter") {
@@ -487,7 +648,12 @@ export function MarkdownEditor({
         ),
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        markdown({ base: markdownLanguage, extensions: GFM }),
+        initial.singleLine
+          ? [
+              markdown({ base: markdownLanguage, extensions: { remove: BLOCK_PARSERS } }),
+              singleLineFilter,
+            ]
+          : markdown({ base: markdownLanguage, extensions: GFM }),
         EditorView.lineWrapping,
         editorTheme,
         livePreviewField,
@@ -507,6 +673,14 @@ export function MarkdownEditor({
               onBlurRef.current?.()
             }
           }
+          if (
+            update.docChanged ||
+            update.selectionSet ||
+            update.focusChanged ||
+            update.geometryChanged
+          ) {
+            measureSelection(update.view)
+          }
           if (update.docChanged) {
             const nextDoc = update.state.doc.toString()
             setDismissedStartIndex(null)
@@ -522,8 +696,27 @@ export function MarkdownEditor({
 
     const view = new EditorView({ state, parent })
     viewRef.current = view
+    if (initial.autoFocus) {
+      view.focus()
+    }
+
+    const handleSelectingEnd = () => {
+      if (selecting) {
+        selecting = false
+        measureSelection(view)
+      }
+    }
+    const handleMoved = () => measureSelection(view)
+    if (initial.floatingToolbar) {
+      window.addEventListener("mouseup", handleSelectingEnd)
+      window.addEventListener("scroll", handleMoved, true)
+      window.addEventListener("resize", handleMoved)
+    }
 
     return () => {
+      window.removeEventListener("mouseup", handleSelectingEnd)
+      window.removeEventListener("scroll", handleMoved, true)
+      window.removeEventListener("resize", handleMoved)
       view.destroy()
       viewRef.current = null
     }
@@ -535,10 +728,12 @@ export function MarkdownEditor({
       return
     }
     const current = view.state.doc.toString()
-    if (value !== current) {
-      const head = Math.min(view.state.selection.main.head, value.length)
+    // The editor only knows `\n`, so text stored with `\r\n` isn't a change by itself.
+    const next = value.replace(/\r\n?/g, "\n")
+    if (next !== current) {
+      const head = Math.min(view.state.selection.main.head, next.length)
       view.dispatch({
-        changes: { from: 0, to: current.length, insert: value },
+        changes: { from: 0, to: current.length, insert: next },
         selection: { anchor: head },
         annotations: Transaction.addToHistory.of(false),
       })
@@ -602,16 +797,73 @@ export function MarkdownEditor({
     ...(resolvedMaxHeight ? { maxHeight: resolvedMaxHeight } : {}),
     ["--koma-editor-min-height" as string]: resolvedMinHeight,
   } as CSSProperties
+  const floatingItems = preset === "line" ? LINE_TOOLBAR_ITEMS : SHORT_TOOLBAR_ITEMS
   const activeToolbarItems = preset === "changelog" ? CHANGELOG_TOOLBAR_ITEMS : TOOLBAR_ITEMS
 
+  const mentionList = isPopupOpen ? (
+    <div
+      role="listbox"
+      ref={mentionListRef}
+      className={`fui-floating max-h-56 overflow-y-auto rounded-xl border border-line bg-popup p-1 shadow-float ${
+        mentionsFloat ? "fixed z-1050" : "absolute right-0 left-0 z-30 mt-1"
+      }`}
+    >
+      {candidates.length === 0 ? (
+        <p className="px-2.5 py-2 text-xs text-fg-muted">
+          {strings.markdown.mentionNoMatches}
+        </p>
+      ) : (
+        <>
+          {partitioned.currentProject.map((candidate, index) => (
+            <TaskCandidateRow
+              key={candidate.internal_uid}
+              candidate={candidate}
+              active={index === clampedHighlight}
+              onPick={selectCandidate}
+              onHover={() => setHighlightedIndex(index)}
+            />
+          ))}
+          {partitioned.currentProject.length > 0 && partitioned.otherProjects.length > 0 ? (
+            <div
+              role="presentation"
+              className="mx-2 my-1 flex items-center gap-2 select-none"
+            >
+              <span className="text-xs font-medium text-fg-muted">
+                {strings.markdown.mentionOtherProjects}
+              </span>
+              <span className="flex-1 border-t border-line" aria-hidden="true" />
+            </div>
+          ) : null}
+          {partitioned.otherProjects.map((candidate, offset) => {
+            const index = partitioned.currentProject.length + offset
+            return (
+              <TaskCandidateRow
+                key={candidate.internal_uid}
+                candidate={candidate}
+                active={index === clampedHighlight}
+                onPick={selectCandidate}
+                onHover={() => setHighlightedIndex(index)}
+              />
+            )
+          })}
+        </>
+      )}
+    </div>
+  ) : null
+
   return (
-    <div className={`relative ${className}`}>
+    <div ref={rootRef} className={`relative ${className}`}>
       <div
-        className={`overflow-hidden rounded-lg border bg-bg transition-colors ${
-          focused ? "border-line-strong" : "border-line"
-        } ${disabled ? "opacity-55" : ""}`}
+        className={
+          toolbar === "selection"
+            ? "fui-textarea-wrap"
+            : `overflow-hidden rounded-lg border bg-bg transition-colors ${
+                focused ? "border-line-strong" : "border-line"
+              } ${disabled ? "opacity-55" : ""}`
+        }
+        data-disabled={disabled || undefined}
       >
-        {showToolbar && !disabled ? (
+        {toolbar === "full" && !disabled ? (
           <div
             role="toolbar"
             aria-label={strings.markdown.toolbarLabel}
@@ -716,53 +968,15 @@ export function MarkdownEditor({
         </MarkdownMentionScope>
       </div>
 
-      {isPopupOpen ? (
-        <div
-          role="listbox"
-          className="fui-floating absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line bg-popup p-1 shadow-float"
-        >
-          {candidates.length === 0 ? (
-            <p className="px-2.5 py-2 text-xs text-fg-muted">
-              {strings.markdown.mentionNoMatches}
-            </p>
-          ) : (
-            <>
-              {partitioned.currentProject.map((candidate, index) => (
-                <TaskCandidateRow
-                  key={candidate.internal_uid}
-                  candidate={candidate}
-                  active={index === clampedHighlight}
-                  onPick={selectCandidate}
-                  onHover={() => setHighlightedIndex(index)}
-                />
-              ))}
-              {partitioned.currentProject.length > 0 && partitioned.otherProjects.length > 0 ? (
-                <div
-                  role="presentation"
-                  className="mx-2 my-1 flex items-center gap-2 select-none"
-                >
-                  <span className="text-xs font-medium text-fg-muted">
-                    {strings.markdown.mentionOtherProjects}
-                  </span>
-                  <span className="flex-1 border-t border-line" aria-hidden="true" />
-                </div>
-              ) : null}
-              {partitioned.otherProjects.map((candidate, offset) => {
-                const index = partitioned.currentProject.length + offset
-                return (
-                  <TaskCandidateRow
-                    key={candidate.internal_uid}
-                    candidate={candidate}
-                    active={index === clampedHighlight}
-                    onPick={selectCandidate}
-                    onHover={() => setHighlightedIndex(index)}
-                  />
-                )
-              })}
-            </>
-          )}
-        </div>
+      {toolbar === "selection" && selection && !disabled ? (
+        <SelectionToolbar
+          selection={selection}
+          items={floatingItems}
+          onPick={(item) => applyTransform(item.transform)}
+        />
       ) : null}
+
+      {mentionList && mentionsFloat ? createPortal(mentionList, document.body) : mentionList}
     </div>
   )
 }

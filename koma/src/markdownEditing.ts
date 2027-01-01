@@ -34,6 +34,52 @@ export interface MarkdownTable {
   rows: string[][]
 }
 
+/** Whether a run of marker characters holds `marker`: `***` is bold and italic, `**` only bold. */
+function runHasMarker(run: number, marker: string): boolean {
+  return marker === "*" ? run === 1 || run === 3 : run >= marker.length
+}
+
+/** Where the markers of a wrapped range are: just outside it, or at its own ends. */
+function findInlineWrap(
+  text: string,
+  start: number,
+  end: number,
+  marker: string,
+): "outside" | "inside" | null {
+  const char = marker[0]
+  const runFrom = (index: number, step: 1 | -1) => {
+    let length = 0
+    while (text[index + length * step] === char) {
+      length += 1
+    }
+    return length
+  }
+  if (runHasMarker(Math.min(runFrom(start - 1, -1), runFrom(end, 1)), marker)) {
+    return "outside"
+  }
+  if (
+    end - start >= marker.length * 2 &&
+    runHasMarker(Math.min(runFrom(start, 1), runFrom(end - 1, -1)), marker)
+  ) {
+    return "inside"
+  }
+  return null
+}
+
+/** Whether the selected text is already wrapped in `marker`, so toggling it would remove it. */
+export function isInlineWrapped(text: string, from: number, to: number, marker: string): boolean {
+  return from < to && findInlineWrap(text, from, to, marker) !== null
+}
+
+/** Edits that turn every line break, with the spaces around it, into one space. */
+export function lineBreakFolds(text: string): Array<{ from: number; to: number; insert: string }> {
+  return [...text.matchAll(/[ \t]*\n\s*/g)].map((match) => ({
+    from: match.index,
+    to: match.index + match[0].length,
+    insert: " ",
+  }))
+}
+
 /**
  * Toggles an inline Markdown wrapper (`**`, `*`, `~~`, `` ` ``) around `from..to` without
  * altering surrounding Markdown.
@@ -49,23 +95,16 @@ export function toggleInlineWrap(
   const mLen = marker.length
   const selected = text.slice(start, end)
 
+  const wrap = findInlineWrap(text, start, end, marker)
+
   // Case 1: markers sit immediately outside the current selection (or collapsed caret).
-  if (
-    start >= mLen &&
-    end + mLen <= text.length &&
-    text.slice(start - mLen, start) === marker &&
-    text.slice(end, end + mLen) === marker
-  ) {
+  if (wrap === "outside") {
     const next = text.slice(0, start - mLen) + selected + text.slice(end + mLen)
     return { text: next, from: start - mLen, to: end - mLen }
   }
 
   // Case 2: selection itself starts and ends with the marker.
-  if (
-    selected.length >= mLen * 2 &&
-    selected.startsWith(marker) &&
-    selected.endsWith(marker)
-  ) {
+  if (wrap === "inside") {
     const inner = selected.slice(mLen, selected.length - mLen)
     const next = text.slice(0, start) + inner + text.slice(end)
     return { text: next, from: start, to: start + inner.length }

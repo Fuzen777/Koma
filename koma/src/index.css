@@ -252,6 +252,48 @@ select optgroup {
   color: var(--color-warning);
 }
 
+/* Notes inside cards and lists. */
+.koma-markdown-compact {
+  font-size: 12px;
+  line-height: 1.5;
+  color: inherit;
+}
+
+.koma-markdown-compact :is(p, ul, ol, blockquote, pre, table) {
+  margin-block: 4px;
+}
+
+.koma-markdown-compact > :first-child {
+  margin-top: 0;
+}
+
+.koma-markdown-compact > :last-child {
+  margin-bottom: 0;
+}
+
+.koma-markdown-compact :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 6px 2px;
+  font-size: 12px;
+}
+
+/* Formatting buttons over the selected text of a short field (`SelectionToolbar`) */
+.koma-selection-toolbar {
+  animation: koma-selection-toolbar-in var(--motion-fast) var(--ease-surface);
+}
+
+@keyframes koma-selection-toolbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koma-selection-toolbar {
+    animation: none;
+  }
+}
+
 /* CodeMirror 6 Obsidian live preview styles */
 .koma-cm-editor .cm-live-h1 {
   font-size: 1.28em;

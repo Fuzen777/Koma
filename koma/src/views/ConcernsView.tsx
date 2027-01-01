@@ -4,7 +4,7 @@ import { Button, Input } from "@fuzen/ui/react"
 import { formatApiError } from "../api"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { TaskRecord } from "../bindings/TaskRecord"
-import { AutoGrowTextarea } from "../components/AutoGrowTextarea"
+import { MarkdownEditor } from "../components/MarkdownEditor"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import {
   CONCERN_SECTIONS,
@@ -15,7 +15,13 @@ import {
   isConcern,
   sectionFirstLine,
 } from "../concerns"
-import { useCreateTask, useSettings, useUpdateProjectConfig, useUpdateTask } from "../queries"
+import {
+  useCreateTask,
+  useSettings,
+  useTasks,
+  useUpdateProjectConfig,
+  useUpdateTask,
+} from "../queries"
 import { EMPTY_TAXONOMY, followingEdits, legacyEdits } from "../taxonomyModel"
 import { strings } from "../strings"
 import { findTemplateForTaskType } from "../templateStructure"
@@ -45,6 +51,7 @@ export function ConcernsView({
   const updateTask = useUpdateTask()
   const updateConfig = useUpdateProjectConfig()
   const { data: settings } = useSettings()
+  const { data: allTasks = [] } = useTasks({ include_archived: true })
   const { pushToast } = useToast()
   const config = project.config
   const typeReady = hasConcernType(config)
@@ -204,17 +211,19 @@ export function ConcernsView({
 
           />
           {CONCERN_SECTIONS.map((heading, index) => (
-            <label key={heading} className="flex flex-col gap-1">
+            <div key={heading} className="flex flex-col gap-1">
               <span className="text-xs font-medium text-fg-secondary">{heading}</span>
-              <AutoGrowTextarea
+              <MarkdownEditor
+                ariaLabel={heading}
                 rows={2}
                 value={sections[index]}
-                onChange={(event) =>
-                  setSections((prev) => prev.map((v, i) => (i === index ? event.target.value : v)))
+                onChange={(next) =>
+                  setSections((prev) => prev.map((v, i) => (i === index ? next : v)))
                 }
-                className="fui-textarea"
+                allTasks={allTasks}
+                currentProjectUid={project.uid}
               />
-            </label>
+            </div>
           ))}
           <div className="flex justify-end gap-2 pt-1">
             <Button

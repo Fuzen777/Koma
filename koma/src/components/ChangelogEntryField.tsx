@@ -4,8 +4,8 @@ import { Button, SectionHeading } from "@fuzen/ui/react"
 import type { Task } from "../bindings/Task"
 import { strings } from "../strings"
 import { formatShortDate } from "../taskUtils"
-import { useAutoGrow } from "../useAutoGrow"
 import { ChangelogIconGlyph, IconPicker } from "./IconPicker"
+import { MarkdownEditor } from "./MarkdownEditor"
 
 /** Created, updated and done dates with the project versions stamped on them. */
 function TaskDates({ task }: { task: Task }) {
@@ -46,8 +46,6 @@ export function ChangelogEntryField({
     setSynced(stored)
     setDraft(stored)
   }
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  useAutoGrow(textareaRef, draft)
 
   const commit = () => {
     const next = draft.trim()
@@ -110,21 +108,17 @@ export function ChangelogEntryField({
           ) : null}
         </div>
       </div>
-      <textarea
-        ref={textareaRef}
-        aria-label={strings.changelog.entryLabel}
+      <MarkdownEditor
+        preset="line"
+        toolbar="selection"
+        ariaLabel={strings.changelog.entryLabel}
         rows={2}
+        autoHeight
         value={draft}
         placeholder={strings.changelog.entryPlaceholder}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={setDraft}
         onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation()
-            setDraft(stored)
-          }
-        }}
-        className="resize-none overflow-hidden rounded-lg border border-line bg-bg px-3 py-2 text-[13px] text-fg placeholder:text-fg-muted"
+        onEscape={() => setDraft(stored)}
       />
       <TaskDates task={task} />
     </section>

@@ -82,6 +82,7 @@ export function CheckDetailsBody({
           <MarkdownBody
             content={check.steps}
             onOpenTask={onOpenTask}
+            compact
             className="text-xs text-fg-secondary"
           />
         </div>
@@ -95,6 +96,7 @@ export function CheckDetailsBody({
           <MarkdownBody
             content={check.expected}
             onOpenTask={onOpenTask}
+            compact
             className="text-xs text-fg-secondary"
           />
         </div>
@@ -116,7 +118,12 @@ export function CheckDetailsBody({
             </span>
           </div>
           {agentRun.evidence ? (
-            <p className="text-xs text-fg-secondary select-text">{agentRun.evidence}</p>
+            <MarkdownBody
+              content={agentRun.evidence}
+              onOpenTask={onOpenTask}
+              compact
+              className="text-xs text-fg-secondary"
+            />
           ) : null}
         </div>
       ) : null}
@@ -126,7 +133,7 @@ export function CheckDetailsBody({
           <span className="text-xs font-medium text-fg-muted">
             {strings.checks.runHistoryHeading} ({check.runs.length})
           </span>
-          <CheckHistoryList check={check} defaultExpandLatestHuman={false} />
+          <CheckHistoryList check={check} defaultExpandLatestHuman={false} onOpenTask={onOpenTask} />
         </div>
       ) : null}
     </div>

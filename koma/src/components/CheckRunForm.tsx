@@ -14,12 +14,12 @@ import {
   type OtherOutstandingChecks,
 } from "../checkRunActions"
 import { useNewTaskLauncher } from "../newTaskLauncher"
-import { useCheckMutation, useProjects, useSettings, useUpdateTask } from "../queries"
+import { useCheckMutation, useProjects, useSettings, useTasks, useUpdateTask } from "../queries"
 import { strings } from "../strings"
 import { findStatusIdByGroup } from "../taskUtils"
 import { useToast } from "../toast"
-import { AutoGrowTextarea } from "./AutoGrowTextarea"
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu"
+import { MarkdownEditor } from "./MarkdownEditor"
 import { SegmentedControl } from "./SegmentedControl"
 
 /**
@@ -96,6 +96,7 @@ export function CheckRunForm({
   const updateTask = useUpdateTask()
   const { data: settings } = useSettings()
   const { data: projects = [] } = useProjects()
+  const { data: tasks = [] } = useTasks({ include_archived: true })
   const { pushToast } = useToast()
   const config = projects.find((project) => project.uid === projectUid)?.config
   const author = settings?.comment_author_name ?? ""
@@ -313,22 +314,22 @@ export function CheckRunForm({
         </div>
       </div>
 
-      <AutoGrowTextarea
+      <MarkdownEditor
+        toolbar="selection"
         rows={1}
-        aria-label={strings.checks.evidenceLabel}
+        ariaLabel={strings.checks.evidenceLabel}
         placeholder={
           itemResults ? strings.checks.evidenceSummaryPlaceholder : strings.checks.evidencePlaceholder
         }
         value={evidence}
-        onChange={(event) => setEvidence(event.target.value)}
-        onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && inFlight === null) {
-            event.preventDefault()
-            event.stopPropagation()
+        onChange={setEvidence}
+        onSubmitShortcut={() => {
+          if (inFlight === null) {
             void save(primary ?? "none")
           }
         }}
-        className="fui-textarea"
+        allTasks={tasks}
+        currentProjectUid={projectUid}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">

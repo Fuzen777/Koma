@@ -20,10 +20,11 @@ import {
   nextEditorItemId,
   normalizeCheckSections,
 } from "../checkStructure"
-import { useCheckMutation } from "../queries"
+import { useCheckMutation, useTasks } from "../queries"
 import { strings } from "../strings"
 import { useToast } from "../toast"
 import { TierIcon } from "./CheckBadges"
+import { MarkdownEditor } from "./MarkdownEditor"
 
 function createInitialSections(check?: Check): CheckSections {
   if (check && hasStructuredItems(check.sections) && check.sections) {
@@ -56,6 +57,7 @@ export function CheckEditorPane({
   onCancel?: () => void
 }) {
   const mutation = useCheckMutation()
+  const { data: tasks = [] } = useTasks({ include_archived: true })
   const { pushToast } = useToast()
   const isLegacy = mode === "edit" && Boolean(check && !hasStructuredItems(check.sections))
   const [title, setTitle] = useState(check?.title ?? "")
@@ -393,17 +395,20 @@ export function CheckEditorPane({
         {renderTierEditor("sub")}
 
         {sharedExpected.trim() || check?.expected.trim() ? (
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-fg-muted">
               {strings.checks.expectedLabel}
             </span>
-            <textarea
+            <MarkdownEditor
+              toolbar="selection"
+              ariaLabel={strings.checks.expectedLabel}
               rows={2}
               value={sharedExpected}
-              onChange={(event) => setSharedExpected(event.target.value)}
-              className="fui-textarea"
+              onChange={setSharedExpected}
+              allTasks={tasks}
+              currentProjectUid={projectUid}
             />
-          </label>
+          </div>
         ) : null}
       </div>
 

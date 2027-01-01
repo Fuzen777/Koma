@@ -94,6 +94,8 @@ interface MarkdownBodyProps {
   onOpenTask?: (idOrAlias: string) => void
   /** When set, rendered GFM checklist items become interactive and emit updated Markdown. */
   onToggleChecklist?: (nextMarkdown: string) => void
+  /** Small text in the color of `className`, for notes inside cards and lists. */
+  compact?: boolean
   className?: string
 }
 
@@ -105,6 +107,7 @@ export function MarkdownBody({
   content,
   onOpenTask,
   onToggleChecklist,
+  compact = false,
   className = "",
 }: MarkdownBodyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -184,11 +187,11 @@ export function MarkdownBody({
   }
 
   return (
-    <MarkdownMentionScope onOpenTask={onOpenTask}>
+    <MarkdownMentionScope onOpenTask={onOpenTask} className={compact ? className : ""}>
       <div
         ref={containerRef}
         onChange={handleChange}
-        className={`fui-markdown ${className}`}
+        className={`fui-markdown ${compact ? "koma-markdown-compact" : className}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </MarkdownMentionScope>

@@ -176,7 +176,7 @@ export function DoneGateHost() {
                       <span className="text-xs font-medium text-fg-muted">
                         {strings.checks.stepsLabel}
                       </span>
-                      <MarkdownBody content={check.steps} className="text-xs text-fg-secondary" />
+                      <MarkdownBody content={check.steps} compact className="text-xs text-fg-secondary" />
                     </div>
                   ) : null}
                   {check.expected.trim() ? (
@@ -184,7 +184,7 @@ export function DoneGateHost() {
                       <span className="text-xs font-medium text-fg-muted">
                         {strings.checks.expectedLabel}
                       </span>
-                      <MarkdownBody content={check.expected} className="text-xs text-fg-secondary" />
+                      <MarkdownBody content={check.expected} compact className="text-xs text-fg-secondary" />
                     </div>
                   ) : null}
                 </li>
