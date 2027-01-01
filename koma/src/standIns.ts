@@ -3186,10 +3186,20 @@ let standInBackupState: BackupStatus = {
   interval_minutes: 10,
   backup_on_close: true,
   load_backup_on_open: true,
+  include_files: true,
+  backed_up_file_count: 0,
+  backed_up_file_bytes: 0,
   is_dirty: false,
   cloud_sync_warning: false,
   snapshot_count: 0,
   auto_loaded_on_open: false,
+}
+
+function standInCopyAttachedFiles(): void {
+  if (standInBackupState.include_files) {
+    standInBackupState.backed_up_file_count = 50
+    standInBackupState.backed_up_file_bytes = 8_388_608
+  }
 }
 
 export function standInGetBackupStatus(): BackupStatus {
@@ -3216,6 +3226,7 @@ export function standInUpdateBackupSettings(
       standInBackupState.last_at = new Date().toISOString()
       standInBackupState.last_result = "success"
       standInBackupState.snapshot_count = Math.max(1, standInBackupState.snapshot_count)
+      standInCopyAttachedFiles()
     }
   }
   if (input.backup_interval_minutes !== undefined) {
@@ -3230,6 +3241,14 @@ export function standInUpdateBackupSettings(
   if (input.load_backup_on_open !== undefined) {
     standInBackupState.load_backup_on_open = input.load_backup_on_open
   }
+  if (input.include_files !== undefined) {
+    standInBackupState.is_dirty = input.include_files && !standInBackupState.include_files
+    standInBackupState.include_files = input.include_files
+    if (!input.include_files) {
+      standInBackupState.backed_up_file_count = 0
+      standInBackupState.backed_up_file_bytes = 0
+    }
+  }
   return structuredClone(standInBackupState)
 }
 
@@ -3243,6 +3262,7 @@ export function standInRunBackupNow(): BackupRunReport {
     last_error: undefined,
     snapshot_count: standInBackupState.snapshot_count + 1,
   }
+  standInCopyAttachedFiles()
   return {
     backup_id: "standin-backup",
     created_at: now,
@@ -3271,7 +3291,8 @@ export function standInInspectRestorePoints(
       created_at: created,
       source_machine: "Preview PC",
       size_bytes: 524_288,
-      reason: "Latest mirror",
+      reason: standInBackupState.include_files ? "Latest mirror" : "Without attached files",
+      includes_files: standInBackupState.include_files,
     },
     snapshots: [
       {

@@ -4,4 +4,8 @@ import type { BackupMetaFile } from "./BackupMetaFile";
 /**
  * Persistent `backup_meta.json` written atomically beside `backup_dir/koma.db`.
  */
-export type BackupMeta = { version: number, backup_id: string, parent_backup_id?: string, created_at: string, source_machine_id: string, source_machine: string, source_data_dir: string, mutation_seq: number, last_mutation_at?: string, copied: Array<string>, skipped: Array<string>, files: Array<BackupMetaFile>, };
+export type BackupMeta = { version: number, backup_id: string, parent_backup_id?: string, created_at: string, source_machine_id: string, source_machine: string, source_data_dir: string, mutation_seq: number, last_mutation_at?: string, copied: Array<string>, skipped: Array<string>, files: Array<BackupMetaFile>, 
+/**
+ * Whether the backup holds the attached files; `None` in backups from older versions.
+ */
+includes_files?: boolean, };

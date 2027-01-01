@@ -113,6 +113,9 @@ function RestoreBackupModal({
     }
   }
 
+  const selectedWithoutFiles =
+    entries.find((entry) => entry.id === effectiveSelectedId)?.includes_files === false
+
   const activeFolderLabel =
     customFolder ?? (configuredFolder || strings.backup.emptyFolderPlaceholder)
 
@@ -227,7 +230,14 @@ function RestoreBackupModal({
         </div>
 
         {confirming ? (
-          <StatusMessage tone="warning" message={strings.backup.restoreConfirmPrompt} />
+          <StatusMessage
+            tone="warning"
+            message={
+              selectedWithoutFiles
+                ? `${strings.backup.restoreConfirmPrompt} ${strings.backup.restoreWithoutFiles}`
+                : strings.backup.restoreConfirmPrompt
+            }
+          />
         ) : null}
     </Dialog>
   )
@@ -243,6 +253,7 @@ export function BackupSettingsCard() {
   const resolveConflict = useResolveBackupConflict()
   const [restoreOpen, setRestoreOpen] = useState(false)
   const [confirmLegacyDelete, setConfirmLegacyDelete] = useState(false)
+  const [confirmRemoveFiles, setConfirmRemoveFiles] = useState(false)
   if (!status) {
     return null
   }
@@ -319,6 +330,15 @@ export function BackupSettingsCard() {
         message: formatApiError(error),
       })
     }
+  }
+
+  const handleToggleFiles = (include: boolean) => {
+    if (!include && status.backed_up_file_count > 0) {
+      setConfirmRemoveFiles(true)
+      return
+    }
+    setConfirmRemoveFiles(false)
+    void handleSave({ include_files: include })
   }
 
   const conflict = status.pending_conflict
@@ -435,8 +455,37 @@ export function BackupSettingsCard() {
               description={strings.backup.loadOnOpenHint}
               onChange={(checked) => void handleSave({ load_backup_on_open: checked })}
             />
+
+            <ToggleSwitch
+              checked={status.include_files}
+              label={strings.backup.includeFilesLabel}
+              description={strings.backup.includeFilesHint}
+              onChange={handleToggleFiles}
+            />
           </div>
         </div>
+
+        {confirmRemoveFiles && status.include_files && status.backed_up_file_count > 0 ? (
+          <StatusMessage
+            tone="warning"
+            title={strings.backup.removeFilesTitle}
+            message={strings.backup.removeFilesBody(
+              status.backed_up_file_count,
+              formatBytes(status.backed_up_file_bytes),
+            )}
+            primaryAction={{
+              label: strings.backup.removeFilesConfirm,
+              loading: updateSettings.isPending,
+              onClick: () =>
+                void handleSave({ include_files: false }).then(() => setConfirmRemoveFiles(false)),
+            }}
+            secondaryAction={{
+              label: strings.actions.cancel,
+              disabled: updateSettings.isPending,
+              onClick: () => setConfirmRemoveFiles(false),
+            }}
+          />
+        ) : null}
 
         {/* Status + Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">

@@ -2628,10 +2628,11 @@ fn format_backup_status_human(status: &BackupStatus) -> String {
         lines.push("Cloud Sync: not detected (local folder only)".to_string());
     }
     lines.push(format!(
-        "Schedule: every {} min | on close: {} | load on open: {} | pending changes: {} | snapshots: {}",
+        "Schedule: every {} min | on close: {} | load on open: {} | attached files: {} | pending changes: {} | snapshots: {}",
         status.interval_minutes,
         if status.backup_on_close { "on" } else { "off" },
         if status.load_backup_on_open { "on" } else { "off" },
+        if status.include_files { "on" } else { "off" },
         if status.is_dirty { "yes" } else { "no" },
         status.snapshot_count
     ));

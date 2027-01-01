@@ -5,4 +5,8 @@ import type { BackupResultKind } from "./BackupResultKind";
 /**
  * Live backup configuration, health, cloud-sync detection, and conflict state for UI and CLI.
  */
-export type BackupStatus = { backup_dir: string, interval_minutes: number, backup_on_close: boolean, load_backup_on_open: boolean, is_dirty: boolean, last_at?: string, last_result?: BackupResultKind, last_error?: string, cloud_sync_provider?: string, cloud_sync_warning: boolean, snapshot_count: number, pending_conflict?: BackupConflict, auto_loaded_on_open: boolean, auto_loaded_from_machine?: string, };
+export type BackupStatus = { backup_dir: string, interval_minutes: number, backup_on_close: boolean, load_backup_on_open: boolean, include_files: boolean, 
+/**
+ * Attached files in the backup folder now, which turning `include_files` off removes.
+ */
+backed_up_file_count: number, backed_up_file_bytes: number, is_dirty: boolean, last_at?: string, last_result?: BackupResultKind, last_error?: string, cloud_sync_provider?: string, cloud_sync_warning: boolean, snapshot_count: number, pending_conflict?: BackupConflict, auto_loaded_on_open: boolean, auto_loaded_from_machine?: string, };

@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::env;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -13,11 +13,14 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::config::{IS_DEV_BUILD, real_app_data_dir};
 use crate::engine::{Engine, canonicalize_root, now_rfc3339};
 use crate::error::{KomaError, KomaResult};
 use crate::files::atomic_write_string;
+use crate::task_files::{TASK_FILES_DIR_NAME, strip_owned_task_file_suffix};
 
 pub const MACHINE_CONFIG_FILE: &str = "machine.json";
 pub const BACKUP_META_FILE: &str = "backup_meta.json";
@@ -37,7 +40,9 @@ const MAX_LOCAL_SAFETY_SNAPSHOTS: usize = 5;
 const STALE_LOCK_SECS: u64 = 300;
 
 /// Companion subdirectories inside `data_dir` mirrored alongside `koma.db`.
-pub const COMPANION_DATA_DIRS: &[&str] = &["files", "project-icons", "agents-md-backups"];
+/// `files` is the one a PC can leave out ([`MachineConfig::include_files`]).
+pub const COMPANION_DATA_DIRS: &[&str] =
+    &[TASK_FILES_DIR_NAME, "project-icons", "agents-md-backups"];
 
 fn default_true() -> bool {
     true
@@ -101,6 +106,12 @@ pub struct MachineConfig {
     pub backup_on_close: bool,
     #[serde(default = "default_true")]
     pub load_backup_on_open: bool,
+    /// Whether this PC's backups include the files attached to tasks.
+    #[serde(default = "default_true")]
+    pub include_files: bool,
+    /// Set when `include_files` is turned back on, until a backup has copied the files again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub files_pending: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_backup_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -128,6 +139,8 @@ impl Default for MachineConfig {
             backup_interval_minutes: DEFAULT_BACKUP_INTERVAL_MINUTES,
             backup_on_close: true,
             load_backup_on_open: true,
+            include_files: true,
+            files_pending: false,
             last_backup_at: None,
             last_backup_result: None,
             last_backup_error: None,
@@ -156,6 +169,10 @@ pub struct UpdateBackupSettingsInput {
     #[serde(default)]
     #[ts(optional)]
     pub load_backup_on_open: Option<bool>,
+    /// Turning this off also removes the attached files already in the backup folder.
+    #[serde(default)]
+    #[ts(optional)]
+    pub include_files: Option<bool>,
 }
 
 /// Metadata entry for one file mirrored in `backup_meta.json`.
@@ -192,9 +209,13 @@ pub struct BackupMeta {
     pub skipped: Vec<String>,
     #[serde(default)]
     pub files: Vec<BackupMetaFile>,
+    /// Whether the backup holds the attached files; `None` in backups from older versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub includes_files: Option<bool>,
 }
 
-/// Sidecar metadata stored next to a rolling or local safety snapshot `.db` file.
+/// Sidecar metadata stored next to a rolling (`.zip` or `.db`) or local safety (`.db`) snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct SnapshotSidecarMeta {
     pub backup_id: String,
@@ -237,6 +258,10 @@ pub struct BackupSnapshotEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub reason: Option<String>,
+    /// For the latest mirror: whether it holds the attached files, when the backup says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub includes_files: Option<bool>,
 }
 
 /// Live backup configuration, health, cloud-sync detection, and conflict state for UI and CLI.
@@ -247,6 +272,11 @@ pub struct BackupStatus {
     pub interval_minutes: u32,
     pub backup_on_close: bool,
     pub load_backup_on_open: bool,
+    pub include_files: bool,
+    /// Attached files in the backup folder now, which turning `include_files` off removes.
+    pub backed_up_file_count: u32,
+    #[ts(type = "number")]
+    pub backed_up_file_bytes: u64,
     pub is_dirty: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -623,15 +653,42 @@ fn collect_relative_files(root: &Path) -> KomaResult<Vec<PathBuf>> {
     Ok(out)
 }
 
+/// What a companion mirror does with the attached files (`files/`).
+enum AttachedFiles {
+    /// Leaves the destination's files alone.
+    Skip,
+    /// Copies what is there and removes nothing.
+    CopyOnly,
+    /// Copies, and removes what the source no longer has.
+    Mirror,
+    /// Like `Mirror`, but keeps these files (see [`attached_file_key`]) even without a copy.
+    MirrorKeeping(HashSet<String>),
+}
+
+/// Compares attached files by their path under `files/`, whatever the case or separators.
+fn attached_file_key(relative: &str) -> String {
+    relative.replace('\\', "/").to_lowercase()
+}
+
 /// Mirrors companion directories (`files/`, `project-icons/`, `agents-md-backups/`) from `src_root` to `dst_root`,
 /// skipping unchanged files and removing stale files no longer present in `src_root`.
+/// `attached_files` decides what happens to `files/`.
 fn mirror_companion_dirs(
     src_root: &Path,
     dst_root: &Path,
+    attached_files: &AttachedFiles,
     copied: &mut Vec<String>,
     skipped: &mut Vec<String>,
 ) -> KomaResult<()> {
     for dir_name in COMPANION_DATA_DIRS {
+        let policy = if *dir_name == TASK_FILES_DIR_NAME {
+            attached_files
+        } else {
+            &AttachedFiles::Mirror
+        };
+        if matches!(policy, AttachedFiles::Skip) {
+            continue;
+        }
         let src_sub = src_root.join(dir_name);
         let dst_sub = dst_root.join(dir_name);
         let src_files = collect_relative_files(&src_sub)?;
@@ -649,9 +706,11 @@ fn mirror_companion_dirs(
             }
         }
 
-        if dst_sub.is_dir() {
+        if dst_sub.is_dir() && !matches!(policy, AttachedFiles::CopyOnly) {
             for rel in collect_relative_files(&dst_sub)? {
-                if !src_set.contains(&rel) {
+                let kept = matches!(policy, AttachedFiles::MirrorKeeping(keep)
+                    if keep.contains(&attached_file_key(&rel.to_string_lossy())));
+                if !src_set.contains(&rel) && !kept {
                     let _ = fs::remove_file(dst_sub.join(&rel));
                 }
             }
@@ -667,7 +726,7 @@ fn format_modified_iso(meta: &fs::Metadata) -> String {
         .unwrap_or_else(now_rfc3339)
 }
 
-fn collect_backup_meta_files(backup_dir: &Path) -> Vec<BackupMetaFile> {
+fn collect_backup_meta_files(backup_dir: &Path, include_files: bool) -> Vec<BackupMetaFile> {
     let mut files = Vec::new();
     let db_path = backup_dir.join(BACKUP_DB_FILE);
     if let Ok(meta) = fs::metadata(&db_path) {
@@ -678,6 +737,9 @@ fn collect_backup_meta_files(backup_dir: &Path) -> Vec<BackupMetaFile> {
         });
     }
     for dir_name in COMPANION_DATA_DIRS {
+        if *dir_name == TASK_FILES_DIR_NAME && !include_files {
+            continue;
+        }
         let sub = backup_dir.join(dir_name);
         if let Ok(rels) = collect_relative_files(&sub) {
             for rel in rels {
@@ -693,6 +755,53 @@ fn collect_backup_meta_files(backup_dir: &Path) -> Vec<BackupMetaFile> {
         }
     }
     files
+}
+
+/// Number and total size of the attached files in a backup folder.
+fn measure_backed_up_files(backup_dir: &Path) -> (u32, u64) {
+    if !backup_dir.join(BACKUP_META_FILE).is_file() {
+        return (0, 0);
+    }
+    let files_dir = backup_dir.join(TASK_FILES_DIR_NAME);
+    let relative = collect_relative_files(&files_dir).unwrap_or_default();
+    let bytes = relative
+        .iter()
+        .filter_map(|rel| fs::metadata(files_dir.join(rel)).ok())
+        .map(|meta| meta.len())
+        .sum();
+    (relative.len() as u32, bytes)
+}
+
+/// Removes the attached files from the backup folder, after marking the backup as made without
+/// them so that no PC takes their absence for a deletion. Refuses while the folder holds a backup
+/// this PC hasn't loaded, whose files may exist nowhere else.
+fn remove_backed_up_files(backup_dir: &Path, machine: &MachineConfig) -> KomaResult<()> {
+    if !backup_dir.is_dir() {
+        return Err(KomaError::NotFound(format!(
+            "Backup folder can't be reached: {}",
+            backup_dir.display()
+        )));
+    }
+    let Some(mut meta) = read_backup_meta(backup_dir) else {
+        return Ok(());
+    };
+    let files_dir = backup_dir.join(TASK_FILES_DIR_NAME);
+    let has_files = !collect_relative_files(&files_dir)?.is_empty();
+    if has_files && machine.last_seen_backup_id.as_deref() != Some(meta.backup_id.as_str()) {
+        return Err(KomaError::Conflict(format!(
+            "The backup folder holds a backup from '{}' that this PC hasn't loaded. Load it or back up first.",
+            meta.source_machine
+        )));
+    }
+    let files_prefix = format!("{TASK_FILES_DIR_NAME}/");
+    meta.includes_files = Some(false);
+    meta.files
+        .retain(|file| !file.name.starts_with(&files_prefix));
+    write_backup_meta(backup_dir, &meta)?;
+    if files_dir.is_dir() {
+        fs::remove_dir_all(&files_dir)?;
+    }
+    Ok(())
 }
 
 fn snapshot_stem_now(backup_id: &str) -> String {
@@ -730,10 +839,77 @@ fn parse_rfc3339_utc(raw: &str) -> Option<DateTime<Utc>> {
 #[derive(Debug, Clone)]
 struct DiscoveredSnapshot {
     stem: String,
-    db_path: PathBuf,
+    /// The `.zip`, or the `.db` while it isn't compressed yet.
+    path: PathBuf,
     meta_path: PathBuf,
     size_bytes: u64,
     sidecar: SnapshotSidecarMeta,
+}
+
+/// Compresses one snapshot into a `.zip` beside it and removes the original, once the `.zip` has
+/// been read back in full (which also verifies its checksum).
+fn compress_snapshot(db_path: &Path) -> KomaResult<()> {
+    let zip_path = db_path.with_extension("zip");
+    let tmp_path = db_path.with_extension(format!("zip.tmp-{}", Uuid::new_v4().simple()));
+    let result: KomaResult<()> = (|| {
+        let source_meta = fs::metadata(db_path)?;
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .large_file(source_meta.len() >= u64::from(u32::MAX));
+        let mut writer = ZipWriter::new(BufWriter::new(File::create(&tmp_path)?));
+        writer
+            .start_file(BACKUP_DB_FILE, options)
+            .map_err(io::Error::from)?;
+        io::copy(&mut BufReader::new(File::open(db_path)?), &mut writer)?;
+        let file = writer
+            .finish()
+            .map_err(io::Error::from)?
+            .into_inner()
+            .map_err(io::IntoInnerError::into_error)?;
+        if let Ok(modified) = source_meta.modified() {
+            let _ = file.set_modified(modified);
+        }
+        drop(file);
+
+        let unzipped_len = unzip_snapshot(&tmp_path, &mut io::sink())?;
+        if unzipped_len != source_meta.len() {
+            return Err(KomaError::Validation(format!(
+                "'{}' did not compress correctly",
+                db_path.display()
+            )));
+        }
+        fs::rename(&tmp_path, &zip_path)?;
+        fs::remove_file(db_path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp_path);
+    }
+    result
+}
+
+/// Writes the database inside a compressed snapshot to `out`, returning its size.
+fn unzip_snapshot(zip_path: &Path, out: &mut impl Write) -> KomaResult<u64> {
+    let mut archive =
+        ZipArchive::new(BufReader::new(File::open(zip_path)?)).map_err(io::Error::from)?;
+    let mut entry = archive.by_name(BACKUP_DB_FILE).map_err(io::Error::from)?;
+    Ok(io::copy(&mut entry, out)?)
+}
+
+/// Compresses the snapshots that still are plain databases. One that fails stays as it is and is
+/// tried again after the next backup.
+fn compress_rolling_snapshots(snapshots_dir: &Path) {
+    for item in list_snapshots_in_dir(snapshots_dir) {
+        if item.path.extension().is_some_and(|ext| ext == "db") {
+            let _ = compress_snapshot(&item.path);
+        }
+    }
+}
+
+fn remove_snapshot(item: &DiscoveredSnapshot) {
+    let _ = fs::remove_file(item.path.with_extension("db"));
+    let _ = fs::remove_file(item.path.with_extension("zip"));
+    let _ = fs::remove_file(&item.meta_path);
 }
 
 fn list_snapshots_in_dir(dir: &Path) -> Vec<DiscoveredSnapshot> {
@@ -743,7 +919,13 @@ fn list_snapshots_in_dir(dir: &Path) -> Vec<DiscoveredSnapshot> {
     let mut items = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("db") {
+        let is_zip = match path.extension().and_then(|e| e.to_str()) {
+            Some("db") => false,
+            Some("zip") => true,
+            _ => continue,
+        };
+        // Both exist only when compressing was interrupted: the original is the sure one.
+        if is_zip && path.with_extension("db").is_file() {
             continue;
         }
         let Some(stem) = path
@@ -773,7 +955,7 @@ fn list_snapshots_in_dir(dir: &Path) -> Vec<DiscoveredSnapshot> {
             });
         items.push(DiscoveredSnapshot {
             stem,
-            db_path: path,
+            path,
             meta_path,
             size_bytes: file_meta.len(),
             sidecar,
@@ -789,7 +971,7 @@ fn list_snapshots_in_dir(dir: &Path) -> Vec<DiscoveredSnapshot> {
 }
 
 /// Retains the `MAX_RECENT_ROLLING_SNAPSHOTS` newest snapshots plus 1 latest snapshot per UTC day
-/// for the last `MAX_DAILY_ROLLING_SNAPSHOT_DAYS` days, pruning older `.db` + `.json` pairs.
+/// for the last `MAX_DAILY_ROLLING_SNAPSHOT_DAYS` days, pruning older snapshots with their `.json`.
 fn prune_rolling_snapshots(snapshots_dir: &Path) {
     let items = list_snapshots_in_dir(snapshots_dir);
     if items.len() <= MAX_RECENT_ROLLING_SNAPSHOTS {
@@ -815,8 +997,7 @@ fn prune_rolling_snapshots(snapshots_dir: &Path) {
 
     for item in items {
         if !keep_stems.contains(&item.stem) {
-            let _ = fs::remove_file(&item.db_path);
-            let _ = fs::remove_file(&item.meta_path);
+            remove_snapshot(&item);
         }
     }
 }
@@ -824,8 +1005,7 @@ fn prune_rolling_snapshots(snapshots_dir: &Path) {
 fn prune_local_safety_snapshots(safety_dir: &Path) {
     let items = list_snapshots_in_dir(safety_dir);
     for item in items.into_iter().skip(MAX_LOCAL_SAFETY_SNAPSHOTS) {
-        let _ = fs::remove_file(&item.db_path);
-        let _ = fs::remove_file(&item.meta_path);
+        remove_snapshot(&item);
     }
 }
 
@@ -904,6 +1084,9 @@ fn compute_is_dirty(machine: &MachineConfig, backup_dir: Option<&Path>, db_seq: 
     if !dir.join(BACKUP_META_FILE).is_file() || !dir.join(BACKUP_DB_FILE).is_file() {
         return true;
     }
+    if machine.files_pending {
+        return true;
+    }
     if machine.last_seen_backup_id.is_none() {
         return db_seq > 0;
     }
@@ -911,6 +1094,41 @@ fn compute_is_dirty(machine: &MachineConfig, backup_dir: Option<&Path>, db_seq: 
 }
 
 impl Engine {
+    /// What loading a backup does with this PC's attached files, once its database is in place.
+    /// A file goes only when the backup is known to hold the files, this PC backs up its own, and
+    /// no task links to it anymore.
+    fn attached_files_on_load(
+        &self,
+        machine: &MachineConfig,
+        meta: Option<&BackupMeta>,
+    ) -> AttachedFiles {
+        match meta.and_then(|m| m.includes_files) {
+            Some(false) => AttachedFiles::Skip,
+            Some(true) if machine.include_files => match self.linked_attached_files() {
+                Ok(linked) => AttachedFiles::MirrorKeeping(linked),
+                Err(_) => AttachedFiles::CopyOnly,
+            },
+            _ => AttachedFiles::CopyOnly,
+        }
+    }
+
+    /// Every Koma-managed file a task links to, as [`attached_file_key`].
+    fn linked_attached_files(&self) -> KomaResult<HashSet<String>> {
+        let mut linked = HashSet::new();
+        for stored in self.db.list_all_tasks()? {
+            for file in &stored.task.files {
+                let path = file.path.replace('\\', "/");
+                if let Some(name) = strip_owned_task_file_suffix(&path, &stored.task.id) {
+                    linked.insert(attached_file_key(&format!(
+                        "{}/{}/{name}",
+                        stored.project_uid, stored.task.id
+                    )));
+                }
+            }
+        }
+        Ok(linked)
+    }
+
     /// Checks `backup_dir` on engine startup and automatically restores a strictly-newer backup
     /// when `load_backup_on_open` is enabled and this PC has zero un-backed-up local changes.
     pub(crate) fn apply_startup_backup_sync(&self) -> StartupBackupSyncNote {
@@ -983,7 +1201,14 @@ impl Engine {
         }
         let mut copied = Vec::new();
         let mut skipped = Vec::new();
-        let _ = mirror_companion_dirs(&backup_dir, data_dir, &mut copied, &mut skipped);
+        let attached_files = self.attached_files_on_load(&machine, Some(&meta));
+        let _ = mirror_companion_dirs(
+            &backup_dir,
+            data_dir,
+            &attached_files,
+            &mut copied,
+            &mut skipped,
+        );
 
         let restored_seq = self
             .db
@@ -1013,6 +1238,9 @@ impl Engine {
                 interval_minutes: DEFAULT_BACKUP_INTERVAL_MINUTES,
                 backup_on_close: true,
                 load_backup_on_open: true,
+                include_files: true,
+                backed_up_file_count: 0,
+                backed_up_file_bytes: 0,
                 is_dirty: false,
                 last_at: None,
                 last_result: None,
@@ -1063,6 +1291,10 @@ impl Engine {
             .unwrap_or(0);
 
         let is_dirty = compute_is_dirty(machine, backup_path.as_deref(), sync_state.mutation_seq);
+        let (backed_up_file_count, backed_up_file_bytes) = backup_path
+            .as_deref()
+            .map(measure_backed_up_files)
+            .unwrap_or_default();
 
         Ok(BackupStatus {
             backup_dir: backup_path
@@ -1071,6 +1303,9 @@ impl Engine {
             interval_minutes: machine.backup_interval_minutes,
             backup_on_close: machine.backup_on_close,
             load_backup_on_open: machine.load_backup_on_open,
+            include_files: machine.include_files,
+            backed_up_file_count,
+            backed_up_file_bytes,
             is_dirty,
             last_at: machine.last_backup_at.clone(),
             last_result: machine.last_backup_result,
@@ -1100,6 +1335,14 @@ impl Engine {
         let mut new_empty_folder_selected = false;
         let mut existing_folder_selected = false;
         {
+            let _backup_lock = if input.include_files == Some(false) {
+                Some(BackupLockGuard::acquire_blocking(
+                    data_dir,
+                    Duration::from_secs(10),
+                )?)
+            } else {
+                None
+            };
             let _io = self.lock_io()?;
             let mut machine = load_machine_config(data_dir);
 
@@ -1117,6 +1360,18 @@ impl Engine {
             }
             if let Some(on_open) = input.load_backup_on_open {
                 machine.load_backup_on_open = on_open;
+            }
+            if let Some(include_files) = input.include_files
+                && include_files != machine.include_files
+            {
+                if !include_files
+                    && let Some(dir) = machine.backup_dir.as_deref().map(str::trim)
+                    && !dir.is_empty()
+                {
+                    remove_backed_up_files(Path::new(dir), &machine)?;
+                }
+                machine.include_files = include_files;
+                machine.files_pending = include_files;
             }
             if let Some(raw_dir) = input.backup_dir {
                 let trimmed = raw_dir.trim();
@@ -1179,7 +1434,7 @@ impl Engine {
         data_dir: &Path,
         trigger: BackupTrigger,
     ) -> KomaResult<BackupRunReport> {
-        let _io = self.lock_io()?;
+        let io_guard = self.lock_io()?;
         let mut machine = load_machine_config(data_dir);
         let Some(raw_dir) = machine.backup_dir.clone().filter(|s| !s.trim().is_empty()) else {
             return Err(KomaError::Validation(
@@ -1254,7 +1509,18 @@ impl Engine {
             self.db.backup_to_file(&backup_dir.join(BACKUP_DB_FILE))?;
             let mut copied = vec![BACKUP_DB_FILE.to_string()];
             let mut skipped = Vec::new();
-            mirror_companion_dirs(data_dir, &backup_dir, &mut copied, &mut skipped)?;
+            let attached_files = if machine.include_files {
+                AttachedFiles::Mirror
+            } else {
+                AttachedFiles::Skip
+            };
+            mirror_companion_dirs(
+                data_dir,
+                &backup_dir,
+                &attached_files,
+                &mut copied,
+                &mut skipped,
+            )?;
 
             // On the very first backup into a folder, also seed one initial rolling snapshot.
             if prev_meta.is_none() {
@@ -1291,7 +1557,8 @@ impl Engine {
                 last_mutation_at: sync_state.last_mutation_at.clone(),
                 copied: copied.clone(),
                 skipped: skipped.clone(),
-                files: collect_backup_meta_files(&backup_dir),
+                files: collect_backup_meta_files(&backup_dir, machine.include_files),
+                includes_files: Some(machine.include_files),
             };
             write_backup_meta(&backup_dir, &meta)?;
             Ok(BackupWriteOutcome {
@@ -1316,7 +1583,14 @@ impl Engine {
                 machine.last_backup_error = None;
                 machine.last_backed_up_seq = sync_state.mutation_seq;
                 machine.last_seen_backup_id = Some(backup_id.clone());
+                machine.files_pending = false;
                 save_machine_config(data_dir, &machine)?;
+                // The backup is complete: compress the older copies without holding up edits, and
+                // leave it to the next backup when Koma is closing.
+                drop(io_guard);
+                if trigger != BackupTrigger::Shutdown {
+                    compress_rolling_snapshots(&backup_dir.join(SNAPSHOTS_DIR_NAME));
+                }
                 let startup_note = self
                     .startup_backup_note
                     .lock()
@@ -1514,6 +1788,12 @@ impl Engine {
                 && let Ok(db_meta) = fs::metadata(&latest_db)
             {
                 let meta = read_backup_meta(dir);
+                let includes_files = meta.as_ref().and_then(|m| m.includes_files);
+                let reason = if includes_files == Some(false) {
+                    "Without attached files"
+                } else {
+                    "Latest mirror (includes companion files)"
+                };
                 latest_meta = Some(BackupSnapshotEntry {
                     id: "latest".to_string(),
                     kind: SnapshotKind::Latest,
@@ -1526,7 +1806,8 @@ impl Engine {
                         .map(|m| m.source_machine.clone())
                         .unwrap_or_else(|| "Backup Folder".to_string()),
                     size_bytes: db_meta.len(),
-                    reason: Some("Latest mirror (includes companion files)".to_string()),
+                    reason: Some(reason.to_string()),
+                    includes_files,
                 });
             }
 
@@ -1538,6 +1819,7 @@ impl Engine {
                     source_machine: item.sidecar.source_machine,
                     size_bytes: item.size_bytes,
                     reason: item.sidecar.reason,
+                    includes_files: None,
                 });
             }
         }
@@ -1552,6 +1834,7 @@ impl Engine {
                     source_machine: item.sidecar.source_machine,
                     size_bytes: item.size_bytes,
                     reason: item.sidecar.reason,
+                    includes_files: None,
                 });
             }
         }
@@ -1632,6 +1915,8 @@ impl Engine {
             .filter(|s| !s.is_empty())
             .map(PathBuf::from);
 
+        // Holds an unzipped snapshot until the restore is over.
+        let unzipped_snapshot;
         let (src_db_path, companion_root, source_machine, created_at, synced_backup_id) =
             if let Some(stem) = snapshot_id.strip_prefix("safety:") {
                 let safety_dir = data_dir.join(LOCAL_SAFETY_DIR_NAME);
@@ -1658,7 +1943,17 @@ impl Engine {
                     })?;
                 if let Some(stem) = snapshot_id.strip_prefix("rolling:") {
                     let snap_dir = folder.join(SNAPSHOTS_DIR_NAME);
-                    let db_path = snap_dir.join(format!("{stem}.db"));
+                    let mut db_path = snap_dir.join(format!("{stem}.db"));
+                    let zip_path = snap_dir.join(format!("{stem}.zip"));
+                    if !db_path.is_file() && zip_path.is_file() {
+                        let mut unzipped = tempfile::Builder::new()
+                            .prefix("restore-")
+                            .suffix(".db")
+                            .tempfile_in(data_dir)?;
+                        unzip_snapshot(&zip_path, unzipped.as_file_mut())?;
+                        unzipped_snapshot = unzipped.into_temp_path();
+                        db_path = unzipped_snapshot.to_path_buf();
+                    }
                     let meta_path = snap_dir.join(format!("{stem}.json"));
                     let sidecar = fs::read_to_string(&meta_path)
                         .ok()
@@ -1715,7 +2010,9 @@ impl Engine {
         let mut copied = vec![BACKUP_DB_FILE.to_string()];
         if let Some(ref root) = companion_root {
             let mut skipped = Vec::new();
-            mirror_companion_dirs(root, data_dir, &mut copied, &mut skipped)?;
+            let meta = read_backup_meta(root);
+            let attached_files = self.attached_files_on_load(&machine, meta.as_ref());
+            mirror_companion_dirs(root, data_dir, &attached_files, &mut copied, &mut skipped)?;
         }
 
         let restored_seq = self.db.read_sync_state()?.mutation_seq;
@@ -1816,6 +2113,7 @@ mod tests {
                 backup_interval_minutes: Some(10),
                 backup_on_close: Some(true),
                 load_backup_on_open: Some(true),
+                include_files: None,
             })
             .unwrap();
 
@@ -2054,5 +2352,300 @@ mod tests {
                 .iter()
                 .any(|s| s.source_machine == "LAPTOP-B")
         );
+    }
+
+    /// A PC with one project, one task and one attached file the task links to, backed up once.
+    struct FilesFixture {
+        _temp: TempDir,
+        data_dir: PathBuf,
+        backup_dir: PathBuf,
+        project_uid: String,
+        engine: Engine,
+        /// The linked file's path, relative to a data or backup folder.
+        linked: PathBuf,
+    }
+
+    fn files_fixture() -> FilesFixture {
+        let temp = TempDir::new().unwrap();
+        let data_dir = temp.path().join("data");
+        let backup_dir = temp.path().join("Backup");
+        let project_dir = temp.path().join("Projects").join("Delta");
+        fs::create_dir_all(&project_dir).unwrap();
+        let engine = open_test_engine(&data_dir);
+        let project_uid = engine
+            .init_project(&project_dir, "Delta", "DELT")
+            .unwrap()
+            .uid;
+        let task = engine
+            .create_task(CreateTaskInput {
+                project_uid: project_uid.clone(),
+                title: "With a File".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        engine
+            .add_task_file(
+                &task.task.id,
+                Some(&project_uid),
+                crate::model::AddTaskFileInput {
+                    new_file: Some("note.md".to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let linked = Path::new(TASK_FILES_DIR_NAME)
+            .join(&project_uid)
+            .join(&task.task.id)
+            .join("note.md");
+        fs::write(data_dir.join(&linked), "kept").unwrap();
+        fs::create_dir_all(data_dir.join("project-icons")).unwrap();
+        fs::write(data_dir.join("project-icons").join("icon.png"), "icon").unwrap();
+        engine
+            .update_backup_settings(UpdateBackupSettingsInput {
+                backup_dir: Some(backup_dir.to_string_lossy().to_string()),
+                ..Default::default()
+            })
+            .unwrap();
+        FilesFixture {
+            _temp: temp,
+            data_dir,
+            backup_dir,
+            project_uid,
+            engine,
+            linked,
+        }
+    }
+
+    fn include_files(engine: &Engine, include: bool) -> KomaResult<BackupStatus> {
+        engine.update_backup_settings(UpdateBackupSettingsInput {
+            include_files: Some(include),
+            ..Default::default()
+        })
+    }
+
+    fn add_task(fixture: &FilesFixture, title: &str) {
+        fixture
+            .engine
+            .create_task(CreateTaskInput {
+                project_uid: fixture.project_uid.clone(),
+                title: title.to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+
+    fn restore(engine: &Engine, snapshot_id: &str) {
+        engine
+            .restore_backup(RestoreBackupInput {
+                source_folder: None,
+                snapshot_id: Some(snapshot_id.to_string()),
+            })
+            .unwrap();
+    }
+
+    fn snapshot_extensions(backup_dir: &Path) -> Vec<String> {
+        list_snapshots_in_dir(&backup_dir.join(SNAPSHOTS_DIR_NAME))
+            .iter()
+            .map(|s| s.path.extension().unwrap().to_string_lossy().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn older_copies_are_compressed_and_restore_from_the_zip() {
+        let fixture = files_fixture();
+        assert_eq!(snapshot_extensions(&fixture.backup_dir), ["zip"]);
+        assert!(fixture.backup_dir.join(BACKUP_DB_FILE).is_file());
+
+        // A copy left by an older version is compressed at the next backup, and keeps its details.
+        let snapshots_dir = fixture.backup_dir.join(SNAPSHOTS_DIR_NAME);
+        save_snapshot_copy(
+            &snapshots_dir,
+            &fixture.backup_dir.join(BACKUP_DB_FILE),
+            &SnapshotSidecarMeta {
+                backup_id: "older".to_string(),
+                created_at: now_rfc3339(),
+                source_machine: "OLD-PC".to_string(),
+                mutation_seq: 1,
+                last_mutation_at: None,
+                reason: None,
+            },
+        )
+        .unwrap();
+        add_task(&fixture, "Second Task");
+        fixture.engine.run_shutdown_backup_if_needed();
+        assert!(
+            snapshot_extensions(&fixture.backup_dir).contains(&"db".to_string()),
+            "closing Koma doesn't wait for the compression"
+        );
+        add_task(&fixture, "Third Task");
+        let report = fixture.engine.run_backup(BackupTrigger::Manual).unwrap();
+        let extensions = snapshot_extensions(&fixture.backup_dir);
+        assert!(extensions.iter().all(|ext| ext == "zip"), "{extensions:?}");
+        assert_eq!(report.status.snapshot_count as usize, extensions.len());
+
+        let points = fixture.engine.inspect_restore_points(None).unwrap();
+        let older = points
+            .snapshots
+            .iter()
+            .find(|s| s.source_machine == "OLD-PC")
+            .unwrap();
+        assert!(
+            older.size_bytes
+                < fs::metadata(fixture.backup_dir.join("koma.db"))
+                    .unwrap()
+                    .len()
+        );
+        restore(&fixture.engine, &older.id);
+        assert_eq!(
+            fixture
+                .engine
+                .list_tasks(TaskFilter::default())
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            !fs::read_dir(&fixture.data_dir)
+                .unwrap()
+                .flatten()
+                .any(|entry| entry.file_name().to_string_lossy().starts_with("restore-")),
+            "the unzipped copy is removed"
+        );
+    }
+
+    #[test]
+    fn a_damaged_zip_changes_nothing() {
+        let fixture = files_fixture();
+        let snapshot = list_snapshots_in_dir(&fixture.backup_dir.join(SNAPSHOTS_DIR_NAME))
+            .pop()
+            .unwrap();
+        let mut bytes = fs::read(&snapshot.path).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xff;
+        fs::write(&snapshot.path, bytes).unwrap();
+        add_task(&fixture, "Second Task");
+        assert!(
+            fixture
+                .engine
+                .restore_backup(RestoreBackupInput {
+                    source_folder: None,
+                    snapshot_id: Some(format!("rolling:{}", snapshot.stem)),
+                })
+                .is_err()
+        );
+        assert_eq!(
+            fixture
+                .engine
+                .list_tasks(TaskFilter::default())
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn leaving_files_out_clears_the_backup_but_never_this_pc() {
+        let fixture = files_fixture();
+        let status = fixture.engine.backup_status().unwrap();
+        assert!(status.include_files);
+        assert_eq!(status.backed_up_file_count, 1);
+        assert_eq!(status.backed_up_file_bytes, 4);
+
+        let status = include_files(&fixture.engine, false).unwrap();
+        assert!(!status.include_files);
+        assert_eq!(status.backed_up_file_count, 0);
+        assert!(!status.is_dirty);
+        assert!(!fixture.backup_dir.join(TASK_FILES_DIR_NAME).exists());
+        assert!(fixture.data_dir.join(&fixture.linked).is_file());
+
+        // Restoring it right away, or after another backup, keeps this PC's files.
+        restore(&fixture.engine, "latest");
+        assert!(fixture.data_dir.join(&fixture.linked).is_file());
+        add_task(&fixture, "Second Task");
+        fixture.engine.run_backup(BackupTrigger::Manual).unwrap();
+        assert!(!fixture.backup_dir.join(TASK_FILES_DIR_NAME).exists());
+        assert!(
+            fixture
+                .backup_dir
+                .join("project-icons")
+                .join("icon.png")
+                .is_file()
+        );
+        let meta = read_backup_meta(&fixture.backup_dir).unwrap();
+        assert_eq!(meta.includes_files, Some(false));
+        restore(&fixture.engine, "latest");
+        assert!(fixture.data_dir.join(&fixture.linked).is_file());
+        let latest = fixture
+            .engine
+            .inspect_restore_points(None)
+            .unwrap()
+            .latest_meta
+            .unwrap();
+        assert_eq!(latest.includes_files, Some(false));
+
+        // Turned back on, the files return at the next backup even though no task changed.
+        let status = include_files(&fixture.engine, true).unwrap();
+        assert!(status.is_dirty);
+        let status = fixture
+            .engine
+            .run_backup(BackupTrigger::Timer)
+            .unwrap()
+            .status;
+        assert!(!status.is_dirty);
+        assert!(fixture.backup_dir.join(&fixture.linked).is_file());
+    }
+
+    #[test]
+    fn loading_on_open_keeps_files_the_backup_was_made_without() {
+        let fixture = files_fixture();
+        include_files(&fixture.engine, false).unwrap();
+        let other_data = fixture.data_dir.with_file_name("other-pc");
+        let other_file = other_data.join(&fixture.linked);
+        fs::create_dir_all(other_file.parent().unwrap()).unwrap();
+        fs::write(&other_file, "on the other PC").unwrap();
+        save_machine_config(
+            &other_data,
+            &MachineConfig {
+                backup_dir: Some(fixture.backup_dir.to_string_lossy().to_string()),
+                ..MachineConfig::default()
+            },
+        )
+        .unwrap();
+        let other = open_test_engine(&other_data);
+        assert!(other.backup_status().unwrap().auto_loaded_on_open);
+        assert_eq!(fs::read_to_string(&other_file).unwrap(), "on the other PC");
+    }
+
+    #[test]
+    fn restoring_removes_only_files_no_task_links_to() {
+        let fixture = files_fixture();
+        let unlinked = fixture.data_dir.join(TASK_FILES_DIR_NAME).join("old.md");
+        fs::write(&unlinked, "unlinked").unwrap();
+
+        // A backup that doesn't say whether it holds the files removes nothing.
+        let mut meta = read_backup_meta(&fixture.backup_dir).unwrap();
+        meta.includes_files = None;
+        write_backup_meta(&fixture.backup_dir, &meta).unwrap();
+        restore(&fixture.engine, "latest");
+        assert!(unlinked.is_file());
+
+        // One that should hold a linked file but lacks it (still syncing) doesn't remove it.
+        meta.includes_files = Some(true);
+        write_backup_meta(&fixture.backup_dir, &meta).unwrap();
+        fs::remove_file(fixture.backup_dir.join(&fixture.linked)).unwrap();
+        restore(&fixture.engine, "latest");
+        assert!(!unlinked.is_file());
+        assert!(fixture.data_dir.join(&fixture.linked).is_file());
+    }
+
+    #[test]
+    fn leaving_files_out_refuses_to_clear_a_backup_this_pc_has_not_loaded() {
+        let fixture = files_fixture();
+        let mut meta = read_backup_meta(&fixture.backup_dir).unwrap();
+        meta.backup_id = "from-another-pc".to_string();
+        write_backup_meta(&fixture.backup_dir, &meta).unwrap();
+        assert!(include_files(&fixture.engine, false).is_err());
+        assert!(fixture.backup_dir.join(&fixture.linked).is_file());
+        assert!(fixture.engine.backup_status().unwrap().include_files);
     }
 }

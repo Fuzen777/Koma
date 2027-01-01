@@ -1868,6 +1868,12 @@ export const strings = {
     loadOnOpenLabel: "Load Newer Backup on Open",
     loadOnOpenHint:
       "Automatically loads a strictly newer backup on launch when this PC has no unsynced local edits.",
+    includeFilesLabel: "Include Attached Files",
+    includeFilesHint: "Backs up the files attached to tasks. Project icons are always included.",
+    removeFilesTitle: "Remove Attached Files from the Backup?",
+    removeFilesBody: (count: number, size: string) =>
+      `${count} ${count === 1 ? "file" : "files"} (${size}) will be deleted from the backup folder. The ones on this PC stay.`,
+    removeFilesConfirm: "Turn Off and Remove",
     lastBackupLabel: "Last Backup",
     noBackupYet: "No backup has run yet.",
     changesPendingBadge: "Changes Pending",
@@ -1913,6 +1919,8 @@ export const strings = {
     restoreFromMachine: (machine: string) => `From ${machine}`,
     restoreConfirmPrompt:
       "Replace this PC's live Koma database with the selected snapshot? A local safety copy will be saved first.",
+    restoreWithoutFiles:
+      "This backup has no attached files, so the ones on this PC stay as they are.",
     restoreConfirmAction: "Confirm Restore",
     restoreCancel: "Cancel",
     restoreRunning: "Restoring…",

@@ -4,4 +4,8 @@ import type { SnapshotKind } from "./SnapshotKind";
 /**
  * One selectable restore point (latest mirror, rolling snapshot, or local safety snapshot).
  */
-export type BackupSnapshotEntry = { id: string, kind: SnapshotKind, created_at: string, source_machine: string, size_bytes: number, reason?: string, };
+export type BackupSnapshotEntry = { id: string, kind: SnapshotKind, created_at: string, source_machine: string, size_bytes: number, reason?: string, 
+/**
+ * For the latest mirror: whether it holds the attached files, when the backup says so.
+ */
+includes_files?: boolean, };

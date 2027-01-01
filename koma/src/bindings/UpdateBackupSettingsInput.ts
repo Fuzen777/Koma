@@ -7,4 +7,8 @@ export type UpdateBackupSettingsInput = {
 /**
  * Set to a folder path to enable/change backup destination, or `""` to disable backups.
  */
-backup_dir?: string, backup_interval_minutes?: number, backup_on_close?: boolean, load_backup_on_open?: boolean, };
+backup_dir?: string, backup_interval_minutes?: number, backup_on_close?: boolean, load_backup_on_open?: boolean, 
+/**
+ * Turning this off also removes the attached files already in the backup folder.
+ */
+include_files?: boolean, };
