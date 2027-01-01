@@ -30,7 +30,7 @@ import { PriorityBadge } from "../components/PriorityBadge"
 import { TaskId, TaskReference } from "../components/TaskReference"
 import { TypeBadgeMenu } from "../components/TypeBadgeMenu"
 import { visibleProjectLabels } from "../ephemeralLabels"
-import { useUpdateTask } from "../queries"
+import { useSettings, useUpdateTask } from "../queries"
 import { DuplicatesAuditModal } from "./DuplicatesAuditModal"
 import { strings } from "../strings"
 import { matchesSubprojectFilter } from "../subprojects"
@@ -51,6 +51,8 @@ import {
 import { useToast } from "../toast"
 import { projectNotificationTarget } from "../notificationTargets"
 import { EmptyState } from "../components/EmptyState"
+import { sharesField, syncedTemplateOf } from "../syncedTasks"
+import { TypeBadge } from "../components/TypeBadge"
 
 /** Headers that sort by a shared Sort By key; Status and Type sort the List alone. */
 const KEY_FOR_HEADER: Partial<Record<ListSortField, SortKey>> = {
@@ -122,6 +124,7 @@ export function ProjectListView({
   }
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const updateTask = useUpdateTask()
+  const { data: settings } = useSettings()
   const { pushToast } = useToast()
 
   useEffect(() => {
@@ -487,12 +490,18 @@ export function ProjectListView({
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      {sharesField(syncedTemplateOf(settings, rec.task), "type") ? (
+                        <span data-tooltip={strings.synced.sharedHint}>
+                          <TypeBadge typeId={rec.task.type} projectConfig={project.config} />
+                        </span>
+                      ) : (
                       <TypeBadgeMenu
                         ariaLabel={`${rec.task.id} ${strings.list.columns.type}`}
                         typeId={rec.task.type}
                         projectConfig={project.config}
                         onChange={(next) => patchTask(rec, { type: next })}
                       />
+                      )}
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
@@ -519,6 +528,7 @@ export function ProjectListView({
                           options={[
                             ...PRIORITY_VALUES.map((val) => ({ value: String(val), label: String(val) })),
                           ]}
+                          disabled={sharesField(syncedTemplateOf(settings, rec.task), "priority")}
                           onChange={(next) =>
                             patchTask(rec, { priority: Number(next) })}
                         />
@@ -539,6 +549,7 @@ export function ProjectListView({
                         <button
                           type="button"
                           aria-pressed={isQuickWin}
+                          disabled={sharesField(syncedTemplateOf(settings, rec.task), "labels")}
                           data-tooltip={strings.list.toggleQuickWin}
                           onClick={() =>
                             patchTask(rec, { labels: toggleQuickWinLabels(rec.task.labels) })

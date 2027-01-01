@@ -1,6 +1,6 @@
 const STORAGE_KEY = "koma.templates.foldedSections"
 
-export const TEMPLATE_SECTIONS = ["tasks", "checks"] as const
+export const TEMPLATE_SECTIONS = ["tasks", "synced", "checks"] as const
 export type TemplateSectionId = (typeof TEMPLATE_SECTIONS)[number]
 
 /** The sections of the Templates list left folded, kept on this PC. */

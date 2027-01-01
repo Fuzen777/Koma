@@ -90,6 +90,10 @@ import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskPreview } from "./bindings/TaskPreview"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { CheckTemplate } from "./bindings/CheckTemplate"
+import type { SharedField } from "./bindings/SharedField"
+import type { SyncedLinkPreview } from "./bindings/SyncedLinkPreview"
+import type { SyncedTaskLink } from "./bindings/SyncedTaskLink"
+import type { SyncedTemplate } from "./bindings/SyncedTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { ApplySmartRelinkItem } from "./bindings/ApplySmartRelinkItem"
@@ -98,6 +102,7 @@ import type { LegacyTasksSummary } from "./bindings/LegacyTasksSummary"
 import type { RemoveLegacyTasksResult } from "./bindings/RemoveLegacyTasksResult"
 import type { SmartRelinkCandidate } from "./bindings/SmartRelinkCandidate"
 import { newTaskDefaults } from "./newTaskDefaults"
+import { fillProject, isOwnLabel, sharesField, tasksFollowing } from "./syncedTasks"
 
 function defaultStatuses(): StatusDef[] {
   return [
@@ -1934,6 +1939,9 @@ export function standInUpdateTask(
     }
     row.task.labels = kept
   }
+  if (input.notes !== undefined) {
+    row.task.notes = input.notes?.trim() ? input.notes : undefined
+  }
   if (input.effort !== undefined) {
     row.task.effort = input.effort ?? undefined
   }
@@ -3497,4 +3505,136 @@ export async function standInGitAction(projectUid: string, action: GitAction): P
     repository.status = { ...repository.status, ahead: 0, behind: 0 }
   }
   return { ...repository.status }
+}
+
+/** Writes the template's shared fields into a task, as the core does; all of them for a new one. */
+function standInApplySynced(row: TaskRecord, template: SyncedTemplate, isNew = false): void {
+  const takes = (field: SharedField) => isNew || sharesField(template, field)
+  const config = store.projects.find((project) => project.uid === row.project_uid)?.config
+  const { task } = row
+  if (takes("title")) {
+    task.title = fillProject(template.title, row.project_name)
+  }
+  if (takes("description")) {
+    task.description = fillProject(template.description, row.project_name)
+  }
+  if (takes("type") && config?.types.some((type) => type.id === template.type)) {
+    task.type = template.type
+  }
+  if (takes("priority")) {
+    task.priority = template.priority
+  }
+  if (takes("labels")) {
+    task.labels = [
+      ...template.labels.filter((id) => config?.labels.some((label) => label.id === id)),
+      ...task.labels.filter(isOwnLabel),
+    ]
+  }
+  task.updated_at = nowIso()
+}
+
+function standInDetach(row: TaskRecord): void {
+  const { task } = row
+  task.description = [task.description.trimEnd(), task.notes].filter(Boolean).join("\n\n")
+  task.synced = undefined
+  task.notes = undefined
+}
+
+function linesMissingFrom(text: string, other: string): string {
+  const known = new Set(other.split("\n"))
+  return text
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !known.has(line))
+    .join("\n")
+}
+
+export function standInPreviewSyncedLinks(
+  template: SyncedTemplate,
+  links: ReadonlyArray<SyncedTaskLink>,
+): SyncedLinkPreview[] {
+  return links.flatMap((link) => {
+    if (!link.task_id) {
+      return []
+    }
+    const before = findStandInTask(link.task_id, link.project_uid)
+    const after = structuredClone(before)
+    standInApplySynced(after, template)
+    const shown = (row: TaskRecord) => ({
+      title: row.task.title,
+      type: row.task.type,
+      priority: String(row.task.priority),
+      labels: [...row.task.labels].sort().join(", "),
+    })
+    const [old, next] = [shown(before), shown(after)]
+    return [
+      {
+        project_uid: before.project_uid,
+        project_name: before.project_name,
+        task_id: before.task.id,
+        changes: (["title", "type", "priority", "labels"] as const)
+          .filter((field) => old[field] !== next[field])
+          .map((field) => ({ field, before: old[field], after: next[field] })),
+        removed_text: linesMissingFrom(before.task.description, after.task.description),
+        added_text: linesMissingFrom(after.task.description, before.task.description),
+      },
+    ]
+  })
+}
+
+export function standInSaveSyncedTemplate(
+  template: SyncedTemplate,
+  links: ReadonlyArray<SyncedTaskLink>,
+  unlink: ReadonlyArray<string>,
+): SyncedTemplate {
+  const templates = store.settings.synced_templates ?? []
+  const saved: SyncedTemplate = {
+    ...structuredClone(template),
+    id:
+      template.id || standInSlug(template.name, (id) => templates.some((item) => item.id === id)),
+  }
+  store.settings.synced_templates = templates.some((item) => item.id === saved.id)
+    ? templates.map((item) => (item.id === saved.id ? saved : item))
+    : [...templates, saved]
+  for (const row of tasksFollowing(store.tasks, saved.id)) {
+    if (unlink.includes(row.project_uid)) {
+      standInDetach(row)
+    } else {
+      standInApplySynced(row, saved)
+    }
+  }
+  for (const link of links) {
+    const taskId =
+      link.task_id ??
+      standInCreateTask({
+        project_uid: link.project_uid,
+        title: saved.title,
+        description: "",
+        type: null,
+        status: null,
+        priority: null,
+        labels: null,
+        template_id: null,
+        parent: null,
+        blocked_by: null,
+      }).task.id
+    const row = findStandInTask(taskId, link.project_uid)
+    row.task.synced = saved.id
+    row.task.notes = link.notes
+    standInApplySynced(row, saved, !link.task_id)
+  }
+  recalculateProjectCounts()
+  return structuredClone(saved)
+}
+
+export function standInDeleteSyncedTemplate(templateId: string): void {
+  tasksFollowing(store.tasks, templateId).forEach(standInDetach)
+  store.settings.synced_templates = store.settings.synced_templates?.filter(
+    (template) => template.id !== templateId,
+  )
+}
+
+export function standInUnlinkSyncedTask(idOrAlias: string, projectUid: string | null): TaskRecord {
+  const row = findStandInTask(idOrAlias, projectUid)
+  standInDetach(row)
+  return structuredClone(row)
 }

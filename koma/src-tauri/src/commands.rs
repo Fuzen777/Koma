@@ -40,6 +40,7 @@ use koma_core::releases::{
 use koma_core::signals::NotifySignal;
 use koma_core::similar::{DuplicatePair, SimilarTask, SimilarTasksQuery};
 use koma_core::skills::{BundledSkillId, BundledSkillOverview, SkillTargetId, SkillTargetStatus};
+use koma_core::synced_tasks::{SyncedLinkPreview, SyncedTaskLink, SyncedTemplate};
 use koma_core::task_files::TaskFilePreview;
 use koma_core::tracker::{
     ApplySmartRelinkItem, ApplySmartRelinkResult, LegacyTasksSummary, RemoveLegacyTasksResult,
@@ -1279,6 +1280,54 @@ pub async fn delete_check_template(
     state
         .engine
         .delete_check_template(project_uid.as_deref(), &template_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn preview_synced_links(
+    state: State<'_, AppState>,
+    template: SyncedTemplate,
+    links: Vec<SyncedTaskLink>,
+) -> Result<Vec<SyncedLinkPreview>, CommandError> {
+    state
+        .engine
+        .preview_synced_links(&template, &links)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_synced_template(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    template: SyncedTemplate,
+    links: Vec<SyncedTaskLink>,
+    unlink: Vec<String>,
+) -> Result<SyncedTemplate, CommandError> {
+    let saved = state.engine.save_synced_template(template, links, unlink)?;
+    crate::tray::refresh_tray_status(&app);
+    Ok(saved)
+}
+
+#[tauri::command]
+pub async fn delete_synced_template(
+    state: State<'_, AppState>,
+    template_id: String,
+) -> Result<(), CommandError> {
+    state
+        .engine
+        .delete_synced_template(&template_id)
+        .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn unlink_synced_task(
+    state: State<'_, AppState>,
+    id_or_alias: String,
+    project_uid: Option<String>,
+) -> Result<TaskRecord, CommandError> {
+    state
+        .engine
+        .unlink_synced_task(&id_or_alias, project_uid.as_deref())
         .map_err(Into::into)
 }
 

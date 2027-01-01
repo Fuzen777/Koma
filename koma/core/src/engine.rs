@@ -312,6 +312,8 @@ impl Engine {
         retired.truncate(200);
         next.retired_global_agent_notes = retired;
 
+        crate::synced_tasks::keep_stored_templates(&previous, &mut next);
+
         if previous.global_taxonomy == next.global_taxonomy {
             return self.db.save_settings(&next);
         }
@@ -1022,6 +1024,7 @@ impl Engine {
                 })?;
             }
         }
+        self.refresh_synced_tasks_in(&stored)?;
 
         self.build_project_summary(&stored)
     }
@@ -1825,6 +1828,8 @@ impl Engine {
             effort: input.effort,
             template: template_ref,
             subproject,
+            synced: None,
+            notes: None,
             files: Vec::new(),
             github: None,
             github_comments: Vec::new(),
@@ -1908,8 +1913,9 @@ impl Engine {
         let record = self.get_task(id_or_alias, project_uid)?;
 
         let mut mention_ids = extract_mentions(&record.task.description);
-        for comment in &record.task.comments {
-            for mentioned in extract_mentions(&comment.body) {
+        let notes = record.task.notes.iter();
+        for text in notes.chain(record.task.comments.iter().map(|comment| &comment.body)) {
+            for mentioned in extract_mentions(text) {
                 if !mention_ids
                     .iter()
                     .any(|m| m.eq_ignore_ascii_case(&mentioned))
@@ -2191,6 +2197,17 @@ impl Engine {
                 _ => None,
             };
         }
+        if let Some(notes) = input.notes {
+            let notes = crate::synced_tasks::clean_notes(notes);
+            if notes.is_some() && task.synced.is_none() {
+                return Err(KomaError::Validation(format!(
+                    "{} isn't a synced task, so it has no notes of its own: use its description",
+                    task.id
+                )));
+            }
+            task.notes = notes;
+        }
+        self.check_shared_fields(&project.config, &row.task, &task)?;
         task.updated_at = now;
         task.validate()?;
 
@@ -2462,6 +2479,8 @@ impl Engine {
 
         let target_config = target_project.config.clone();
         let old_id = row.task.id.clone();
+        // Refused before an ID is taken or a file is moved.
+        self.prepare_synced_move(&target_project, &mut row.task.clone())?;
         let (_new_num, new_id) = self.db.allocate_next_task_number(&target_project.uid)?;
 
         let mut moved = row.task.clone();
@@ -2507,6 +2526,7 @@ impl Engine {
             ));
             moved.task_type = fallback_type;
         }
+        self.prepare_synced_move(&target_project, &mut moved)?;
 
         let target_max_order = self
             .db
@@ -2671,12 +2691,29 @@ impl Engine {
     /// How a task's description strays from its structured template (empty when it follows it or has none).
     /// Agents get these as warnings; the task is saved either way.
     pub fn structure_warnings(&self, record: &TaskRecord) -> KomaResult<Vec<String>> {
+        // A shared description can't be changed from the task, so there is nothing to act on.
+        if self
+            .synced_template_of(&record.task)?
+            .is_some_and(|synced| synced.shares(crate::synced_tasks::SharedField::Description))
+        {
+            return Ok(Vec::new());
+        }
         Ok(self
             .task_template(record)?
             .map(|template| {
                 template_structure::structure_warnings(&template, &record.task.description)
             })
             .unwrap_or_default())
+    }
+
+    /// The task template that goes with a type, for a task whose type changed.
+    pub(crate) fn template_id_for_type(
+        &self,
+        config: &ProjectConfig,
+        type_id: &str,
+    ) -> KomaResult<Option<String>> {
+        let settings = self.db.load_settings()?;
+        Ok(resolve_template_for_type(config, &settings, type_id).map(|template| template.id))
     }
 
     fn resolve_template(
@@ -2729,6 +2766,7 @@ impl Engine {
     }
 
     fn rewrite_open_mentions(&self, old_id: &str, new_id: &str) -> KomaResult<Vec<String>> {
+        self.rewrite_synced_mentions(old_id, new_id)?;
         let mut rewritten = Vec::new();
         for row in self.db.list_all_tasks()? {
             if row.status_group == StatusGroup::Done {
@@ -2741,6 +2779,13 @@ impl Engine {
             if desc_changed {
                 task.description = new_desc;
                 any_changed = true;
+            }
+            if let Some(notes) = &task.notes {
+                let (new_notes, notes_changed) = rewrite_mentions(notes, old_id, new_id)?;
+                if notes_changed {
+                    task.notes = Some(new_notes);
+                    any_changed = true;
+                }
             }
             for comment in &mut task.comments {
                 let (new_body, body_changed) = rewrite_mentions(&comment.body, old_id, new_id)?;
@@ -3117,7 +3162,7 @@ pub fn apply_label_edits(
     next
 }
 
-fn normalize_labels(labels: Vec<String>) -> Vec<String> {
+pub(crate) fn normalize_labels(labels: Vec<String>) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for raw in labels {

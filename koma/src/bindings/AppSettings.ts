@@ -11,6 +11,7 @@ import type { NotificationCorner } from "./NotificationCorner";
 import type { ProjectSort } from "./ProjectSort";
 import type { SidebarActivityScope } from "./SidebarActivityScope";
 import type { StatusGroup } from "./StatusGroup";
+import type { SyncedTemplate } from "./SyncedTemplate";
 import type { Template } from "./Template";
 import type { ThemeMode } from "./ThemeMode";
 import type { UpdateMode } from "./UpdateMode";
@@ -24,6 +25,10 @@ theme?: ThemeMode, watched_roots: Array<string>, pinned_projects: Array<string>,
  * Reusable checklists for every project (see `check_templates`).
  */
 check_templates?: Array<CheckTemplate>, 
+/**
+ * Templates of the tasks shared by several projects (see `synced_tasks`).
+ */
+synced_templates?: Array<SyncedTemplate>, 
 /**
  * Which set of Koma's built-in defaults this PC's configuration has been brought up to; older
  * configurations are upgraded once (see `builtin_defaults`). Missing means before any.

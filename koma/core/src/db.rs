@@ -455,6 +455,11 @@ impl Database {
             .collect::<Vec<_>>()
             .join("\n");
 
+        let description_text = match &input.task.notes {
+            Some(notes) => format!("{}\n{notes}", input.task.description),
+            None => input.task.description.clone(),
+        };
+
         let mut alias_pairs = Vec::with_capacity(input.task.aliases.len());
         for alias in &input.task.aliases {
             let key = normalize_lookup_key(alias)?;
@@ -555,7 +560,7 @@ impl Database {
                 input.internal_uid,
                 input.task.id,
                 input.task.title,
-                input.task.description,
+                description_text,
                 labels_text,
                 comments_text,
             ],

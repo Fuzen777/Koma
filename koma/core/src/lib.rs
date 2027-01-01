@@ -28,6 +28,7 @@ pub mod releases;
 pub mod signals;
 pub mod similar;
 pub mod skills;
+pub mod synced_tasks;
 pub mod task_files;
 pub mod template_structure;
 pub mod tracker;

@@ -27,7 +27,13 @@ export type Route =
   | { kind: "projects" }
   | { kind: "global-settings" }
   | { kind: "project-settings"; projectUid: string; section?: ProjectSettingsSection }
-  | { kind: "templates"; checkTemplateId?: string }
+  | {
+      kind: "templates"
+      checkTemplateId?: string
+      syncedTemplateId?: string
+      /** Starts a synced template from this task. */
+      shareTask?: { taskId: string; projectUid: string }
+    }
   | { kind: "settings" }
 
 export const PROJECT_VIEW_TABS: ReadonlyArray<ProjectViewTab> = [
@@ -210,6 +216,14 @@ export function selectCheckTemplateRoute(
   checkTemplateId: string,
 ): NavigationState {
   return { ...state, route: { kind: "templates", checkTemplateId } }
+}
+
+/** Opens the Templates tab on a synced template, or on a new one that starts from a task. */
+export function selectSyncedTemplateRoute(
+  state: NavigationState,
+  target: { syncedTemplateId: string } | { shareTask: { taskId: string; projectUid: string } },
+): NavigationState {
+  return { ...state, route: { kind: "templates", ...target } }
 }
 
 /** Opens Settings on `tab`, or on the tab last used. */

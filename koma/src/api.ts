@@ -61,6 +61,9 @@ import type { TaskFilePreview } from "./bindings/TaskFilePreview"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { CheckTemplate } from "./bindings/CheckTemplate"
+import type { SyncedLinkPreview } from "./bindings/SyncedLinkPreview"
+import type { SyncedTaskLink } from "./bindings/SyncedTaskLink"
+import type { SyncedTemplate } from "./bindings/SyncedTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateMode } from "./bindings/UpdateMode"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
@@ -122,6 +125,10 @@ import {
   standInCheckTemplateUsage,
   standInDeleteCheckTemplate,
   standInSaveCheckTemplate,
+  standInDeleteSyncedTemplate,
+  standInPreviewSyncedLinks,
+  standInSaveSyncedTemplate,
+  standInUnlinkSyncedTask,
   standInListTemplates,
   standInMoveTask,
   standInPinProject,
@@ -634,6 +641,7 @@ export async function updateTask(
     changelog_entry: partial.changelog_entry,
     changelog_icon: partial.changelog_icon,
     include_in_changelog: partial.include_in_changelog,
+    notes: partial.notes,
   }
   if (!isTauri()) {
     return standInUpdateTask(idOrAlias, projectUid, payload)
@@ -1127,6 +1135,51 @@ export async function deleteCheckTemplate(
     return
   }
   await invoke<void>("delete_check_template", { projectUid, templateId })
+}
+
+/** What linking would change in the existing tasks named in `links`. Saves nothing. */
+export async function previewSyncedLinks(
+  template: SyncedTemplate,
+  links: SyncedTaskLink[],
+): Promise<SyncedLinkPreview[]> {
+  if (!isTauri()) {
+    return standInPreviewSyncedLinks(template, links)
+  }
+  return invoke<SyncedLinkPreview[]>("preview_synced_links", { template, links })
+}
+
+/**
+ * Creates (empty ID) or saves a synced template and every task that follows it, then creates or
+ * links the tasks of `links`. Tasks of the projects in `unlink` become normal ones.
+ */
+export async function saveSyncedTemplate(
+  template: SyncedTemplate,
+  links: SyncedTaskLink[] = [],
+  unlink: string[] = [],
+): Promise<SyncedTemplate> {
+  if (!isTauri()) {
+    return standInSaveSyncedTemplate(template, links, unlink)
+  }
+  return invoke<SyncedTemplate>("save_synced_template", { template, links, unlink })
+}
+
+/** Deletes a synced template; its tasks stay, as normal ones. */
+export async function deleteSyncedTemplate(templateId: string): Promise<void> {
+  if (!isTauri()) {
+    standInDeleteSyncedTemplate(templateId)
+    return
+  }
+  await invoke<void>("delete_synced_template", { templateId })
+}
+
+export async function unlinkSyncedTask(
+  idOrAlias: string,
+  projectUid: string | null,
+): Promise<TaskRecord> {
+  if (!isTauri()) {
+    return standInUnlinkSyncedTask(idOrAlias, projectUid)
+  }
+  return invoke<TaskRecord>("unlink_synced_task", { idOrAlias, projectUid })
 }
 
 export async function upsertGlobalTemplate(template: Template): Promise<Template[]> {

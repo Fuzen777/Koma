@@ -899,6 +899,9 @@ struct UpdateArgs {
     /// Exclude this task's changelog entry from user-facing CHANGELOG.md (keeps it in dev ledger).
     #[arg(long, conflicts_with = "include_in_changelog")]
     exclude_from_changelog: bool,
+    /// Notes of a synced task, in Markdown: what only concerns this one. Empty clears them.
+    #[arg(long)]
+    notes: Option<String>,
     /// When parking: why the task is deferred (saved as a Deferred comment).
     #[arg(long)]
     why_deferred: Option<String>,
@@ -1270,6 +1273,9 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
             task.done_version.as_deref().unwrap_or("-")
         ));
     }
+    if let Some(template) = &task.synced {
+        lines.push(format!("Synced Template: {template}"));
+    }
     if let Some(entry) = &task.changelog_entry {
         lines.push(format!("Changelog Entry: {entry}"));
     }
@@ -1320,6 +1326,11 @@ fn format_task_detail_human(detail: &TaskDetail) -> String {
     if !task.description.trim().is_empty() {
         lines.push(String::new());
         lines.push(task.description.clone());
+    }
+    if let Some(notes) = &task.notes {
+        lines.push(String::new());
+        lines.push("Notes for This Task:".to_string());
+        lines.push(notes.clone());
     }
     if !detail.mentions.is_empty() {
         lines.push(String::new());
@@ -1650,6 +1661,7 @@ fn execute_command(cli: Cli) -> KomaResult<RenderedOutput> {
                     } else {
                         None
                     },
+                    notes: args.notes.map(Some),
                     ..Default::default()
                 },
             )?;

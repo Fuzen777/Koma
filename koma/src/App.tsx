@@ -67,6 +67,7 @@ import {
   selectProjectView,
   selectCheckTemplateRoute,
   selectSettingsRoute,
+  selectSyncedTemplateRoute,
   selectTopLevelRoute,
   type NavigationState,
   type ProjectViewTab,
@@ -155,6 +156,7 @@ import { ProjectSettingsView } from "./views/ProjectSettingsView"
 import { ProjectsView } from "./views/ProjectsView"
 import { SettingsView } from "./views/SettingsView"
 import { CheckActionsContext, type CheckActions } from "./checkActions"
+import { SyncedActionsContext, type SyncedActions } from "./syncedActions"
 import { CheckRunnerHost } from "./components/CheckRunnerHost"
 import { TemplatesView } from "./views/TemplatesView"
 
@@ -1168,6 +1170,24 @@ function KomaShell({
     [setNav],
   )
 
+  const syncedActions = useMemo<SyncedActions>(
+    () => ({
+      editTemplate: (syncedTemplateId) => {
+        setDrawerTarget(null)
+        setNav((prev) => selectSyncedTemplateRoute(prev, { syncedTemplateId }))
+      },
+      shareTask: (record) => {
+        setDrawerTarget(null)
+        setNav((prev) =>
+          selectSyncedTemplateRoute(prev, {
+            shareTask: { taskId: record.task.id, projectUid: record.project_uid },
+          }),
+        )
+      },
+    }),
+    [setNav],
+  )
+
   const handleOpenTaskById = useCallback(
     (idOrAlias: string, projectUid: string | null) => {
       setDrawerTarget({ idOrAlias, projectUid })
@@ -1734,6 +1754,7 @@ function KomaShell({
       <CliHealthNotice />
       <NewTaskLauncherContext.Provider value={newTaskLauncher}>
       <CheckActionsContext.Provider value={checkActions}>
+      <SyncedActionsContext.Provider value={syncedActions}>
       <div className="flex h-full flex-col">
         <WindowTitleBar
           contextTitle={
@@ -1891,7 +1912,15 @@ function KomaShell({
                   }
                 />
               ) : route.kind === "templates" ? (
-                <TemplatesView projects={projects} initialCheckTemplateId={route.checkTemplateId} />
+                <TemplatesView
+                  key={
+                    route.syncedTemplateId ?? route.checkTemplateId ?? route.shareTask?.taskId ?? "templates"
+                  }
+                  projects={projects}
+                  initialCheckTemplateId={route.checkTemplateId}
+                  initialSyncedTemplateId={route.syncedTemplateId}
+                  shareTask={route.shareTask}
+                />
               ) : route.kind === "settings" ? (
                 <SettingsView
                   activeTab={rawNav.settingsTab}
@@ -2137,6 +2166,7 @@ function KomaShell({
           />
         ) : null}
       </div>
+      </SyncedActionsContext.Provider>
       </CheckActionsContext.Provider>
       </NewTaskLauncherContext.Provider>
       </UpdaterContext>

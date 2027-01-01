@@ -641,3 +641,18 @@ input[type="checkbox"]:active:not(:disabled) {
     transform: none;
   }
 }
+
+/* The strip under a synced task's header, amber while its shared fields are unlocked. */
+.fui-drawer-banner:has(> .koma-synced-strip) {
+  padding-block: 6px;
+}
+
+.fui-drawer-banner:has(> .koma-synced-strip[data-editing="true"]) {
+  border-color: color-mix(in srgb, var(--fui-warning) 28%, transparent);
+  background: color-mix(in srgb, var(--fui-warning) 7%, var(--fui-surface));
+}
+
+/* A shared text that can be edited right now. */
+.koma-shared-unlocked {
+  border-color: color-mix(in srgb, var(--fui-warning) 45%, transparent);
+}

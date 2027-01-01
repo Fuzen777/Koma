@@ -17,6 +17,7 @@ use crate::model::{
     AddCommentInput, AuthorType, CreateTaskInput, ProjectConfig, StatusGroup, Task, TaskRecord,
     UpdateTaskInput,
 };
+use crate::synced_tasks::SharedField;
 
 /// Author name of the notices sync writes.
 pub const SYNC_AUTHOR: &str = "GitHub Sync";
@@ -633,12 +634,19 @@ impl Engine {
                 } else {
                     None
                 };
+                // Shared text only changes in Koma; the next sync sends it back to the issue.
+                let synced = self.synced_template_of(task)?;
+                let takes = |field| {
+                    !synced
+                        .as_ref()
+                        .is_some_and(|template| template.shares(field))
+                };
                 current = self.update_task(
                     &task.id,
                     Some(&record.project_uid),
                     UpdateTaskInput {
-                        title: Some(issue.title.clone()),
-                        description: Some(issue.body.clone()),
+                        title: takes(SharedField::Title).then(|| issue.title.clone()),
+                        description: takes(SharedField::Description).then(|| issue.body.clone()),
                         status,
                         ..Default::default()
                     },

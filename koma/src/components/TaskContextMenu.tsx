@@ -1,10 +1,12 @@
-import { CheckCircle2, Copy, CornerDownRight, Link2, MoveRight, Tag } from "lucide-react"
+import { CheckCircle2, Copy, CornerDownRight, Link2, MoveRight, Share2, Tag } from "lucide-react"
 import { formatApiError } from "../api"
 import type { ProjectConfig } from "../bindings/ProjectConfig"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import { useNewTaskLauncher } from "../newTaskLauncher"
-import { useUpdateTask } from "../queries"
+import { useSettings, useUpdateTask } from "../queries"
 import { strings } from "../strings"
+import { useSyncedActions } from "../syncedActions"
+import { sharesField, syncedTemplateOf } from "../syncedTasks"
 import {
   canCopySkillTaskCommand,
   findStatusIdByGroup,
@@ -35,6 +37,9 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
   const updateTask = useUpdateTask()
   const { pushToast } = useToast()
   const launcher = useNewTaskLauncher()
+  const syncedActions = useSyncedActions()
+  const { data: settings } = useSettings()
+  const syncedTemplate = syncedTemplateOf(settings, record.task)
 
   const update = (input: { status?: string; type?: string }) => {
     updateTask
@@ -71,6 +76,7 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
   const sortedStatuses = [...projectConfig.statuses].sort((a, b) => a.order - b.order)
   const currentStatus = record.task.status.toLowerCase()
   const currentType = record.task.type.toLowerCase()
+  const isTypeShared = sharesField(syncedTemplate, "type")
 
   const launcherGroup: ContextMenuGroup[] = launcher
     ? [
@@ -89,6 +95,17 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
               icon: <Link2 className="size-3.5" aria-hidden="true" />,
               onSelect: () => launcher.openRelated(record),
             },
+            ...(syncedActions
+              ? [
+                  {
+                    id: "share",
+                    label: strings.synced.shareTask,
+                    icon: <Share2 className="size-3.5" aria-hidden="true" />,
+                    disabled: syncedTemplate !== null,
+                    onSelect: () => syncedActions.shareTask(record),
+                  },
+                ]
+              : []),
           ],
         },
       ]
@@ -124,9 +141,10 @@ export function TaskContextMenu({ target, projectConfig, onClose }: TaskContextM
         },
         {
           id: "assign-type",
-          label: strings.taskMenu.assignType,
+          label: isTypeShared ? strings.synced.assignTypeShared : strings.taskMenu.assignType,
           icon: <Tag className="size-3.5" aria-hidden="true" />,
-          submenu: projectConfig.types.map((taskType) => ({
+          disabled: isTypeShared,
+          submenu: isTypeShared ? undefined : projectConfig.types.map((taskType) => ({
             id: `type-${taskType.id}`,
             label: taskType.label,
             isCurrent: taskType.id.toLowerCase() === currentType,

@@ -31,11 +31,13 @@ import {
   relinkTaskFile,
   removeTaskFile,
   revealTaskFile,
+  unlinkSyncedTask,
 } from "../api"
 import type { Effort } from "../bindings/Effort"
 import type { MoveTaskResult } from "../bindings/MoveTaskResult"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
 import type { ResolvedTaskFile } from "../bindings/ResolvedTaskFile"
+import type { SharedField } from "../bindings/SharedField"
 import type { TaskDetail } from "../bindings/TaskDetail"
 import type { TaskRecord } from "../bindings/TaskRecord"
 import {
@@ -51,6 +53,7 @@ import {
   useDeleteTask,
   useMoveTask,
   useSettings,
+  useSyncedTaskMutation,
   useTaskDetail,
   useTaskFileMutation,
   useUpdateTask,
@@ -58,7 +61,15 @@ import {
 import { strings } from "../strings"
 import { activeSubprojects, findSubproject } from "../subprojects"
 import {
+  SHARED_FIELDS,
+  isOwnLabel,
+  sharesField,
+  syncedTemplateOf,
+  tasksFollowing,
+} from "../syncedTasks"
+import {
   collectRelatedLinks,
+  formatLabelName,
   formatShortDate,
   type RelatedLink,
 } from "../taskUtils"
@@ -89,6 +100,7 @@ import { TaskLabelsRow } from "./TaskLabelsRow"
 import { acceptsPasses } from "../ongoing"
 import { jumpToDescription } from "../shortcuts"
 import { useLogPass } from "../useLogPass"
+import { useSharedFieldEdits } from "../useSharedFieldEdits"
 import {
   isOffTemplate,
   isStructuredTemplate,
@@ -98,7 +110,11 @@ import { PrioritySlider } from "./PrioritySlider"
 import { ProjectIcon } from "./ProjectIcon"
 import { getProjectColor } from "../projectColor"
 import { tintedBadgeStyle } from "../taxonomyColors"
+import { LabelChip } from "./LabelChip"
 import { LinkedTaskRow } from "./LinkedTaskRow"
+import { PriorityBadge } from "./PriorityBadge"
+import { SyncedTaskStrip } from "./SyncedTaskStrip"
+import { TaskNotesSection } from "./TaskNotesSection"
 import { TaskPicker } from "./TaskPicker"
 import { TaskId, TaskReference } from "./TaskReference"
 import { useFloatingPresence } from "../floatingPresence"
@@ -147,6 +163,22 @@ function DrawerBody({
   const { record, blockers, mentions } = detail
   const { task } = record
 
+  const { data: settings } = useSettings()
+  const syncedTemplate = syncedTemplateOf(settings, task)
+  const syncedTasks = syncedTemplate ? tasksFollowing(allTasks, syncedTemplate.id) : []
+  const [editingShared, setEditingShared] = useState(false)
+  const isShared = (field: SharedField) => sharesField(syncedTemplate, field)
+  const isLocked = (field: SharedField) => isShared(field) && !editingShared
+  // While they are unlocked, shared texts show as the template has them, with {project}.
+  const titleSource = (editing: boolean) =>
+    syncedTemplate && editing && isShared("title") ? syncedTemplate.title : task.title
+  const descriptionSource = (editing: boolean) =>
+    syncedTemplate && editing && isShared("description")
+      ? syncedTemplate.description
+      : task.description
+  const remoteTitle = titleSource(editingShared)
+  const remoteDescription = descriptionSource(editingShared)
+
   const [prevRemoteTitle, setPrevRemoteTitle] = useState(task.title)
   const [titleDraft, setTitleDraft] = useState(task.title)
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
@@ -174,7 +206,8 @@ function DrawerBody({
   const addComment = useAddComment()
   const { logPass, isLogging } = useLogPass(record)
   const fileMutation = useTaskFileMutation()
-  const { data: settings } = useSettings()
+  const saveSharedFields = useSharedFieldEdits()
+  const syncedMutation = useSyncedTaskMutation()
   const moveTask = useMoveTask()
   const deleteTask = useDeleteTask()
   const { pushToast } = useToast()
@@ -184,16 +217,16 @@ function DrawerBody({
   const highlightTimerRef = useRef<number | null>(null)
   const commentRefs = useRef<Map<string, HTMLElement>>(new Map())
 
-  if (task.title !== prevRemoteTitle) {
-    setPrevRemoteTitle(task.title)
+  if (remoteTitle !== prevRemoteTitle) {
+    setPrevRemoteTitle(remoteTitle)
     if (!titleFocused && titleDraft === prevRemoteTitle) {
-      setTitleDraft(task.title)
+      setTitleDraft(remoteTitle)
     }
   }
 
-  if (task.description !== prevRemoteDesc) {
-    setPrevRemoteDesc(task.description)
-    setDescState((prev) => reconcileExternalDescription(prev, task.description))
+  if (remoteDescription !== prevRemoteDesc) {
+    setPrevRemoteDesc(remoteDescription)
+    setDescState((prev) => reconcileExternalDescription(prev, remoteDescription))
   }
 
   const project = useMemo(
@@ -270,6 +303,15 @@ function DrawerBody({
     }
   }
 
+  const reportSaveFailure = (error: unknown) => {
+    setSaveState("idle")
+    pushToast({
+      tone: "error",
+      title: strings.taskDrawer.saveFailed,
+      message: formatApiError(error),
+    })
+  }
+
   const saveField = async (patch: {
     title?: string
     description?: string
@@ -285,22 +327,28 @@ function DrawerBody({
     parent?: string | null
     blocked_by?: string[]
     related?: string[]
+    notes?: string | null
   }) => {
     setSaveState("saving")
+    const entries = Object.entries(patch)
+    const goesToTemplate = (field: string) =>
+      editingShared && SHARED_FIELDS.some((shared) => shared === field && isShared(shared))
+    const sharedPatch = Object.fromEntries(entries.filter(([field]) => goesToTemplate(field)))
+    const ownPatch = Object.fromEntries(entries.filter(([field]) => !goesToTemplate(field)))
     try {
-      await updateTask.mutateAsync({
-        idOrAlias: task.id,
-        projectUid: record.project_uid,
-        input: patch,
-      })
+      if (syncedTemplate && Object.keys(sharedPatch).length > 0) {
+        await saveSharedFields(syncedTemplate, sharedPatch, syncedTasks.length)
+      }
+      if (Object.keys(ownPatch).length > 0) {
+        await updateTask.mutateAsync({
+          idOrAlias: task.id,
+          projectUid: record.project_uid,
+          input: ownPatch,
+        })
+      }
       setSaveState("saved")
     } catch (error) {
-      setSaveState("idle")
-      pushToast({
-        tone: "error",
-        title: strings.taskDrawer.saveFailed,
-        message: formatApiError(error),
-      })
+      reportSaveFailure(error)
     }
   }
 
@@ -327,6 +375,29 @@ function DrawerBody({
         ...(titleChanged ? { title: trimmedTitle } : {}),
         ...(descChanged ? { description: descState.localText } : {}),
       })
+    }
+  }
+
+  /** Saves what is typed, then shows the texts as the other mode has them. */
+  const handleEditingSharedChange = (editing: boolean) => {
+    flushPendingEdits()
+    setEditingShared(editing)
+    setTitleDraft(titleSource(editing))
+    setPrevRemoteTitle(titleSource(editing))
+    setDescState(createDrawerDescriptionState(descriptionSource(editing)))
+    setPrevRemoteDesc(descriptionSource(editing))
+  }
+
+  const handleUnlink = async () => {
+    flushPendingEdits()
+    try {
+      await syncedMutation.mutateAsync({
+        run: () => unlinkSyncedTask(task.id, record.project_uid),
+      })
+      setEditingShared(false)
+      pushToast({ tone: "info", title: strings.synced.unlinkedTitle, message: task.id })
+    } catch (error) {
+      reportSaveFailure(error)
     }
   }
 
@@ -438,7 +509,34 @@ function DrawerBody({
     void saveField({ description: textToSave })
   }
 
+  // Labels that go with the task's own status are never shared, even while the others are unlocked.
+  const ownLabels = task.labels.filter(isOwnLabel)
+  const editsSharedLabels = syncedTemplate !== null && editingShared && isShared("labels")
+  const selectedLabels = editsSharedLabels
+    ? [...syncedTemplate.labels, ...ownLabels]
+    : task.labels
+
   const toggleLabel = (labelId: string) => {
+    if (editsSharedLabels && !isOwnLabel(labelId)) {
+      const { labels } = syncedTemplate
+      void saveField({
+        labels: labels.includes(labelId)
+          ? labels.filter((existing) => existing !== labelId)
+          : [...labels, labelId],
+      })
+      return
+    }
+    if (editsSharedLabels) {
+      const field = task.labels.includes(labelId) ? "remove_labels" : "add_labels"
+      void updateTask
+        .mutateAsync({
+          idOrAlias: task.id,
+          projectUid: record.project_uid,
+          input: { [field]: [labelId] },
+        })
+        .catch(reportSaveFailure)
+      return
+    }
     const exists = task.labels.some(
       (existing) => existing.toLowerCase() === labelId.toLowerCase(),
     )
@@ -721,8 +819,21 @@ function DrawerBody({
           </Button>
           </>
         }
-        banner={moveOpen ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        banner={syncedTemplate || moveOpen ? (
+        <>
+        {syncedTemplate ? (
+          <SyncedTaskStrip
+            record={record}
+            templateId={syncedTemplate.id}
+            tasks={syncedTasks}
+            editing={editingShared}
+            onEditingChange={handleEditingSharedChange}
+            onOpenTask={onOpenTask}
+            onUnlink={() => void handleUnlink()}
+          />
+        ) : null}
+        {moveOpen ? (
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${syncedTemplate ? "mt-2.5 border-t border-line pt-2.5" : ""}`}>
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="flex items-center gap-1.5 text-xs text-fg-secondary">
               <span>{strings.taskDrawer.moveTargetLabel}</span>
@@ -756,7 +867,14 @@ function DrawerBody({
           </Button>
         </div>
         ) : null}
+        </>
+        ) : null}
       >
+        {isLocked("title") ? (
+          <h2 className="shrink-0 px-1 py-1 text-lg leading-7 font-semibold break-words text-fg">
+            {task.title}
+          </h2>
+        ) : (
         <textarea
           ref={titleRef}
           rows={1}
@@ -771,8 +889,13 @@ function DrawerBody({
             }
           }}
           placeholder={strings.taskDrawer.titlePlaceholder}
-          className="w-full shrink-0 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-1 text-lg leading-7 font-semibold text-fg transition-colors hover:border-line focus:border-line-strong focus:bg-input"
+          className={`w-full shrink-0 resize-none overflow-hidden rounded-lg border px-1 py-1 text-lg leading-7 font-semibold text-fg transition-colors focus:bg-input ${
+            isShared("title")
+              ? "koma-shared-unlocked"
+              : "border-transparent bg-transparent hover:border-line focus:border-line-strong"
+          }`}
         />
+        )}
 
         <SectionJumpNav sections={jumpSections} scrollRef={bodyRef} label={strings.taskDrawer.jumpTo} />
 
@@ -795,6 +918,11 @@ function DrawerBody({
             <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.type}
             </span>
+            {isLocked("type") ? (
+              <span className="flex h-[30px] items-center">
+                <TypeBadge typeId={task.type} projectConfig={project?.config} />
+              </span>
+            ) : (
             <Select
               value={task.type}
               options={[
@@ -802,16 +930,23 @@ function DrawerBody({
               ]}
               onChange={(next) => void saveField({ type: next })}
             />
+            )}
           </label>
 
           <div className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.priority}
             </span>
-            <PrioritySlider
-              value={task.priority}
-              onChange={(nextPriority) => void saveField({ priority: nextPriority })}
-            />
+            {isLocked("priority") ? (
+              <span className="flex h-[26px] items-center">
+                <PriorityBadge priority={task.priority} />
+              </span>
+            ) : (
+              <PrioritySlider
+                value={task.priority}
+                onChange={(nextPriority) => void saveField({ priority: nextPriority })}
+              />
+            )}
           </div>
 
           <label className="flex flex-col gap-1">
@@ -846,13 +981,28 @@ function DrawerBody({
             <span className="text-xs font-medium text-fg-muted">
               {strings.list.columns.labels}
             </span>
-            <TaskLabelsRow
-              project={project}
-              projectTasks={projectTasks}
-              selectedLabels={task.labels}
-              onToggle={toggleLabel}
-              size="sm"
-            />
+            {isLocked("labels") ? (
+              <span className="flex min-h-6 flex-wrap items-center gap-1.5">
+                {task.labels.length > 0
+                  ? task.labels.map((labelId) => (
+                      <LabelChip
+                        key={labelId}
+                        labelId={labelId}
+                        labelText={formatLabelName(project?.config, labelId)}
+                        projectConfig={project?.config}
+                      />
+                    ))
+                  : <span className="text-xs text-fg-muted">{strings.synced.noLabels}</span>}
+              </span>
+            ) : (
+              <TaskLabelsRow
+                project={project}
+                projectTasks={projectTasks}
+                selectedLabels={selectedLabels}
+                onToggle={toggleLabel}
+                size="sm"
+              />
+            )}
           </div>
 
           <label className="flex flex-col gap-1">
@@ -956,7 +1106,7 @@ function DrawerBody({
         <section ref={descriptionRef} id={TASK_SECTION_IDS.description} className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <SectionHeading level={2} title={strings.taskDrawer.descriptionHeading} className="min-w-0 flex-1" />
-            {descriptionOffTemplate ? (
+            {descriptionOffTemplate && !isShared("description") ? (
               <span
                 data-tooltip={strings.structuredDescription.offTemplateHint}
                 data-tone="warning" className="fui-badge"
@@ -981,7 +1131,9 @@ function DrawerBody({
             />
           ) : null}
 
-          {structuredTemplate ? (
+          {isLocked("description") ? (
+            <MarkdownBody content={task.description} onOpenTask={(id) => onOpenTask(id, null)} />
+          ) : structuredTemplate && !isShared("description") ? (
             <StructuredDescriptionEditor
               template={structuredTemplate}
               value={descState.localText}
@@ -993,6 +1145,7 @@ function DrawerBody({
               onOpenTask={(id) => onOpenTask(id, null)}
             />
           ) : (
+            <div className={isShared("description") ? "koma-shared-unlocked rounded-lg border" : undefined}>
             <MarkdownEditor
               autoHeight
               value={descState.localText}
@@ -1006,6 +1159,7 @@ function DrawerBody({
               ariaLabel={strings.taskDrawer.descriptionHeading}
               placeholder={strings.taskDrawer.descriptionPlaceholder}
             />
+            </div>
           )}
 
           {mentions.length > 0 ? (
@@ -1034,6 +1188,15 @@ function DrawerBody({
             </div>
           ) : null}
         </section>
+
+        {syncedTemplate ? (
+          <TaskNotesSection
+            record={record}
+            allTasks={allTasks}
+            onSave={(notes) => void saveField({ notes })}
+            onOpenTask={(id) => onOpenTask(id, null)}
+          />
+        ) : null}
 
         <ChangelogEntryField
           task={task}

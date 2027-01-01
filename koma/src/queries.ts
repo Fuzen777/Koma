@@ -20,6 +20,7 @@ import type { ReorderTaskInput } from "./bindings/ReorderTaskInput"
 import type { TaskFilter } from "./bindings/TaskFilter"
 import type { TaskRecord } from "./bindings/TaskRecord"
 import type { CheckTemplate } from "./bindings/CheckTemplate"
+import type { SyncedTemplate } from "./bindings/SyncedTemplate"
 import type { Template } from "./bindings/Template"
 import type { UpdateTaskInput } from "./bindings/UpdateTaskInput"
 import type { WatchEvent } from "./bindings/WatchEvent"
@@ -89,6 +90,7 @@ import {
   writeAgentsMd,
   reorderTask,
   saveSettings,
+  saveSyncedTemplate,
   scanWatchedRoots,
   subscribeKomaEvents,
   updateProjectConfig,
@@ -111,6 +113,7 @@ import { announceTaskParked } from "./deferral"
 import { askDoneGate } from "./doneGate"
 import { isOngoing } from "./ongoing"
 import { isFileIcon } from "./projectIcons"
+import { strings } from "./strings"
 
 export const queryKeys = {
   appMeta: ["appMeta"] as const,
@@ -893,6 +896,55 @@ export function useCheckTemplateMutation() {
         void queryClient.invalidateQueries({ queryKey })
       }
     },
+  })
+}
+
+/** Saving, deleting or unlinking synced tasks changes tasks in several projects at once. */
+function useInvalidateSynced() {
+  const queryClient = useQueryClient()
+  return () => {
+    for (const queryKey of [
+      queryKeys.settings,
+      queryKeys.projects,
+      ["tasks"],
+      ["readyTasks"],
+      ["taskDetail"],
+      ["releaseWorkspace"],
+    ]) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
+  }
+}
+
+export function useSyncedTaskMutation() {
+  const onSuccess = useInvalidateSynced()
+  return useMutation({
+    mutationFn: (args: { run: () => Promise<unknown> }) => args.run(),
+    onSuccess,
+  })
+}
+
+/** Edits to shared fields, one at a time, so a quick second edit never brings back the first's old value. */
+let syncedEdits: Promise<unknown> = Promise.resolve()
+
+/** Changes some shared fields from a task, over the template as it is stored at that moment. */
+export function useEditSyncedTemplate() {
+  const onSuccess = useInvalidateSynced()
+  return useMutation({
+    mutationFn: (args: { templateId: string; patch: Partial<SyncedTemplate> }) => {
+      const edit = syncedEdits.then(async () => {
+        const settings = await getSettings()
+        const before = settings.synced_templates?.find((item) => item.id === args.templateId)
+        if (!before) {
+          throw new Error(strings.synced.templateGone)
+        }
+        await saveSyncedTemplate({ ...before, ...args.patch })
+        return before
+      })
+      syncedEdits = edit.catch(() => undefined)
+      return edit
+    },
+    onSuccess,
   })
 }
 

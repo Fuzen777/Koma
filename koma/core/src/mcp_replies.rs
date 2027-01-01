@@ -18,12 +18,13 @@ use crate::similar::{DuplicatePair, SimilarTask};
 pub const DEFAULT_DUPLICATE_LIMIT: usize = 20;
 
 /// Task fields a caller clears by passing `null`; for any other field `null` means "not passed".
-const CLEARABLE_TASK_FIELDS: [&str; 5] = [
+const CLEARABLE_TASK_FIELDS: [&str; 6] = [
     "parent",
     "effort",
     "subproject",
     "changelog_entry",
     "changelog_icon",
+    "notes",
 ];
 
 /// An open or done task that looks like the one just created.
@@ -174,6 +175,7 @@ fn task_field(task: &Task, argument: &str) -> Option<(&'static str, Value)> {
         "subproject" => ("subproject", json!(task.subproject)),
         "changelog_entry" => ("changelog_entry", json!(task.changelog_entry)),
         "changelog_icon" => ("changelog_icon", json!(task.changelog_icon)),
+        "notes" => ("notes", json!(task.notes.is_some())),
         "include_in_changelog" => ("include_in_changelog", json!(task.include_in_changelog)),
         _ => return None,
     })

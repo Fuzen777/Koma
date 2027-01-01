@@ -28,6 +28,14 @@ template?: string,
  */
 subproject?: string, 
 /**
+ * Synced template this task follows, by ID (see `synced_tasks`).
+ */
+synced?: string, 
+/**
+ * Notes for This Task: what only concerns this one among the synced tasks, in Markdown.
+ */
+notes?: string, 
+/**
  * Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
  */
 not_duplicates?: Array<string>, 

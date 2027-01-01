@@ -506,6 +506,8 @@ struct UpdateTaskArgs {
     #[serde(default)]
     include_in_changelog: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_double_option")]
+    notes: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     parent: Option<Option<String>>,
     #[serde(default)]
     blocked_by: Option<Vec<String>>,
@@ -1094,6 +1096,7 @@ fn dispatch_tool(
                     changelog_entry: args.changelog_entry,
                     changelog_icon: args.changelog_icon,
                     include_in_changelog: args.include_in_changelog,
+                    notes: args.notes,
                 },
             )?;
             let has_deferral = [&args.why_deferred, &args.trigger]
@@ -1687,7 +1690,7 @@ pub fn tool_definitions() -> Vec<Value> {
                     "effort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"], "description": "Your size estimate after analysing the task; explain it in a comment." },
                     "subproject": { "type": "string", "description": "Subproject ID or name (default: the template's)." },
                     "changelog_entry": { "type": "string", "description": "One user-facing changelog line, usually written when moving to Review." },
-                    "changelog_icon": { "type": "string", "description": "kebab-case Lucide icon name for the changelog entry (e.g. app-window)." },
+                    "changelog_icon": { "type": "string", "description": "kebab-case Lucide icon (e.g. app-window)." },
                     "include_in_changelog": { "type": "boolean", "description": INCLUDE_IN_CHANGELOG_HINT }
                 },
                 "additionalProperties": false
@@ -1709,16 +1712,17 @@ pub fn tool_definitions() -> Vec<Value> {
                     "status": { "type": "string", "description": "Status ID or label (e.g. current or In Progress)." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
                     "labels": { "type": "array", "items": { "type": "string" }, "description": "Replaces the whole list; not with add_labels/remove_labels." },
-                    "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add, keeping all others." },
-                    "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove, keeping all others." },
+                    "add_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to add to the others." },
+                    "remove_labels": { "type": "array", "items": { "type": "string" }, "description": "Labels to remove from the others." },
                     "parent": { "type": ["string", "null"], "description": "Parent ID; null clears it." },
                     "blocked_by": { "type": "array", "items": { "type": "string" } },
                     "related": { "type": "array", "items": { "type": "string" }, "description": "Replaces the related task IDs; [] clears them." },
-                    "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate after analysing the task (explain it in a comment); null clears it." },
+                    "effort": { "type": ["string", "null"], "enum": ["xs", "s", "m", "l", "xl", null], "description": "Your size estimate (explain it in a comment); null clears it." },
                     "subproject": { "type": ["string", "null"], "description": "Subproject ID or name; null clears it." },
                     "changelog_entry": { "type": ["string", "null"], "description": "One user-facing changelog line, written when moving to Review; leave it empty for chores and internal work. null clears it." },
-                    "changelog_icon": { "type": ["string", "null"], "description": "kebab-case Lucide icon name for the changelog entry (e.g. app-window); null clears it." },
+                    "changelog_icon": { "type": ["string", "null"], "description": "kebab-case Lucide icon (e.g. app-window); null clears it." },
                     "include_in_changelog": { "type": "boolean", "description": INCLUDE_IN_CHANGELOG_HINT },
+                    "notes": { "type": ["string", "null"], "description": "Synced tasks only: what concerns this one." },
                     "why_deferred": { "type": "string", "description": "When parking a task (Parked status, with a Later, Maybe or Conditional label): why. Saved as a Deferred comment." },
                     "trigger": { "type": "string", "description": "When parking a task: what would justify picking it back up. Saved with why_deferred." },
                     "comment": { "type": "string", "description": format!("Markdown comment to append. {COMMENT_STRUCTURE_HINT}") },

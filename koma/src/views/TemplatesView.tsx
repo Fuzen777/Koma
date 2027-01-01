@@ -18,6 +18,8 @@ import {
 import { formatApiError } from "../api"
 import type { CheckTemplate } from "../bindings/CheckTemplate"
 import type { ProjectSummary } from "../bindings/ProjectSummary"
+import type { SyncedTemplate } from "../bindings/SyncedTemplate"
+import type { TaskRecord } from "../bindings/TaskRecord"
 import type { Template } from "../bindings/Template"
 import { CheckTemplateEditorCard } from "../components/CheckTemplateEditorCard"
 import { ContextMenu } from "../components/ContextMenu"
@@ -25,6 +27,7 @@ import { LabelIcon } from "../components/LabelIcon"
 import { MarkdownEditor } from "../components/MarkdownEditor"
 import { SortableList } from "../components/SortableList"
 import { PrioritySlider } from "../components/PrioritySlider"
+import { SyncedTemplateEditorCard } from "../components/SyncedTemplateEditorCard"
 import { clampPriority } from "../draftState"
 import { isOfferedLabel } from "../ephemeralLabels"
 import {
@@ -34,6 +37,7 @@ import {
   useDeleteProjectTemplate,
   useSaveSettings,
   useSettings,
+  useTasks,
   useUpdateProjectConfig,
   useUpsertGlobalTemplate,
   useUpsertProjectTemplate,
@@ -41,6 +45,7 @@ import {
 import { SubprojectSelect } from "../components/SubprojectControls"
 import { strings } from "../strings"
 import { activeSubprojects } from "../subprojects"
+import { blankSyncedTemplate, syncedTemplateFrom, tasksFollowing } from "../syncedTasks"
 import { QUICK_WIN_LABEL, hasActiveQuickWin } from "../taskUtils"
 import { moveItemById } from "../listOrder"
 import { moveTemplate } from "../templateOrder"
@@ -121,6 +126,16 @@ interface TemplatesViewProps {
   projects: ProjectSummary[]
   /** Opens on this check template. */
   initialCheckTemplateId?: string
+  /** Opens on this synced template. */
+  initialSyncedTemplateId?: string
+  /** Starts a synced template from this task. */
+  shareTask?: { taskId: string; projectUid: string }
+}
+
+/** A synced template being edited, with the task a new one starts from. */
+interface SelectedSyncedTemplate {
+  template: SyncedTemplate
+  source?: TaskRecord
 }
 
 function slugifyTemplateId(name: string): string {
@@ -605,8 +620,28 @@ function TemplateEditorCard({
   )
 }
 
-export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesViewProps) {
+export function TemplatesView({
+  projects,
+  initialCheckTemplateId,
+  initialSyncedTemplateId,
+  shareTask,
+}: TemplatesViewProps) {
   const { data: settings } = useSettings()
+  const { data: allTasks = [] } = useTasks({ include_archived: true })
+  const syncedTemplates = settings?.synced_templates ?? []
+  const [syncedSelection, setSyncedSelection] = useState<SelectedSyncedTemplate | null>(() => {
+    const source = shareTask
+      ? allTasks.find(
+          (record) =>
+            record.project_uid === shareTask.projectUid && record.task.id === shareTask.taskId,
+        )
+      : undefined
+    if (source) {
+      return { template: syncedTemplateFrom(source), source }
+    }
+    const template = syncedTemplates.find((item) => item.id === initialSyncedTemplateId)
+    return template ? { template } : null
+  })
   const updateProjectConfig = useUpdateProjectConfig()
   const saveSettings = useSaveSettings()
   const { pushToast } = useToast()
@@ -645,13 +680,24 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
   const globalCheckTemplates = settings?.check_templates ?? []
   const projectCheckTemplates = activeProject?.config.check_templates ?? []
 
+  const selectCheckTemplate = (next: SelectedCheckTemplate) => {
+    setSyncedSelection(null)
+    setCheckSelection(next)
+  }
+
+  const selectSyncedTemplate = (next: SelectedSyncedTemplate) => {
+    setCheckSelection(null)
+    setSyncedSelection(next)
+  }
+
   const selectTaskTemplate = (next: SelectedTarget) => {
     setCheckSelection(null)
+    setSyncedSelection(null)
     setSelection(next)
   }
 
   const createCheckTemplate = (projectUid: string | null) =>
-    setCheckSelection({
+    selectCheckTemplate({
       projectUid,
       template: {
         id: "",
@@ -756,6 +802,15 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
     }
   }
 
+  const handleReorderSynced = (activeId: string, overId: string) => {
+    const reordered = moveItemById(syncedTemplates, activeId, overId)
+    if (settings && reordered) {
+      saveSettings
+        .mutateAsync({ ...settings, synced_templates: reordered })
+        .catch(reportReorderFailure)
+    }
+  }
+
   const handleToggleProjectDefault = async () => {
     if (!activeProject || !selection || selection.scope !== "project" || !selection.templateId) {
       return
@@ -800,7 +855,7 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
     onSelect,
     trailing,
   }: {
-    heading: string
+    heading?: string
     items: ReadonlyArray<Item>
     onReorder: (activeId: string, overId: string) => void
     isActive: (item: Item) => boolean
@@ -808,7 +863,9 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
     trailing?: (item: Item) => ReactNode
   }) => (
     <div className="flex flex-col gap-0.5">
-      <h3 className="px-2 pt-1.5 pb-0.5 text-xs font-medium text-fg-muted">{heading}</h3>
+      {heading ? (
+        <h3 className="px-2 pt-1.5 pb-0.5 text-xs font-medium text-fg-muted">{heading}</h3>
+      ) : null}
       {items.length === 0 ? (
         <p className="px-2 py-1 text-xs text-fg-muted">
           {strings.templatesView.noTemplatesInGroup}
@@ -850,10 +907,15 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
         <Button
           aria-label={addLabel}
           tooltip={addLabel}
-          aria-haspopup="menu"
+          aria-haspopup={section === "synced" ? undefined : "menu"}
           variant="ghost"
           size="icon-sm"
           onClick={(event) => {
+            // A synced template is always for several projects: there is no scope to pick.
+            if (section === "synced") {
+              selectSyncedTemplate({ template: blankSyncedTemplate() })
+              return
+            }
             const rect = event.currentTarget.getBoundingClientRect()
             setAddMenu({ section, x: rect.left, y: rect.bottom + 4 })
           }}
@@ -906,6 +968,7 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
                 onReorder: handleReorderGlobal,
                 isActive: (template) =>
                   !checkSelection &&
+                  !syncedSelection &&
                   selection?.scope === "global" &&
                   selection.templateId === template.id,
                 onSelect: (template) =>
@@ -918,6 +981,8 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
                     onReorder: handleReorderProject,
                     isActive: (template) =>
                       !checkSelection &&
+                      !syncedSelection &&
+                  !syncedSelection &&
                       selection?.scope === "project" &&
                       selection.projectUid === activeProject.uid &&
                       selection.templateId === template.id,
@@ -940,6 +1005,23 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
           )}
 
           {renderSection(
+            "synced",
+            syncedTemplates.length,
+            strings.synced.newTemplate,
+            renderGroup({
+              items: syncedTemplates,
+              onReorder: handleReorderSynced,
+              isActive: (template) => syncedSelection?.template.id === template.id,
+              onSelect: (template) => selectSyncedTemplate({ template }),
+              trailing: (template) => (
+                <span className="text-xs text-fg-muted tabular-nums">
+                  {strings.synced.taskCount(tasksFollowing(allTasks, template.id).length)}
+                </span>
+              ),
+            }),
+          )}
+
+          {renderSection(
             "checks",
             globalCheckTemplates.length + projectCheckTemplates.length,
             strings.templatesView.newCheckTemplate,
@@ -949,7 +1031,7 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
                 items: globalCheckTemplates,
                 onReorder: handleReorderGlobalChecks,
                 isActive: (template) => isActiveCheck(null, template),
-                onSelect: (template) => setCheckSelection({ projectUid: null, template }),
+                onSelect: (template) => selectCheckTemplate({ projectUid: null, template }),
                 trailing: usageLabel,
               })}
               {activeProject
@@ -959,7 +1041,7 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
                     onReorder: handleReorderProjectChecks,
                     isActive: (template) => isActiveCheck(activeProject.uid, template),
                     onSelect: (template) =>
-                      setCheckSelection({ projectUid: activeProject.uid, template }),
+                      selectCheckTemplate({ projectUid: activeProject.uid, template }),
                     trailing: usageLabel,
                   })
                 : null}
@@ -967,7 +1049,17 @@ export function TemplatesView({ projects, initialCheckTemplateId }: TemplatesVie
           )}
         </aside>
 
-        {checkSelection ? (
+        {syncedSelection ? (
+          <SyncedTemplateEditorCard
+            key={`synced:${syncedSelection.template.id || (syncedSelection.source?.internal_uid ?? "new")}`}
+            template={syncedSelection.template}
+            source={syncedSelection.source}
+            projects={projects}
+            allTasks={allTasks}
+            onSaved={(template) => setSyncedSelection({ template })}
+            onDeleted={() => setSyncedSelection(null)}
+          />
+        ) : checkSelection ? (
           <CheckTemplateEditorCard
             key={checkEditorKey}
             template={checkSelection.template}

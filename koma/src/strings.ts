@@ -939,7 +939,7 @@ export const strings = {
   templatesView: {
     title: "Templates",
     subtitle: "Reusable tasks and checklists, for every project or for one.",
-    sections: { tasks: "Tasks", checks: "Checks" },
+    sections: { tasks: "Tasks", synced: "Synced", checks: "Checks" },
     allProjectsHeading: "All Projects",
     onlyInHeading: (projectName: string) => `Only in ${projectName}`,
     newTaskTemplate: "New Task Template",
@@ -991,6 +991,77 @@ export const strings = {
     saveFailedTitle: "Failed to Save Template",
     selectTemplatePrompt: "Select a template on the left or create a new one.",
     noDefaultChoice: "New Task Default",
+  },
+
+  synced: {
+    newTemplate: "New Synced Template",
+    newTemplateName: "New Synced Task",
+    shareTask: "Share With Other Projects…",
+    assignTypeShared: "Assign Type (Shared)",
+    sharedHint: "Shared with other tasks. Open it and switch on Edit to change it in all of them.",
+    taskCount: (count: number) => `${count} ${count === 1 ? "Task" : "Tasks"}`,
+    syncedTasks: (count: number) => `${count} Synced ${count === 1 ? "Task" : "Tasks"}`,
+    followDefaults: "Follow Defaults",
+    followDefaultsHint: "Fields you haven't changed use the usual choice: all shared.",
+    shared: "Shared",
+    fields: {
+      title: "Title",
+      description: "Description",
+      type: "Type",
+      priority: "Priority",
+      labels: "Labels",
+    },
+    notSharedHint: "Not shared: each new task starts with it, then keeps its own.",
+    titlePlaceholder: "Audit {project}",
+    placeholderHint: "{project} becomes each project's name.",
+    projects: "Projects",
+    projectsHint: "Pick New Task, or a task that already exists. It keeps its ID, comments and status.",
+    newTask: "New Task",
+    searchTasks: "Search Tasks…",
+    taskFor: (projectName: string) => `Task in ${projectName}`,
+    savingSummary: (updated: number, linked: number, created: number, unlinked: number) => {
+      const tasks = (count: number) => `${count} ${count === 1 ? "task" : "tasks"}`
+      const parts = [
+        updated > 0 ? `updates ${tasks(updated)}` : "",
+        linked > 0 ? `links ${tasks(linked)}` : "",
+        created > 0 ? `creates ${tasks(created)}` : "",
+        unlinked > 0 ? `unlinks ${tasks(unlinked)}` : "",
+      ].filter(Boolean)
+      return parts.length > 0 ? `Saving ${parts.join(", ")}.` : ""
+    },
+    needsTitle: "Add a title to save.",
+    deleteKeepsTasks: "Its tasks stay, as normal tasks with their current text.",
+    linkDialogTitle: (count: number) =>
+      count === 1 ? "Link 1 Existing Task" : `Link ${count} Existing Tasks`,
+    linkDialogHint: "They keep their ID, comments and status. Their shared fields take the template's text.",
+    linkConfirm: (count: number) => (count === 1 ? "Link 1 Task" : `Link ${count} Tasks`),
+    sameText: "Nothing Changes",
+    textRemoved: "Text Removed",
+    changes: "Changes",
+    keepAsNotes: "Keep It as Notes for This Task",
+    linkFailedTitle: "Couldn't Compare the Tasks",
+    sharedWith: (count: number) =>
+      count === 0
+        ? "Synced, With No Other Task Yet"
+        : `Shared With ${count} Other ${count === 1 ? "Task" : "Tasks"}`,
+    editingNotice: (count: number) =>
+      count === 1
+        ? "What you change here changes in the template."
+        : `What you change here changes in ${count === 2 ? "both" : `all ${count}`} tasks.`,
+    edit: "Edit",
+    editSharedFields: "Edit Shared Fields",
+    linkedTasks: "Linked Tasks",
+    openTemplate: "Open Template",
+    unlink: "Unlink",
+    confirmUnlink: "Confirm Unlink",
+    unlinkHint: "It becomes a normal task and keeps its current text.",
+    unlinkedTitle: "Task Unlinked",
+    changedIn: (count: number) => `Changed in ${count} ${count === 1 ? "Task" : "Tasks"}`,
+    noLabels: "None",
+    notesHeading: "Notes for This Task",
+    notesPlaceholder: "What only concerns this task…",
+    templateGone: "This synced template no longer exists.",
+    failedTitle: "Couldn't Save the Synced Task",
   },
 
   commandCenter: {

@@ -1128,6 +1128,14 @@ pub struct Task {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subproject: Option<String>,
+    /// Synced template this task follows, by ID (see `synced_tasks`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub synced: Option<String>,
+    /// Notes for This Task: what only concerns this one among the synced tasks, in Markdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub notes: Option<String>,
     /// Tasks marked Not a Duplicate of this one in the duplicates audit; stored on one side only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
@@ -1194,6 +1202,8 @@ impl Default for Task {
             effort: None,
             template: None,
             subproject: None,
+            synced: None,
+            notes: None,
             not_duplicates: Vec::new(),
             created_version: None,
             done_version: None,
@@ -1425,6 +1435,9 @@ pub struct UpdateTaskInput {
     /// Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
     #[ts(optional)]
     pub include_in_changelog: Option<bool>,
+    /// A synced task's own notes; `null` or empty clears them, omitted keeps them.
+    #[ts(optional)]
+    pub notes: Option<Option<String>>,
 }
 
 #[derive(Deserialize)]
@@ -1455,6 +1468,8 @@ struct RawUpdateTaskInput {
     changelog_icon: Option<Option<String>>,
     #[serde(default)]
     include_in_changelog: Option<bool>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    notes: Option<Option<String>>,
 }
 
 impl<'de> Deserialize<'de> for UpdateTaskInput {
@@ -1480,6 +1495,7 @@ impl<'de> Deserialize<'de> for UpdateTaskInput {
             changelog_entry: raw.changelog_entry,
             changelog_icon: raw.changelog_icon,
             include_in_changelog: raw.include_in_changelog,
+            notes: raw.notes,
         })
     }
 }
@@ -1796,6 +1812,10 @@ pub struct AppSettings {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<crate::check_templates::CheckTemplate>>")]
     pub check_templates: Vec<crate::check_templates::CheckTemplate>,
+    /// Templates of the tasks shared by several projects (see `synced_tasks`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<crate::synced_tasks::SyncedTemplate>>")]
+    pub synced_templates: Vec<crate::synced_tasks::SyncedTemplate>,
     /// Which set of Koma's built-in defaults this PC's configuration has been brought up to; older
     /// configurations are upgraded once (see `builtin_defaults`). Missing means before any.
     #[serde(default)]
@@ -2046,6 +2066,7 @@ impl Default for AppSettings {
             pinned_projects: Vec::new(),
             global_templates: crate::builtin_defaults::default_global_templates(),
             check_templates: Vec::new(),
+            synced_templates: Vec::new(),
             builtin_defaults_version: crate::builtin_defaults::BUILTIN_DEFAULTS_VERSION,
             done_board_days: DEFAULT_DONE_BOARD_DAYS,
             done_board_limit: DEFAULT_DONE_BOARD_LIMIT,

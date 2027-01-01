@@ -32,4 +32,8 @@ changelog_icon?: string | null,
 /**
  * Whether this task's `changelog_entry` is included in user-facing `CHANGELOG.md`.
  */
-include_in_changelog?: boolean, };
+include_in_changelog?: boolean, 
+/**
+ * A synced task's own notes; `null` or empty clears them, omitted keeps them.
+ */
+notes?: string | null, };
